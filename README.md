@@ -23,7 +23,9 @@ Rules last checked against docs.polymarket.com on 13 Dec 2026
 | `engine.py` | the exchange: order checks, latency, taker delay, deferred resolution, settlement |
 | `ledger.py`, `fees.py` | per-bot balances, reservations, fees, rebate tiers |
 | `feed.py` | market-channel message parser, archive reader, sequence cursor |
-| `recorder.py` | records the raw live feed for BTC 5m/15m (`polysim-record`) |
+| `recorder.py` | records the raw live feed for BTC 5m/15m (`polysim-record`), gzipped hourly files |
+| `feedreport.py` | measures a recording: feed lag, sequencing, trades on both tokens, book-after-trade delay (`polysim-feed-report`) |
+| `replay.py` | runs recordings through the simulator with bots attached |
 | `latency.py`, `telemetry.py` | latency model, JSONL telemetry sinks |
 
 ## Use
@@ -31,7 +33,8 @@ Rules last checked against docs.polymarket.com on 13 Dec 2026
 ```bash
 pip install -e '.[dev]'
 pytest
-polysim-record --out data/raw --series 5m,15m   # run on the bot host
+polysim-record --out data/raw --series 5m,15m   # run on the bot host; stop: pkill -TERM -f polysim-record
+polysim-feed-report data/raw/market-20261213-11.jsonl.gz
 ```
 
 ```python
@@ -49,5 +52,6 @@ for ev in feed_events:            # live feed or polysim.feed.read_archive(...)
 ## Not built yet
 
 - CLOB-compatible REST/WS gateway, so bots can switch to live by changing the URL.
-- Latency calibration from the bot host, replay runner, strategy bots.
+- Latency calibration from the bot host, strategy bots.
+- Pruning old book history during long replays (it is kept in memory).
 - Live mode stays a manual switch and is off.

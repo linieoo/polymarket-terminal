@@ -74,11 +74,10 @@ def parse_raw(text: str, recv_ns: int = 0, ingest: int = 0) -> list[FeedEvent]:
     return out
 
 
-def read_archive(paths: list[Path] | list[str]) -> Iterator[FeedEvent]:
-    """Replay recorder archives (JSONL, optionally .gz) in file order.
-
-    A file cut off by a crash (truncated gzip, half-written last line) is
-    read up to the damage."""
+def read_records(paths: list[Path] | list[str]) -> Iterator[dict]:
+    """Every line of recorder archives (JSONL, optionally .gz), in file order:
+    frames (``raw``) and control lines (``ctl``). A file cut off by a crash
+    (truncated gzip, half-written last line) is read up to the damage."""
     import gzip
     import zlib
 
@@ -88,15 +87,23 @@ def read_archive(paths: list[Path] | list[str]) -> Iterator[FeedEvent]:
             try:
                 for line in fh:
                     try:
-                        rec = json.loads(line)
+                        yield json.loads(line)
                     except ValueError:
                         continue  # half-written line
-                    raw = rec.get("raw")
-                    if raw is None:
-                        continue  # control line
-                    yield from parse_raw(raw, rec.get("recv_ns", 0), rec.get("ingest", 0))
             except (EOFError, zlib.error, gzip.BadGzipFile):
                 continue
+
+
+def read_archive(paths: list[Path] | list[str]) -> Iterator[FeedEvent]:
+    """Feed events from recorder archives. ``ingest`` is renumbered in read
+    order (the recorded counter restarts with every recorder run)."""
+    n = 0
+    for rec in read_records(paths):
+        raw = rec.get("raw")
+        if raw is None:
+            continue  # control line
+        n += 1
+        yield from parse_raw(raw, rec.get("recv_ns", 0), n)
 
 
 class SeqCursor:

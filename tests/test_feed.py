@@ -60,7 +60,7 @@ def test_read_archive_skips_control_lines(tmp_path):
     p.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
     evs = list(read_archive([p]))
     assert [type(e).__name__ for e in evs] == ["BookSnapshot", "TradePrint"]
-    assert evs[1].recv_ns == 3 and evs[1].ingest == 3
+    assert evs[1].recv_ns == 3 and evs[1].ingest == 2  # renumbered in read order
 
 
 def test_gamma_market_and_windows():
@@ -114,3 +114,23 @@ def test_archive_writes_gzip_on_a_thread_and_survives_truncation(tmp_path):
     assert len(list(read_archive([out]))) == 1
     with gzip.open(out, "rt") as fh:
         assert fh.read().count("\n") == 1
+
+
+def test_feed_report_pairs_trades_and_times_the_book_after(tmp_path):
+    from polysim.feedreport import feed_report
+    m = {"slug": "btc-updown-5m-1", "clobTokenIds": "[\"A\", \"B\"]"}
+    up = {**LTP, "asset_id": "A", "price": "0.60", "size": "10", "timestamp": "1000"}
+    down = {**LTP, "asset_id": "B", "price": "0.40", "size": "10", "timestamp": "1001"}
+    book = {**BOOK, "asset_id": "A", "timestamp": "1003", "epoch": "e", "seq": 5}
+    pc6 = {**PC, "timestamp": "1004", "price_changes": [{**PC["price_changes"][0], "epoch": "e", "seq": 6}]}
+    pc9 = {**PC, "timestamp": "1005", "price_changes": [{**PC["price_changes"][0], "epoch": "e", "seq": 9}]}
+    lines = [{"ctl": "market", "slug": m["slug"], "market": m}] + [
+        {"recv_ns": (1000 + 50 + i) * 1_000_000, "conn": 1, "raw": json.dumps(x)}
+        for i, x in enumerate([up, down, book, pc6, pc9])]
+    p = tmp_path / "market-x.jsonl"
+    p.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+    r = feed_report([p])
+    assert r["trades_printed_on_both_tokens"]["paired"] == 2
+    assert r["book_after_trade"]["exchange_ms"]["p50"] == 3
+    assert r["sequencing"]["gaps"] == 1 and r["sequencing"]["applied"] == 2
+    assert r["feed_lag_ms"]["p50"] == 49
