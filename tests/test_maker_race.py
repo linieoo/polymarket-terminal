@@ -165,3 +165,14 @@ def test_queue_ahead_never_exceeds_displayed_size():
     for ev in (level(1200, BID, "0.49", "10"), tick(2000)):  # 90 cancelled, nobody behind us
         ex.on_feed(ev)
     assert o.queue_ahead_u == to_u("10")
+
+
+def test_maker_queue_moves_on_trades_printed_on_the_other_token():
+    ex = exchange()
+    ex.on_feed(snapshot(1000, bids=[("0.49", "100")], asks=[("0.51", "100")]))
+    ex.on_feed(snapshot(1000, bids=[("0.49", "100")], asks=[("0.51", "100")], asset=DOWN))
+    o = post(ex)  # Up bid 0.49 behind 100 (= Down ask 0.51)
+    # a Down buyer lifts 130 Down asks at 0.51: 100 real ahead of us, then 30 of ours
+    for ev in (trade(1300, "0.51", "130", "BUY", asset=DOWN), tick(2000)):
+        ex.on_feed(ev)
+    assert o.filled_u == to_u("30")

@@ -122,18 +122,20 @@ def advance_level(hist: BookHistory, key: tuple[str, str, int], orders: list[Ord
     lv = hist.level(asset, rest_side, price)
     for ch in lv.changes_between(start[0] - 1, stop):
         items.append((ch.ts, ch.ingest, "level", ch))
-    for tp in hist.trades_between(asset, start[0] - 1, stop):
-        if tp.price_u == price:
-            items.append((tp.ts, tp.ingest, "print", tp.size_u))
-        elif _worse(side, price, tp.price_u):
-            items.append((tp.ts, tp.ingest, "through", (tp.price_u, tp.size_u)))
+    for ts, ingest, p, size in hist.mirrored_trades_between(asset, start[0] - 1, stop):
+        if p == price:
+            items.append((ts, ingest, "print", size))
+        elif _worse(side, price, p):
+            items.append((ts, ingest, "through", (p, size)))
     for p in hist.prices(asset, opp_side):
         if not _crosses(side, price, p):
             continue
         for ch in hist.level(asset, opp_side, p).changes_between(start[0] - 1, stop):
             if ch.add_part > 0:
                 items.append((ch.ts, ch.ingest, "crossed", ch))
-    items.sort(key=lambda x: (x[0], x[1]))
+    # Within one message, the trade (print) comes before the book change it caused.
+    order_of = {"print": 0, "through": 0, "crossed": 1, "level": 2}
+    items.sort(key=lambda x: (x[0], x[1], order_of[x[2]]))
 
     out: list[MakerFillEvent] = []
     for ts, ingest, kind, payload in items:

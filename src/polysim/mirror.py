@@ -25,6 +25,7 @@ class Canon:
     def __init__(self, enabled: bool = True) -> None:
         self.enabled = enabled
         self._primary: dict[str, str] = {}  # asset -> primary asset of its market
+        self._sibling: dict[str, str] = {}
 
     def register(self, assets: tuple[str, ...]) -> None:
         if len(assets) != 2:
@@ -32,6 +33,11 @@ class Canon:
         a, b = assets
         self._primary[a] = a
         self._primary[b] = a
+        self._sibling[a] = b
+        self._sibling[b] = a
+
+    def sibling(self, asset: str) -> str | None:
+        return self._sibling.get(asset)
 
     def is_mirrored(self, asset: str) -> bool:
         return self.enabled and self._primary.get(asset, asset) != asset

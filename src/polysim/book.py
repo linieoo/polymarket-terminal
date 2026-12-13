@@ -41,10 +41,21 @@ class LevelHistory:
 
     def append(self, ch: LevelChange) -> None:
         # Feed events are applied in ingest order; exchange timestamps can be
-        # slightly out of order across messages, so insert sorted by ts.
+        # out of order across messages, so insert sorted by ts. Sizes are
+        # absolute, so only the next change's delta needs recomputing.
         i = bisect.bisect_right(self._ts, ch.ts)
         self.changes.insert(i, ch)
         self._ts.insert(i, ch.ts)
+        if i + 1 < len(self.changes):
+            nxt = self.changes[i + 1]
+            d = nxt.size_after - ch.size_after
+            nxt.delta = d
+            if d >= 0:
+                nxt.add_part, nxt.trade_part, nxt.cancel_part = d, 0, 0
+            else:
+                nxt.add_part = 0
+                nxt.trade_part = min(nxt.trade_part, -d)
+                nxt.cancel_part = -d - nxt.trade_part
 
     def size_at(self, t: int) -> int:
         """Size after every change with ts <= t (ties count as before us)."""
@@ -72,8 +83,11 @@ class _PendingTrade:
 class BookHistory:
     """All levels of all assets, with trade-vs-cancel attribution."""
 
-    def __init__(self, attribution_window_ms: int = 50) -> None:
+    def __init__(self, attribution_window_ms: int = 50, canon=None) -> None:
         self.window = attribution_window_ms
+        # mirror.Canon: Up/Down are one book; set by the exchange
+        self.canon = canon
+        self._applied_prints: dict[tuple, list[tuple[int, int]]] = {}  # canonical level -> [(ts, size)]
         self.levels: dict[tuple[str, str, int], LevelHistory] = {}
         self.trades: dict[str, list[TradePrint]] = {}
         self._trade_ts: dict[str, list[int]] = {}
@@ -107,6 +121,24 @@ class BookHistory:
         a = bisect.bisect_right(ts, t0)
         b = bisect.bisect_right(ts, t1)
         return self.trades.get(asset, [])[a:b]
+
+    def mirrored_trades_between(self, asset: str, t0: int, t1: int) -> list[tuple[int, int, int, int]]:
+        """Trades in (t0, t1] on this token and, mapped to this token's prices
+        (1 - p), on the other token of the market: (ts, ingest, price_u, size_u).
+        The exchange may print a trade on one token only (measured 13 Dec), or
+        on both; a pair within a few ms with the same size is counted once."""
+        own = [(tp.ts, tp.ingest, tp.price_u, tp.size_u) for tp in self.trades_between(asset, t0, t1)]
+        sib = self.canon.sibling(asset) if (self.canon is not None and self.canon.enabled) else None
+        if not sib:
+            return own
+        out = list(own)
+        for tp in self.trades_between(sib, t0, t1):
+            p = 1_000_000 - tp.price_u
+            if any(abs(ts - tp.ts) <= self.PRINT_DEDUP_MS and pr == p and sz == tp.size_u for ts, _, pr, sz in own):
+                continue
+            out.append((tp.ts, tp.ingest, p, tp.size_u))
+        out.sort()
+        return out
 
     # ------------------------------------------------------------------ apply
     def apply(self, ev: FeedEvent) -> list[LevelChange]:
@@ -188,13 +220,29 @@ class BookHistory:
             if ch.cancel_part == 0:
                 break
 
+    PRINT_DEDUP_MS = 5
+
     def _apply_trade(self, ev: TradePrint) -> None:
         lst = self.trades.setdefault(ev.asset, [])
         tsl = self._trade_ts.setdefault(ev.asset, [])
         i = bisect.bisect_right(tsl, ev.ts)
         lst.insert(i, ev)
         tsl.insert(i, ev.ts)
-        pt = _PendingTrade(ev.ts, ev.price_u, ev.size_u, ev)
+        left = ev.size_u
+        if ev.side in (BID, ASK) and not self._seen_print(ev):
+            # The print is the earliest evidence of the trade: the after-trade
+            # book is typically stamped ~100 ms later (measured 13 Dec). Take the
+            # shares off the level now, on this token and on the mirrored level
+            # of the other token, so a bot matching in between cannot get them.
+            hit = ASK if ev.side == BID else BID  # a BUY taker takes the asks
+            left = self._take(ev.asset, hit, ev.price_u, ev.ts, ev.ingest, ev.size_u)
+            if self.canon is not None and self.canon.enabled:
+                sib = self.canon.sibling(ev.asset)
+                if sib:
+                    self._take(sib, ASK if hit == BID else BID, 1_000_000 - ev.price_u, ev.ts, ev.ingest, ev.size_u)
+        if left <= 0:
+            return
+        pt = _PendingTrade(ev.ts, ev.price_u, left, ev)
         # A book update that already arrived may need re-attribution.
         for side in (BID, ASK):
             key = (ev.asset, side, ev.price_u)
@@ -214,3 +262,29 @@ class BookHistory:
         # keep the pending list short
         cutoff = self.watermark - 10 * self.window
         self._pending_trades[(ev.asset, ev.price_u)] = [p for p in pend if p.ts >= cutoff and p.remaining_u > 0]
+
+    def _seen_print(self, ev: TradePrint) -> bool:
+        """True if the same trade was already applied from the other token's
+        print (if the exchange prints both sides)."""
+        hit = ASK if ev.side == BID else BID
+        key = self.canon.key(ev.asset, hit, ev.price_u) if self.canon is not None else (ev.asset, hit, ev.price_u)
+        lst = self._applied_prints.setdefault(key, [])
+        for ts, size in lst:
+            if size == ev.size_u and abs(ts - ev.ts) <= self.PRINT_DEDUP_MS:
+                return True
+        lst.append((ev.ts, ev.size_u))
+        if len(lst) > 64:
+            del lst[:32]
+        return False
+
+    def _take(self, asset: str, side: str, price_u: int, ts: int, ingest: int, size_u: int) -> int:
+        """Remove traded size from a level at ``ts``; returns what was not there."""
+        lv = self.levels.get((asset, side, price_u))
+        if lv is None:
+            return size_u
+        before = lv.size_at(ts)
+        take = min(before, size_u)
+        if take <= 0:
+            return size_u
+        lv.append(LevelChange(ts=ts, ingest=ingest, size_after=before - take, delta=-take, trade_part=take))
+        return size_u - take

@@ -225,3 +225,38 @@ def test_duplicate_sequenced_update_is_dropped():
     assert ex.hist.level(UP, ASK, to_u("0.50")).current() == to_u("90")
     ex.on_feed(LevelUpdate(asset=UP, ts=1003, ingest=10_003, side=ASK, price_u=to_u("0.50"), size_u=to_u("70"), epoch="e", seq=9))
     assert ex.hist.gaps == [(UP, 1003)]
+
+
+def test_trade_print_removes_shares_before_the_late_book_arrives():
+    # Measured 13 Dec: the after-trade book is stamped ~110 ms after the print.
+    ex = exchange()
+    ex.on_feed(snapshot(1000, asks=[("0.50", "100")]))
+    o = buy(ex)  # matches 1210
+    run(ex, trade(1150, "0.50", "100", "BUY"), snapshot(1260, asks=[]))
+    r = race(ex, o)
+    assert r["outcome"] == "LOST" and r["lost_to_trades_u"] == to_u("100")
+    assert r["required_lead_ms"] == 61  # still there at 1149
+
+
+def test_trade_printed_only_on_the_other_token_still_takes_the_shares():
+    from helpers import DOWN
+    ex = exchange()
+    ex.on_feed(snapshot(1000, asks=[("0.52", "100")]))
+    ex.on_feed(snapshot(1000, bids=[("0.48", "100")], asset=DOWN))
+    o = buy(ex, price="0.52")
+    # someone sells 100 Down into the 0.48 bids = the same orders as the Up 0.52 asks
+    run(ex, trade(1150, "0.48", "100", "SELL", asset=DOWN))
+    r = race(ex, o)
+    assert r["outcome"] == "LOST" and r["competitor_trades"][0]["price_u"] == to_u("0.52")
+
+
+def test_a_trade_printed_on_both_tokens_counts_once():
+    from helpers import DOWN
+    ex = exchange()
+    ex.on_feed(snapshot(1000, asks=[("0.52", "100")]))
+    ex.on_feed(snapshot(1000, bids=[("0.48", "100")], asset=DOWN))
+    o = buy(ex, price="0.52")
+    run(ex, trade(1150, "0.52", "40", "BUY"), trade(1151, "0.48", "40", "SELL", asset=DOWN))
+    r = race(ex, o)
+    assert r["filled_u"] == to_u("50") and r["lost_to_trades_u"] == to_u("40")
+    assert len(r["competitor_trades"]) == 1

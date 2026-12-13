@@ -54,6 +54,7 @@ class SimExchange:
         self.mode = mode
         self.hist = BookHistory(self.settings.trade_attribution_window_ms)
         self.canon = Canon(enabled=self.settings.mirrored_books)
+        self.hist.canon = self.canon
         self.depletion = Depletion(self.canon)
         self.accounts: dict[str, Account] = {}
         self.orders: dict[str, Order] = {}

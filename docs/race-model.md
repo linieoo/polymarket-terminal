@@ -48,6 +48,17 @@ as it stood at that exact millisecond, not when the bot looked.
   marketable at arrival is killed at once, as on the real exchange. A held
   order cannot be cancelled.
 
+## Trades arrive before the book shows them
+
+Measured on 13 Dec (pre-NEX feed): the full book that follows a trade is
+stamped about 110 ms after the trade print (p95 about 1 s). So the print,
+not the book, marks when shares were taken. On a print the simulator takes
+the size off the level at the print's timestamp (side from the print: a BUY
+taker takes the asks), on that token and on the mirrored level of the other
+token. The later book then shows no further change. Trades printed only on
+one token (measured: almost all of them) still move both books; a trade
+printed on both tokens within 5 ms with the same size counts once.
+
 ## Makers
 
 A paper order rests behind everything displayed at its price when it starts
@@ -95,7 +106,8 @@ fill, and `filled_before_cancel_u` when a cancel was too slow.
 - Real takes ahead of a paper maker by another paper taker do not move the
   maker forward (cautious).
 - Weighted volume for rebate tiers is cumulative, not a rolling 30 days.
-- To verify with recorded data: whether a trade prints on both outcome tokens
-  or only one, and how fast the after-trade `book` follows the print.
+- Re-measure on the NEX feed (from 14 Dec): trades on one or both tokens,
+  book-after-trade delay, and how far behind the watermark late events
+  arrive (`polysim-feed-report`), which sets `resolve_guard_ms`.
 - Exchange-clock offset and order-leg latency must be calibrated from the
   bot's own host before results are trusted.

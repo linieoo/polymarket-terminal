@@ -263,9 +263,9 @@ def build_race_report(
 
     prices_in_limit = {lv.price_u for lv in levels}
     comp = [
-        {"ts": tp.ts, "price_u": tp.price_u, "size_u": tp.size_u, "side": tp.side, "ms_before_match": m - tp.ts}
-        for tp in hist.trades_between(order.asset, seen, m)
-        if tp.price_u in prices_in_limit or _in_limit(order, tp.price_u)
+        {"ts": ts, "price_u": p, "size_u": size, "ms_before_match": m - ts}
+        for ts, _ing, p, size in hist.mirrored_trades_between(order.asset, seen, m)
+        if p in prices_in_limit or _in_limit(order, p)
     ]
     first_comp = max((c["ms_before_match"] for c in comp), default=None)
 

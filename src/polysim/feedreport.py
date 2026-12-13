@@ -46,11 +46,14 @@ def feed_report(paths: list[str] | list[Path], pair_window_ms: int = 5) -> dict:
     lag_ms: list[float] = []
     backwards = 0
     last_ts: dict[str, int] = {}
+    wm = 0  # newest exchange ts seen on any token (the simulator's watermark)
+    behind: list[float] = []  # how far behind the watermark late events arrive
     seq: dict[str, tuple[str, int]] = {}
     seq_stats: Counter[str] = Counter()
     trades: dict[str, list[tuple[int, int, int, int]]] = defaultdict(list)  # asset -> (ts, price, size, recv_ns)
     books: dict[str, list[tuple[int, int]]] = defaultdict(list)  # asset -> (ts, recv_ns)
     n = 0
+    n_events = 0
 
     for rec in read_records(paths):
         if "ctl" in rec:
@@ -77,10 +80,14 @@ def feed_report(paths: list[str] | list[Path], pair_window_ms: int = 5) -> dict:
             if isinstance(m, dict):
                 types[m.get("event_type", "?")] += 1
         for ev in parse_raw(raw, recv_ns, n):
+            n_events += 1
             if ev.ts and recv_ns:
                 lag_ms.append(recv_ns / 1e6 - ev.ts)
             if ev.ts < last_ts.get(ev.asset, 0):
                 backwards += 1
+            if ev.ts < wm:
+                behind.append(wm - ev.ts)
+            wm = max(wm, ev.ts)
             last_ts[ev.asset] = max(ev.ts, last_ts.get(ev.asset, 0))
             if isinstance(ev, TradePrint):
                 trades[ev.asset].append((ev.ts, ev.price_u, ev.size_u, recv_ns))
@@ -148,6 +155,11 @@ def feed_report(paths: list[str] | list[Path], pair_window_ms: int = 5) -> dict:
         "markets": sorted(set(markets.values())),
         "feed_lag_ms": _dist(lag_ms),
         "timestamps_backwards": backwards,
+        # An event older than the watermark by more than resolve_guard_ms arrives
+        # after the simulator may already have decided an order that it affects.
+        "behind_watermark_ms": {**_dist(behind), "events_total": n_events,
+                                "over_250ms": sum(1 for b in behind if b > 250),
+                                "over_1000ms": sum(1 for b in behind if b > 1000)},
         "sequencing": dict(seq_stats),
         "trade_prints": total,
         "trades_printed_on_both_tokens": {"paired": paired, "share": round(paired / total, 3) if total else None,
