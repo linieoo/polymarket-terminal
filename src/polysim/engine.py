@@ -22,7 +22,7 @@ from .latency import LatencyModel
 from .ledger import Account
 from .maker import advance_level, join_queue
 from .mirror import Canon
-from .orders import BUY, Fill, Order
+from .orders import Fill, Order
 from .race import Depletion, RaceReport, build_race_report, finalize_race, plan_taker
 from .telemetry import MemorySink, Sink
 from .units import to_u
