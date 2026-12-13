@@ -70,3 +70,13 @@ def test_gamma_market_and_windows():
     assert tm.assets == ("111", "222") and tm.outcomes == ("Up", "Down") and tm.end_s == 1797156900
     assert window_starts(1797156899.5, 300) == [1797156600, 1797156900]
     assert window_starts(1797156000, 900, ahead=2) == [1797156000, 1797156900, 1797157800]
+
+
+def test_finished_hour_is_gzipped_and_still_readable(tmp_path):
+    from polysim.recorder import compress
+    p = tmp_path / "market-20261213-09.jsonl"
+    p.write_text(json.dumps({"recv_ns": 1, "ingest": 1, "conn": 1, "raw": json.dumps(LTP)}) + "\n")
+    compress(p)
+    assert not p.exists()
+    (ev,) = list(read_archive([tmp_path / "market-20261213-09.jsonl.gz"]))
+    assert ev.size_u == 219_217_767

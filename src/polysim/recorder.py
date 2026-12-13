@@ -6,7 +6,8 @@ re-parsed later and the exchange-clock offset can be measured:
     {"recv_ns": <host UTC ns>, "mono_ns": <host monotonic ns>, "ingest": n, "conn": c, "raw": "<frame>"}
 
 Control lines (subscribe, resync, reconnect, discovered markets) have a
-"ctl" key instead of "raw". Files rotate every hour.
+"ctl" key instead of "raw". Files rotate every hour (UTC); a finished hour is
+gzipped (the live feed is roughly 1 GB an hour uncompressed).
 
 Run it on the machine that will run the bots (same network path):
 
@@ -76,21 +77,52 @@ def fetch_market(slug: str, timeout: float = 10.0) -> dict | None:
     return data[0] if data else None
 
 
+def compress(path: Path) -> None:
+    """Gzip a finished hourly file (about 10x smaller) and remove the original."""
+    gz = path.with_name(path.name + ".gz")
+    tmp = gz.with_name(gz.name + ".part")
+    with open(path, "rb") as src, gzip.open(tmp, "wb", compresslevel=6) as dst:
+        shutil.copyfileobj(src, dst, 1 << 20)
+    os.replace(tmp, gz)
+    path.unlink()
+
+
 class Archive:
-    def __init__(self, out: Path) -> None:
+    def __init__(self, out: Path, gzip_closed: bool = True) -> None:
         self.out = out
         self.out.mkdir(parents=True, exist_ok=True)
+        self.gzip_closed = gzip_closed
         self._hour = None
         self._fh = None
+        self._path: Path | None = None
         self.ingest = 0
+
+    def _compress_later(self, paths: list[Path]) -> None:
+        if not (self.gzip_closed and paths):
+            return
+
+        def run() -> None:
+            for p in paths:
+                try:
+                    compress(p)
+                except Exception as e:
+                    log.warning("could not gzip %s: %s", p, e)
+
+        threading.Thread(target=run, daemon=False).start()
 
     def _file(self):
         hour = time.strftime("%Y%m%d-%H", time.gmtime())
         if hour != self._hour:
+            done: list[Path] = []
             if self._fh:
                 self._fh.close()
-            self._fh = open(self.out / f"market-{hour}.jsonl", "a", encoding="utf-8")
+                done.append(self._path)
+            self._path = self.out / f"market-{hour}.jsonl"
+            if self._hour is None:  # first file: also pack hours left over from earlier runs
+                done += [p for p in self.out.glob("market-*.jsonl") if p != self._path]
+            self._fh = open(self._path, "a", encoding="utf-8")
             self._hour = hour
+            self._compress_later(done)
         return self._fh
 
     def write(self, rec: dict) -> None:
@@ -105,8 +137,8 @@ class Archive:
 
 
 class Recorder:
-    def __init__(self, out: Path, series: list[str]) -> None:
-        self.archive = Archive(out)
+    def __init__(self, out: Path, series: list[str], gzip_closed: bool = True) -> None:
+        self.archive = Archive(out, gzip_closed)
         self.series = series
         self.markets: dict[str, TrackedMarket] = {}  # slug -> market
         self.subscribed: set[str] = set()
@@ -254,9 +286,10 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", default="data/raw")
     ap.add_argument("--series", default="5m,15m")
+    ap.add_argument("--no-gzip", action="store_true", help="keep finished hourly files uncompressed")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    rec = Recorder(Path(args.out), [s.strip() for s in args.series.split(",") if s.strip()])
+    rec = Recorder(Path(args.out), [s.strip() for s in args.series.split(",") if s.strip()], gzip_closed=not args.no_gzip)
     try:
         asyncio.run(rec.run())
     except KeyboardInterrupt:
