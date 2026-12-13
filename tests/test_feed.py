@@ -80,3 +80,12 @@ def test_finished_hour_is_gzipped_and_still_readable(tmp_path):
     assert not p.exists()
     (ev,) = list(read_archive([tmp_path / "market-20261213-09.jsonl.gz"]))
     assert ev.size_u == 219_217_767
+
+
+def test_only_one_recorder_per_folder(tmp_path):
+    from polysim.recorder import take_lock
+    first = take_lock(tmp_path)
+    assert first is not None
+    assert take_lock(tmp_path) is None  # a second recorder is refused
+    first.close()
+    assert take_lock(tmp_path) is not None
