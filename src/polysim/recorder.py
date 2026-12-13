@@ -25,7 +25,9 @@ import asyncio
 import json
 import logging
 import time
+import statistics
 import urllib.request
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,6 +38,7 @@ GAMMA = "https://gamma-api.polymarket.com"
 SERIES = {"5m": ("btc-updown-5m", 300), "15m": ("btc-updown-15m", 900)}
 PING_S = 10
 DISCOVER_S = 20
+STATUS_S = 60
 KEEP_AFTER_END_S = 600  # stay subscribed after the end to catch resolution
 
 log = logging.getLogger("polysim.recorder")
@@ -109,6 +112,9 @@ class Recorder:
         self.subscribed: set[str] = set()
         self.cursor = SeqCursor()
         self.conn = 0
+        self.counts: Counter[str] = Counter()  # since the last status line
+        self.lags_ms: list[float] = []
+        self.total_frames = 0
 
     # ----------------------------------------------------------- discovery
     def discover(self) -> None:
@@ -164,6 +170,23 @@ class Recorder:
             await asyncio.sleep(PING_S)
             await ws.send("PING")
 
+    def _status_line(self) -> str:
+        c = self.counts
+        lag = f"{statistics.median(self.lags_ms):.0f} ms" if self.lags_ms else "n/a"
+        names = ", ".join(sorted(tm.slug for tm in self.markets.values())) or "none"
+        line = (f"conn {self.conn} | {len(self.subscribed)} tokens | last {STATUS_S}s: {c['frames']} frames, "
+                f"{c['book']} books, {c['price_change']} level changes, {c['last_trade_price']} trades, "
+                f"{c['resync']} resyncs | feed lag (host clock - exchange ts) median {lag} | "
+                f"total frames {self.total_frames} | markets: {names}")
+        self.counts = Counter()
+        self.lags_ms = []
+        return line
+
+    async def _status(self) -> None:
+        while True:
+            await asyncio.sleep(STATUS_S)
+            log.info(self._status_line())
+
     async def _discoverer(self, ws) -> None:
         while True:
             await asyncio.sleep(DISCOVER_S)
@@ -181,11 +204,16 @@ class Recorder:
         async with websockets.connect(WS_URL, ping_interval=None, max_size=None) as ws:
             self.archive.write({"ctl": "connected", "conn": self.conn})
             await self._sync_subscriptions(ws, first=True)
-            tasks = [asyncio.create_task(self._pinger(ws)), asyncio.create_task(self._discoverer(ws))]
+            log.info("connected (conn %d), recording %d tokens in %d markets to %s", self.conn,
+                     len(self.subscribed), len(self.markets), self.archive.out)
+            tasks = [asyncio.create_task(self._pinger(ws)), asyncio.create_task(self._discoverer(ws)),
+                     asyncio.create_task(self._status())]
             try:
                 async for frame in ws:
                     text = frame if isinstance(frame, str) else frame.decode()
                     self.archive.write({"conn": self.conn, "raw": text})
+                    self.total_frames += 1
+                    self.counts["frames"] += 1
                     if text in ("PONG", "PING"):
                         continue
                     try:
@@ -193,10 +221,16 @@ class Recorder:
                     except ValueError:
                         continue
                     need: set[str] = set()
+                    now_ms = time.time_ns() / 1e6
                     for m in data if isinstance(data, list) else [data]:
                         if isinstance(m, dict):
+                            self.counts[m.get("event_type", "?")] += 1
+                            ts = m.get("timestamp")
+                            if ts and m.get("event_type") in ("price_change", "last_trade_price"):
+                                self.lags_ms.append(now_ms - int(ts))
                             need |= self.cursor.on_message(m)
                     if need:
+                        self.counts["resync"] += len(need)
                         await self._resync(ws, need)
             finally:
                 for t in tasks:
