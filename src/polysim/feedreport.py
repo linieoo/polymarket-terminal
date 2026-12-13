@@ -44,6 +44,7 @@ def feed_report(paths: list[str] | list[Path], pair_window_ms: int = 5) -> dict:
     types: Counter[str] = Counter()
     ctl: Counter[str] = Counter()
     lag_ms: list[float] = []
+    lag_by_type: dict[str, list[float]] = defaultdict(list)
     backwards = 0
     last_ts: dict[str, int] = {}
     wm = 0  # newest exchange ts seen on any token (the simulator's watermark)
@@ -83,6 +84,7 @@ def feed_report(paths: list[str] | list[Path], pair_window_ms: int = 5) -> dict:
             n_events += 1
             if ev.ts and recv_ns:
                 lag_ms.append(recv_ns / 1e6 - ev.ts)
+                lag_by_type[type(ev).__name__].append(recv_ns / 1e6 - ev.ts)
             if ev.ts < last_ts.get(ev.asset, 0):
                 backwards += 1
             if ev.ts < wm:
@@ -154,6 +156,7 @@ def feed_report(paths: list[str] | list[Path], pair_window_ms: int = 5) -> dict:
         "tokens_seen": len(last_ts),
         "markets": sorted(set(markets.values())),
         "feed_lag_ms": _dist(lag_ms),
+        "feed_lag_ms_by_type": {k: _dist(v) for k, v in sorted(lag_by_type.items())},
         "timestamps_backwards": backwards,
         # An event older than the watermark by more than resolve_guard_ms arrives
         # after the simulator may already have decided an order that it affects.
