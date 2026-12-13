@@ -75,18 +75,28 @@ def parse_raw(text: str, recv_ns: int = 0, ingest: int = 0) -> list[FeedEvent]:
 
 
 def read_archive(paths: list[Path] | list[str]) -> Iterator[FeedEvent]:
-    """Replay recorder archives (JSONL, optionally .gz) in ingest order."""
+    """Replay recorder archives (JSONL, optionally .gz) in file order.
+
+    A file cut off by a crash (truncated gzip, half-written last line) is
+    read up to the damage."""
     import gzip
+    import zlib
 
     for p in sorted(Path(x) for x in paths):
         opener = gzip.open if str(p).endswith(".gz") else open
         with opener(p, "rt", encoding="utf-8") as fh:
-            for line in fh:
-                rec = json.loads(line)
-                raw = rec.get("raw")
-                if raw is None:
-                    continue  # control line
-                yield from parse_raw(raw, rec.get("recv_ns", 0), rec.get("ingest", 0))
+            try:
+                for line in fh:
+                    try:
+                        rec = json.loads(line)
+                    except ValueError:
+                        continue  # half-written line
+                    raw = rec.get("raw")
+                    if raw is None:
+                        continue  # control line
+                    yield from parse_raw(raw, rec.get("recv_ns", 0), rec.get("ingest", 0))
+            except (EOFError, zlib.error, gzip.BadGzipFile):
+                continue
 
 
 class SeqCursor:

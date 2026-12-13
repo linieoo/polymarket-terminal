@@ -6,8 +6,10 @@ re-parsed later and the exchange-clock offset can be measured:
     {"recv_ns": <host UTC ns>, "mono_ns": <host monotonic ns>, "ingest": n, "conn": c, "raw": "<frame>"}
 
 Control lines (subscribe, resync, reconnect, discovered markets) have a
-"ctl" key instead of "raw". Files rotate every hour (UTC); a finished hour is
-gzipped (the live feed is roughly 1 GB an hour uncompressed).
+"ctl" key instead of "raw". Files rotate every hour (UTC) and are written
+gzipped as they go (the live feed is about 2 GB an hour uncompressed, about
+230 MB gzipped). A writer thread does all disk work so the socket is always
+read promptly.
 
 Run it on the machine that will run the bots (same network path):
 
@@ -28,6 +30,7 @@ import gzip
 import json
 import logging
 import os
+import queue
 import shutil
 import signal
 import statistics
@@ -84,73 +87,130 @@ def fetch_market(slug: str, timeout: float = 10.0) -> dict | None:
     return data[0] if data else None
 
 
-def compress(path: Path) -> None:
-    """Gzip a finished hourly file (about 10x smaller) and remove the original."""
+def compress(path: Path) -> Path:
+    """Gzip a finished plain file (about 9x smaller) and remove the original.
+    Never overwrites: if the hour already has a .gz (a newer run writing it),
+    the packed file gets a "-0", "-1" ... suffix that sorts before it."""
     gz = path.with_name(path.name + ".gz")
+    i = 0
+    while gz.exists():
+        gz = path.with_name(f"{path.stem}-{i}{path.suffix}.gz")
+        i += 1
     tmp = gz.with_name(gz.name + ".part")
     with open(path, "rb") as src, gzip.open(tmp, "wb", compresslevel=6) as dst:
         shutil.copyfileobj(src, dst, 1 << 20)
     os.replace(tmp, gz)
     path.unlink()
+    return gz
 
 
 class Archive:
-    def __init__(self, out: Path, gzip_closed: bool = True) -> None:
+    """Writes records on its own thread so disk and compression never hold up
+    reading the socket (the exchange drops slow readers with close code 1013).
+
+    Files are written gzipped as they go (``market-YYYYMMDD-HH.jsonl.gz``,
+    UTC hour) and flushed about once a second, so a crash loses at most the
+    last second. A restart in the same hour appends a new gzip member, which
+    gzip readers handle.
+    """
+
+    _STOP = object()
+
+    def __init__(self, out: Path, gzip_live: bool = True, on_frame=None) -> None:
         self.out = out
         self.out.mkdir(parents=True, exist_ok=True)
-        self.gzip_closed = gzip_closed
+        self.gzip_live = gzip_live
+        self.on_frame = on_frame  # called on the writer thread with (text, recv_ns)
         self._hour = None
         self._fh = None
         self._path: Path | None = None
         self.ingest = 0
         # Identifies this process's lines; "ingest" restarts at 1 in every run.
         self.run_id = f"{int(time.time())}-{os.getpid()}"
+        self._q: queue.SimpleQueue = queue.SimpleQueue()
+        self._last_flush = time.monotonic()
+        self._thread = threading.Thread(target=self._loop, name="archive-writer", daemon=True)
+        self._thread.start()
 
-    def _compress_later(self, paths: list[Path]) -> None:
-        if not (self.gzip_closed and paths):
-            return
-
-        def run() -> None:
-            for p in paths:
-                try:
-                    compress(p)
-                except Exception as e:
-                    log.warning("could not gzip %s: %s", p, e)
-
-        threading.Thread(target=run, daemon=False).start()
-
-    def _file(self):
-        hour = time.strftime("%Y%m%d-%H", time.gmtime())
-        if hour != self._hour:
-            done: list[Path] = []
-            if self._fh:
-                self._fh.close()
-                done.append(self._path)
-            self._path = self.out / f"market-{hour}.jsonl"
-            if self._hour is None:  # first file: also pack hours left over from earlier runs
-                done += [p for p in self.out.glob("market-*.jsonl") if p != self._path]
-            self._fh = open(self._path, "a", encoding="utf-8")
-            self._hour = hour
-            self._compress_later(done)
-        return self._fh
-
+    # ---------------------------------------------------------- any thread
     def write(self, rec: dict) -> None:
-        self.ingest += 1
-        rec = {"recv_ns": time.time_ns(), "mono_ns": time.monotonic_ns(), "run": self.run_id, "ingest": self.ingest, **rec}
-        fh = self._file()
-        fh.write(json.dumps(rec, separators=(",", ":")) + "\n")
+        self._q.put((time.time_ns(), time.monotonic_ns(), rec))
+
+    def frame(self, conn: int, text: str) -> None:
+        self._q.put((time.time_ns(), time.monotonic_ns(), (conn, text)))
+
+    def backlog(self) -> int:
+        return self._q.qsize()
 
     def flush(self) -> None:
-        if self._fh:
-            self._fh.flush()
+        pass  # the writer thread flushes about once a second
 
     def close(self) -> None:
+        self._q.put(self._STOP)
+        self._thread.join(timeout=30)
+
+    def free_gb(self) -> float:
+        return shutil.disk_usage(self.out).free / 1e9
+
+    # ------------------------------------------------------- writer thread
+    def _file(self, recv_ns: int):
+        hour = time.strftime("%Y%m%d-%H", time.gmtime(recv_ns / 1e9))
+        if hour != self._hour:
+            if self._fh:
+                self._fh.close()
+            ext = ".jsonl.gz" if self.gzip_live else ".jsonl"
+            first = self._hour is None
+            self._path = self.out / f"market-{hour}{ext}"
+            if self.gzip_live:
+                self._fh = gzip.open(self._path, "at", encoding="utf-8", compresslevel=5)
+            else:
+                self._fh = open(self._path, "a", encoding="utf-8")
+            self._hour = hour
+            if first and self.gzip_live:  # pack plain hours left over from older versions
+                left = [p for p in self.out.glob("market-*.jsonl")]
+                if left:
+                    threading.Thread(target=_compress_all, args=(left,), daemon=False).start()
+        return self._fh
+
+    def _loop(self) -> None:
+        while True:
+            item = self._q.get()
+            if item is self._STOP:
+                break
+            recv_ns, mono_ns, body = item
+            self.ingest += 1
+            head = {"recv_ns": recv_ns, "mono_ns": mono_ns, "run": self.run_id, "ingest": self.ingest}
+            if isinstance(body, tuple):
+                conn, text = body
+                head["conn"] = conn
+                head["raw"] = text
+            else:
+                head.update(body)
+            try:
+                fh = self._file(recv_ns)
+                fh.write(json.dumps(head, separators=(",", ":")) + "\n")
+                now = time.monotonic()
+                if now - self._last_flush >= 1.0:
+                    fh.flush()
+                    self._last_flush = now
+            except Exception as e:  # keep going; a full disk is caught by the guard
+                log.error("archive write failed: %s", e)
+            if isinstance(body, tuple) and self.on_frame:
+                try:
+                    self.on_frame(body[1], recv_ns)
+                except Exception as e:
+                    log.warning("frame hook: %s", e)
         if self._fh:
             self._fh.close()
             self._fh = None
 
-    def free_gb(self) -> float:
-        return shutil.disk_usage(self.out).free / 1e9
+
+def _compress_all(paths: list[Path]) -> None:
+    for p in paths:
+        try:
+            compress(p)
+        except Exception as e:
+            log.warning("could not gzip %s: %s", p, e)
 
 
 def take_lock(out: Path):
@@ -168,8 +228,10 @@ def take_lock(out: Path):
 
 
 class Recorder:
-    def __init__(self, out: Path, series: list[str], gzip_closed: bool = True) -> None:
-        self.archive = Archive(out, gzip_closed)
+    def __init__(self, out: Path, series: list[str], gzip_live: bool = True) -> None:
+        self.archive = Archive(out, gzip_live, on_frame=self._on_frame)
+        self.loop: asyncio.AbstractEventLoop | None = None
+        self.ws = None
         self.series = series
         self.markets: dict[str, TrackedMarket] = {}  # slug -> market
         self.subscribed: set[str] = set()
@@ -234,6 +296,31 @@ class Recorder:
             await asyncio.sleep(PING_S)
             await ws.send("PING")
 
+    def _on_frame(self, text: str, recv_ns: int) -> None:
+        """Stats and sequence tracking, on the writer thread."""
+        self.total_frames += 1
+        self.counts["frames"] += 1
+        if text in ("PONG", "PING"):
+            return
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return
+        need: set[str] = set()
+        now_ms = recv_ns / 1e6
+        for m in data if isinstance(data, list) else [data]:
+            if isinstance(m, dict):
+                et = m.get("event_type", "?")
+                self.counts[et] += 1
+                ts = m.get("timestamp")
+                if ts and et in ("price_change", "last_trade_price"):
+                    self.lags_ms.append(now_ms - int(ts))
+                need |= self.cursor.on_message(m)
+        if need and self.loop is not None and self.ws is not None:
+            self.counts["resync"] += len(need)
+            ws = self.ws
+            self.loop.call_soon_threadsafe(lambda: asyncio.ensure_future(self._resync(ws, need)))
+
     def _status_line(self) -> str:
         c = self.counts
         lag = f"{statistics.median(self.lags_ms):.0f} ms" if self.lags_ms else "n/a"
@@ -241,6 +328,7 @@ class Recorder:
         line = (f"conn {self.conn} | {len(self.subscribed)} tokens | last {STATUS_S}s: {c['frames']} frames, "
                 f"{c['book']} books, {c['price_change']} level changes, {c['last_trade_price']} trades, "
                 f"{c['resync']} resyncs | feed lag (host clock - exchange ts) median {lag} | "
+                f"write backlog {self.archive.backlog()} | "
                 f"total frames {self.total_frames} | disk free {self.archive.free_gb():.1f} GB | markets: {names}")
         self.counts = Counter()
         self.lags_ms = []
@@ -269,38 +357,22 @@ class Recorder:
         self.conn += 1
         self.cursor.forget()
         self.subscribed = set()
-        async with websockets.connect(WS_URL, ping_interval=None, max_size=None) as ws:
+        # A large receive queue lets the library keep draining the socket even
+        # if this loop stalls for a moment.
+        async with websockets.connect(WS_URL, ping_interval=None, max_size=None, max_queue=4096) as ws:
             self.archive.write({"ctl": "connected", "conn": self.conn})
             await self._sync_subscriptions(ws, first=True)
             log.info("connected (conn %d), recording %d tokens in %d markets to %s", self.conn,
                      len(self.subscribed), len(self.markets), self.archive.out)
             tasks = [asyncio.create_task(self._pinger(ws)), asyncio.create_task(self._discoverer(ws)),
                      asyncio.create_task(self._status())]
+            self.ws = ws
             try:
+                # Keep this loop minimal: everything else runs on the writer thread.
                 async for frame in ws:
-                    text = frame if isinstance(frame, str) else frame.decode()
-                    self.archive.write({"conn": self.conn, "raw": text})
-                    self.total_frames += 1
-                    self.counts["frames"] += 1
-                    if text in ("PONG", "PING"):
-                        continue
-                    try:
-                        data = json.loads(text)
-                    except ValueError:
-                        continue
-                    need: set[str] = set()
-                    now_ms = time.time_ns() / 1e6
-                    for m in data if isinstance(data, list) else [data]:
-                        if isinstance(m, dict):
-                            self.counts[m.get("event_type", "?")] += 1
-                            ts = m.get("timestamp")
-                            if ts and m.get("event_type") in ("price_change", "last_trade_price"):
-                                self.lags_ms.append(now_ms - int(ts))
-                            need |= self.cursor.on_message(m)
-                    if need:
-                        self.counts["resync"] += len(need)
-                        await self._resync(ws, need)
+                    self.archive.frame(self.conn, frame if isinstance(frame, str) else frame.decode())
             finally:
+                self.ws = None
                 for t in tasks:
                     t.cancel()
 
@@ -324,6 +396,7 @@ class Recorder:
         Handlers are installed explicitly because a background job started
         with ``nohup ... &`` ignores SIGINT."""
         loop = asyncio.get_running_loop()
+        self.loop = loop
         for sig in (signal.SIGINT, signal.SIGTERM):
             loop.add_signal_handler(sig, self.stop.set)
         task = asyncio.create_task(self._run_forever())
@@ -342,14 +415,14 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", default="data/raw")
     ap.add_argument("--series", default="5m,15m")
-    ap.add_argument("--no-gzip", action="store_true", help="keep finished hourly files uncompressed")
+    ap.add_argument("--no-gzip", action="store_true", help="write plain .jsonl instead of .jsonl.gz")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     out = Path(args.out)
     lock = take_lock(out)
     if lock is None:
         raise SystemExit(f"another recorder is already writing to {out}; stop it with: pkill -TERM -f polysim-record")
-    rec = Recorder(out, [s.strip() for s in args.series.split(",") if s.strip()], gzip_closed=not args.no_gzip)
+    rec = Recorder(out, [s.strip() for s in args.series.split(",") if s.strip()], gzip_live=not args.no_gzip)
     asyncio.run(rec.run())
 
 

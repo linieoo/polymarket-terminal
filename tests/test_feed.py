@@ -89,3 +89,28 @@ def test_only_one_recorder_per_folder(tmp_path):
     assert take_lock(tmp_path) is None  # a second recorder is refused
     first.close()
     assert take_lock(tmp_path) is not None
+
+
+def test_archive_writes_gzip_on_a_thread_and_survives_truncation(tmp_path):
+    import gzip
+    from polysim.recorder import Archive, compress
+    seen = []
+    a = Archive(tmp_path, on_frame=lambda text, ns: seen.append(text))
+    a.write({"ctl": "connected", "conn": 1})
+    for _ in range(3):
+        a.frame(1, json.dumps(LTP))
+    a.close()
+    (gz,) = list(tmp_path.glob("market-*.jsonl.gz"))
+    assert len(list(read_archive([gz]))) == 3 and len(seen) == 3
+    # a crash mid-write leaves a truncated gzip: read what is there
+    data = gz.read_bytes()
+    gz.write_bytes(data[:-10])
+    assert len(list(read_archive([gz]))) <= 3
+    # packing an old plain file of the same hour never overwrites the live .gz
+    plain = gz.with_name(gz.name[:-3])
+    plain.write_text(json.dumps({"raw": json.dumps(LTP)}) + "\n")
+    out = compress(plain)
+    assert out != gz and out.name.endswith("-0.jsonl.gz") and sorted([out, gz])[0] == out
+    assert len(list(read_archive([out]))) == 1
+    with gzip.open(out, "rt") as fh:
+        assert fh.read().count("\n") == 1
