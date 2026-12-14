@@ -71,6 +71,7 @@ class LivePaper(Recorder):
         self.clock = RealClock(self.latency)
         self.venue = PaperVenue(self.ex, self.clock)
         self.n = 0
+        self.relay = None  # the price relay's transport, when listening
         for bid, bot in bots.items():
             ctx = BotContext(bid, self.venue)
             ctx.client = PaperClient(self.venue, ctx)
@@ -115,6 +116,9 @@ class LivePaper(Recorder):
     async def _bot_status(self) -> None:
         while True:
             await asyncio.sleep(60)
+            if self.relay is not None:
+                rl = self.relay.get_protocol()
+                log.info("price relay | received %d | lost %d | socket buffer %s bytes", rl.n, rl.lost, rl.rcvbuf)
             for bid in self.venue.bots:
                 acc = self.ex.account(bid)
                 orders = [o for o in self.ex.orders.values() if o.bot_id == bid]
@@ -136,14 +140,14 @@ class LivePaper(Recorder):
             pr = PriceRecorder(self.archive.out.parent / "prices", self.price_sources, write_files=self.record,
                                on_tick=lambda ev: self._on_events([ev]))
             extra += [asyncio.create_task(pr._source(s)) for s in self.price_sources]
-        relay = await listen_relay(self.price_relay, lambda ev: self._on_events([ev])) if self.price_relay else None
+        self.relay = await listen_relay(self.price_relay, lambda ev: self._on_events([ev])) if self.price_relay else None
         try:
             await super().run()
         finally:
             for t in extra:
                 t.cancel()
-            if relay is not None:
-                relay.close()
+            if self.relay is not None:
+                self.relay.close()
             for bot, ctx in self.venue.bots.values():
                 if hasattr(bot, "on_stop"):
                     self.venue.spawn(bot.on_stop(ctx), ctx.bot_id)

@@ -162,6 +162,7 @@ class PriceRecorder:
         # live paper runs share this recorder's feeds (Gravia allows one connection per key)
         self.relay_addr = None
         self._relay_sock = None
+        self._relay_n = 0
         if relay:
             import socket
 
@@ -175,7 +176,9 @@ class PriceRecorder:
         self.archive.write({"src": src, "raw": text})
         self.counts[src] = self.counts.get(src, 0) + 1
         if self._relay_sock is not None:
-            data = json.dumps({"src": src, "raw": text, "recv_ns": recv_ns}, separators=(",", ":")).encode()
+            self._relay_n += 1  # numbered, so the listener can count what the socket dropped
+            data = json.dumps({"src": src, "raw": text, "recv_ns": recv_ns, "n": self._relay_n},
+                              separators=(",", ":")).encode()
             if len(data) < 60_000:
                 try:
                     self._relay_sock.sendto(data, self.relay_addr)
@@ -290,11 +293,36 @@ def main(argv: list[str] | None = None) -> None:
 
 class RelayListener(asyncio.DatagramProtocol):
     """Receives a price recorder's ``--relay`` datagrams and hands each
-    parsed PriceTick / WindowInfo to ``on_tick`` (on the event loop)."""
+    parsed PriceTick / WindowInfo to ``on_tick`` (on the event loop).
+
+    The socket gets a large receive buffer: when the event loop is busy the
+    kernel holds datagrams there, and drops them once it is full. ``lost``
+    counts the gaps in the sender's numbers."""
+
+    RCVBUF = 8 << 20
 
     def __init__(self, on_tick) -> None:
         self.on_tick = on_tick
         self.n = 0
+        self.lost = 0
+        self.last_n: int | None = None
+        self.rcvbuf: int | None = None
+
+    def connection_made(self, transport) -> None:
+        import socket
+
+        sock = transport.get_extra_info("socket")
+        if sock is None:
+            return
+        for opt in (getattr(socket, "SO_RCVBUFFORCE", None), socket.SO_RCVBUF):  # FORCE passes rmem_max as root
+            if opt is None:
+                continue
+            try:
+                sock.setsockopt(socket.SOL_SOCKET, opt, self.RCVBUF)
+                break
+            except OSError:
+                continue
+        self.rcvbuf = sock.getsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF)
 
     def datagram_received(self, data: bytes, addr) -> None:
         try:
@@ -303,11 +331,18 @@ class RelayListener(asyncio.DatagramProtocol):
         except (ValueError, KeyError, TypeError):
             return
         self.n += 1
+        k = m.get("n")
+        if isinstance(k, int):
+            if self.last_n is not None and k > self.last_n + 1:
+                self.lost += k - self.last_n - 1
+            self.last_n = k  # a smaller number: the recorder restarted
         for ev in evs:
             self.on_tick(ev)
 
 
 async def listen_relay(addr: str, on_tick) -> asyncio.DatagramTransport:
+    """Listen for a price recorder's relay; the transport's protocol
+    (``transport.get_protocol()``) is the ``RelayListener`` with its counts."""
     host, _, port = addr.rpartition(":")
     loop = asyncio.get_running_loop()
     transport, _ = await loop.create_datagram_endpoint(lambda: RelayListener(on_tick),

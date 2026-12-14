@@ -449,15 +449,20 @@ def test_price_relay_hands_the_recorders_records_to_a_paper_run(tmp_path):
         cb = {"type": "ticker", "product_id": "BTC-USD", "price": "101234.56", "time": "2026-12-14T22:00:01.500000Z",
               "last_size": "0.01"}
         pr._out("coinbase", json.dumps(cb), 1_797_285_601_520_000_000)
+        pr._relay_n += 2  # two datagrams the socket dropped
+        pr._out("coinbase", json.dumps(cb | {"price": "101235.00"}), 1_797_285_601_620_000_000)
         for _ in range(50):
-            if got:
+            if len(got) == 2:
                 break
             await asyncio.sleep(0.01)
+        rl = tr.get_protocol()
         tr.close()
+        return rl
 
-    asyncio.run(go())
-    (t,) = got
+    rl = asyncio.run(go())
+    t = got[0]
     assert (t.source, t.price, t.recv_ns) == ("coinbase", "101234.56", 1_797_285_601_520_000_000)
+    assert len(got) == 2 and rl.n == 2 and rl.lost == 2 and rl.rcvbuf > 0
 
 
 def test_pooled_fair_weighs_in_the_book_away_from_the_close(hour, tmp_path):
