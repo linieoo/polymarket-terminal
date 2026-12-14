@@ -90,6 +90,8 @@ class BookHistory:
         self._applied_prints: dict[tuple, list[tuple[int, int]]] = {}  # canonical level -> [(ts, size)]
         self.levels: dict[tuple[str, str, int], LevelHistory] = {}
         self._prices: dict[tuple[str, str], set[int]] = {}  # (asset, side) -> prices with a history
+        # every level change of one side of one asset, by time: (asset, side) -> (ts list, (price, change) list)
+        self._side: dict[tuple[str, str], tuple[list[int], list[tuple[int, LevelChange]]]] = {}
         self.trades: dict[str, list[TradePrint]] = {}
         self._trade_ts: dict[str, list[int]] = {}
         self._pending_trades: dict[tuple[str, int], list[_PendingTrade]] = {}
@@ -119,6 +121,15 @@ class BookHistory:
     def prices(self, asset: str, side: str) -> list[int]:
         return sorted(self._prices.get((asset, side), ()))
 
+    def side_changes_between(self, asset: str, side: str, t0: int, t1: int) -> list[tuple[int, LevelChange]]:
+        """(price, change) of every level on one side with t0 < ts <= t1, in
+        time order (as each level's own history orders them)."""
+        got = self._side.get((asset, side))
+        if got is None:
+            return []
+        tsl, chs = got
+        return chs[bisect.bisect_right(tsl, t0):bisect.bisect_right(tsl, t1)]
+
     def prune(self, before: int) -> int:
         """Forget history older than ``before`` (exchange ms), keeping each
         level's last change before it as the starting size. Levels that are
@@ -136,6 +147,11 @@ class BookHistory:
                 del lv.changes[:i - 1]
                 del lv._ts[:i - 1]
                 removed += i - 1
+        for tsl, chs in self._side.values():  # queries never reach back to ``before`` (see the engine's prune)
+            j = bisect.bisect_right(tsl, before)
+            if j:
+                del tsl[:j]
+                del chs[:j]
         for k, hs in self.holes.items():
             j = 0
             while j < len(hs) and hs[j][1] < before - 3_600_000:
@@ -314,6 +330,12 @@ class BookHistory:
             ch.cancel_part = -delta
             self._attribute_decrease(asset, price_u, ch)
         lv.append(ch)
+        got = self._side.get((asset, side))
+        if got is None:
+            got = self._side[(asset, side)] = ([], [])
+        i = bisect.bisect_right(got[0], ts)
+        got[0].insert(i, ts)
+        got[1].insert(i, (price_u, ch))
         return ch
 
     def _attribute_decrease(self, asset: str, price_u: int, ch: LevelChange) -> None:

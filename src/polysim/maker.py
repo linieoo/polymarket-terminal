@@ -28,8 +28,6 @@ Taker side on trade prints is not relied on (its meaning is not verified).
 
 from __future__ import annotations
 
-import bisect
-
 from dataclasses import dataclass
 
 from .book import BookHistory, LevelChange
@@ -129,12 +127,13 @@ def advance_level(hist: BookHistory, key: tuple[str, str, int], orders: list[Ord
             items.append((ts, ingest, "print", size))
         elif _worse(side, price, p):
             items.append((ts, ingest, "through", (p, size)))
-    opp = hist.prices(asset, opp_side)  # sorted: the crossing ones are one end of it
-    crossing = opp[:bisect.bisect_right(opp, price)] if side == BUY else opp[bisect.bisect_left(opp, price):]
-    for p in crossing:
-        for ch in hist.level(asset, opp_side, p).changes_between(start[0] - 1, stop):
-            if ch.add_part > 0:
-                items.append((ch.ts, ch.ingest, "crossed", ch))
+    # new liquidity on the other side at or through our price; by price, then time,
+    # the order a walk over the crossing levels would give (ties keep it in the sort below)
+    crossed = [(p, ch) for p, ch in hist.side_changes_between(asset, opp_side, start[0] - 1, stop)
+               if ch.add_part > 0 and _crosses(side, price, p)]
+    crossed.sort(key=lambda x: x[0])
+    for _, ch in crossed:
+        items.append((ch.ts, ch.ingest, "crossed", ch))
     # Within one message, the trade (print) comes before the book change it caused.
     order_of = {"print": 0, "through": 0, "crossed": 1, "level": 2}
     items.sort(key=lambda x: (x[0], x[1], order_of[x[2]]))
