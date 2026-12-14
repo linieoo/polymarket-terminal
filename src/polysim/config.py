@@ -133,6 +133,12 @@ class SimSettings:
     fee_in_pusd: bool = True
     # Paper takers can fill against other bots' resting paper orders.
     bot_crossing: bool = True
+    # Isolated bots: every bot trades as if it were the only paper bot. Its
+    # takes do not hide liquidity from the others, paper orders do not queue
+    # behind or trade with other bots' orders (bot_crossing is ignored), and
+    # race reports never count other bots. For testing many variants of a
+    # strategy in one replay without them competing for the same shares.
+    isolated_bots: bool = False
     # Treat the two outcome books of a binary market as one pool (NEX mirrors
     # every level change onto the other token with the same seq).
     mirrored_books: bool = True

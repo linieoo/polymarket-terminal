@@ -68,6 +68,24 @@ Parameters are set with `--param <bot id>.<name>=<value>` on
 `eval_ms` (250), `features_ms` (1000), `bankroll` (1000), `kelly_frac`
 (0.25), `need_official_k` (0), `max_book_age_ms` (2000; 0 turns the stale-book hold off).
 
+## Testing many variants
+
+```bash
+polysim-replay data/raw/market-20261214-15.jsonl.gz --prices ... --feed-delay-ms 20 --isolated \
+    --bot polysim.strategy.bots:LateTaker=a3 --vary a3.edge_min=0.01,0.02,0.04 --vary a3.only_last_s=60,90,120 \
+    --bot polysim.strategy.bots:ChainArb=c3 --out data/replays/sweep-h15.jsonl
+```
+
+`--vary` turns a bot into one bot per combination (here 9, with ids like
+`a3[edge_min=0.02,only_last_s=90]`). `--isolated` makes every bot trade as
+if it were the only paper bot: its takes do not hide liquidity from the
+others and its resting orders do not queue behind theirs. Without it, bots in
+one replay compete for the same shares, which is right for bots that will run
+side by side live but spoils a comparison of variants. The report's
+`ranking` lists the bots by clean P&L. With many variants a few will look
+good by luck alone: choose on some hours and judge only on hours not used to
+choose.
+
 ## Telemetry
 
 Next to the exchange's own records (orders, answers, fills, races,

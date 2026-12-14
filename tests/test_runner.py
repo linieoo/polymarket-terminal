@@ -333,3 +333,58 @@ def test_orders_arriving_in_a_feed_hole_are_refused_and_the_hole_is_logged(tmp_p
     assert out[1][:2] == (8100, True)  # the next full book closed the hole
     (g,) = ex.sink.of_type("feed_gap")
     assert (g["slug"], g["start"], g["end"], g["kind"]) == ("btc-updown-5m-1", 2900, 8000, "disconnect")
+
+
+def test_isolated_bots_each_see_the_whole_book(tmp_path):
+    paths = archive(tmp_path, [frame(1040, book(1000, asks=[("0.50", "30")]))] + clock_frames(1100, 3000))
+    got = {}
+
+    def taker(name, delay):
+        class T:
+            async def on_market_event(self, ctx, ev):
+                if ev.ts == 1000:
+                    await ctx.sleep(delay)
+                    got[name] = await ctx.client.place_market_order(token_id="A", side="BUY", amount="15",
+                                                                    max_price="0.50")
+        return T()
+
+    ex = SimExchange(SimSettings(isolated_bots=True), LatencyModel(fixed_ms=50), MemorySink(), mode="replay")
+    asyncio.run(replay_bots(paths, {"fast": taker("fast", 0), "slow": taker("slow", 5)}, ex=ex))
+    assert got["fast"].ok and got["slow"].ok
+    assert got["fast"].taking_amount == got["slow"].taking_amount == Decimal("30")
+    races = {r["bot_id"]: r for r in ex.sink.of_type("race")}
+    assert races["slow"]["outcome"] == "WON" and races["slow"]["lost_to_bots_u"] == 0
+
+
+def test_isolated_makers_queue_as_if_alone(tmp_path):
+    frames = [frame(1040, book(1000, bids=[("0.45", "100")], asks=[("0.55", "100")]))] + clock_frames(1100, 1500) + [
+        frame(2040, ltp(2000, "0.45", "120", "SELL")),
+        frame(2041, change(2000, "0.45", "0", "BUY")),
+    ] + clock_frames(2100, 4000)
+
+    class Maker:
+        async def on_market_event(self, ctx, ev):
+            if ev.ts == 1000:
+                await ctx.client.place_limit_order(token_id="A", price="0.45", size="20", side="BUY")
+
+    def maker_fills(isolated):
+        ex = SimExchange(SimSettings(isolated_bots=isolated), LatencyModel(fixed_ms=50), MemorySink(), mode="replay")
+        asyncio.run(replay_bots(archive(tmp_path, frames), {"m1": Maker(), "m2": Maker()}, ex=ex))
+        return {b: sum(f["size_u"] for f in ex.sink.of_type("fill") if f["bot_id"] == b) for b in ("m1", "m2")}
+
+    # together: the 20 that got past the real queue fill the first paper order only
+    assert sorted(maker_fills(False).values()) == [0, 20_000_000]
+    # isolated: each bot is alone behind the real 100
+    assert maker_fills(True) == {"m1": 20_000_000, "m2": 20_000_000}
+
+
+def test_vary_expands_a_bot_into_one_per_combination():
+    from polysim.replaycli import expand_variants
+    out = expand_variants(["polysim.strategy.bots:LateTaker=a3", "polysim.strategy.bots:ChainArb=c3"],
+                          ["a3.max_order_usd=20", "c3.lock_edge_min=0.02"],
+                          ["a3.edge_min=0.01,0.03", "a3.only_last_s=60,90"])
+    ids = [b for _, b, _ in out]
+    assert ids == ["a3[edge_min=0.01,only_last_s=60]", "a3[edge_min=0.01,only_last_s=90]",
+                   "a3[edge_min=0.03,only_last_s=60]", "a3[edge_min=0.03,only_last_s=90]", "c3"]
+    assert out[3][2] == {"max_order_usd": "20", "edge_min": "0.03", "only_last_s": "90"}
+    assert out[4][2] == {"lock_edge_min": "0.02"}

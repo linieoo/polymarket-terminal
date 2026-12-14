@@ -145,6 +145,12 @@ def build(paths: list[str]) -> dict:
         out["bots"][bot] = _bot_report(bot, runs.get(bot), feats, links, fills[bot], settles[bot], decisions[bot],
                                        answers[bot], races[bot], waits[bot], quoted[bot], kcal[bot], fcal[bot],
                                        winners, ends[bot], gap_ms)
+    # variants side by side, best clean P&L first (pick on some hours, confirm on others)
+    out["ranking"] = sorted(
+        ({"bot": b, "pnl_resolved_clean": r["pnl"]["pnl_resolved_clean"], "clean_settlements": r["pnl"]["clean_settlements"],
+          "entry_edge_vs_model": r["pnl"]["entry_edge_vs_model"], "settlement_luck": r["pnl"]["settlement_luck"],
+          "fills": r["fills"]} for b, r in out["bots"].items()),
+        key=lambda x: -x["pnl_resolved_clean"])
     return out
 
 

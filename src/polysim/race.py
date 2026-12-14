@@ -42,10 +42,16 @@ class Depletion:
     also hides that liquidity from bots selling into the mirrored Down bids.
     """
 
-    def __init__(self, canon: Canon | None = None) -> None:
+    def __init__(self, canon: Canon | None = None, per_bot: bool = False) -> None:
         self.canon = canon or Canon(enabled=False)
         # (ts, size_u, bot_id, order_id) per canonical level
         self.takes: dict[tuple[str, str, int], list[tuple[int, int, str, str]]] = {}
+        # per_bot: every bot only ever sees its own takes (isolated bots, see
+        # SimSettings.isolated_bots); use ``view(bot_id)`` to query.
+        self.per_bot = per_bot
+
+    def view(self, bot_id: str) -> "BotDepletion":
+        return BotDepletion(self, bot_id)
 
     def add(self, asset: str, book_side: str, price_u: int, ts: int, size_u: int, bot_id: str, order_id: str) -> None:
         k = self.canon.key(asset, book_side, price_u)
@@ -59,15 +65,24 @@ class Depletion:
             if not takes or takes[0][0] >= before:
                 continue
             lv = hist.levels.get(k)
-            d = self.amount(lv, before - 1) if lv is not None else 0
             rest = [x for x in takes if x[0] >= before]
-            self.takes[k] = ([(before - 1, d, "pruned", "pruned")] if d > 0 else []) + rest
+            if self.per_bot:
+                folded = []
+                for bot in sorted({x[2] for x in takes if x[0] < before}):
+                    d = self.amount(lv, before - 1, only_bot=bot) if lv is not None else 0
+                    if d > 0:
+                        folded.append((before - 1, d, bot, "pruned"))
+                self.takes[k] = folded + rest
+            else:
+                d = self.amount(lv, before - 1) if lv is not None else 0
+                self.takes[k] = ([(before - 1, d, "pruned", "pruned")] if d > 0 else []) + rest
             if not self.takes[k]:
                 del self.takes[k]
 
-    def amount(self, level: LevelHistory, t: int, exclude_order: str | None = None) -> int:
+    def amount(self, level: LevelHistory, t: int, exclude_order: str | None = None,
+               only_bot: str | None = None) -> int:
         k = self.canon.key(level.asset, level.side, level.price_u)
-        takes = [x for x in self.takes.get(k, []) if x[0] <= t]
+        takes = [x for x in self.takes.get(k, []) if x[0] <= t and (only_bot is None or x[2] == only_bot)]
         if not takes:
             return 0
         first = takes[0][0]
@@ -91,6 +106,24 @@ class Depletion:
     def taken_between(self, asset: str, book_side: str, price_u: int, t0: int, t1: int) -> list[tuple[int, int, str, str]]:
         k = self.canon.key(asset, book_side, price_u)
         return [x for x in self.takes.get(k, []) if t0 < x[0] <= t1]
+
+
+class BotDepletion:
+    """One bot's view of the depletion: only its own takes (isolated bots)."""
+
+    def __init__(self, base: Depletion, bot_id: str) -> None:
+        self.base = base
+        self.bot_id = bot_id
+        self.canon = base.canon
+
+    def add(self, *args) -> None:
+        self.base.add(*args)
+
+    def amount(self, level: LevelHistory, t: int, exclude_order: str | None = None) -> int:
+        return self.base.amount(level, t, exclude_order, only_bot=self.bot_id)
+
+    def taken_between(self, asset: str, book_side: str, price_u: int, t0: int, t1: int) -> list[tuple[int, int, str, str]]:
+        return [x for x in self.base.taken_between(asset, book_side, price_u, t0, t1) if x[2] == self.bot_id]
 
 
 # ------------------------------------------------------------------- report

@@ -8,6 +8,12 @@
 the bots when it was received while recording (the Mac's VPN path); with it,
 at exchange time plus that many ms (e.g. a server near London). Telemetry
 (orders, answers, fills, race reports) goes to ``--out`` as JSON lines.
+
+Variants: ``--vary a3.edge_min=0.01,0.02,0.04 --vary a3.only_last_s=60,90``
+replaces bot ``a3`` by one bot per combination (ids like
+``a3[edge_min=0.02,only_last_s=90]``). With ``--isolated`` every bot trades
+as if it were the only paper bot, so variants do not take each other's
+shares (``SimSettings.isolated_bots``).
 """
 
 from __future__ import annotations
@@ -15,6 +21,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import importlib
+import itertools
 import json
 import time
 from collections import Counter
@@ -60,8 +67,46 @@ def load_bot(spec: str, params: list[str] | None = None):
         who, _, name = key.partition(".")
         if who == bot_id and name:
             kw[name] = value
-    obj = getattr(importlib.import_module(mod), cls)(**kw)
-    return bot_id, obj
+    return bot_id, make_bot(target, kw)
+
+
+def make_bot(target: str, kw: dict):
+    """``module:Class`` built with keyword arguments."""
+    mod, _, cls = target.partition(":")
+    return getattr(importlib.import_module(mod), cls)(**kw)
+
+
+def expand_variants(specs: list[str], params: list[str] | None, vary: list[str] | None) -> list[tuple[str, str, dict]]:
+    """(``module:Class``, bot id, keyword arguments) per bot after ``--vary``:
+    each varied bot becomes one bot per combination of the listed values."""
+    axes: dict[str, list[tuple[str, list[str]]]] = {}
+    for item in vary or []:
+        key, _, values = item.partition("=")
+        who, _, name = key.partition(".")
+        if not (who and name and values):
+            raise SystemExit(f"--vary {item!r}: expected id.key=v1,v2,...")
+        axes.setdefault(who, []).append((name, [v for v in values.split(",") if v != ""]))
+    out = []
+    for spec in specs:
+        target, _, bot_id = spec.partition("=")
+        bot_id = bot_id or target.partition(":")[2]
+        base = {}
+        for item in params or []:
+            key, _, value = item.partition("=")
+            who, _, name = key.partition(".")
+            if who == bot_id and name:
+                base[name] = value
+        if bot_id not in axes:
+            out.append((target, bot_id, base))
+            continue
+        names = [n for n, _ in axes[bot_id]]
+        for combo in itertools.product(*(vals for _, vals in axes[bot_id])):
+            vid = f"{bot_id}[" + ",".join(f"{n}={v}" for n, v in zip(names, combo)) + "]"
+            out.append((target, vid, {**base, **dict(zip(names, combo))}))
+    ids = [b for _, b, _ in out]
+    if len(set(ids)) != len(ids):
+        raise SystemExit(f"duplicate bot ids: {ids}")
+    return out
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -75,12 +120,15 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--deposit", default="1000")
     ap.add_argument("--out", default=None)
     ap.add_argument("--prices", nargs="*", default=None, help="price files from polysim-record-prices")
+    ap.add_argument("--vary", action="append", default=[], help="bot parameter values to sweep: id.key=v1,v2,...")
+    ap.add_argument("--isolated", action="store_true", help="each bot trades as if it were the only paper bot")
     args = ap.parse_args(argv)
 
-    bots = dict(load_bot(s, args.param) for s in args.bot)
+    bots = {bid: make_bot(target, kw) for target, bid, kw in expand_variants(args.bot, args.param, args.vary)}
     sink = _CountingSink(JsonlSink(args.out) if args.out else None)
-    ex = SimExchange(SimSettings(), LatencyModel(fixed_ms=args.leg_ms), sink, mode="replay")
+    ex = SimExchange(SimSettings(isolated_bots=args.isolated), LatencyModel(fixed_ms=args.leg_ms), sink, mode="replay")
     sink.write({"type": "replay_run", "files": args.files, "prices": args.prices, "bots": args.bot,
+                "bot_ids": list(bots), "vary": args.vary, "isolated": args.isolated,
                 "params": args.param, "feed_delay_ms": args.feed_delay_ms, "think_ms": args.think_ms,
                 "leg_ms": args.leg_ms, "deposit": args.deposit, "started": time.time()})
     t0 = time.monotonic()

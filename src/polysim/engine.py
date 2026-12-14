@@ -111,7 +111,7 @@ class SimExchange:
         self.hist = BookHistory(self.settings.trade_attribution_window_ms)
         self.canon = Canon(enabled=self.settings.mirrored_books)
         self.hist.canon = self.canon
-        self.depletion = Depletion(self.canon)
+        self.depletion = Depletion(self.canon, per_bot=self.settings.isolated_bots)
         self.accounts: dict[str, Account] = {}
         self.orders: dict[str, Order] = {}
         self.markets: dict[str, _Market] = {}
@@ -350,6 +350,17 @@ class SimExchange:
             out.append(o)
         return out
 
+    def _depl(self, order: Order):
+        """The liquidity this order's bot has already taken (all bots' unless isolated)."""
+        return self.depletion.view(order.bot_id) if self.settings.isolated_bots else self.depletion
+
+    def _makers_for(self, order: Order):
+        """Paper orders an incoming order can meet: all bots', only its own bot's
+        (for self-trade prevention) when bots are isolated, or none."""
+        if self.settings.isolated_bots:
+            return lambda a, s, p, t: [o for o in self._virtual_makers(a, s, p, t) if o.bot_id == order.bot_id]
+        return self._virtual_makers if self.settings.bot_crossing else None
+
     def _closed_at(self, order: Order, t: int) -> bool:
         m = self.asset_market.get(order.asset)
         return m is not None and (m.resolved or (m.close_ts is not None and t >= m.close_ts))
@@ -361,8 +372,7 @@ class SimExchange:
         if self._closed_at(order, t):
             self._reject_late(order, ERR_MARKET_CLOSED, t)
             return
-        plan, _, stp = plan_taker(self.hist, order, self.depletion,
-                                  self._virtual_makers if self.settings.bot_crossing else None, t)
+        plan, _, stp = plan_taker(self.hist, order, self._depl(order), self._makers_for(order), t)
         marketable = bool(plan) or stp
         rules = self.rules_for(order.asset)
         if marketable and order.post_only:
@@ -375,7 +385,7 @@ class SimExchange:
             kill_reason = ERR_FAK
         if kill_reason:
             order.match_ts = t
-            report = build_race_report(self.hist, order, self.depletion, [], self.settings.race_curve_offsets_ms)
+            report = build_race_report(self.hist, order, self._depl(order), [], self.settings.race_curve_offsets_ms)
             self._record_report(order, report)
             self._reject_late(order, kill_reason, t)
             return
@@ -404,15 +414,14 @@ class SimExchange:
             self._reject_late(order, ERR_EXPIRED_HELD, m)
             return
         acc = self.account(order.bot_id)
-        plan, stp_left, stp = plan_taker(self.hist, order, self.depletion,
-                                         self._virtual_makers if self.settings.bot_crossing else None, m)
+        plan, stp_left, stp = plan_taker(self.hist, order, self._depl(order), self._makers_for(order), m)
         if order.order_type == "FOK" and not plan_fills_all(order, plan):
-            report = build_race_report(self.hist, order, self.depletion, [], self.settings.race_curve_offsets_ms, stp_left)
+            report = build_race_report(self.hist, order, self._depl(order), [], self.settings.race_curve_offsets_ms, stp_left)
             report.outcome = "LOST" if report.outcome != "NOTHING_SEEN" else report.outcome
             self._record_report(order, report)
             self._kill(order, m, "FOK could not be filled in full at release")
             return
-        report = build_race_report(self.hist, order, self.depletion, plan, self.settings.race_curve_offsets_ms, stp_left)
+        report = build_race_report(self.hist, order, self._depl(order), plan, self.settings.race_curve_offsets_ms, stp_left)
         self._record_report(order, report)
         rules = self.rules_for(order.asset)
         trade_id = f"t-{next(self._ids)}" if plan else ""  # one settlement group per match (NEX)
@@ -469,7 +478,16 @@ class SimExchange:
             live = [o for o in lst if o.status == "live"]
             if len(live) != len(lst):
                 self.resting[key] = live
-            for ev in advance_level(self.hist, key, live, until, self.settings.queue_model):
+            if self.settings.isolated_bots:  # each bot queues as if alone
+                groups: dict[str, list[Order]] = {}
+                for o in live:
+                    groups.setdefault(o.bot_id, []).append(o)
+                events = [ev for g in groups.values()
+                          for ev in advance_level(self.hist, key, g, until, self.settings.queue_model)]
+                events.sort(key=lambda ev: ev.ts)
+            else:
+                events = advance_level(self.hist, key, live, until, self.settings.queue_model)
+            for ev in events:
                 self._book_maker_fill(ev.order, ev.size_u, ev.ts, ev.cause, ev.queue_ahead_before_u)
 
     def _fill_maker(self, o: Order, size_u: int, ts: int, cause: str, counter: Order | None = None) -> None:
@@ -588,7 +606,7 @@ class SimExchange:
         for order, rep in self._open_reports:
             ready = watermark if watermark is not None else self.ready_until(self._mkey(order.asset))
             if rep.match_ts + self.settings.race_slack_horizon_ms <= ready:
-                finalize_race(self.hist, order, self.depletion, rep, self.settings.race_curve_offsets_ms,
+                finalize_race(self.hist, order, self._depl(order), rep, self.settings.race_curve_offsets_ms,
                               self.settings.race_slack_horizon_ms)
                 self._emit("race", **rep.to_dict())
             else:
@@ -598,7 +616,7 @@ class SimExchange:
     def flush_reports(self) -> None:
         """Emit reports that are still waiting for their slack horizon (end of run)."""
         for order, rep in self._open_reports:
-            finalize_race(self.hist, order, self.depletion, rep, self.settings.race_curve_offsets_ms,
+            finalize_race(self.hist, order, self._depl(order), rep, self.settings.race_curve_offsets_ms,
                           max(0, min(self.settings.race_slack_horizon_ms, self.hist.watermark - rep.match_ts)))
             rep.slack_final = False
             self._emit("race", **rep.to_dict())
