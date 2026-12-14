@@ -389,3 +389,49 @@ def test_maker_stops_bidding_once_a_window_cost_its_cap(hour, tmp_path):
     rows = [json.loads(x) for x in open(out)]
     assert not [r for r in rows if r["type"] == "decision" and r["action"] in ("quote", "requote")]
     assert any(r.get("reason") == "window_cap_reached" for r in rows if r["type"] == "decision")
+
+
+def test_bots_hold_on_a_stale_book_and_log_its_age(hour, tmp_path):
+    paths, prices = hour
+    out = tmp_path / "run.jsonl"
+    run(paths, prices, {"a1": TwapTaker(series="5m", max_book_age_ms=1)}, sink_path=out)
+    rows = [json.loads(x) for x in open(out)]
+    assert not [r for r in rows if r["type"] == "decision" and r["action"] == "buy"]
+    stale = [r for r in rows if r["type"] == "decision" and r["reason"] == "stale_book"]
+    assert stale and all(r["book_age_ms"] > 1 for r in stale)
+    out2 = tmp_path / "run2.jsonl"
+    run(paths, prices, {"a1": TwapTaker(series="5m")}, sink_path=out2)
+    rows = [json.loads(x) for x in open(out2)]
+    links = [r for r in rows if r["type"] == "order_link"]
+    assert links and all(0 <= r["book_age_ms"] <= 2000 for r in links)
+    assert all("book_age_ms" in r for r in rows if r["type"] == "decision" and r["action"] == "buy")
+
+
+def test_report_splits_pnl_by_book_age_and_sets_gap_windows_apart(tmp_path):
+    w1, w2 = f"btc-updown-5m-{S}", f"btc-updown-5m-{S + 300}"
+    rows = [{"type": "bot_run", "bot_id": "a3", "strategy": "x"},
+            # w2 lost 5 s of its recording (a disconnect)
+            {"type": "feed_gap", "asset": "U2", "slug": w2, "start": (S + 400) * 1000, "end": (S + 405) * 1000,
+             "ms": 5000, "kind": "disconnect"},
+            {"type": "feed_gap", "asset": "U1", "slug": w1, "start": (S + 10) * 1000, "end": (S + 10) * 1000 + 80,
+             "ms": 80, "kind": "seq"}]
+    for i, (w, tok, age, price) in enumerate(((w1, "U1", 300, 0.60), (w2, "U2", 7000, 0.10)), 1):
+        oid = f"0xpaper{i:08x}"
+        t = (int(w.rsplit("-", 1)[1]) + 200) * 1000
+        rows += [{"type": "features", "bot_id": "a3", "window": w, "ts": t - 100, "p_up": 0.7, "secs_left": 100.1,
+                  "up_mid": 0.6},
+                 {"type": "order_link", "bot_id": "a3", "order_id": oid, "window": w, "outcome": "Up", "kind": "FAK",
+                  "status": "matched", "book_age_ms": age},
+                 {"type": "fill", "bot_id": "a3", "order_id": oid, "asset": tok, "side": "BUY",
+                  "liquidity": "taker", "price_u": int(price * 1e6), "size_u": 10_000_000, "fee": "0", "ts": t},
+                 {"type": "window_end", "bot_id": "a3", "window": w, "winner": "Up"}]
+    p = write(tmp_path / "r.jsonl", rows)
+    rep = build([str(p)])
+    assert rep["feed_gaps"]["count"] == 2 and rep["feed_gaps"]["windows_missing_1000ms_or_more"] == 1
+    bot = rep["bots"]["a3"]
+    assert bot["pnl"]["pnl_resolved"] == pytest.approx(4.0 + 9.0)
+    assert bot["pnl"]["clean_settlements"] == 1 and bot["pnl"]["pnl_resolved_clean"] == pytest.approx(4.0)
+    assert bot["pnl"]["pnl_resolved_in_gap_windows"] == pytest.approx(9.0)
+    ages = bot["pnl_by_book_age"]
+    assert list(ages) == ["<1s", ">=5s"]
+    assert ages["<1s"]["pnl"] == pytest.approx(4.0) and ages[">=5s"]["pnl"] == pytest.approx(9.0)

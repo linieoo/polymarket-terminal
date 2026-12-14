@@ -97,6 +97,14 @@ class BookHistory:
         self.market_wm: dict[str, int] = {}  # market (first token) -> highest ts applied
         self.last_seq: dict[str, tuple[int | None, int | None]] = {}
         self.gaps: list[tuple[str, int]] = []  # (asset, ts) where a seq gap was seen
+        # Feed holes: stretches of exchange time where the recording misses
+        # messages of a market, so its book is not known. A hole opens at the
+        # market's last good timestamp (a seq gap, or the connection dropped)
+        # and closes at the next full book.
+        self.gap_open: dict[str, tuple[int, str]] = {}  # market key -> (start, kind)
+        self.holes: dict[str, list[tuple[int, int]]] = {}  # market key -> closed (start, end)
+        self.new_holes: list[tuple[str, int, int, str]] = []  # (market key, start, end, kind), drained by the runner
+        self._prev_wm = 0
 
     # ----------------------------------------------------------------- access
     def level(self, asset: str, side: str, price_u: int) -> LevelHistory:
@@ -128,6 +136,12 @@ class BookHistory:
                 del lv.changes[:i - 1]
                 del lv._ts[:i - 1]
                 removed += i - 1
+        for k, hs in self.holes.items():
+            j = 0
+            while j < len(hs) and hs[j][1] < before - 3_600_000:
+                j += 1
+            if j:
+                del hs[:j]
         for asset, lst in self.trades.items():
             tsl = self._trade_ts[asset]
             j = bisect.bisect_left(tsl, before)
@@ -183,16 +197,56 @@ class BookHistory:
         sizes are absolute the history stays right."""
         return self.market_wm.get(self.market_key(asset), 0)
 
+    # ------------------------------------------------------------------ holes
+    def _open_hole(self, asset: str, start: int, kind: str) -> None:
+        self.gap_open.setdefault(self.market_key(asset), (start, kind))
+
+    def disconnect(self) -> None:
+        """The recording's connection dropped: every market's book is unknown
+        from its last message until its next full book."""
+        for k, wm in self.market_wm.items():
+            self.gap_open.setdefault(k, (wm, "disconnect"))
+
+    def _close_hole(self, asset: str, ts: int) -> None:
+        k = self.market_key(asset)
+        start, kind = self.gap_open.get(k, (None, ""))
+        if start is None or ts < start:
+            return
+        del self.gap_open[k]
+        self.holes.setdefault(k, []).append((start, ts))
+        self.new_holes.append((k, start, ts, kind))
+
+    def in_hole(self, asset: str, ts: int) -> bool:
+        """Whether the recording misses messages of this asset's market at
+        exchange time ``ts`` (a hole still open counts from its start)."""
+        k = self.market_key(asset)
+        op = self.gap_open.get(k)
+        if op is not None and ts > op[0]:
+            return True
+        for a, b in reversed(self.holes.get(k, ())):
+            if a < ts <= b:
+                return True
+            if b < ts - 3_600_000:
+                break
+        return False
+
+    def drain_new_holes(self) -> list[tuple[str, int, int, str]]:
+        out, self.new_holes = self.new_holes, []
+        return out
+
+    # ------------------------------------------------------------------ apply
     def apply(self, ev: FeedEvent) -> list[LevelChange]:
         self.watermark = max(self.watermark, ev.ts)
+        k = self.market_key(ev.asset)
+        self._prev_wm = self.market_wm.get(k, 0)
         if not (isinstance(ev, BookSnapshot) and not ev.epoch):
-            k = self.market_key(ev.asset)
             if ev.ts > self.market_wm.get(k, 0):
                 self.market_wm[k] = ev.ts
         if isinstance(ev, BookSnapshot):
             last_epoch, last_seq = self.last_seq.get(ev.asset, (None, None))
             if ev.epoch is not None and ev.epoch == last_epoch and last_seq is not None and (ev.seq or 0) < last_seq:
                 return []  # an older book than what we already applied
+            self._close_hole(ev.asset, ev.ts)
             return self._apply_snapshot(ev)
         if isinstance(ev, LevelUpdate):
             if not self._check_seq(ev.asset, ev.epoch, ev.seq, ev.ts):
@@ -209,21 +263,25 @@ class BookHistory:
         is still applied; the recorder resubscribes, and the next ``book``
         repairs the level sizes."""
         last_epoch, last_seq = self.last_seq.get(asset, (None, None))
+        start = self._prev_wm or ts
         if seq is None or epoch is None:
             if last_epoch is not None:
                 self.gaps.append((asset, ts))
+                self._open_hole(asset, start, "seq")
             return True
         if last_epoch is None:  # cursor unsequenced (after the subscribe snapshot): adopt
             self.last_seq[asset] = (epoch, seq)
             return True
         if epoch != last_epoch:
             self.gaps.append((asset, ts))
+            self._open_hole(asset, start, "seq")
             self.last_seq[asset] = (epoch, seq)
             return True
         if seq <= last_seq:
             return False
         if seq > last_seq + 1:
             self.gaps.append((asset, ts))
+            self._open_hole(asset, start, "seq")
         self.last_seq[asset] = (epoch, seq)
         return True
 

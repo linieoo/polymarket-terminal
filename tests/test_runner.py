@@ -264,3 +264,72 @@ def test_price_ticks_reach_the_bot_when_received(tmp_path):
     assert seen[0][:4] == ("coinbase", "101234.56", 1500, 1520)
     assert seen[1][:4] == ("binance", "101230.10", 1600, 1650)
     assert seen[1][4] <= 1600  # price clocks don't move the exchange-time "seen"
+
+
+def _prices(tmp_path, recv_ms_list):
+    pp = tmp_path / "prices-20261214-12.jsonl"
+    lines = []
+    for t in recv_ms_list:
+        cb = {"type": "ticker", "product_id": "BTC-USD", "price": "101234.56",
+              "time": f"1970-01-01T00:00:{t // 1000:02d}.{t % 1000:03d}000Z", "last_size": "0.01"}
+        lines.append({"recv_ns": t * 1_000_000, "src": "coinbase", "raw": json.dumps(cb)})
+    pp.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+    return [pp]
+
+
+def test_a_lagging_recording_is_read_ahead_by_exchange_time(tmp_path):
+    # The recording ran 30 s late: the ask at 0.10 was gone at exchange time 2000
+    # (replaced by 0.20), but that only reached the recorder at 32000. A bot on a
+    # 20 ms feed must see 0.20 at 3000, and the exchange must not sell it 0.10.
+    lag = 30_000
+    frames = [frame(1040, book(1000, asks=[("0.10", "100")])),
+              frame(2000 + lag, change(2000, "0.10", "0", "SELL")),
+              frame(2000 + lag, change(2000, "0.20", "100", "SELL"))]
+    frames += [frame(t + lag, change(t, "0.01", str(1000 + t % 97), "BUY")) for t in range(2100, 20000, 100)]
+    paths = archive(tmp_path, frames)
+    seen = {}
+
+    class Bot:
+        async def on_market_event(self, ctx, ev):
+            if type(ev).__name__ != "PriceTick" or seen:
+                return
+            seen["ask"] = ctx.book("A").best_ask
+            try:
+                resp = await ctx.client.place_market_order(token_id="A", side="BUY", amount="5", max_price="0.15")
+                seen["ok"] = resp.ok
+            except RequestRejectedError as e:
+                seen["ok"] = False
+                seen["err"] = str(e)
+
+    ex = SimExchange(SimSettings(), LatencyModel(fixed_ms=50), MemorySink(), mode="replay")
+    asyncio.run(replay_bots(paths, {"b": Bot()}, ex=ex, price_paths=_prices(tmp_path, [3000]), feed_delay_ms=20))
+    assert seen["ask"] == 200_000
+    assert seen["ok"] is False
+    assert not ex.sink.of_type("fill")
+
+
+def test_orders_arriving_in_a_feed_hole_are_refused_and_the_hole_is_logged(tmp_path):
+    frames = [frame(1040, book(1000, asks=[("0.50", "100")]))] + clock_frames(1100, 3000) + [
+        {"recv_ns": 3_050 * 1_000_000, "ctl": "disconnected", "conn": 1},
+        {"recv_ns": 8_000 * 1_000_000, "ctl": "connected", "conn": 2},
+        frame(8_040, book(8_000, asks=[("0.50", "100")]))] + clock_frames(8_100, 10_000)
+    paths = archive(tmp_path, frames)
+    out = []
+
+    class Bot:
+        async def on_market_event(self, ctx, ev):
+            if ev.ts not in (2900, 8100):
+                return
+            if ev.ts == 2900:
+                await ctx.sleep(1000)  # now 3940: the recording has nothing from 2900 to 8000
+            try:
+                resp = await ctx.client.place_market_order(token_id="A", side="BUY", amount="5", max_price="0.55")
+                out.append((ev.ts, resp.ok, ""))
+            except RequestRejectedError as e:
+                out.append((ev.ts, False, str(e)))
+
+    ex = run(paths, {"b": Bot()})
+    assert out[0][0] == 2900 and not out[0][1] and "feed gap" in out[0][2]
+    assert out[1][:2] == (8100, True)  # the next full book closed the hole
+    (g,) = ex.sink.of_type("feed_gap")
+    assert (g["slug"], g["start"], g["end"], g["kind"]) == ("btc-updown-5m-1", 2900, 8000, "disconnect")

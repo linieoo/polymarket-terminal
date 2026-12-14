@@ -140,6 +140,7 @@ class StrategyBot:
         "sigma_floor": 1.5e-5,
         "twap_err0": 8.0,
         "twap_lag_s": -1,  # -1: by source (Chainlink 2 s, exchanges 3 s; twap-check 14 Dec)
+        "max_book_age_ms": 2000,  # no new orders when the window's newest book message is older (0: off)
     }
 
     def __init__(self, **params) -> None:
@@ -293,6 +294,11 @@ class StrategyBot:
                 pass
 
     # --------------------------------------------------------- evaluation
+    def book_age_ms(self, ctx, w: Window) -> int | None:
+        """How old the newest message of either token's book is (exchange clock)."""
+        ts = max(ctx.book(w.up).ts, ctx.book(w.down).ts)
+        return ctx.now_ms() - ts if ts else None
+
     def inventory(self, token: str) -> float:
         return self.pos.get(token, 0.0) + sum(s for t, s in self.inflight.values() if t == token)
 
@@ -324,7 +330,7 @@ class StrategyBot:
             "imbalance_up": (bid_d - ask_d) / (bid_d + ask_d) if bid_d + ask_d > 0 else None,
             "pos_up": self.inventory(w.up), "pos_down": self.inventory(w.down),
             "open_orders": sum(1 for o in self.orders.values() if o["window"] == w.slug),
-            "spent_usd": w.spent_usd,
+            "spent_usd": w.spent_usd, "book_age_ms": self.book_age_ms(ctx, w),
         }
 
     async def _evaluate(self, ctx, w: Window) -> None:
@@ -343,6 +349,11 @@ class StrategyBot:
             return
         if self.p["need_official_k"] and k_src != "official":
             self.hold(ctx, w, "no_official_k")
+            return
+        age = self.book_age_ms(ctx, w)
+        if self.p["max_book_age_ms"] > 0 and age is not None and age > self.p["max_book_age_ms"]:
+            # the feed is late or missing: prices have moved on, the book may not have
+            self.hold(ctx, w, "stale_book", book_age_ms=age)
             return
         self.busy = True
         try:
@@ -366,7 +377,7 @@ class StrategyBot:
         self.n_dec += 1
         did = f"{ctx.bot_id}-{self.n_dec}"
         ctx.log("decision", decision_id=did, window=w.slug, action=action, reason=reason,
-                p_up=w.last_fair.p_up if w.last_fair else None, **fields)
+                p_up=w.last_fair.p_up if w.last_fair else None, book_age_ms=self.book_age_ms(ctx, w), **fields)
         return did
 
     # ------------------------------------------------------------- orders
@@ -374,6 +385,7 @@ class StrategyBot:
                       order_type: str = "FAK"):
         """Market BUY of ``usd`` pUSD at prices up to ``max_price``."""
         t0 = ctx.now_ms()
+        age = self.book_age_ms(ctx, w)
         amount = f"{usd:.2f}"
         try:
             resp = await ctx.client.place_market_order(token_id=token, side="BUY", amount=amount,
@@ -381,12 +393,12 @@ class StrategyBot:
         except (RequestRejectedError, UserInputError) as e:
             ctx.log("order_link", decision_id=did, window=w.slug, kind=order_type, token=token, side="BUY",
                     outcome=w.outcome(token), amount=amount, price=max_price, send_ts=t0, answer_ts=ctx.now_ms(),
-                    status="rejected", error=str(e)[:200])
+                    status="rejected", error=str(e)[:200], book_age_ms=age)
             return None
         status = getattr(resp, "status", None) if resp.ok else "canceled"
         ctx.log("order_link", decision_id=did, window=w.slug, kind=order_type, token=token, side="BUY",
                 outcome=w.outcome(token), amount=amount, price=max_price, send_ts=t0, answer_ts=ctx.now_ms(),
-                status=status,
+                status=status, book_age_ms=age,
                 order_id=getattr(resp, "order_id", None), error=None if resp.ok else resp.message,
                 shares=str(getattr(resp, "taking_amount", "")) if resp.ok else None)
         if resp.ok and status == "matched" and resp.taking_amount:
@@ -397,18 +409,19 @@ class StrategyBot:
     async def bid(self, ctx, w: Window, token: str, price: float, size: float, did: str):
         """A post-only BUY limit order (GTC)."""
         t0 = ctx.now_ms()
+        age = self.book_age_ms(ctx, w)
         try:
             resp = await ctx.client.place_limit_order(token_id=token, side="BUY", price=f"{price:.2f}",
                                                       size=f"{size:.2f}", post_only=True)
         except (RequestRejectedError, UserInputError) as e:
             ctx.log("order_link", decision_id=did, window=w.slug, kind="GTC-post", token=token, side="BUY",
                     outcome=w.outcome(token), price=price, size=size, send_ts=t0, answer_ts=ctx.now_ms(),
-                    status="rejected", error=str(e)[:200])
+                    status="rejected", error=str(e)[:200], book_age_ms=age)
             return None
         status = getattr(resp, "status", None) if resp.ok else "canceled"
         ctx.log("order_link", decision_id=did, window=w.slug, kind="GTC-post", token=token, side="BUY",
                 outcome=w.outcome(token), price=price, size=size, send_ts=t0, answer_ts=ctx.now_ms(), status=status,
-                order_id=getattr(resp, "order_id", None), error=None if resp.ok else resp.message)
+                book_age_ms=age, order_id=getattr(resp, "order_id", None), error=None if resp.ok else resp.message)
         if resp.ok and status == "live":
             o = self.orders.setdefault(resp.order_id, {"token": token, "price": price, "size": size,
                                                         "matched": 0.0, "window": w.slug})

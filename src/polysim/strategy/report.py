@@ -17,6 +17,11 @@ Per bot:
 - Risk: P&L per settlement time (windows that end together, such as the
   two legs of a 5m/15m pair, count as one), worst, max drawdown, win rate.
 - Price to beat: our TWAP against the official start and end prices.
+- Feed gaps: stretches the recording misses (``feed_gap`` rows). A
+  settlement whose windows lost ``GAP_FLAG_MS`` or more is counted apart
+  (``pnl_resolved_clean`` leaves them out), and P&L is also split by how old
+  the bot's book was when it sent the order (``pnl_by_book_age``): a profit
+  that only shows on old books is the recording's lag, not an edge.
 """
 
 from __future__ import annotations
@@ -32,6 +37,20 @@ from ..feed import read_records
 
 BUCKETS = ((0, 10), (10, 30), (30, 60), (60, 120), (120, 300), (300, 900))
 HORIZONS = (1, 5, 30, 60)
+AGE_BUCKETS = ((0, 1000, "<1s"), (1000, 2000, "1-2s"), (2000, 5000, "2-5s"), (5000, 10**12, ">=5s"))
+GAP_FLAG_MS = 1000  # a window that lost this much of its recording is not counted as clean
+
+
+def _age_bucket(ms) -> str:
+    if ms is None:
+        return "unknown"
+    return next((lab for lo, hi, lab in AGE_BUCKETS if lo <= ms < hi), "unknown")
+
+
+def _window_span_ms(slug: str) -> tuple[int, int]:
+    head, _, start = slug.rpartition("-")
+    st = int(start) * 1000
+    return st, st + (900_000 if head.endswith("15m") else 300_000)
 
 
 def _q(xs: list[float], p: float) -> float | None:
@@ -108,19 +127,59 @@ def build(paths: list[str]) -> dict:
     winners: dict[str, str] = {}
     ends: dict[str, list[dict]] = defaultdict(list)
     runs: dict[str, dict] = {}
+    gaps: list[dict] = []
     # Each file is its own replay: order ids and accounts restart, so keys carry the file number.
     for fi, path in enumerate(paths):
         for r in read_records([path]):
             r["_f"] = fi
+            if r.get("type") == "feed_gap":
+                gaps.append(r)
+                continue
             _collect(r, fi, feats, links, fills, settles, decisions, answers, races, waits, quoted, kcal, fcal,
                      winners, ends, runs)
+    gap_ms = _gap_ms_by_window(gaps)
     bots = sorted(set(runs) | set(fills) | set(decisions))
-    out = {"files": len(paths), "windows_resolved": len(winners), "bots": {}}
+    out = {"files": len(paths), "windows_resolved": len(winners), "feed_gaps": _gap_summary(gaps, gap_ms),
+           "bots": {}}
     for bot in bots:
         out["bots"][bot] = _bot_report(bot, runs.get(bot), feats, links, fills[bot], settles[bot], decisions[bot],
                                        answers[bot], races[bot], waits[bot], quoted[bot], kcal[bot], fcal[bot],
-                                       winners, ends[bot])
+                                       winners, ends[bot], gap_ms)
     return out
+
+
+def _gap_ms_by_window(gaps: list[dict]) -> dict[tuple, int]:
+    """(file, slug) -> ms of the window's own time that the recording missed."""
+    spans: dict[tuple, list[tuple[int, int]]] = defaultdict(list)
+    for g in gaps:
+        if g.get("slug"):
+            spans[(g["_f"], g["slug"])].append((g["start"], g["end"]))
+    out = {}
+    for key, ss in spans.items():
+        try:
+            ws, we = _window_span_ms(key[1])
+        except ValueError:
+            continue
+        total, cur_a, cur_b = 0, None, None
+        for a, b in sorted((max(a, ws), min(b, we)) for a, b in ss):
+            if b <= a:
+                continue
+            if cur_b is None or a > cur_b:
+                total += (cur_b - cur_a) if cur_b is not None else 0
+                cur_a, cur_b = a, b
+            else:
+                cur_b = max(cur_b, b)
+        total += (cur_b - cur_a) if cur_b is not None else 0
+        out[key] = total
+    return out
+
+
+def _gap_summary(gaps: list[dict], gap_ms: dict[tuple, int]) -> dict:
+    ms = [g["ms"] for g in gaps]
+    return {"count": len(gaps), "by_kind": dict(Counter(g.get("kind", "") for g in gaps)),
+            "ms_total": sum(ms), "ms_p50": _q(ms, 0.5), "ms_p90": _q(ms, 0.9), "ms_max": max(ms) if ms else None,
+            "windows_with_gaps": sum(1 for v in gap_ms.values() if v > 0),
+            f"windows_missing_{GAP_FLAG_MS}ms_or_more": sum(1 for v in gap_ms.values() if v >= GAP_FLAG_MS)}
 
 
 def _collect(r, fi, feats, links, fills, settles, decisions, answers, races, waits, quoted, kcal, fcal, winners,
@@ -160,17 +219,20 @@ def _collect(r, fi, feats, links, fills, settles, decisions, answers, races, wai
 
 
 def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, races, waits, quoted, kcal, fcal,
-                winners, ends) -> dict:
+                winners, ends, gap_ms=None) -> dict:
+    gap_ms = gap_ms or {}
     # ------------------------------------------------------------- P&L
     cost = fee = 0.0
     edge_sum = luck_sum = 0.0
     split_n = 0
     marks = {h: [] for h in HORIZONS}
     mark_settle = []
-    by_window = defaultdict(lambda: {"cost": 0.0, "fees": 0.0, "payout": 0.0, "shares": 0.0, "resolved": False})
+    by_window = defaultdict(lambda: {"cost": 0.0, "fees": 0.0, "payout": 0.0, "shares": 0.0, "resolved": False,
+                                     "gap_ms": 0})
     maker_shares = taker_shares = 0.0
     held: dict[tuple, dict] = {}  # (file, token) -> {shares, window, outcome}
     by_left: dict[str, dict] = {}  # seconds-to-close bucket at the fill -> P&L parts
+    by_age: dict[str, dict] = {}  # book age when the order was sent -> P&L parts
     for f in fills:
         fi = f["_f"]
         size = f["size_u"] / 1e6
@@ -191,6 +253,7 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
             bw["cost"] += sign * size * price
             bw["fees"] += fe
             bw["shares"] += size
+            bw["gap_ms"] = max(bw["gap_ms"], gap_ms.get((fi, win), 0))
             h = held.setdefault((fi, f["asset"]), {"shares": 0.0, "window": win, "outcome": outcome})
             h["shares"] += sign * size
         if not win or not outcome:
@@ -213,6 +276,14 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
             b["pnl"] += (won - price) * size - fe
             b["entry_edge"] += (q - price) * size
             b["luck"] += (won - q) * size
+            a = by_age.setdefault(_age_bucket(link.get("book_age_ms")),
+                                  {"fills": 0, "shares": 0.0, "cost": 0.0, "pnl": 0.0, "entry_edge": 0.0, "luck": 0.0})
+            a["fills"] += 1
+            a["shares"] += size
+            a["cost"] += size * price
+            a["pnl"] += (won - price) * size - fe
+            a["entry_edge"] += (q - price) * size
+            a["luck"] += (won - q) * size
         if fr and sign > 0:
             key = "up_mid" if outcome == "Up" else "down_mid"
             for hz in HORIZONS:
@@ -243,6 +314,8 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
     resolved = {w: v for w, v in by_window.items() if v["resolved"]}
     open_w = {w: v for w, v in by_window.items() if not v["resolved"]}
     pnl_resolved = sum(v["payout"] - v["cost"] - v["fees"] for v in resolved.values())
+    clean = {w: v for w, v in resolved.items() if v["gap_ms"] < GAP_FLAG_MS}
+    pnl_clean = sum(v["payout"] - v["cost"] - v["fees"] for v in clean.values())
     # ------------------------------------------------------------ risk
     order = sorted(resolved)
     series, peak, cum, dd = [], 0.0, 0.0, 0.0
@@ -284,11 +357,16 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
         "fills": len(fills), "maker_shares": round(maker_shares, 2), "taker_shares": round(taker_shares, 2),
         "pnl": {"resolved_settlements": len(resolved), "pnl_resolved": round(pnl_resolved, 2),
                 "net_cost": round(cost, 2), "fees": round(fee, 4), "payouts": round(payout, 2),
+                "clean_settlements": len(clean), "pnl_resolved_clean": round(pnl_clean, 2),
+                "pnl_resolved_in_gap_windows": round(pnl_resolved - pnl_clean, 2),
                 "settled_on_official_result": by_official, "open_settlements": len(open_w), "open_cost": round(sum(v["cost"] for v in open_w.values()), 2),
                 "split_fills": split_n, "entry_edge_vs_model": round(edge_sum, 2),
                 "settlement_luck": round(luck_sum, 2)},
         "pnl_by_secs_left": {k: {kk: (round(vv, 2) if isinstance(vv, float) else vv) for kk, vv in v.items()}
                              for k, v in sorted(by_left.items(), key=lambda kv: _bucket_order(kv[0]))},
+        "pnl_by_book_age": {k: {kk: (round(vv, 2) if isinstance(vv, float) else vv) for kk, vv in v.items()}
+                            for k, v in sorted(by_age.items(), key=lambda kv: [b[2] for b in AGE_BUCKETS].index(kv[0])
+                                               if kv[0] != "unknown" else 9)},
         "markout_per_share": {f"{h}s": _r(sum(v) / len(v)) if v else None for h, v in marks.items()}
         | {"settle": _r(sum(mark_settle) / len(mark_settle)) if mark_settle else None},
         "risk": {"settlements": len(series), "win_rate": _r(sum(1 for x in series if x > 0) / len(series)) if series else None,

@@ -66,7 +66,7 @@ simulated random walks the model is calibrated in every probability bucket.
 Parameters are set with `--param <bot id>.<name>=<value>` on
 `polysim-replay` and `polysim-paper`. Shared ones: `series` (5m, 15m),
 `eval_ms` (250), `features_ms` (1000), `bankroll` (1000), `kelly_frac`
-(0.25), `need_official_k` (0).
+(0.25), `need_official_k` (0), `max_book_age_ms` (2000; 0 turns the stale-book hold off).
 
 ## Telemetry
 
@@ -76,8 +76,8 @@ settlements), each bot writes:
 | Row | When | Main fields |
 |---|---|---|
 | `bot_run` | start | strategy, params and hash, code version, mode |
-| `features` | 1/s per window | exchange/receive/decision clocks, seconds left, K (ours, official, source), basis, TWAP error, reference price and its age, sigma 10/60/300 s, P(Up), mean and sd of the final TWAP, top 5 levels of both books, mids, depth imbalance, positions, open orders |
-| `decision` | every action; holds once a second per reason | decision_id, action, reason code, edge before/after fee, Kelly fraction, size wanted and used, what clipped it |
+| `features` | 1/s per window | exchange/receive/decision clocks, book age, seconds left, K (ours, official, source), basis, TWAP error, reference price and its age, sigma 10/60/300 s, P(Up), mean and sd of the final TWAP, top 5 levels of both books, mids, depth imbalance, positions, open orders |
+| `decision` | every action; holds once a second per reason | decision_id, action, reason code (`stale_book` when the book is older than `max_book_age_ms`), book age, edge before/after fee, Kelly fraction, size wanted and used, what clipped it |
 | `order_link` | every order and cancel | decision_id, order id, outcome, price/amount, send and answer times, status, error text |
 | `k_calib`, `final_calib` | official start / end price | our TWAP, official, gap, basis, delay of the official number |
 | `window_end` | resolution | winner, shares, cost, fees, payout, P&L, last P(Up) |
@@ -98,6 +98,20 @@ price-to-beat calibration.
   records when they really appeared.
 - Reference prices reach replayed bots when the Mac received them, also
   with `--feed-delay-ms`.
+- **Recorder lag and holes (found 14 Dec).** Through the Mac's VPN the market
+  recording ran up to 34 s late at times and dropped 12-25 times an hour.
+  Before 15 Dec the replay read the recording only ~10 s ahead by receive
+  time, so during such lag a bot on a 20 ms feed traded against a book 6-14 s
+  old while its Chainlink price was fresh: A3's +$883 over 14-18 UTC came
+  from fills on books 5 s or more old (+$1,072; on books under 1 s old it lost
+  $321). Now the replay reads ahead by exchange time too, orders arriving in
+  a feed hole (seq gap or dropped link, until the next full book) are refused
+  with `engine.ERR_FEED_GAP`, bots hold when their book is older than
+  `max_book_age_ms` (2 s), and the report gives `pnl_by_book_age` and
+  `pnl_resolved_clean` (settlements without a window that lost 1 s or more).
+  Fills on resting orders inside a hole cannot be known and are not
+  simulated, so maker results in gap windows are doubtful; use the clean
+  P&L.
 - The lock relies on Polymarket's start and end TWAP of the 15m window being
   the same stream values as the 5m windows' (same Chainlink stream and
   lookback; the bots log both so this can be checked).

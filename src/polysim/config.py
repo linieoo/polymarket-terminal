@@ -136,6 +136,10 @@ class SimSettings:
     # Treat the two outcome books of a binary market as one pool (NEX mirrors
     # every level change onto the other token with the same seq).
     mirrored_books: bool = True
+    # Refuse orders that arrive while the recording misses the market's
+    # messages (a seq gap or a dropped connection, until the next full book):
+    # the book they would meet is unknown.
+    reject_in_feed_holes: bool = True
     # Book history kept behind the newest feed time (ms); None keeps it all.
     history_keep_ms: int | None = 120_000
     extra: dict = field(default_factory=dict)

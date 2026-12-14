@@ -59,6 +59,10 @@ ERR_HELD = "order is held for the market's taker delay and cannot be canceled"
 ERR_MARKET_CLOSED = "market is closed"
 ERR_NOT_FOUND = "order not found"
 ERR_DONE = "order is already matched, canceled or expired"
+# Replay only, never sent by the exchange: the recording misses this market's
+# messages at the order's arrival, so the paper exchange cannot tell what it
+# would have met. Counted apart in reports.
+ERR_FEED_GAP = "sim: no recorded market data at arrival (feed gap); order not simulated"
 
 MIN_REST_U = 10_000  # a resting remainder under 0.01 shares is canceled
 
@@ -218,6 +222,8 @@ class SimExchange:
             reason = ERR_GTD
         elif self.settings.open_order_limit is not None and len(self.open_orders(order.bot_id)) >= self.settings.open_order_limit:
             reason = ERR_OPEN_LIMIT
+        elif self.settings.reject_in_feed_holes and self.hist.in_hole(order.asset, order.arrival_ts):
+            reason = ERR_FEED_GAP
         else:
             reason = self._balance_error(acc, order)
         self.orders[order.order_id] = order

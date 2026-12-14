@@ -23,7 +23,14 @@ recorded (``feed_delay_ms=None``) or at exchange time plus a fixed delay, to
 model a better-placed server. The exchange is fed ahead of the bots' clock so
 that it knows what the feed did after each order, but it decides nothing
 before the bots' clock reaches that point, so orders from different bots
-are matched in the order they arrive.
+are matched in the order they arrive. "Ahead" counts in exchange time as well
+as receive time: when the recording lagged (a slow link, 30 s at times on
+14 Dec), messages are read until their exchange time is past the bots'
+clock, so a bot with a short ``feed_delay_ms`` sees the book as it was, not
+as the late recording had it. Stretches the recording misses (a seq gap or a
+dropped connection, until the next full book) are feed holes: orders that
+arrive in one are refused (``engine.ERR_FEED_GAP``) and every hole is
+written as a ``feed_gap`` record.
 """
 
 from __future__ import annotations
@@ -154,6 +161,7 @@ class PaperVenue:
         self.user_feed_delay_ms = user_feed_delay_ms
         self.markets: dict[str, dict] = {}
         self.outcomes: dict[str, str] = {}
+        self.slug_of: dict[str, str] = {}  # token -> market slug
         self.bots: dict[str, tuple[Any, BotContext]] = {}
         self._ids = itertools.count(1)
         self._order_waiters: dict[str, asyncio.Future] = {}
@@ -346,11 +354,16 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
         ex.account(bid).deposit(deposit)
 
     records = iter(read_records(paths)) if not price_paths else \
-        heapq.merge(read_records(paths), *(read_records(g) for g in _families(price_paths)),
+        heapq.merge(read_records(paths), *(_tagged(read_records(g)) for g in _families(price_paths)),
                     key=lambda r: r.get("recv_ns", 0))
     fed_until = None  # recv time (exchange clock) of the last record fed
+    fed_exch = None  # newest exchange time of a market message fed
     n = 0
     started = False
+
+    def emit_holes() -> None:
+        for mk, a, b, kind in ex.hist.drain_new_holes():
+            ex._emit("feed_gap", asset=mk, slug=venue.slug_of.get(mk, ""), start=a, end=b, ms=b - a, kind=kind)
 
     def deliver(ev: FeedEvent) -> Callable[[], None]:
         def fn():
@@ -361,11 +374,16 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
         return fn
 
     def feed_more(until: int | None) -> bool:
-        """Feed records until one is received after ``until``. False at the end."""
-        nonlocal fed_until, n
+        """Feed records until one is received after ``until`` and the market
+        feed's exchange time is past it too. False at the end."""
+        nonlocal fed_until, fed_exch, n
         for rec in records:
-            if rec.get("ctl") == "market":
+            ctl = rec.get("ctl")
+            if ctl == "market":
                 _register(ex, venue, rec)
+                continue
+            if ctl in ("disconnected", "stopped") and "_price" not in rec:  # the market recorder's link dropped
+                ex.hist.disconnect()
                 continue
             raw = rec.get("raw")
             if raw is None:
@@ -381,10 +399,18 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
                 ex.on_feed(ev, process=False)
                 at = recv_ms if feed_delay_ms is None else ev.ts + feed_delay_ms
                 clock.call_at(at, deliver(ev))
+                if fed_exch is None or ev.ts > fed_exch:
+                    fed_exch = ev.ts
             fed_until = recv_ms
-            if until is not None and recv_ms > until:
+            if until is not None and recv_ms > until and (fed_exch is None or fed_exch > until):
                 return True
         return False
+
+    def fed_ahead() -> int | None:
+        """How far the feed is known: receive and exchange time both."""
+        if fed_until is None or fed_exch is None:
+            return fed_until
+        return min(fed_until, fed_exch)
 
     more = feed_more(-1)  # the first record sets the clock
     if fed_until is not None:
@@ -394,8 +420,10 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
         q = ex.next_queue_time()
         if q is not None and (t is None or q < t):
             t = q
-        if more and (t is None or fed_until is None or fed_until < t + lookahead_ms):
-            more = feed_more((t if t is not None else fed_until or 0) + 2 * lookahead_ms)  # in chunks
+        ahead = fed_ahead()
+        if more and (t is None or ahead is None or ahead < t + lookahead_ms):
+            more = feed_more((t if t is not None else ahead or 0) + 2 * lookahead_ms)  # in chunks
+            emit_holes()
             continue
         if t is None:
             break
@@ -411,6 +439,10 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
             fn()
             await venue.settle()
     ex.process(watermark=ex.hist.watermark)
+    emit_holes()
+    for mk, (a, kind) in ex.hist.gap_open.items():  # still open when the recording ends
+        ex._emit("feed_gap", asset=mk, slug=venue.slug_of.get(mk, ""), start=a, end=ex.hist.watermark,
+                 ms=ex.hist.watermark - a, kind=kind, open=True)
     for bot, ctx in venue.bots.values():
         if hasattr(bot, "on_stop"):
             venue.spawn(bot.on_stop(ctx), ctx.bot_id)
@@ -420,6 +452,14 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
         bot_id, err = venue.errors[0]
         raise RuntimeError(f"bot {bot_id!r} raised {err!r} ({len(venue.errors)} errors in total)") from err
     return ex
+
+
+def _tagged(records):
+    """Records of a price file, marked so that their control lines are not
+    taken for the market recorder's."""
+    for r in records:
+        r["_price"] = 1
+        yield r
 
 
 def _families(paths) -> list[list[Path]]:
@@ -446,6 +486,8 @@ def _register(ex: SimExchange, venue: PaperVenue, rec: dict) -> None:
                           "end": m.get("endDate"), "start": m.get("eventStartTime")}
     for a, name in zip(ids, outs):
         venue.outcomes[a] = name
+    for a in ids:
+        venue.slug_of[a] = venue.markets[cid]["slug"]
 
 
 __all__ = ["BotContext", "LocalBook", "PaperVenue", "VirtualClock", "replay_bots", "user_message"]
