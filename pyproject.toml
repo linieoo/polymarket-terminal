@@ -9,10 +9,13 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# Live trading only: the official SDK. Not needed for paper trading.
+live = ["polymarket-client>=0.23"]
 
 [project.scripts]
 polysim-record = "polysim.recorder:main"
 polysim-feed-report = "polysim.feedreport:main"
+polysim-replay = "polysim.replaycli:main"
 
 [build-system]
 requires = ["setuptools>=68"]

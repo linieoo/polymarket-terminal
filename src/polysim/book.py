@@ -89,6 +89,7 @@ class BookHistory:
         self.canon = canon
         self._applied_prints: dict[tuple, list[tuple[int, int]]] = {}  # canonical level -> [(ts, size)]
         self.levels: dict[tuple[str, str, int], LevelHistory] = {}
+        self._prices: dict[tuple[str, str], set[int]] = {}  # (asset, side) -> prices with a history
         self.trades: dict[str, list[TradePrint]] = {}
         self._trade_ts: dict[str, list[int]] = {}
         self._pending_trades: dict[tuple[str, int], list[_PendingTrade]] = {}
@@ -104,10 +105,36 @@ class BookHistory:
         if lv is None:
             lv = LevelHistory(asset, side, price_u)
             self.levels[key] = lv
+            self._prices.setdefault((asset, side), set()).add(price_u)
         return lv
 
     def prices(self, asset: str, side: str) -> list[int]:
-        return sorted(p for (a, s, p) in self.levels if a == asset and s == side)
+        return sorted(self._prices.get((asset, side), ()))
+
+    def prune(self, before: int) -> int:
+        """Forget history older than ``before`` (exchange ms), keeping each
+        level's last change before it as the starting size. Levels that are
+        empty since before then are dropped. Returns changes removed."""
+        removed = 0
+        for key in list(self.levels):
+            lv = self.levels[key]
+            i = bisect.bisect_right(lv._ts, before)
+            if i == len(lv.changes) and lv.changes and lv.changes[-1].size_after == 0:
+                removed += len(lv.changes)
+                del self.levels[key]
+                self._prices.get((key[0], key[1]), set()).discard(key[2])
+                continue
+            if i > 1:
+                del lv.changes[:i - 1]
+                del lv._ts[:i - 1]
+                removed += i - 1
+        for asset, lst in self.trades.items():
+            tsl = self._trade_ts[asset]
+            j = bisect.bisect_left(tsl, before)
+            if j:
+                del lst[:j]
+                del tsl[:j]
+        return removed
 
     def best(self, asset: str, side: str, t: int) -> int | None:
         best = None

@@ -22,10 +22,44 @@ effect at `cancel_sent_ts` + one order leg.
 
 ## Deferred resolution
 
-Nothing is decided when the bot acts. An order is resolved only after the
-feed has moved `resolve_guard_ms` (default 250 ms) past its `match_ts`, so
-every competitor trade and cancel that came before it is already known. Paper
-acks therefore arrive later than live acks; that is the price of knowing.
+Nothing is decided when the bot acts. An order is resolved only after its
+own market's feed has moved `resolve_guard_ms` (default 250 ms) past its
+`match_ts`, so every competitor trade and cancel that came before it is
+already known. Each market has its own clock: across markets the NEX feed
+arrives up to 7 s apart, within a market it arrives in order. The one
+exception is the subscribe snapshot, which comes from a fresh cache while
+the incremental stream can run ~0.8 s behind during slow-reader bursts; the
+snapshot does not move the market's clock, and the deltas that follow it are
+inserted before it by timestamp (sizes are absolute, so history stays right).
+A quiet market resolves once the whole feed is `quiet_market_guard_ms` (5 s)
+past.
+
+In a replay, bots run on a virtual clock and the exchange is fed ahead of
+them, so answers arrive exactly at decision time plus the leg back. Running
+paper live on the real feed, answers come once the guard has passed, later
+than live answers; that is the price of knowing.
+
+## NEX order rules (docs: nex/trading-reference, checked 14 Dec 2026)
+
+- Every order gets one answer (`order_reply`), as POST /order would give it:
+  rejections are HTTP 400 with the CLOB wording; accepted orders are
+  `live` or `matched`; an order canceled at placement is a 200 with status
+  `canceled`.
+- FOK that cannot fill in full on arrival, and FAK with nothing to match,
+  are rejected at once. Held FOK that cannot fill in full at release, and
+  held FAK that find nothing, are canceled.
+- An incoming order that trades and leaves less than the minimum size has
+  that remainder canceled (status matched). A resting remainder under 0.01
+  shares is canceled.
+- Reaching your own resting order cancels the rest of the incoming order.
+- Held orders cannot be canceled. A GTD that expires while held, or a market
+  cleared while the order is held, is rejected with the NEX reason. A cancel
+  that overtakes its order fails ("order not found") and the order lives.
+- Resting orders are removed (status invalid) when the market resolves.
+- All fills of one taker match share one trade id (settlement group).
+- Taker delay 150 ms, 100 ms from the 18 Dec 15:00 UTC maintenance window.
+- Assumed, not documented: a partly filled order whose rest goes on the
+  book answers `live`; the open-order limit is unknown (off by default).
 
 ## Takers
 
@@ -106,8 +140,10 @@ fill, and `filled_before_cancel_u` when a cancel was too slow.
 - Real takes ahead of a paper maker by another paper taker do not move the
   maker forward (cautious).
 - Weighted volume for rebate tiers is cumulative, not a rolling 30 days.
-- Re-measure on the NEX feed (from 14 Dec): trades on one or both tokens,
-  book-after-trade delay, and how far behind the watermark late events
-  arrive (`polysim-feed-report`), which sets `resolve_guard_ms`.
+- NEX feed measured 14 Dec (two hours, Mac via VPN): trades print on one
+  token (0.3% on both); the after-trade book has the trade's timestamp and
+  arrives with it; feed lag p50 60-80 ms, p95 0.5-0.6 s; ~550 seq gaps an
+  hour in bursts (messages missing mid-stream), so books between a gap and
+  the next full book are uncertain.
 - Exchange-clock offset and order-leg latency must be calibrated from the
   bot's own host before results are trusted.

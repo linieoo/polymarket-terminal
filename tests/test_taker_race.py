@@ -260,3 +260,20 @@ def test_a_trade_printed_on_both_tokens_counts_once():
     r = race(ex, o)
     assert r["filled_u"] == to_u("50") and r["lost_to_trades_u"] == to_u("40")
     assert len(r["competitor_trades"]) == 1
+
+
+def test_pruned_history_gives_the_same_answers():
+    from helpers import exchange as mk
+
+    def scenario(keep):
+        ex = mk(history_keep_ms=keep)
+        ex.on_feed(snapshot(1000, asks=[("0.50", "100"), ("0.51", "100")]))
+        for t in range(1100, 400_000, 1000):  # six minutes of a churning level
+            ex.on_feed(level(t, ASK, "0.51", str(100 + t % 7)))
+        o = buy(ex, size="150", price="0.51", seen=399_000, send=399_010)
+        run(ex, end=410_000)
+        return o.filled_u, len(ex.hist.level(UP, ASK, to_u("0.51")).changes)
+
+    full, pruned = scenario(None), scenario(120_000)
+    assert full[0] == pruned[0] == to_u("150")
+    assert pruned[1] < full[1] / 2

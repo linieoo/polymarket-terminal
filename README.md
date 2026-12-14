@@ -9,7 +9,7 @@ rules so more can be added.
 The core question it answers for every paper order: **was the bot in time for
 the shares?** See [docs/race-model.md](docs/race-model.md).
 
-Rules last checked against docs.polymarket.com on 13 Dec 2026
+Rules last checked against docs.polymarket.com on 14 Dec 2026 (NEX)
 (`polysim.config.RULES_VERSION`).
 
 ## Layout
@@ -25,7 +25,11 @@ Rules last checked against docs.polymarket.com on 13 Dec 2026
 | `feed.py` | market-channel message parser, archive reader, sequence cursor |
 | `recorder.py` | records the raw live feed for BTC 5m/15m (`polysim-record`), gzipped hourly files |
 | `feedreport.py` | measures a recording: feed lag, sequencing, trades on both tokens, book-after-trade delay (`polysim-feed-report`) |
-| `replay.py` | runs recordings through the simulator with bots attached |
+| `api.py` | what bots code against: the order methods of the official SDK (`place_limit_order`, `place_market_order`, `cancel_order`, ...), on paper |
+| `runner.py` | async bots on a virtual clock over recordings (`replay_bots`); answers at decision time plus the leg back; user-channel fills |
+| `replaycli.py` | `polysim-replay`: replay recorded hours with bots, print a summary, write telemetry |
+| `bots/examples.py` | two probe bots (a taker and a maker) that exercise everything |
+| `replay.py` | older synchronous replay helper (tests) |
 | `latency.py`, `telemetry.py` | latency model, JSONL telemetry sinks |
 
 ## Use
@@ -36,6 +40,24 @@ pytest
 polysim-record --out data/raw --series 5m,15m   # run on the bot host; stop: pkill -TERM -f polysim-record
 polysim-feed-report data/raw/market-20261213-11.jsonl.gz
 ```
+
+A bot is plain async code; the same code runs on paper and live:
+
+```python
+class MyBot:
+    async def on_market_event(self, ctx, ev):
+        book = ctx.book(ev.asset)            # the bot's own view of the book
+        resp = await ctx.client.place_limit_order(token_id=ev.asset, price="0.45", size="10", side="BUY")
+        if resp.ok: ...                      # AcceptedOrder; rejections raise RequestRejectedError
+
+    async def on_user_event(self, ctx, msg): ...   # fills and order updates
+```
+
+```bash
+polysim-replay data/raw/market-20261214-12.jsonl.gz --bot mybots:MyBot --feed-delay-ms 20 --out data/replays/run.jsonl
+```
+
+Lower level:
 
 ```python
 from decimal import Decimal
@@ -51,7 +73,6 @@ for ev in feed_events:            # live feed or polysim.feed.read_archive(...)
 
 ## Not built yet
 
-- CLOB-compatible REST/WS gateway, so bots can switch to live by changing the URL.
-- Latency calibration from the bot host, strategy bots.
-- Pruning old book history during long replays (it is kept in memory).
-- Live mode stays a manual switch and is off.
+- Paper trading on the live feed (bots on the real clock), and the live client
+  wrapper around the SDK (a manual switch, off).
+- BTC price feed for strategies; latency calibration from the bot host; strategy bots.

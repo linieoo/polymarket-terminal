@@ -1,6 +1,7 @@
 """Run async bots against the paper exchange.
 
-A bot is an object with any of these coroutine methods:
+A bot is an object with any of these coroutine methods (and optionally a
+plain ``accepts(ev) -> bool`` to skip market events it does not need):
 
     async def on_start(self, ctx)
     async def on_market_event(self, ctx, ev)     # BookSnapshot, LevelUpdate, TradePrint, ...
@@ -37,7 +38,7 @@ from typing import Any, Callable
 from .api import (AcceptedOrder, CancelOrdersResponse, PaperClient, RejectedOrder, answer_from_reply,
                   open_order_view)
 from .engine import SimExchange
-from .events import ASK, BID, BookSnapshot, FeedEvent, LevelUpdate
+from .events import BID, BookSnapshot, FeedEvent, LevelUpdate
 from .feed import parse_raw, read_records
 from .orders import Order
 
@@ -319,7 +320,7 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
         def fn():
             for bot, ctx in venue.bots.values():
                 ctx._received(ev)
-                if hasattr(bot, "on_market_event"):
+                if hasattr(bot, "on_market_event") and (not hasattr(bot, "accepts") or bot.accepts(ev)):
                     venue.spawn(bot.on_market_event(ctx, ev), ctx.bot_id)
         return fn
 
@@ -353,7 +354,7 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
         if q is not None and (t is None or q < t):
             t = q
         if more and (t is None or fed_until is None or fed_until < t + lookahead_ms):
-            more = feed_more((t if t is not None else fed_until or 0) + lookahead_ms)
+            more = feed_more((t if t is not None else fed_until or 0) + 2 * lookahead_ms)  # in chunks
             continue
         if t is None:
             break

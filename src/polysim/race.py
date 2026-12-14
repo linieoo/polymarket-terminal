@@ -52,6 +52,19 @@ class Depletion:
         self.takes.setdefault(k, []).append((ts, size_u, bot_id, order_id))
         self.takes[k].sort()
 
+    def prune(self, hist: BookHistory, before: int) -> None:
+        """Fold takes older than ``before`` into one take at ``before`` with
+        the depletion left at that time (exact for every later query)."""
+        for k, takes in list(self.takes.items()):
+            if not takes or takes[0][0] >= before:
+                continue
+            lv = hist.levels.get(k)
+            d = self.amount(lv, before - 1) if lv is not None else 0
+            rest = [x for x in takes if x[0] >= before]
+            self.takes[k] = ([(before - 1, d, "pruned", "pruned")] if d > 0 else []) + rest
+            if not self.takes[k]:
+                del self.takes[k]
+
     def amount(self, level: LevelHistory, t: int, exclude_order: str | None = None) -> int:
         k = self.canon.key(level.asset, level.side, level.price_u)
         takes = [x for x in self.takes.get(k, []) if x[0] <= t]

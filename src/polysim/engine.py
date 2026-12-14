@@ -120,6 +120,7 @@ class SimExchange:
         self._open_reports: list[tuple[Order, RaceReport]] = []
         self._listeners: list = []
         self._pending_settle: list[MarketResolved] = []
+        self._pruned_at = 0
         self.reports: list[RaceReport] = []
         self.fills: list[Fill] = []
 
@@ -297,6 +298,26 @@ class SimExchange:
                     keep.append(ev)
             self._pending_settle = keep
         self._finalize_reports(watermark)
+        self._maybe_prune(watermark if watermark is not None else self.hist.watermark)
+
+    def _maybe_prune(self, now: int) -> None:
+        """Keep memory flat on long runs: drop book history nobody can ask
+        about any more (older than ``history_keep_ms`` and than every open
+        order's or race report's start)."""
+        keep = self.settings.history_keep_ms
+        if keep is None or now - self._pruned_at < keep // 4:
+            return
+        self._pruned_at = now
+        before = now - keep
+        for o in self.orders.values():
+            if o.status in ("pending", "held"):
+                before = min(before, o.seen_ts - 1000)
+            elif o.status == "live":
+                before = min(before, o.processed_until[0] - 1000)
+        for o, rep in self._open_reports:
+            before = min(before, rep.seen_ts - 1000, rep.match_ts - 1000)
+        self.depletion.prune(self.hist, before)
+        self.hist.prune(before)
 
     def _process_market(self, mkey: str, ready: int) -> None:
         q = self._queues.get(mkey, [])

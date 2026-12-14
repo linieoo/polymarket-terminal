@@ -224,3 +224,20 @@ def test_a_bot_awaiting_something_else_is_reported(tmp_path):
 
     with pytest.raises(RuntimeError, match="outside the paper venue"):
         run(paths, {"x": Bad()})
+
+
+def test_replay_command_runs_the_example_bots(tmp_path, capsys):
+    from polysim.replaycli import main
+    start = 1797249600
+    market = {**MARKET, "slug": f"btc-updown-5m-{start}"}
+    t0 = start * 1000 + 1000
+    frames = [frame(t0 + 40, book(t0, bids=[("0.48", "100")], asks=[("0.50", "100")]))]
+    frames += [frame(t + 40, change(t, "0.47", str(100 + t % 13), "BUY")) for t in range(t0 + 100, t0 + 60_000, 100)]
+    p = tmp_path / "market-20261214-12.jsonl"
+    p.write_text("\n".join(json.dumps(x) for x in [{"ctl": "market", "slug": market["slug"], "market": market}] + frames))
+    main([str(p), "--bot", "polysim.bots.examples:ProbeTaker", "--bot", "polysim.bots.examples:QuoteMaker=maker",
+          "--feed-delay-ms", "20", "--out", str(tmp_path / "t.jsonl")])
+    out = json.loads(capsys.readouterr().out)
+    assert out["bots"]["ProbeTaker"]["telemetry"]["answer:matched"] == 2  # at 0 s and 30 s
+    assert out["bots"]["maker"]["telemetry"]["answer:live"] >= 1
+    assert (tmp_path / "t.jsonl").stat().st_size > 0
