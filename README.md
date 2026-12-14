@@ -29,6 +29,7 @@ Rules last checked against docs.polymarket.com on 14 Dec 2026 (NEX)
 | `runner.py` | async bots on a virtual clock over recordings (`replay_bots`); answers at decision time plus the leg back; user-channel fills |
 | `replaycli.py` | `polysim-replay`: replay recorded hours with bots, print a summary, write telemetry |
 | `livepaper.py` | `polysim-paper`: the same bots on the live feed and the real clock, fills simulated |
+| `prices.py` | `polysim-record-prices`: public BTC/USD trades from Coinbase and Binance (no account), merged into replays as `PriceTick` |
 | `bots/examples.py` | two probe bots (a taker and a maker) that exercise everything |
 | `replay.py` | older synchronous replay helper (tests) |
 | `latency.py`, `telemetry.py` | latency model, JSONL telemetry sinks |
@@ -76,4 +77,6 @@ for ev in feed_events:            # live feed or polysim.feed.read_archive(...)
 
 - The live client wrapper around the SDK (a manual switch, off), for a server
   in a region where Polymarket allows trading.
-- BTC price feed for strategies; latency calibration from the bot host; strategy bots.
+- The resolution price itself (Chainlink BTC/USD 60 s TWAP via Polymarket's
+  PolyBolt stream) needs CLOB API credentials and a Chainlink API key.
+- Latency calibration from the bot host; strategy bots.

@@ -29,8 +29,10 @@ from pathlib import Path
 from .api import PaperClient
 from .config import SimSettings
 from .engine import SimExchange
+from .events import PriceTick
 from .feed import parse_raw
 from .latency import LatencyModel
+from .prices import SOURCES, PriceRecorder
 from .recorder import Recorder
 from .replaycli import load_bot
 from .runner import BotContext, PaperVenue, _register
@@ -56,8 +58,11 @@ class RealClock:
 
 class LivePaper(Recorder):
     def __init__(self, out: Path, series: list[str], bots: dict, deposit: Decimal, record: bool,
-                 settings: SimSettings | None = None, latency: LatencyModel | None = None) -> None:
+                 settings: SimSettings | None = None, latency: LatencyModel | None = None,
+                 price_sources: list[str] | None = None) -> None:
         super().__init__(out / "raw", series, write_files=record)
+        self.record = record
+        self.price_sources = price_sources or []
         self.latency = latency or LatencyModel()
         self.sink = JsonlSink(out / "telemetry.jsonl")
         self.ex = SimExchange(settings or SimSettings(), self.latency, self.sink, mode="paper-live")
@@ -92,7 +97,8 @@ class LivePaper(Recorder):
 
     def _on_events(self, evs) -> None:
         for ev in evs:
-            self.ex.on_feed(ev)
+            if not isinstance(ev, PriceTick):
+                self.ex.on_feed(ev)
             for bot, ctx in self.venue.bots.values():
                 ctx._received(ev)
                 if hasattr(bot, "on_market_event") and (not hasattr(bot, "accepts") or bot.accepts(ev)):
@@ -124,6 +130,10 @@ class LivePaper(Recorder):
             if hasattr(bot, "on_start"):
                 self.venue.spawn(bot.on_start(ctx), ctx.bot_id)
         extra = [asyncio.create_task(self._ticker()), asyncio.create_task(self._bot_status())]
+        if self.price_sources:
+            pr = PriceRecorder(self.archive.out.parent / "prices", self.price_sources, write_files=self.record,
+                               on_tick=lambda ev: self._on_events([ev]))
+            extra += [asyncio.create_task(pr._source(s)) for s in self.price_sources]
         try:
             await super().run()
         finally:
@@ -144,12 +154,14 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--series", default="5m,15m")
     ap.add_argument("--deposit", default="1000")
     ap.add_argument("--record", action="store_true", help="also record the raw feed of this run (13 GB/day)")
+    ap.add_argument("--prices", default="", help=f"reference price feeds for the bots: {','.join(SOURCES)}")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     run_dir = Path(args.out) / time.strftime("%Y%m%d-%H%M%S", time.gmtime())
     bots = dict(load_bot(s) for s in args.bot)
     lp = LivePaper(run_dir, [s.strip() for s in args.series.split(",") if s.strip()], bots,
-                   Decimal(args.deposit), args.record)
+                   Decimal(args.deposit), args.record,
+                   price_sources=[s.strip() for s in args.prices.split(",") if s.strip() in SOURCES])
     (run_dir / "run.json").write_text(json.dumps({"bots": args.bot, "series": args.series,
                                                   "deposit": args.deposit, "record": args.record}))
     log.info("paper run in %s with bots %s", run_dir, ", ".join(bots))

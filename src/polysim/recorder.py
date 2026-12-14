@@ -116,8 +116,10 @@ class Archive:
 
     _STOP = object()
 
-    def __init__(self, out: Path, gzip_live: bool = True, on_frame=None, write_files: bool = True) -> None:
+    def __init__(self, out: Path, gzip_live: bool = True, on_frame=None, write_files: bool = True,
+                 prefix: str = "market") -> None:
         self.out = out
+        self.prefix = prefix
         self.out.mkdir(parents=True, exist_ok=True)
         self.gzip_live = gzip_live
         self.write_files = write_files  # False: only call on_frame (paper runs that don't record)
@@ -161,14 +163,14 @@ class Archive:
                 self._fh.close()
             ext = ".jsonl.gz" if self.gzip_live else ".jsonl"
             first = self._hour is None
-            self._path = self.out / f"market-{hour}{ext}"
+            self._path = self.out / f"{self.prefix}-{hour}{ext}"
             if self.gzip_live:
                 self._fh = gzip.open(self._path, "at", encoding="utf-8", compresslevel=5)
             else:
                 self._fh = open(self._path, "a", encoding="utf-8")
             self._hour = hour
             if first and self.gzip_live:  # pack plain hours left over from older versions
-                left = [p for p in self.out.glob("market-*.jsonl")]
+                left = [p for p in self.out.glob(f"{self.prefix}-*.jsonl")]
                 if left:
                     threading.Thread(target=_compress_all, args=(left,), daemon=False).start()
         return self._fh

@@ -64,6 +64,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--leg-ms", type=float, default=None, help="fixed one-way order latency (default: model)")
     ap.add_argument("--deposit", default="1000")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--prices", nargs="*", default=None, help="price files from polysim-record-prices")
     args = ap.parse_args(argv)
 
     bots = dict(load_bot(s) for s in args.bot)
@@ -71,7 +72,8 @@ def main(argv: list[str] | None = None) -> None:
     ex = SimExchange(SimSettings(), LatencyModel(fixed_ms=args.leg_ms), sink, mode="replay")
     t0 = time.monotonic()
     asyncio.run(replay_bots(args.files, bots, ex=ex, deposit=Decimal(args.deposit),
-                            feed_delay_ms=args.feed_delay_ms, think_ms=args.think_ms, raise_errors=False))
+                            feed_delay_ms=args.feed_delay_ms, think_ms=args.think_ms, raise_errors=False,
+                            price_paths=args.prices))
     wall = time.monotonic() - t0
     if args.out:
         sink.inner.close()

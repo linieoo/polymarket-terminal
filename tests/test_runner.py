@@ -241,3 +241,26 @@ def test_replay_command_runs_the_example_bots(tmp_path, capsys):
     assert out["bots"]["ProbeTaker"]["telemetry"]["answer:matched"] == 2  # at 0 s and 30 s
     assert out["bots"]["maker"]["telemetry"]["answer:live"] >= 1
     assert (tmp_path / "t.jsonl").stat().st_size > 0
+
+
+def test_price_ticks_reach_the_bot_when_received(tmp_path):
+    paths = archive(tmp_path, [frame(1040, book(1000, asks=[("0.50", "100")]))] + clock_frames(1100, 3000))
+    pp = tmp_path / "prices-20261214-12.jsonl"
+    cb = {"type": "ticker", "product_id": "BTC-USD", "price": "101234.56", "time": "1970-01-01T00:00:01.500000Z",
+          "last_size": "0.01"}
+    bn = {"e": "aggTrade", "T": 1600, "p": "101230.10", "q": "0.2"}
+    pp.write_text("\n".join(json.dumps(x) for x in [
+        {"recv_ns": 1_520 * 1_000_000, "src": "coinbase", "raw": json.dumps(cb)},
+        {"recv_ns": 1_650 * 1_000_000, "src": "binance", "raw": json.dumps(bn)}]) + "\n")
+    seen = []
+
+    class Bot:
+        async def on_market_event(self, ctx, ev):
+            if type(ev).__name__ == "PriceTick":
+                seen.append((ev.source, ev.price, ev.ts, ctx.now_ms(), ctx.seen_ts))
+
+    ex = SimExchange(SimSettings(), LatencyModel(fixed_ms=50), MemorySink(), mode="replay")
+    asyncio.run(replay_bots(paths, {"b": Bot()}, ex=ex, price_paths=[pp]))
+    assert seen[0][:4] == ("coinbase", "101234.56", 1500, 1520)
+    assert seen[1][:4] == ("binance", "101230.10", 1600, 1650)
+    assert seen[1][4] <= 1600  # price clocks don't move the exchange-time "seen"

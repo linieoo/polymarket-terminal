@@ -38,8 +38,9 @@ from typing import Any, Callable
 from .api import (AcceptedOrder, CancelOrdersResponse, PaperClient, RejectedOrder, answer_from_reply,
                   open_order_view)
 from .engine import SimExchange
-from .events import BID, BookSnapshot, FeedEvent, LevelUpdate
+from .events import BID, BookSnapshot, FeedEvent, LevelUpdate, PriceTick
 from .feed import parse_raw, read_records
+from .prices import parse_price
 from .orders import Order
 
 
@@ -103,6 +104,7 @@ class BotContext:
     seen_ts: int = 0  # newest exchange ts received
     seen_recv: int = 0  # when it was received (exchange clock)
     books: dict[str, LocalBook] = field(default_factory=dict)
+    prices: dict[str, PriceTick] = field(default_factory=dict)  # latest reference price per source
     client: Any = None
 
     @property
@@ -119,6 +121,9 @@ class BotContext:
         return self.books.setdefault(asset, LocalBook())
 
     def _received(self, ev: FeedEvent) -> None:
+        if isinstance(ev, PriceTick):  # another clock: not part of the exchange timeline
+            self.prices[ev.source] = ev
+            return
         self.book(ev.asset).apply(ev)
         if ev.ts >= self.seen_ts:
             self.seen_ts = ev.ts
@@ -298,10 +303,13 @@ def user_message(rec: dict, ex: SimExchange) -> dict:
 # ---------------------------------------------------------------- replay
 async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: SimExchange | None = None,
                       deposit: Decimal = Decimal("1000"), feed_delay_ms: int | None = None,
-                      think_ms: int = 0, lookahead_ms: int = 5000, raise_errors: bool = True) -> SimExchange:
+                      think_ms: int = 0, lookahead_ms: int = 5000, raise_errors: bool = True,
+                      price_paths: list[str] | list[Path] | None = None) -> SimExchange:
     """Replay archives with async bots on a virtual clock. Returns the exchange
     (telemetry in ``ex.sink``). A bot's exception is logged as ``bot_error``
-    and, with ``raise_errors``, raised once the replay has finished."""
+    and, with ``raise_errors``, raised once the replay has finished.
+    ``price_paths``: price recordings (``polysim-record-prices``), merged by
+    receive time; bots get ``PriceTick`` events when they were received."""
     ex = ex or SimExchange(mode="replay")
     clock = VirtualClock()
     venue = PaperVenue(ex, clock)
@@ -311,7 +319,8 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
         venue.bots[bid] = (bot, ctx)
         ex.account(bid).deposit(deposit)
 
-    records = iter(read_records(paths))
+    records = iter(read_records(paths)) if not price_paths else \
+        heapq.merge(read_records(paths), read_records(price_paths), key=lambda r: r.get("recv_ns", 0))
     fed_until = None  # recv time (exchange clock) of the last record fed
     n = 0
     started = False
@@ -336,6 +345,11 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
                 continue
             n += 1
             recv_ms = ex.latency.local_ns_to_exch_ms(rec.get("recv_ns", 0))
+            if "src" in rec:  # a reference price: to the bots only, when it was received
+                for ev in parse_price(rec["src"], raw, rec.get("recv_ns", 0), n):
+                    clock.call_at(recv_ms, deliver(ev))
+                fed_until = recv_ms
+                continue
             for ev in parse_raw(raw, rec.get("recv_ns", 0), n):
                 ex.on_feed(ev, process=False)
                 at = recv_ms if feed_delay_ms is None else ev.ts + feed_delay_ms

@@ -59,3 +59,13 @@ class TickSizeChange(FeedEvent):
 @dataclass(slots=True)
 class MarketResolved(FeedEvent):
     winning_asset: str = ""
+
+
+@dataclass(slots=True)
+class PriceTick(FeedEvent):
+    """A reference price (``asset`` is the symbol, e.g. "btcusd"), with the
+    source's own timestamp in ``ts``. Bots see these; the exchange does not."""
+
+    source: str = ""
+    price: str = ""  # decimal string as sent
+    size: str = ""
