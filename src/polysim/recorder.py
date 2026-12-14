@@ -264,7 +264,9 @@ class Recorder:
                 if slug in self.markets:
                     continue
                 try:
-                    m = fetch_market(slug, closed=start + step <= now)
+                    m = fetch_market(slug)
+                    if not m and start + step <= now:
+                        m = fetch_market(slug, closed=True)
                 except Exception as e:  # network errors are retried next round
                     log.warning("gamma %s: %s", slug, e)
                     continue
