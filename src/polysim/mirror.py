@@ -36,6 +36,10 @@ class Canon:
         self._sibling[a] = b
         self._sibling[b] = a
 
+    def primary(self, asset: str) -> str:
+        """The market's first token (the asset itself when not registered)."""
+        return self._primary.get(asset, asset)
+
     def sibling(self, asset: str) -> str | None:
         return self._sibling.get(asset)
 

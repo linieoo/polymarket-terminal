@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 BUY = "BUY"
 SELL = "SELL"
@@ -20,6 +21,10 @@ class Order:
     post_only: bool = False
     expiration_s: int | None = None  # GTD, unix seconds as signed
     market: str = ""  # condition id
+    # Market BUY by spend (SDK ``place_market_order(side="BUY", amount=...)``):
+    # pUSD budget in micro units. ``price_u`` is then the worst price and
+    # ``size_u`` the shares the budget buys at that price.
+    amount_u: int | None = None
 
     # Timeline, all in exchange-clock milliseconds.
     seen_ts: int = 0  # latest exchange ts the bot had received when deciding
@@ -28,9 +33,12 @@ class Order:
     arrival_ts: int = 0  # when the matching engine receives it
     match_ts: int | None = None  # arrival + taker delay + processing (marketable only)
 
-    status: str = "pending"  # pending, held, live, matched, cancelled, rejected, expired
+    status: str = "pending"  # pending, held, live, matched, cancelled, rejected, expired, invalid
     reject_reason: str = ""
     filled_u: int = 0
+    spent_u: int = 0  # pUSD paid (BUY) or received (SELL) on fills, micro units, before fees
+    trade_ids: list[str] = field(default_factory=list)  # settlement groups created at placement
+    reply: dict | None = None  # the POST /order answer, once decided
 
     # Maker queue state (resting orders only)
     queue_ahead_u: int = 0
@@ -43,6 +51,21 @@ class Order:
     @property
     def remaining_u(self) -> int:
         return self.size_u - self.filled_u
+
+    @property
+    def budget_left_u(self) -> int | None:
+        return None if self.amount_u is None else self.amount_u - self.spent_u
+
+    @property
+    def making_amount(self) -> Decimal:
+        """As in the order reply: what the order gave so far (pUSD for a BUY, shares for a SELL)."""
+        u = self.spent_u if self.side == BUY else self.filled_u
+        return Decimal(u) / 1_000_000
+
+    @property
+    def taking_amount(self) -> Decimal:
+        u = self.filled_u if self.side == BUY else self.spent_u
+        return Decimal(u) / 1_000_000
 
     @property
     def book_side_taken(self) -> str:

@@ -83,6 +83,12 @@ class Account:
             self.reserved_shares_u[asset] = max(0, self.reserved_shares_u.get(asset, 0) - size_u)
             self.entries.append(LedgerEntry(ts, "release", ZERO, asset, size_u, ref))
 
+    def release_cash(self, amount: Decimal, ref: str, ts: int) -> None:
+        if amount <= 0:
+            return
+        self.reserved_cash = max(ZERO, self.reserved_cash - amount)
+        self.entries.append(LedgerEntry(ts, "release", ZERO, "", 0, ref, str(amount)))
+
     # ----------------------------------------------------------------- fills
     def maker_tier_rate(self) -> Decimal:
         if self.pinned_maker_tier:

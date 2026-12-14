@@ -93,6 +93,7 @@ class BookHistory:
         self._trade_ts: dict[str, list[int]] = {}
         self._pending_trades: dict[tuple[str, int], list[_PendingTrade]] = {}
         self.watermark: int = 0  # highest exchange ts applied
+        self.market_wm: dict[str, int] = {}  # market (first token) -> highest ts applied
         self.last_seq: dict[str, tuple[int | None, int | None]] = {}
         self.gaps: list[tuple[str, int]] = []  # (asset, ts) where a seq gap was seen
 
@@ -141,8 +142,26 @@ class BookHistory:
         return out
 
     # ------------------------------------------------------------------ apply
+    def market_key(self, asset: str) -> str:
+        return self.canon.primary(asset) if self.canon is not None else asset
+
+    def market_watermark(self, asset: str) -> int:
+        """Newest exchange ts seen on this asset's market (both tokens).
+
+        A market's messages arrive in order, except that the unsequenced
+        subscribe snapshot comes from a fresh cache while the incremental
+        stream may run up to ~0.8 s behind (measured 14 Dec, during slow-reader
+        bursts). Such a snapshot does not move the market's clock; the deltas
+        that follow it are inserted before it by timestamp, and since level
+        sizes are absolute the history stays right."""
+        return self.market_wm.get(self.market_key(asset), 0)
+
     def apply(self, ev: FeedEvent) -> list[LevelChange]:
         self.watermark = max(self.watermark, ev.ts)
+        if not (isinstance(ev, BookSnapshot) and not ev.epoch):
+            k = self.market_key(ev.asset)
+            if ev.ts > self.market_wm.get(k, 0):
+                self.market_wm[k] = ev.ts
         if isinstance(ev, BookSnapshot):
             last_epoch, last_seq = self.last_seq.get(ev.asset, (None, None))
             if ev.epoch is not None and ev.epoch == last_epoch and last_seq is not None and (ev.seq or 0) < last_seq:

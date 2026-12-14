@@ -59,7 +59,7 @@ class BotContext:
 
     def cancel(self, order: Order, think_ms: float = 0.0) -> bool:
         _, _, send = self._times(think_ms)
-        return self.ex.cancel(self.bot_id, order.order_id, send)
+        return self.ex.cancel(self.bot_id, order.order_id, send) == ""
 
     @property
     def account(self):

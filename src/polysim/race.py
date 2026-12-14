@@ -23,6 +23,7 @@ from typing import Callable
 from .book import BookHistory, LevelHistory
 from .mirror import Canon
 from .orders import BUY, Order
+from .units import MICRO
 
 # ---------------------------------------------------------------- depletion
 
@@ -179,11 +180,24 @@ def plan_taker(
     Returns (fills, stp_cancelled_size, stp_hit). Paper maker orders from other
     bots sit in the queue at their estimated position; reaching the bot's own
     resting order cancels the rest of the taker order (NEX self-trade rule).
+    A market BUY by spend (``order.amount_u``) takes as many shares at each
+    price as its remaining budget pays for.
     """
     remaining = order.remaining_u
+    budget = order.budget_left_u
     plan: list[PlannedFill] = []
+
+    def room(price_u: int) -> int:
+        return remaining if budget is None else budget * MICRO // price_u
+
+    def use(price_u: int, size_u: int) -> None:
+        nonlocal remaining, budget
+        remaining -= size_u
+        if budget is not None:
+            budget -= -(-size_u * price_u // MICRO)
+
     for lv in limit_levels(hist, order):
-        if remaining <= 0:
+        if room(lv.price_u) <= 0:
             break
         real = max(0, lv.size_at(t) - depletion.amount(lv, t))
         makers = virtual_makers(order.asset, lv.side, lv.price_u, t) if virtual_makers else []
@@ -191,27 +205,36 @@ def plan_taker(
         used_real = 0
         for mk in makers:
             ahead = max(0, min(real, mk.queue_ahead_u) - used_real)
-            take = min(ahead, remaining)
+            take = min(ahead, room(lv.price_u))
             if take:
                 plan.append(PlannedFill(lv.price_u, take, "real"))
                 used_real += take
-                remaining -= take
-            if remaining <= 0:
+                use(lv.price_u, take)
+            if room(lv.price_u) <= 0:
                 break
             if mk.bot_id == order.bot_id:
-                return plan, remaining, True
-            take = min(mk.remaining_u, remaining)
+                return plan, room(lv.price_u), True
+            take = min(mk.remaining_u, room(lv.price_u))
             if take:
                 plan.append(PlannedFill(lv.price_u, take, "bot", mk))
-                remaining -= take
-            if remaining <= 0:
+                use(lv.price_u, take)
+            if room(lv.price_u) <= 0:
                 break
-        if remaining > 0:
-            take = min(real - used_real, remaining)
+        if room(lv.price_u) > 0:
+            take = min(real - used_real, room(lv.price_u))
             if take > 0:
                 plan.append(PlannedFill(lv.price_u, take, "real"))
-                remaining -= take
+                use(lv.price_u, take)
     return plan, 0, False
+
+
+def plan_fills_all(order: Order, plan: list[PlannedFill]) -> bool:
+    """Whether ``plan`` fills the order completely (FOK). A spend order is
+    complete when less than one cent of its budget would be left."""
+    if order.amount_u is None:
+        return sum(p.size_u for p in plan) >= order.remaining_u
+    spent = sum(-(-p.size_u * p.price_u // MICRO) for p in plan)
+    return order.budget_left_u - spent < 10_000
 
 
 def build_race_report(

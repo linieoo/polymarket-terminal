@@ -2,10 +2,26 @@
 
 Feed events go in through ``on_feed``; bot orders and cancels go in through
 ``submit`` and ``cancel``. Nothing is decided the moment a bot acts: an order
-is only resolved once the real feed has moved ``resolve_guard_ms`` past the
-exchange time at which the order would have been matched, so every competitor
-action that happened before it is known. ``process`` does that work and is
-called after every feed event (live) or as the replay clock advances.
+is only resolved once its market's feed has moved ``resolve_guard_ms`` past
+the exchange time at which the order would have been matched, so every
+competitor action that happened before it is known. ``process`` does that
+work and is called after every feed event (live) or as the replay clock
+advances.
+
+Every order gets exactly one ``order_reply`` record: the answer POST /order
+would give, with the exchange time it was decided (``ts``). Listeners
+registered with ``listen`` see every record as it is emitted.
+
+NEX rules (docs: nex/trading-reference, checked 2026-12-14):
+- an incoming order that trades and leaves less than the minimum size has
+  that remainder canceled (status matched);
+- a resting order whose remainder falls below 0.01 shares is canceled;
+- reaching your own resting order cancels the rest of the incoming order;
+- FOK/FAK that cannot match on arrival are rejected with the CLOB wording;
+  a held FOK that cannot fill in full at release, or a held FAK that finds
+  nothing, is canceled (reply status "canceled");
+- held orders cannot be canceled; a GTD that expires while held, or a market
+  cleared while the order is held, rejects it with the documented reason.
 """
 
 from __future__ import annotations
@@ -22,19 +38,46 @@ from .latency import LatencyModel
 from .ledger import Account
 from .maker import advance_level, join_queue
 from .mirror import Canon
-from .orders import Fill, Order
-from .race import Depletion, RaceReport, build_race_report, finalize_race, plan_taker
+from .orders import BUY, Fill, Order
+from .race import Depletion, RaceReport, build_race_report, finalize_race, plan_fills_all, plan_taker
 from .telemetry import MemorySink, Sink
-from .units import to_u
+from .units import MICRO, from_u, notional, to_u
 
-# Error strings follow the CLOB's wording where known; the full list is to be
-# copied from https://docs.polymarket.com/resources/error-codes.md.
+# Wording from docs resources/error-codes and nex/trading-reference (checked
+# 2026-12-14). Bots should match a stable prefix, as the docs advise.
 ERR_BALANCE = "not enough balance / allowance"
-ERR_TICK = "invalid price: does not conform to the market tick size"
-ERR_MIN_SIZE = "invalid order size: below the market minimum"
 ERR_POST_ONLY = "invalid post-only order: order crosses book"
-ERR_GTD = "invalid expiration: GTD orders must expire at least 3 minutes in the future"
-ERR_HELD = "order is held in the taker delay and cannot be canceled"
+ERR_GTD = "invalid expiration"
+ERR_FOK = "order couldn't be fully filled. FOK orders are fully filled or killed."
+ERR_FAK = ("no orders found to match with FAK order. "
+           "FAK orders are partially filled or killed if no match is found.")
+ERR_EXPIRED_HELD = "order expired while held for the market's taker delay"
+ERR_CLEARED_HELD = "market was cleared while the order was held"
+ERR_OPEN_LIMIT = "open order limit reached"
+# Not documented; our own wording.
+ERR_HELD = "order is held for the market's taker delay and cannot be canceled"
+ERR_MARKET_CLOSED = "market is closed"
+ERR_NOT_FOUND = "order not found"
+ERR_DONE = "order is already matched, canceled or expired"
+
+MIN_REST_U = 10_000  # a resting remainder under 0.01 shares is canceled
+
+
+def _dec(u: int) -> str:
+    return format(from_u(u).normalize(), "f")
+
+
+def err_tick(order_id: str, price_u: int, tick_u: int) -> str:
+    return f"order {order_id} is invalid. Price ({_dec(price_u)}) breaks minimum tick size rule: {_dec(tick_u)}"
+
+
+def err_min_size(order_id: str, size_u: int, min_u: int) -> str:
+    return f"order {order_id} is invalid. Size ({_dec(size_u)}) lower than the minimum: {_dec(min_u)}"
+
+
+def err_balance(balance_u: int, required_u: int) -> str:
+    # Amounts in base units (6 decimals); "required amount" includes open orders.
+    return f"{ERR_BALANCE}: the balance is not enough -> balance: {balance_u}, required amount: {required_u}"
 
 
 @dataclass
@@ -43,6 +86,7 @@ class _Market:
     assets: tuple[str, ...]
     rules: MarketRules
     resolved: bool = False
+    close_ts: int | None = None  # exchange ms after which no orders are accepted
 
 
 class SimExchange:
@@ -61,16 +105,19 @@ class SimExchange:
         self.markets: dict[str, _Market] = {}
         self.asset_market: dict[str, _Market] = {}
         self.resting: dict[tuple[str, str, int], list[Order]] = {}
-        self._queue: list[tuple[int, int, int, str]] = []  # (time, kind, seq, order_id)
+        # One queue per market: (time, kind, seq, order_id); kind 0 arrival, 1 match, 2 cancel
+        self._queues: dict[str, list[tuple[int, int, int, str]]] = {}
         self._seq = itertools.count()
         self._ids = itertools.count(1)
         self._open_reports: list[tuple[Order, RaceReport]] = []
+        self._listeners: list = []
         self.reports: list[RaceReport] = []
         self.fills: list[Fill] = []
 
     # ------------------------------------------------------------ setup
-    def register_market(self, market_id: str, assets: tuple[str, ...], rules: MarketRules = BTC_UPDOWN) -> None:
-        m = _Market(market_id, assets, rules)
+    def register_market(self, market_id: str, assets: tuple[str, ...], rules: MarketRules = BTC_UPDOWN,
+                        close_ts: int | None = None) -> None:
+        m = _Market(market_id, assets, rules, close_ts=close_ts)
         self.markets[market_id] = m
         self.canon.register(assets)
         for a in assets:
@@ -87,10 +134,27 @@ class SimExchange:
         m = self.asset_market.get(asset)
         return m.rules if m else BTC_UPDOWN
 
+    def listen(self, fn) -> None:
+        """Call ``fn(record)`` for every telemetry record (fills, replies, ...)."""
+        self._listeners.append(fn)
+
     def _emit(self, rtype: str, **fields) -> None:
         rec = {"type": rtype, "mode": self.mode}
         rec.update(fields)
         self.sink.write(rec)
+        for fn in self._listeners:
+            fn(rec)
+
+    def _mkey(self, asset: str) -> str:
+        m = self.asset_market.get(asset)
+        return m.market_id if m else asset
+
+    def _push(self, order: Order, t: int, kind: int) -> None:
+        heapq.heappush(self._queues.setdefault(self._mkey(order.asset), []), (t, kind, next(self._seq), order.order_id))
+
+    def open_orders(self, bot_id: str) -> list[Order]:
+        return [o for o in self.orders.values()
+                if o.bot_id == bot_id and o.status in ("pending", "held", "live")]
 
     # ------------------------------------------------------------- feed
     def on_feed(self, ev: FeedEvent) -> None:
@@ -105,8 +169,8 @@ class SimExchange:
 
     # ----------------------------------------------------------- orders
     def submit(self, order: Order) -> Order:
-        """Accept or reject at once (as the CLOB does for static checks), then
-        queue the order for arrival at ``send_ts + network leg``.
+        """Queue the order for arrival at ``send_ts + network leg``; static
+        checks are answered as of arrival, like the exchange does.
 
         The caller sets ``seen_ts``, ``seen_feed_delay_ms`` and ``send_ts``
         (exchange clock; use ``latency.local_ns_to_exch_ms`` for local times).
@@ -115,63 +179,100 @@ class SimExchange:
             order.order_id = f"sim-{next(self._ids)}"
         rules = self.rules_for(order.asset)
         acc = self.account(order.bot_id)
+        order.arrival_ts = order.send_ts + self.latency.sample_order_leg_ms()
+        m = self.asset_market.get(order.asset)
+        if m is not None and not order.market:
+            order.market = m.market_id
         reason = ""
-        if order.price_u % rules.tick_u or not (rules.tick_u <= order.price_u <= 1_000_000 - rules.tick_u):
-            reason = ERR_TICK
-        elif order.size_u < rules.min_size_u:
-            reason = ERR_MIN_SIZE
+        if m is not None and (m.resolved or (m.close_ts is not None and order.arrival_ts >= m.close_ts)):
+            reason = ERR_MARKET_CLOSED
+        elif order.price_u % rules.tick_u or not (rules.tick_u <= order.price_u <= MICRO - rules.tick_u):
+            reason = err_tick(order.order_id, order.price_u, rules.tick_u)
+        elif order.amount_u is None and order.size_u < rules.min_size_u:
+            reason = err_min_size(order.order_id, order.size_u, rules.min_size_u)
         elif order.order_type == "GTD" and (order.expiration_s is None or order.expiration_s * 1000 < order.send_ts + rules.gtd_min_ahead_s * 1000):
             reason = ERR_GTD
-        elif not acc.can_reserve(order.side, order.asset, order.price_u, order.size_u):
-            reason = ERR_BALANCE
+        elif self.settings.open_order_limit is not None and len(self.open_orders(order.bot_id)) >= self.settings.open_order_limit:
+            reason = ERR_OPEN_LIMIT
+        else:
+            reason = self._balance_error(acc, order)
         self.orders[order.order_id] = order
         if reason:
             order.status = "rejected"
             order.reject_reason = reason
-            self._emit("order_rejected", order_id=order.order_id, bot_id=order.bot_id, reason=reason, send_ts=order.send_ts)
+            self._emit("order_rejected", order_id=order.order_id, bot_id=order.bot_id, reason=reason,
+                       send_ts=order.send_ts, arrival_ts=order.arrival_ts)
+            self._reply(order, order.arrival_ts, error=reason)
             return order
-        acc.reserve(order.side, order.asset, order.price_u, order.size_u, order.order_id, order.send_ts)
-        order.arrival_ts = order.send_ts + self.latency.sample_order_leg_ms()
+        if order.amount_u is not None:
+            acc.reserve(BUY, order.asset, MICRO, order.amount_u, order.order_id, order.send_ts)
+        else:
+            acc.reserve(order.side, order.asset, order.price_u, order.size_u, order.order_id, order.send_ts)
         order.status = "pending"
-        heapq.heappush(self._queue, (order.arrival_ts, 0, next(self._seq), order.order_id))
+        self._push(order, order.arrival_ts, 0)
         self._emit("order_submitted", order=_order_dict(order))
         return order
 
-    def cancel(self, bot_id: str, order_id: str, send_ts: int) -> bool:
+    def _balance_error(self, acc: Account, order: Order) -> str:
+        if order.side == BUY:
+            need = from_u(order.amount_u) if order.amount_u is not None else notional(order.price_u, order.size_u)
+            if acc.free_cash >= need:
+                return ""
+            return err_balance(int(acc.cash * MICRO), int((acc.reserved_cash + need) * MICRO))
+        if acc.free_shares_u(order.asset) >= order.size_u:
+            return ""
+        return err_balance(acc.positions_u.get(order.asset, 0),
+                           acc.reserved_shares_u.get(order.asset, 0) + order.size_u)
+
+    def cancel(self, bot_id: str, order_id: str, send_ts: int) -> str:
+        """Send a cancel. Returns "" if it was sent, else the reason it is
+        refused at once (unknown order, already done, held)."""
         order = self.orders.get(order_id)
-        if order is None or order.bot_id != bot_id or order.status in ("matched", "cancelled", "rejected", "expired"):
-            return False
+        if order is None or order.bot_id != bot_id:
+            return ERR_NOT_FOUND
+        if order.status in ("matched", "cancelled", "rejected", "expired", "invalid"):
+            return ERR_DONE
         if order.status == "held":
             self._emit("cancel_rejected", order_id=order_id, bot_id=bot_id, reason=ERR_HELD, send_ts=send_ts)
-            return False
+            return ERR_HELD
         order.cancel_sent_ts = send_ts
         order.cancel_arrival_ts = send_ts + self.latency.sample_order_leg_ms()
-        heapq.heappush(self._queue, (order.cancel_arrival_ts, 2, next(self._seq), order_id))
+        self._push(order, order.cancel_arrival_ts, 2)
         self._emit("cancel_submitted", order_id=order_id, bot_id=bot_id, send_ts=send_ts,
                    cancel_arrival_ts=order.cancel_arrival_ts)
-        return True
+        return ""
 
     # ---------------------------------------------------------- process
+    def ready_until(self, mkey: str) -> int:
+        """Exchange time up to which this market's outcome is known."""
+        m = self.markets.get(mkey)
+        asset = m.assets[0] if m else mkey
+        return max(self.hist.market_watermark(asset) - self.settings.resolve_guard_ms,
+                   self.hist.watermark - self.settings.quiet_market_guard_ms)
+
     def process(self, watermark: int | None = None) -> None:
         """Resolve everything whose outcome is now known.
 
-        ``watermark``: exchange time up to which the feed is complete. By
-        default the latest exchange ts seen minus the resolve guard.
+        ``watermark``: exchange time up to which the feed is complete (all
+        markets). By default each market's own newest timestamp minus the
+        resolve guard.
         """
-        if watermark is None:
-            watermark = self.hist.watermark - self.settings.resolve_guard_ms
-        while self._queue and self._queue[0][0] <= watermark:
-            t, kind, _, oid = heapq.heappop(self._queue)
-            order = self.orders[oid]
-            self._advance_makers(t)
-            if kind == 0:
-                self._on_arrival(order)
-            elif kind == 1:
-                self._on_match(order)
-            elif kind == 2:
-                self._on_cancel_arrival(order)
-        self._advance_makers(watermark)
-        self._expire_gtd(watermark)
+        mkeys = set(self._queues) | {self._mkey(k[0]) for k in self.resting}
+        for mkey in mkeys:
+            ready = watermark if watermark is not None else self.ready_until(mkey)
+            q = self._queues.get(mkey, [])
+            while q and q[0][0] <= ready:
+                t, kind, _, oid = heapq.heappop(q)
+                order = self.orders[oid]
+                self._advance_makers(t, mkey)
+                if kind == 0:
+                    self._on_arrival(order)
+                elif kind == 1:
+                    self._on_match(order)
+                elif kind == 2:
+                    self._on_cancel_arrival(order)
+            self._advance_makers(ready, mkey)
+            self._expire_gtd(ready, mkey)
         self._finalize_reports(watermark)
 
     def _virtual_makers(self, asset: str, book_side: str, price_u: int, t: int) -> list[Order]:
@@ -184,74 +285,112 @@ class SimExchange:
             out.append(o)
         return out
 
+    def _closed_at(self, order: Order, t: int) -> bool:
+        m = self.asset_market.get(order.asset)
+        return m is not None and (m.resolved or (m.close_ts is not None and t >= m.close_ts))
+
     def _on_arrival(self, order: Order) -> None:
         if order.status != "pending":
             return
-        if order.cancel_arrival_ts is not None and order.cancel_arrival_ts <= order.arrival_ts:
-            self._finish_cancel(order, order.arrival_ts)
+        t = order.arrival_ts
+        if self._closed_at(order, t):
+            self._reject_late(order, ERR_MARKET_CLOSED, t)
+            return
+        if order.cancel_arrival_ts is not None and order.cancel_arrival_ts <= t:
+            self._finish_cancel(order, t)
             return
         plan, _, stp = plan_taker(self.hist, order, self.depletion,
-                                  self._virtual_makers if self.settings.bot_crossing else None, order.arrival_ts)
+                                  self._virtual_makers if self.settings.bot_crossing else None, t)
         marketable = bool(plan) or stp
         rules = self.rules_for(order.asset)
         if marketable and order.post_only:
-            self._reject_late(order, ERR_POST_ONLY)
+            self._reject_late(order, ERR_POST_ONLY, t)
+            return
+        kill_reason = ""
+        if order.order_type == "FOK" and not plan_fills_all(order, plan):
+            kill_reason = ERR_FOK
+        elif order.order_type == "FAK" and not plan:
+            kill_reason = ERR_FAK
+        if kill_reason:
+            order.match_ts = t
+            report = build_race_report(self.hist, order, self.depletion, [], self.settings.race_curve_offsets_ms)
+            self._record_report(order, report)
+            self._reject_late(order, kill_reason, t)
             return
         if marketable:
-            order.match_ts = order.arrival_ts + rules.taker_delay_ms + self.settings.engine_processing_ms
-            if order.match_ts > order.arrival_ts:
+            order.match_ts = t + rules.taker_delay_at(t) + self.settings.engine_processing_ms
+            if order.match_ts > t:
                 order.status = "held"
                 self._emit("order_held", order_id=order.order_id, bot_id=order.bot_id,
-                           arrival_ts=order.arrival_ts, match_ts=order.match_ts)
-                heapq.heappush(self._queue, (order.match_ts, 1, next(self._seq), order.order_id))
+                           arrival_ts=t, match_ts=order.match_ts)
+                self._push(order, order.match_ts, 1)
             else:
                 self._on_match(order)
             return
-        if order.order_type in ("FOK", "FAK"):
-            order.match_ts = order.arrival_ts
-            report = build_race_report(self.hist, order, self.depletion, [], self.settings.race_curve_offsets_ms)
-            self._record_report(order, report)
-            self._kill(order, order.arrival_ts, "no liquidity at the limit price on arrival")
-            return
-        self._rest(order, order.arrival_ts)
+        self._rest(order, t)
+        self._reply(order, t, status="live")
 
     def _on_match(self, order: Order) -> None:
         if order.status not in ("held", "pending"):
             return
         m = order.match_ts
+        if self._closed_at(order, m):
+            self._reject_late(order, ERR_CLEARED_HELD, m)
+            return
+        if order.order_type == "GTD" and order.expiration_s is not None and \
+                (order.expiration_s - self.rules_for(order.asset).gtd_early_expiry_s) * 1000 <= m:
+            self._reject_late(order, ERR_EXPIRED_HELD, m)
+            return
         acc = self.account(order.bot_id)
         plan, stp_left, stp = plan_taker(self.hist, order, self.depletion,
                                          self._virtual_makers if self.settings.bot_crossing else None, m)
-        total = sum(p.size_u for p in plan)
-        if order.order_type == "FOK" and total < order.remaining_u:
+        if order.order_type == "FOK" and not plan_fills_all(order, plan):
             report = build_race_report(self.hist, order, self.depletion, [], self.settings.race_curve_offsets_ms, stp_left)
             report.outcome = "LOST" if report.outcome != "NOTHING_SEEN" else report.outcome
             self._record_report(order, report)
-            self._kill(order, m, "FOK could not be filled in full at match time")
+            self._kill(order, m, "FOK could not be filled in full at release")
             return
         report = build_race_report(self.hist, order, self.depletion, plan, self.settings.race_curve_offsets_ms, stp_left)
         self._record_report(order, report)
         rules = self.rules_for(order.asset)
-        for p in plan:
-            fill = Fill(trade_id=f"t-{next(self._ids)}", order_id=order.order_id, bot_id=order.bot_id,
+        trade_id = f"t-{next(self._ids)}" if plan else ""  # one settlement group per match (NEX)
+        if trade_id:
+            order.trade_ids.append(trade_id)
+        for i, p in enumerate(plan):
+            fill = Fill(trade_id=trade_id, order_id=order.order_id, bot_id=order.bot_id,
                         asset=order.asset, side=order.side, liquidity="taker", price_u=p.price_u,
                         size_u=p.size_u, ts=m, source=p.source,
                         counterparty_bot=p.maker_order.bot_id if p.maker_order else None,
-                        counterparty_order=p.maker_order.order_id if p.maker_order else None)
+                        counterparty_order=p.maker_order.order_id if p.maker_order else None,
+                        extra={"fill_no": i})
             order.filled_u += p.size_u
-            acc.apply_fill(fill, order.price_u, rules.fee, self.settings.fee_in_pusd)
+            order.spent_u += -(-p.size_u * p.price_u // MICRO) if order.side == BUY else p.size_u * p.price_u // MICRO
+            # A spend order reserved its budget at 1.0 per unit: release what this fill cost.
+            acc.apply_fill(fill, p.price_u if order.amount_u is not None else order.price_u,
+                           rules.fee, self.settings.fee_in_pusd)
             self._record_fill(fill)
             if p.source == "real":
                 self.depletion.add(order.asset, order.book_side_taken, p.price_u, m, p.size_u, order.bot_id, order.order_id)
             elif p.maker_order is not None:
                 self._fill_maker(p.maker_order, p.size_u, m, cause="bot", counter=order)
-        if order.remaining_u <= 0:
+        if self._complete(order):
             order.status = "matched"
+            self._release_rest(order, m)
             self._emit("order_done", order_id=order.order_id, bot_id=order.bot_id, status="matched", ts=m)
-        elif stp or order.order_type in ("FAK", "FOK"):
+            self._reply(order, m, status="matched")
+        elif stp or order.order_type in ("FAK", "FOK") or order.amount_u is not None:
             self._kill(order, m, "self-trade prevented" if stp else "FAK remainder cancelled")
+        elif order.filled_u and order.remaining_u < rules.min_size_u:
+            self._kill(order, m, "remainder below the minimum size cancelled")
         else:
             self._rest(order, m)
+            self._reply(order, m, status="live")
+
+    def _complete(self, order: Order) -> bool:
+        if order.amount_u is not None:
+            return order.budget_left_u < 10_000 or order.filled_u > 0 and \
+                order.budget_left_u * MICRO // order.price_u == 0
+        return order.remaining_u <= 0
 
     def _rest(self, order: Order, t: int) -> None:
         order.status = "live"
@@ -261,8 +400,10 @@ class SimExchange:
         self._emit("order_live", order_id=order.order_id, bot_id=order.bot_id, ts=t,
                    queue_ahead_u=order.queue_ahead_u, price_u=order.price_u, side=order.side)
 
-    def _advance_makers(self, until: int) -> None:
+    def _advance_makers(self, until: int, mkey: str | None = None) -> None:
         for key, lst in self.resting.items():
+            if mkey is not None and self._mkey(key[0]) != mkey:
+                continue
             live = [o for o in lst if o.status == "live"]
             if len(live) != len(lst):
                 self.resting[key] = live
@@ -276,6 +417,7 @@ class SimExchange:
     def _book_maker_fill(self, o: Order, size_u: int, ts: int, cause: str, ahead_before: int,
                          counter: Order | None = None) -> None:
         rules = self.rules_for(o.asset)
+        o.spent_u += -(-size_u * o.price_u // MICRO) if o.side == BUY else size_u * o.price_u // MICRO
         fill = Fill(trade_id=f"t-{next(self._ids)}", order_id=o.order_id, bot_id=o.bot_id, asset=o.asset,
                     side=o.side, liquidity="maker", price_u=o.price_u, size_u=size_u, ts=ts,
                     source="bot" if counter else "real",
@@ -288,10 +430,12 @@ class SimExchange:
         if o.remaining_u <= 0:
             o.status = "matched"
             self._emit("order_done", order_id=o.order_id, bot_id=o.bot_id, status="matched", ts=ts)
+        elif o.remaining_u < MIN_REST_U:
+            self._kill(o, ts, "remainder below 0.01 shares cancelled")
 
     def _on_cancel_arrival(self, order: Order) -> None:
         if order.status == "live":
-            self._advance_makers(order.cancel_arrival_ts)
+            self._advance_makers(order.cancel_arrival_ts, self._mkey(order.asset))
             if order.status == "live":
                 self._finish_cancel(order, order.cancel_arrival_ts)
         elif order.status == "held":
@@ -299,32 +443,60 @@ class SimExchange:
                        send_ts=order.cancel_sent_ts)
             order.cancel_arrival_ts = None
 
+    def _release_rest(self, order: Order, t: int) -> None:
+        acc = self.account(order.bot_id)
+        if order.amount_u is not None:
+            # the fills released their exact cost; release the rest of the budget
+            spent = sum((notional(f.price_u, f.size_u) for f in self.fills
+                         if f.order_id == order.order_id), Decimal(0))
+            acc.release_cash(from_u(order.amount_u) - spent, order.order_id, t)
+        else:
+            acc.release(order.side, order.asset, order.price_u, order.remaining_u, order.order_id, t)
+
     def _finish_cancel(self, order: Order, t: int) -> None:
-        self.account(order.bot_id).release(order.side, order.asset, order.price_u, order.remaining_u, order.order_id, t)
+        self._release_rest(order, t)
         picked = order.filled_u
+        was_pending = order.reply is None
         order.status = "cancelled"
         self._emit("order_done", order_id=order.order_id, bot_id=order.bot_id, status="cancelled", ts=t,
                    cancel_sent_ts=order.cancel_sent_ts, filled_before_cancel_u=picked)
+        if was_pending:  # canceled before it reached the book
+            self._reply(order, t, status="canceled")
 
     def _kill(self, order: Order, t: int, why: str) -> None:
-        self.account(order.bot_id).release(order.side, order.asset, order.price_u, order.remaining_u, order.order_id, t)
+        self._release_rest(order, t)
         order.status = "matched" if order.filled_u else "cancelled"
         self._emit("order_done", order_id=order.order_id, bot_id=order.bot_id, status=order.status, ts=t, note=why)
+        if order.reply is None:
+            self._reply(order, t, status="matched" if order.filled_u else "canceled")
 
-    def _reject_late(self, order: Order, reason: str) -> None:
-        self.account(order.bot_id).release(order.side, order.asset, order.price_u, order.remaining_u, order.order_id, order.arrival_ts)
+    def _reject_late(self, order: Order, reason: str, t: int) -> None:
+        self._release_rest(order, t)
         order.status = "rejected"
         order.reject_reason = reason
         self._emit("order_rejected", order_id=order.order_id, bot_id=order.bot_id, reason=reason, send_ts=order.send_ts,
-                   arrival_ts=order.arrival_ts)
+                   arrival_ts=order.arrival_ts, ts=t)
+        self._reply(order, t, error=reason)
 
-    def _expire_gtd(self, watermark: int) -> None:
-        for lst in self.resting.values():
+    def _reply(self, order: Order, t: int, *, status: str = "", error: str = "") -> None:
+        """The POST /order answer, decided at exchange time ``t``. A
+        rejection is HTTP 400 with ``error``; a "canceled" status is a 200
+        that the SDK turns into ``RejectedOrder(code="canceled")``."""
+        order.reply = {"ts": t, "http_status": 400 if error else 200, "error": error, "status": status,
+                       "order_id": order.order_id if not error else "",
+                       "making_amount": str(order.making_amount), "taking_amount": str(order.taking_amount),
+                       "trade_ids": list(order.trade_ids)}
+        self._emit("order_reply", bot_id=order.bot_id, client_order=order.order_id, **order.reply)
+
+    def _expire_gtd(self, watermark: int, mkey: str | None = None) -> None:
+        for key, lst in self.resting.items():
+            if mkey is not None and self._mkey(key[0]) != mkey:
+                continue
             for o in lst:
                 if o.status == "live" and o.order_type == "GTD" and o.expiration_s is not None:
                     eff = (o.expiration_s - self.rules_for(o.asset).gtd_early_expiry_s) * 1000
                     if eff <= watermark:
-                        self.account(o.bot_id).release(o.side, o.asset, o.price_u, o.remaining_u, o.order_id, eff)
+                        self._release_rest(o, eff)
                         o.status = "expired"
                         self._emit("order_done", order_id=o.order_id, bot_id=o.bot_id, status="expired", ts=eff)
 
@@ -337,10 +509,11 @@ class SimExchange:
         self.reports.append(report)
         self._open_reports.append((order, report))
 
-    def _finalize_reports(self, watermark: int) -> None:
+    def _finalize_reports(self, watermark: int | None = None) -> None:
         keep = []
         for order, rep in self._open_reports:
-            if rep.match_ts + self.settings.race_slack_horizon_ms <= watermark:
+            ready = watermark if watermark is not None else self.ready_until(self._mkey(order.asset))
+            if rep.match_ts + self.settings.race_slack_horizon_ms <= ready:
                 finalize_race(self.hist, order, self.depletion, rep, self.settings.race_curve_offsets_ms,
                               self.settings.race_slack_horizon_ms)
                 self._emit("race", **rep.to_dict())
@@ -363,6 +536,16 @@ class SimExchange:
         if m is None or m.resolved:
             return
         m.resolved = True
+        # The exchange removes the market's open orders (status INVALID).
+        for key, lst in self.resting.items():
+            if self._mkey(key[0]) != m.market_id:
+                continue
+            for o in lst:
+                if o.status == "live":
+                    self._release_rest(o, ev.ts)
+                    o.status = "invalid"
+                    self._emit("order_done", order_id=o.order_id, bot_id=o.bot_id, status="invalid", ts=ev.ts,
+                               note="market closed")
         for acc in self.accounts.values():
             for a in m.assets:
                 paid = acc.settle(a, Decimal(1) if a == ev.winning_asset else Decimal(0), ev.ts)

@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-RULES_VERSION = "2026-12-13"
+RULES_VERSION = "2026-12-14"
 
 
 @dataclass(frozen=True)
@@ -71,6 +71,15 @@ class MarketRules:
     # GTD: must be >= 3 min ahead, and expires 60 s early.
     gtd_min_ahead_s: int = 180
     gtd_early_expiry_s: int = 60
+    # Announced changes: (from exchange ms, new taker delay ms).
+    taker_delay_changes: tuple[tuple[int, int], ...] = ()
+
+    def taker_delay_at(self, t_ms: int) -> int:
+        d = self.taker_delay_ms
+        for since, value in self.taker_delay_changes:
+            if t_ms >= since:
+                d = value
+        return d
 
 
 BTC_UPDOWN = MarketRules(
@@ -78,6 +87,9 @@ BTC_UPDOWN = MarketRules(
     min_size_u=5_000_000,  # 5 (docs disagree: shares vs USDC); treated as shares
     fee=FeeSchedule(rate=Decimal("0.05"), exponent=1, taker_only=True),
     taker_delay_ms=150,
+    # 100 ms from the 2026-12-18 maintenance window, 15:00-16:00 UTC (docs:
+    # nex/whats-different, checked 2026-12-14). Start of the window assumed.
+    taker_delay_changes=((1797606000000, 100),),
 )
 
 
@@ -94,9 +106,19 @@ class SimSettings:
     # A trade print is matched to a book decrease at the same price if their
     # exchange timestamps are this close.
     trade_attribution_window_ms: int = 50
-    # Wait this long past an order's match time (in exchange time) before
-    # resolving it, so that late feed messages are in.
+    # Wait until the order's own market feed is this far past the match time
+    # before resolving it, so that late feed messages are in. NEX hours on
+    # 14 Dec: within a market the sequenced stream arrives in order (the only
+    # "late" events followed fresh subscribe snapshots, which no longer move
+    # the market clock); across markets lateness reaches 7 s, hence a
+    # per-market clock.
     resolve_guard_ms: int = 250
+    # A market whose feed is quiet still resolves once the whole feed is
+    # this far past the match time.
+    quiet_market_guard_ms: int = 5000
+    # NEX rejects orders past an account's open-order limit. The number is
+    # not published; None = no limit.
+    open_order_limit: int | None = None
     # Matching-engine processing time added after the taker delay. Not
     # published; calibrate from live acks.
     engine_processing_ms: int = 0

@@ -8,7 +8,7 @@ Common timeline: the bot sees the book at 1000 ms (exchange clock), sends at
 from decimal import Decimal
 
 from helpers import ASK, BID, UP, exchange, level, snapshot, tick, trade
-from polysim.engine import make_order
+from polysim.engine import ERR_HELD, make_order
 from polysim.units import to_u
 
 
@@ -186,7 +186,7 @@ def test_held_order_cannot_be_cancelled():
     o = buy(ex, order_type="GTC")
     ex.on_feed(tick(1320))  # order arrived at 1060 and is held until 1210
     assert o.status == "held"
-    assert ex.cancel("a", o.order_id, 1100) is False
+    assert ex.cancel("a", o.order_id, 1100) == ERR_HELD
     run(ex)
     assert o.status == "matched"
 
