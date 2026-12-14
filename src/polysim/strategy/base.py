@@ -170,33 +170,49 @@ class StrategyBot:
         self.inflight: dict[str, tuple[str, float]] = {}  # order id -> (token, shares) matched, trade not seen yet
         self.orders: dict[str, dict] = {}  # resting order id -> {token, price, size, matched, window}
         self.run_id = ""
-        self._ctx = None  # set at start, for the cheap event filter
 
     # -------------------------------------------------------------- setup
     def params_hash(self) -> str:
         return hashlib.sha256(json.dumps(self.p, sort_keys=True).encode()).hexdigest()[:12]
 
     async def on_start(self, ctx) -> None:
-        self._ctx = ctx
         self.run_id = f"{ctx.bot_id}-{ctx.now_ms()}"
         ctx.log("bot_run", run_id=self.run_id, strategy=self.strategy, params=self.p, params_hash=self.params_hash(),
                 code_version=code_version(), mode=getattr(ctx.venue.ex, "mode", "live"))
 
-    def accepts(self, ev) -> bool:
-        """Cheap filter before a task is made for the event: book changes of
-        windows not followed, or evaluated less than ``eval_ms`` ago (where
-        ``_evaluate`` would return at once), are skipped."""
+    def on_market_event_sync(self, ctx, ev) -> bool:
+        """What an event changes without waiting (runner protocol, see
+        ``runner.py``): the model's prices, official window numbers,
+        resolutions. True when a window is due for an evaluation; only then
+        does the runner make a task for ``on_market_event``. Book changes of
+        windows not followed, or evaluated less than ``eval_ms`` ago, end here."""
         t = type(ev)
         if t is BookSnapshot or t is LevelUpdate:
             if self._active_key is not None and ev.asset not in self._active_assets:
                 return False
-            ctx = self._ctx
-            if ctx is not None:
-                w = self.by_asset.get(ev.asset)
-                if w is not None and (self.busy or ctx.now_ms() - w.last_eval < self.p["eval_ms"]):
-                    return False
+            w = self.by_asset.get(ev.asset)
+            if w is not None and (self.busy or ctx.now_ms() - w.last_eval < self.p["eval_ms"]):
+                return False
+            self._refresh(ctx)
             return True
-        return t is PriceTick or t is WindowInfo or t is MarketResolved
+        if t is PriceTick:
+            self._refresh(ctx)
+            self.model.on_tick(ev)
+            if self.busy:
+                return False
+            now = ctx.now_ms()
+            return any(now - w.last_eval >= self.p["eval_ms"] for w in self.active(now))
+        if t is WindowInfo:
+            self._refresh(ctx)
+            w = self.windows.get(ev.asset)
+            if w is not None:
+                self._apply_info(ctx, w, ev)
+        elif t is MarketResolved:
+            self._refresh(ctx)
+            w = self.by_asset.get(ev.winning_asset) or self.by_asset.get(ev.asset)
+            if w is not None and not w.ended:
+                self._window_end(ctx, w, "Up" if ev.winning_asset == w.up else "Down")
+        return False
 
     def _refresh(self, ctx) -> None:
         if len(ctx.markets) != self._nmarkets:
@@ -231,23 +247,15 @@ class StrategyBot:
 
     # ------------------------------------------------------------- events
     async def on_market_event(self, ctx, ev) -> None:
-        self._refresh(ctx)
-        if isinstance(ev, PriceTick):
-            self.model.on_tick(ev)
+        """The part that may wait (orders), after ``on_market_event_sync``
+        returned True for this event: evaluate the windows due."""
+        if type(ev) is PriceTick:
             for w in self.active(ctx.now_ms()):
                 await self._evaluate(ctx, w)
-        elif isinstance(ev, WindowInfo):
-            w = self.windows.get(ev.asset)
-            if w is not None:
-                self._apply_info(ctx, w, ev)
-        elif isinstance(ev, MarketResolved):
-            w = self.by_asset.get(ev.winning_asset) or self.by_asset.get(ev.asset)
-            if w is not None and not w.ended:
-                self._window_end(ctx, w, "Up" if ev.winning_asset == w.up else "Down")
-        else:
-            w = self.by_asset.get(ev.asset)
-            if w is not None and w.start_s * 1000 <= ctx.now_ms() < w.end_s * 1000 and not w.ended:
-                await self._evaluate(ctx, w)
+            return
+        w = self.by_asset.get(ev.asset)
+        if w is not None and w.start_s * 1000 <= ctx.now_ms() < w.end_s * 1000 and not w.ended:
+            await self._evaluate(ctx, w)
 
     def _apply_info(self, ctx, w: Window, info: WindowInfo) -> None:
         if info.price_to_beat and w.k_official is None:

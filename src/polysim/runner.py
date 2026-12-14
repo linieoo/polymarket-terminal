@@ -8,6 +8,12 @@ plain ``accepts(ev) -> bool`` to skip market events it does not need):
     async def on_user_event(self, ctx, msg)      # order and trade updates (user channel)
     async def on_stop(self, ctx)
 
+A bot may also have a plain ``on_market_event_sync(ctx, ev) -> bool`` for
+the part of an event that needs no waiting (it replaces ``accepts``):
+``on_market_event`` then runs only for events where it returned True. Most
+events need no order, and a task per event and bot is the costly part of a
+replay at thousands of events a second.
+
 ``ctx`` gives it ``ctx.client`` (the SDK order methods, see ``api.py``),
 ``ctx.now_ms()`` (exchange clock), ``await ctx.sleep(ms)``, ``ctx.book(asset)``
 (its own order book, built from the events it has received) and
@@ -250,7 +256,17 @@ class PaperVenue:
             if ctx.view is not self.view:
                 ctx._received(ev)
             h = getattr(bot, "on_market_event", None)
-            if h is not None:
+            sync = getattr(bot, "on_market_event_sync", None)
+            if sync is not None:
+                try:
+                    due = sync(ctx, ev)
+                except Exception as e:  # as in spawn: a bot bug must not stop the other bots
+                    self.errors.append((ctx.bot_id, e))
+                    self.ex._emit("bot_error", bot_id=ctx.bot_id, error=repr(e), ts=self.now_ms())
+                    continue
+                if due and h is not None:
+                    self.spawn(h(ctx, ev), ctx.bot_id)
+            elif h is not None:
                 acc = getattr(bot, "accepts", None)
                 if acc is None or acc(ev):
                     self.spawn(h(ctx, ev), ctx.bot_id)
