@@ -170,22 +170,33 @@ class StrategyBot:
         self.inflight: dict[str, tuple[str, float]] = {}  # order id -> (token, shares) matched, trade not seen yet
         self.orders: dict[str, dict] = {}  # resting order id -> {token, price, size, matched, window}
         self.run_id = ""
+        self._ctx = None  # set at start, for the cheap event filter
 
     # -------------------------------------------------------------- setup
     def params_hash(self) -> str:
         return hashlib.sha256(json.dumps(self.p, sort_keys=True).encode()).hexdigest()[:12]
 
     async def on_start(self, ctx) -> None:
+        self._ctx = ctx
         self.run_id = f"{ctx.bot_id}-{ctx.now_ms()}"
         ctx.log("bot_run", run_id=self.run_id, strategy=self.strategy, params=self.p, params_hash=self.params_hash(),
                 code_version=code_version(), mode=getattr(ctx.venue.ex, "mode", "live"))
 
     def accepts(self, ev) -> bool:
-        if isinstance(ev, (PriceTick, WindowInfo, MarketResolved)):
+        """Cheap filter before a task is made for the event: book changes of
+        windows not followed, or evaluated less than ``eval_ms`` ago (where
+        ``_evaluate`` would return at once), are skipped."""
+        t = type(ev)
+        if t is BookSnapshot or t is LevelUpdate:
+            if self._active_key is not None and ev.asset not in self._active_assets:
+                return False
+            ctx = self._ctx
+            if ctx is not None:
+                w = self.by_asset.get(ev.asset)
+                if w is not None and (self.busy or ctx.now_ms() - w.last_eval < self.p["eval_ms"]):
+                    return False
             return True
-        if isinstance(ev, (BookSnapshot, LevelUpdate)):
-            return ev.asset in self._active_assets or self._active_key is None
-        return False
+        return t is PriceTick or t is WindowInfo or t is MarketResolved
 
     def _refresh(self, ctx) -> None:
         if len(ctx.markets) != self._nmarkets:

@@ -37,6 +37,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from .fastjson import loads as _loads
 from .events import PriceTick, WindowInfo
 from .recorder import Archive, GAMMA, SERIES, take_lock
 
@@ -122,7 +123,7 @@ class GammaPoller:
 
 def parse_price(src: str, raw: str, recv_ns: int = 0, ingest: int = 0) -> list[PriceTick]:
     try:
-        m = json.loads(raw)
+        m = _loads(raw)
     except ValueError:
         return []
     if not isinstance(m, dict):
@@ -326,7 +327,7 @@ class RelayListener(asyncio.DatagramProtocol):
 
     def datagram_received(self, data: bytes, addr) -> None:
         try:
-            m = json.loads(data)
+            m = _loads(data)
             evs = parse_price(m["src"], m["raw"], int(m["recv_ns"]))
         except (ValueError, KeyError, TypeError):
             return

@@ -44,3 +44,38 @@ def test_live_paper_answers_an_order_once_the_feed_has_moved_on(tmp_path):
     # send 1 + leg 20 + delay 150 + guard 100 (+ feed step) + leg back 20
     assert 290 <= waited <= 450
     assert lp.ex.account("b").cash < Decimal("95")
+
+
+def test_frames_from_the_writer_thread_reach_the_bots_in_order(tmp_path):
+    import json
+    import threading
+    import time
+
+    seen = []
+
+    class Bot:
+        async def on_market_event(self, ctx, ev):
+            seen.append(ev.size_u)
+
+    lp = LivePaper(tmp_path, ["5m"], {"b": Bot()}, Decimal("100"), record=False)
+    lp.ex.register_market("0xc", ("A", "B"))
+
+    def frames():
+        now = int(time.time() * 1000)
+        for i in range(200):
+            msg = {"event_type": "price_change", "market": "0xc", "timestamp": str(now),
+                   "price_changes": [{"asset_id": "A", "price": "0.01", "size": str(i + 1), "side": "BUY"}]}
+            lp._on_frame(json.dumps(msg), time.time_ns())
+
+    async def main():
+        lp.loop = asyncio.get_running_loop()
+        lp.clock.loop = lp.loop
+        th = threading.Thread(target=frames)
+        th.start()
+        while th.is_alive() or lp._pending:
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.05)
+
+    asyncio.run(main())
+    lp.archive.close()
+    assert seen == [to_u(str(i + 1)) for i in range(200)]

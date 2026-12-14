@@ -40,7 +40,7 @@ import heapq
 import itertools
 import json
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable
@@ -106,17 +106,67 @@ class LocalBook:
         return min(self.asks) if self.asks else None
 
 
+class FeedView:
+    """What bots have received: books, latest reference prices, official
+    window numbers, and the newest exchange time seen. Bots that get the
+    same events at the same time (every bot of a run) share one view, so
+    each event is applied once, not once per bot."""
+
+    def __init__(self) -> None:
+        self.books: dict[str, LocalBook] = {}
+        self.prices: dict[str, PriceTick] = {}  # latest reference price per source
+        self.windows: dict[str, WindowInfo] = {}  # slug -> latest official window numbers
+        self.seen_ts = 0  # newest exchange ts received
+        self.seen_recv = 0  # when it was received (exchange clock)
+
+    def received(self, ev: FeedEvent, now_ms: int) -> None:
+        t = type(ev)
+        if t is PriceTick:  # another clock: not part of the exchange timeline
+            self.prices[ev.source] = ev
+            return
+        if t is WindowInfo:
+            self.windows[ev.asset] = ev
+            return
+        b = self.books.get(ev.asset)
+        if b is None:
+            b = self.books[ev.asset] = LocalBook()
+        b.apply(ev)
+        if ev.ts >= self.seen_ts:
+            self.seen_ts = ev.ts
+            self.seen_recv = now_ms
+
+
 @dataclass
 class BotContext:
     bot_id: str
     venue: PaperVenue
     think_ms: int = 0  # added to every send: the bot's own compute time
-    seen_ts: int = 0  # newest exchange ts received
-    seen_recv: int = 0  # when it was received (exchange clock)
-    books: dict[str, LocalBook] = field(default_factory=dict)
-    prices: dict[str, PriceTick] = field(default_factory=dict)  # latest reference price per source
-    windows: dict[str, WindowInfo] = field(default_factory=dict)  # slug -> latest official window numbers
+    view: FeedView | None = None  # None: the venue's shared view
     client: Any = None
+
+    def __post_init__(self) -> None:
+        if self.view is None:
+            self.view = self.venue.view
+
+    @property
+    def seen_ts(self) -> int:
+        return self.view.seen_ts
+
+    @property
+    def seen_recv(self) -> int:
+        return self.view.seen_recv
+
+    @property
+    def books(self) -> dict[str, LocalBook]:
+        return self.view.books
+
+    @property
+    def prices(self) -> dict[str, PriceTick]:
+        return self.view.prices
+
+    @property
+    def windows(self) -> dict[str, WindowInfo]:
+        return self.view.windows
 
     @property
     def markets(self) -> dict[str, dict]:
@@ -129,7 +179,10 @@ class BotContext:
         await self.venue.sleep_ms(ms)
 
     def book(self, asset: str) -> LocalBook:
-        return self.books.setdefault(asset, LocalBook())
+        b = self.view.books.get(asset)
+        if b is None:
+            b = self.view.books[asset] = LocalBook()
+        return b
 
     def log(self, table: str, **fields) -> None:
         """One telemetry row of the bot's own (features, decisions, ...),
@@ -137,16 +190,8 @@ class BotContext:
         self.venue.ex._emit(table, bot_id=self.bot_id, ts=self.now_ms(), **fields)
 
     def _received(self, ev: FeedEvent) -> None:
-        if isinstance(ev, PriceTick):  # another clock: not part of the exchange timeline
-            self.prices[ev.source] = ev
-            return
-        if isinstance(ev, WindowInfo):
-            self.windows[ev.asset] = ev
-            return
-        self.book(ev.asset).apply(ev)
-        if ev.ts >= self.seen_ts:
-            self.seen_ts = ev.ts
-            self.seen_recv = self.venue.now_ms()
+        """For a context with a view of its own; shared views get each event once from the venue."""
+        self.view.received(ev, self.venue.now_ms())
 
 
 # ---------------------------------------------------------------- venue
@@ -163,6 +208,7 @@ class PaperVenue:
         self.outcomes: dict[str, str] = {}
         self.slug_of: dict[str, str] = {}  # token -> market slug
         self.bots: dict[str, tuple[Any, BotContext]] = {}
+        self.view = FeedView()  # what the bots have received (shared)
         self._ids = itertools.count(1)
         self._order_waiters: dict[str, asyncio.Future] = {}
         self._cancel_waiters: dict[str, tuple[asyncio.Future, dict, int]] = {}
@@ -196,6 +242,18 @@ class PaperVenue:
         if not fut.done():
             self._active += 1
             fut.set_result(value)
+
+    def deliver(self, ev: FeedEvent) -> None:
+        """A market event or reference price reaches the bots now."""
+        self.view.received(ev, self.now_ms())
+        for bot, ctx in self.bots.values():
+            if ctx.view is not self.view:
+                ctx._received(ev)
+            h = getattr(bot, "on_market_event", None)
+            if h is not None:
+                acc = getattr(bot, "accepts", None)
+                if acc is None or acc(ev):
+                    self.spawn(h(ctx, ev), ctx.bot_id)
 
     def spawn(self, coro, bot_id: str = "") -> None:
         self._active += 1
@@ -343,6 +401,20 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
     and, with ``raise_errors``, raised once the replay has finished.
     ``price_paths``: price recordings (``polysim-record-prices``), merged by
     receive time; bots get ``PriceTick`` events when they were received."""
+    loop = asyncio.get_running_loop()
+    factory = loop.get_task_factory()
+    # A bot's handler usually returns without waiting on anything: run it at
+    # once instead of scheduling a task for every event and bot.
+    loop.set_task_factory(asyncio.eager_task_factory)
+    try:
+        return await _replay(paths, bots, ex, deposit, feed_delay_ms, think_ms, lookahead_ms, raise_errors,
+                             price_paths, settle_timeout_s)
+    finally:
+        loop.set_task_factory(factory)
+
+
+async def _replay(paths, bots, ex, deposit, feed_delay_ms, think_ms, lookahead_ms, raise_errors, price_paths,
+                  settle_timeout_s) -> SimExchange:
     ex = ex or SimExchange(mode="replay")
     clock = VirtualClock()
     venue = PaperVenue(ex, clock)
@@ -373,12 +445,10 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
         for mk, a, b, kind in ex.hist.drain_new_holes():
             ex._emit("feed_gap", asset=mk, slug=venue.slug_of.get(mk, ""), start=a, end=b, ms=b - a, kind=kind)
 
-    def deliver(ev: FeedEvent) -> Callable[[], None]:
+    def deliver(evs: list[FeedEvent]) -> Callable[[], None]:
         def fn():
-            for bot, ctx in venue.bots.values():
-                ctx._received(ev)
-                if hasattr(bot, "on_market_event") and (not hasattr(bot, "accepts") or bot.accepts(ev)):
-                    venue.spawn(bot.on_market_event(ctx, ev), ctx.bot_id)
+            for ev in evs:
+                venue.deliver(ev)
         return fn
 
     def feed_more(until: int | None) -> bool:
@@ -399,16 +469,25 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
             n += 1
             recv_ms = ex.latency.local_ns_to_exch_ms(rec.get("recv_ns", 0))
             if "src" in rec:  # a reference price: to the bots only, when it was received
-                for ev in parse_price(rec["src"], raw, rec.get("recv_ns", 0), n):
-                    clock.call_at(recv_ms, deliver(ev))
+                evs = parse_price(rec["src"], raw, rec.get("recv_ns", 0), n)
+                if evs:
+                    clock.call_at(recv_ms, deliver(evs))
                 fed_until = recv_ms
                 continue
+            batch: list[FeedEvent] = []  # the frame's events that reach the bots at the same time
+            batch_at = None
             for ev in parse_raw(raw, rec.get("recv_ns", 0), n):
                 ex.on_feed(ev, process=False)
                 at = recv_ms if feed_delay_ms is None else ev.ts + feed_delay_ms
-                clock.call_at(at, deliver(ev))
+                if at != batch_at and batch:
+                    clock.call_at(batch_at, deliver(batch))
+                    batch = []
+                batch_at = at
+                batch.append(ev)
                 if fed_exch is None or ev.ts > fed_exch:
                     fed_exch = ev.ts
+            if batch:
+                clock.call_at(batch_at, deliver(batch))
             fed_until = recv_ms
             if until is not None and recv_ms > until and (fed_exch is None or fed_exch > until):
                 return True

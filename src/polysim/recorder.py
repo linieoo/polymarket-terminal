@@ -41,6 +41,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+from .fastjson import loads as _loads
 from .feed import SeqCursor
 
 WS_URL = "wss://ws-subscriptions-clob.polymarket.com/ws/market"
@@ -321,7 +322,7 @@ class Recorder:
         if text in ("PONG", "PING"):
             return
         try:
-            data = json.loads(text)
+            data = _loads(text)
         except ValueError:
             return
         need: set[str] = set()

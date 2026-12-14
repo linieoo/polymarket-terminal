@@ -472,10 +472,13 @@ class SimExchange:
                    queue_ahead_u=order.queue_ahead_u, price_u=order.price_u, side=order.side)
 
     def _advance_makers(self, until: int, mkey: str | None = None) -> None:
-        for key, lst in self.resting.items():
+        for key, lst in list(self.resting.items()):
             if mkey is not None and self._mkey(key[0]) != mkey:
                 continue
             live = [o for o in lst if o.status == "live"]
+            if not live:  # levels with no live order go, so these loops stay short
+                del self.resting[key]
+                continue
             if len(live) != len(lst):
                 self.resting[key] = live
             if self.settings.isolated_bots:  # each bot queues as if alone

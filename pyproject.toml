@@ -5,6 +5,7 @@ description = "Paper-trading terminal for Polymarket CLOB markets (BTC Up/Down 5
 requires-python = ">=3.12"
 dependencies = [
     "websockets>=13",
+    "orjson>=3.10",  # hot-path JSON (optional at runtime: polysim.fastjson falls back to json)
 ]
 
 [project.optional-dependencies]

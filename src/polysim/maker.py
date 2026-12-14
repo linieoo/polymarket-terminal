@@ -28,6 +28,8 @@ Taker side on trade prints is not relied on (its meaning is not verified).
 
 from __future__ import annotations
 
+import bisect
+
 from dataclasses import dataclass
 
 from .book import BookHistory, LevelChange
@@ -127,9 +129,9 @@ def advance_level(hist: BookHistory, key: tuple[str, str, int], orders: list[Ord
             items.append((ts, ingest, "print", size))
         elif _worse(side, price, p):
             items.append((ts, ingest, "through", (p, size)))
-    for p in hist.prices(asset, opp_side):
-        if not _crosses(side, price, p):
-            continue
+    opp = hist.prices(asset, opp_side)  # sorted: the crossing ones are one end of it
+    crossing = opp[:bisect.bisect_right(opp, price)] if side == BUY else opp[bisect.bisect_left(opp, price):]
+    for p in crossing:
         for ch in hist.level(asset, opp_side, p).changes_between(start[0] - 1, stop):
             if ch.add_part > 0:
                 items.append((ch.ts, ch.ingest, "crossed", ch))

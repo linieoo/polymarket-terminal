@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import collections
 import json
 import logging
 import time
@@ -72,6 +73,8 @@ class LivePaper(Recorder):
         self.venue = PaperVenue(self.ex, self.clock)
         self.n = 0
         self.relay = None  # the price relay's transport, when listening
+        self._pending: collections.deque = collections.deque()  # parsed frames for the loop (thread-safe ends)
+        self._drain_scheduled = False
         for bid, bot in bots.items():
             ctx = BotContext(bid, self.venue)
             ctx.client = PaperClient(self.venue, ctx)
@@ -96,16 +99,29 @@ class LivePaper(Recorder):
         except ValueError:
             return
         if evs:
-            self.loop.call_soon_threadsafe(self._on_events, evs)
+            # one wake-up of the loop drains every frame parsed meanwhile (a wake-up per frame
+            # costs a syscall and a loop turn, thousands a second at the window rollovers)
+            self._pending.append(evs)
+            if not self._drain_scheduled:
+                self._drain_scheduled = True
+                self.loop.call_soon_threadsafe(self._drain)
+
+    def _drain(self) -> None:
+        self._drain_scheduled = False  # first: a frame added after this schedules another drain
+        while self._pending:
+            self._on_events(self._pending.popleft())
 
     def _on_events(self, evs) -> None:
+        """One frame's events (or one price record): into the exchange, then
+        to the bots, then resolve what the exchange can (once per frame)."""
+        market = False
         for ev in evs:
             if not isinstance(ev, (PriceTick, WindowInfo)):
-                self.ex.on_feed(ev)
-            for bot, ctx in self.venue.bots.values():
-                ctx._received(ev)
-                if hasattr(bot, "on_market_event") and (not hasattr(bot, "accepts") or bot.accepts(ev)):
-                    self.venue.spawn(bot.on_market_event(ctx, ev), ctx.bot_id)
+                self.ex.on_feed(ev, process=False)
+                market = True
+            self.venue.deliver(ev)
+        if market:
+            self.ex.process()
 
     async def _ticker(self) -> None:
         """Resolve orders on quiet markets too."""
@@ -130,6 +146,7 @@ class LivePaper(Recorder):
 
     async def run(self) -> None:
         loop = asyncio.get_running_loop()
+        loop.set_task_factory(asyncio.eager_task_factory)  # most bot handlers finish at once: no task each
         self.loop = loop
         self.clock.loop = loop
         for _, (bot, ctx) in self.venue.bots.items():

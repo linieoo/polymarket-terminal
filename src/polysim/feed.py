@@ -18,10 +18,10 @@ All prices and sizes are decimal strings; timestamps are ms strings.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator
 from pathlib import Path
 
+from .fastjson import loads as _loads
 from .events import (ASK, BID, BookSnapshot, FeedEvent, LevelUpdate, MarketResolved, TickSizeChange,
                      TradePrint)
 from .units import to_u
@@ -65,7 +65,7 @@ def parse_raw(text: str, recv_ns: int = 0, ingest: int = 0) -> list[FeedEvent]:
     """One websocket frame. Frames can hold one message or a JSON array."""
     if not text or text in ("PONG", "PING"):
         return []
-    data = json.loads(text)
+    data = _loads(text)
     msgs = data if isinstance(data, list) else [data]
     out: list[FeedEvent] = []
     for m in msgs:
@@ -87,7 +87,7 @@ def read_records(paths: list[Path] | list[str]) -> Iterator[dict]:
             try:
                 for line in fh:
                     try:
-                        yield json.loads(line)
+                        yield _loads(line)
                     except ValueError:
                         continue  # half-written line
             except (EOFError, zlib.error, gzip.BadGzipFile):
