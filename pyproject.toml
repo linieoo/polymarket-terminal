@@ -20,6 +20,7 @@ polysim-paper = "polysim.livepaper:main"
 polysim-record-prices = "polysim.prices:main"
 polysim-official = "polysim.official:main"
 polysim-report = "polysim.strategy.report:main"
+polysim-twap-check = "polysim.twapcheck:main"
 
 [build-system]
 requires = ["setuptools>=68"]

@@ -312,3 +312,26 @@ def test_bot_params_from_the_command_line(tmp_path):
     assert bid == "a1" and bot.p["edge_min"] == 0.05
     with pytest.raises(ValueError):
         load_bot("polysim.strategy.bots:TwapTaker=a1", ["a1.nope=1"])
+
+
+def test_twap_check_finds_the_source_that_tracks_the_official_price(tmp_path):
+    from polysim.twapcheck import check
+    lines = []
+    for t in range(S * 1000, (S + 3700) * 1000, 250):
+        k = t // 1000
+        lines.append({"recv_ns": t * 1_000_000, "src": "coinbase",
+                      "raw": json.dumps({"type": "ticker", "price": f"{46000 + k % 97:.2f}", "time": iso(t)})})
+        noise = 3.0 if (k // 300) % 2 else -3.0  # binance strays by +-3 every other window
+        lines.append({"recv_ns": t * 1_000_000 + 1, "src": "binance",
+                      "raw": json.dumps({"e": "aggTrade", "T": t, "p": f"{46000 + k % 97 - 20 + noise:.2f}", "q": "1"})})
+    p = write(tmp_path / "prices-20261214-14.jsonl", lines)
+    gam = []
+    for start in range(S + 300, S + 3300, 300):
+        own = sum(46000 + s % 97 for s in range(start - 60, start)) / 60
+        gam.append(gamma_line(start + 30, f"btc-updown-5m-{start}", k=own + 1.5))
+    g = write(tmp_path / "official-20261214.jsonl", gam)
+    out = check([str(p), str(g)])
+    cb = out["by_source"]["coinbase"]["[t-60,t)"]
+    assert cb["n"] == 10 and cb["mean_gap"] == pytest.approx(1.5) and cb["sd"] == pytest.approx(0.0, abs=1e-6)
+    assert out["by_source"]["binance"]["[t-60,t)"]["sd"] > 2.5
+    assert out["closest"]["source"] == "coinbase" and out["closest"]["variant"] == "[t-60,t)"
