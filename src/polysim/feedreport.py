@@ -84,8 +84,14 @@ def feed_report(paths: list[str] | list[Path], pair_window_ms: int = 5) -> dict:
     last_ts: dict[str, int] = {}
     wm = 0  # newest exchange ts seen on any token (the simulator's watermark)
     behind = _Hist()  # how far behind the watermark late events arrive
+    # The same, against the newest ts on the event's own market (both tokens):
+    # if lateness is mostly between markets, a per-market watermark fixes it.
+    mkt_wm: dict[str, int] = {}
+    behind_mkt = _Hist()
+    behind_mkt_by_type: dict[str, _Hist] = defaultdict(_Hist)
     seq: dict[str, tuple[str, int]] = {}
     seq_stats: Counter[str] = Counter()
+    gap_sizes = _Hist()  # missed seq numbers per gap
     trades: dict[str, list[tuple[int, int, int, int]]] = defaultdict(list)  # asset -> (ts, price, size, recv_ns)
     books: dict[str, list[tuple[int, int]]] = defaultdict(list)  # asset -> (ts, recv_ns)
     n = 0
@@ -131,6 +137,12 @@ def feed_report(paths: list[str] | list[Path], pair_window_ms: int = 5) -> dict:
             if ev.ts < wm:
                 behind.add(wm - ev.ts)
             wm = max(wm, ev.ts)
+            mk = markets.get(ev.asset) or ev.asset
+            mw = mkt_wm.get(mk, 0)
+            if ev.ts < mw:
+                behind_mkt.add(mw - ev.ts)
+                behind_mkt_by_type[type(ev).__name__].add(mw - ev.ts)
+            mkt_wm[mk] = max(mw, ev.ts)
             last_ts[ev.asset] = max(ev.ts, last_ts.get(ev.asset, 0))
             if isinstance(ev, TradePrint):
                 trades[ev.asset].append((ev.ts, ev.price_u, ev.size_u, recv_ns))
@@ -156,6 +168,7 @@ def feed_report(paths: list[str] | list[Path], pair_window_ms: int = 5) -> dict:
                 else:
                     if ev.seq > cur[1] + 1:
                         seq_stats["gaps"] += 1
+                        gap_sizes.add(ev.seq - cur[1] - 1)
                     seq_stats["applied"] += 1
                     seq[ev.asset] = (ev.epoch, ev.seq)
 
@@ -204,7 +217,11 @@ def feed_report(paths: list[str] | list[Path], pair_window_ms: int = 5) -> dict:
         "behind_watermark_ms": {**behind.dist(), "events_total": n_events,
                                 "over_250ms": behind.over(250),
                                 "over_1000ms": behind.over(1000)},
-        "sequencing": dict(seq_stats),
+        "behind_own_market_ms": {**behind_mkt.dist(), "over_250ms": behind_mkt.over(250),
+                                 "over_1000ms": behind_mkt.over(1000),
+                                 "by_type": {k: {**v.dist(), "over_250ms": v.over(250)}
+                                             for k, v in sorted(behind_mkt_by_type.items())}},
+        "sequencing": {**seq_stats, "missed_per_gap": gap_sizes.dist()},
         "trade_prints": total,
         "trades_printed_on_both_tokens": {"paired": paired, "share": round(paired / total, 3) if total else None,
                                           "window_ms": pair_window_ms},
