@@ -15,7 +15,10 @@ records two public exchange feeds that need no account, as close proxies:
   (``/events?slug=``, past its CDN cache) for each window's official
   ``priceToBeat`` (the Chainlink TWAP at the start, out about 22 s in) and ``finalPrice``
   (the TWAP at the end, published with the resolution). Recording when they
-  appeared lets replays hand them to bots at the same moment.
+  appeared lets replays hand them to bots at the same moment;
+- gravia: Chainlink BTC/USD (spot and the 60 s TWAP the markets settle on)
+  through Gravia's data API; needs a key (see ``chainlink.py``) and allows
+  one stream per key.
 
 Lines are ``{"recv_ns", "mono_ns", "run", "ingest", "src", "raw"}`` in hourly
 ``prices-YYYYMMDD-HH.jsonl.gz`` files (a few MB an hour). Replays merge them
@@ -44,6 +47,7 @@ SOURCES = {
                  {"type": "subscribe", "product_ids": ["BTC-USD"], "channels": ["ticker"]}),
     "binance": ("wss://data-stream.binance.vision/ws/btcusdt@aggTrade", None),
     "gamma": (GAMMA, None),  # polled, see GammaPoller
+    "gravia": ("wss://data.gravia.trade/api/v1/streams/crypto-prices", None),  # Chainlink, needs a key
 }
 GAMMA_POLL_S = 2.0
 GAMMA_GIVE_UP_S = 900  # stop asking for a window's final price this long after its end
@@ -130,6 +134,12 @@ def parse_price(src: str, raw: str, recv_ns: int = 0, ingest: int = 0) -> list[P
     if src == "binance" and m.get("e") == "aggTrade":
         return [PriceTick(asset="btcusd", ts=int(m["T"]), recv_ns=recv_ns, ingest=ingest, source=src,
                           price=m["p"], size=m.get("q", ""))]
+    if src == "gravia":
+        from .chainlink import parse_gravia
+        return parse_gravia(raw, recv_ns, ingest)
+    if src == "chainlink_csv":
+        from .chainlink import parse_history
+        return parse_history(raw, recv_ns, ingest)
     if src == "gamma" and m.get("slug"):
         def num(x):
             return "" if x is None else repr(float(x))
@@ -162,9 +172,48 @@ class PriceRecorder:
                         self.on_tick(t)
             await asyncio.sleep(self.poller.every_s)
 
+    async def _gravia(self) -> None:
+        """Chainlink spot and 60 s TWAP through Gravia's stream (see chainlink.py)."""
+        import websockets
+
+        from .chainlink import STREAM, connect_kwargs, gravia_key, keep_frame, subscribe_message
+
+        key = gravia_key()
+        if not key:
+            log.warning("gravia: no API key (GRAVIA_API_KEY or ~/.polysim.env); source off")
+            return
+        backoff = 2.0
+        while True:
+            started = time.monotonic()
+            try:
+                async with websockets.connect(STREAM, max_size=None, ping_interval=20, **connect_kwargs(key)) as ws:
+                    await ws.send(subscribe_message("btc"))
+                    self.archive.write({"ctl": "connected", "src": "gravia"})
+                    async for frame in ws:
+                        text = frame if isinstance(frame, str) else frame.decode()
+                        if not keep_frame(text):
+                            continue
+                        recv_ns = time.time_ns()
+                        self.archive.write({"src": "gravia", "raw": text})
+                        self.counts["gravia"] = self.counts.get("gravia", 0) + 1
+                        if '"type":"error"' in text.replace(" ", ""):
+                            log.warning("gravia: %s", text[:300])
+                        if self.on_tick:
+                            for t in parse_price("gravia", text, recv_ns):
+                                self.on_tick(t)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # 429 stream_limit_reached, 503 stale upstream, network
+                log.warning("gravia ended: %s", e)
+            self.archive.write({"ctl": "disconnected", "src": "gravia"})
+            backoff = 2.0 if time.monotonic() - started > 60 else min(backoff * 2, 60.0)
+            await asyncio.sleep(backoff)
+
     async def _source(self, name: str) -> None:
         if name == "gamma":
             return await self._gamma()
+        if name == "gravia":
+            return await self._gravia()
         import websockets
 
         url, sub = SOURCES[name]
@@ -215,7 +264,7 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Record public BTC/USD prices (Coinbase, Binance) and the "
                                              "official window prices (Gamma)")
     ap.add_argument("--out", default="data/prices")
-    ap.add_argument("--sources", default="coinbase,binance,gamma")
+    ap.add_argument("--sources", default="coinbase,binance,gamma,gravia")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     out = Path(args.out)

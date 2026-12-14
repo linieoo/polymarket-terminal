@@ -31,6 +31,8 @@ Rules last checked against docs.polymarket.com on 14 Dec 2026 (NEX)
 | `livepaper.py` | `polysim-paper`: the same bots on the live feed and the real clock, fills simulated |
 | `prices.py` | `polysim-record-prices`: public BTC/USD trades from Coinbase and Binance (no account), merged into replays as `PriceTick`; polls Gamma for each window's official price to beat and final price (`WindowInfo`) |
 | `official.py` | `polysim-official`: the official start/end prices of past windows from Gamma, for hours recorded before the poll |
+| `chainlink.py` | Chainlink BTC/USD (spot and the 60 s TWAP the markets settle on) through Gravia's data API: live source `gravia` of the price recorder, `polysim-chainlink-history` for past days; key in `GRAVIA_API_KEY` or `~/.polysim.env`, never in the repo |
+| `twapcheck.py` | `polysim-twap-check`: which price source tracks the official start/final prices best |
 | `strategy/fair.py` | the TWAP fair-value model: reference tape, volatility, learned gap to Chainlink, P(Up) |
 | `strategy/base.py` | strategy bot base: windows, positions, order helpers, telemetry tables (features, decisions, order links, calibration, window results) |
 | `strategy/bots.py` | first strategy bots: A1 `TwapTaker`, B1 `FairMaker` (with B5 close-out), C3 `ChainArb` |
@@ -69,8 +71,10 @@ files and the official window prices next to the market files:
 
 ```bash
 polysim-official --from 2026-12-14T08 --to 2026-12-14T15 --out data/official
+polysim-chainlink-history --from 2026-12-14T08 --to 2026-12-14T18 --out data/chainlink   # needs the Gravia key
 polysim-replay data/raw/market-20261214-15.jsonl.gz \
-    --prices data/prices/prices-20261214-15.jsonl.gz data/official/official-20261214.jsonl.gz \
+    --prices data/prices/prices-20261214-1[45].jsonl.gz data/official/official-20261214.jsonl.gz \
+        data/chainlink/chainlink-20261214.jsonl.gz \
     --bot polysim.strategy.bots:TwapTaker=a1 --bot polysim.strategy.bots:FairMaker=b1 \
     --bot polysim.strategy.bots:ChainArb=c3 --param a1.edge_min=0.04 --feed-delay-ms 20 --out data/replays/run.jsonl
 polysim-report data/replays/run.jsonl
@@ -94,8 +98,7 @@ for ev in feed_events:            # live feed or polysim.feed.read_archive(...)
 
 - The live client wrapper around the SDK (a manual switch, off), for a server
   in a region where Polymarket allows trading.
-- The resolution price itself (Chainlink BTC/USD 60 s TWAP via Polymarket's
-  PolyBolt stream) needs CLOB API credentials and a Chainlink API key; the
-  strategy bots use Coinbase/Binance plus the official start and end prices
-  Gamma publishes per window to learn the gap.
+- Polymarket's own price stream (PolyBolt) needs CLOB API credentials; the
+  Chainlink price comes through Gravia instead (third-party, beta, one
+  stream per key), with Coinbase/Binance as fallbacks.
 - Latency calibration from the bot host; strategy bots beyond A1, B1, C3.

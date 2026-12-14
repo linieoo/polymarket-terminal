@@ -13,7 +13,14 @@ every window in `eventMetadata`: `priceToBeat` about 22 s after the start,
 `finalPrice` with the resolution (checked 14 Dec 2026 on
 `/events?slug=btc-updown-5m-…`). The plain URL is served from a CloudFront
 cache (`max-age=300`) that showed the number only 212 s in, so the poll adds
-a unique parameter. Chainlink's own stream needs keys, so:
+a unique parameter.
+
+Chainlink's own BTC/USD stream (spot and the 60 s TWAP) comes through
+Gravia's data API when a key is set (`chainlink.py`): the reference price
+is then Chainlink itself and the price to beat is Chainlink's TWAP at the
+start, before the official number is out. Without it (and for hours
+recorded before 14 Dec 18:00 UTC unless `polysim-chainlink-history` filled
+them in):
 
 - the model runs on Coinbase BTC-USD trades (Binance BTCUSDT moved by the
   running gap when Coinbase is quiet), sampled once a second. On 14 Dec

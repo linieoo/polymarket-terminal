@@ -3,8 +3,9 @@
     polysim-twap-check data/prices/prices-20261214-1*.jsonl.gz data/official/official-20261214.jsonl.gz
 
 For every window with an official price to beat (and final price), computes
-a 60-second TWAP from each recorded source (Coinbase, Binance, their mean)
-over a few candidate sampling windows, and reports the gap to the official
+a 60-second TWAP from each recorded source (Chainlink spot, Coinbase,
+Binance, the mean of the last two) over a few candidate sampling windows,
+compares Chainlink's own TWAP feed near that second, and reports the gap to the official
 number: its mean (a steady basis the bots learn) and, what matters, its
 spread from window to window. The smallest spread wins; the offsets also
 hint at how Chainlink lines up its 60 seconds.
@@ -67,14 +68,22 @@ def check(paths: list[str]) -> dict:
         for t, val in ((start_s, o.get("k")), (end_s, o.get("final"))):
             if val is None:
                 continue
+            for src in [x for x in sources if "twap" in x]:  # a TWAP feed itself: compare its value near t
+                for off in (-2, -1, 0, 1):
+                    tape = tapes[src]
+                    if tape.cur_sec is not None and tape.first <= t + off <= tape.cur_sec:
+                        v = tape.value(t + off)
+                        if v is not None:
+                            gaps.setdefault(src, {}).setdefault(f"value at t{off:+d}", []).append(val - v)
             for label, a, b in VARIANTS:
                 per = {}
-                for src in sources:
+                for src in [x for x in sources if "twap" not in x]:
                     tw = tapes[src].twap(t + a, t + b)
                     if tw is not None:
                         per[src] = tw
                         gaps.setdefault(src, {}).setdefault(label, []).append(val - tw)
-                if len(per) == len(sources) and len(sources) > 1:
+                if {"coinbase", "binance"} <= set(per):
+                    per = {k: per[k] for k in ("coinbase", "binance")}
                     mean = sum(per.values()) / len(per)
                     gaps.setdefault("mean", {}).setdefault(label, []).append(val - mean)
     out = {"official_numbers": sum(("k" in o) + ("final" in o) for o in official.values()), "by_source": {}}

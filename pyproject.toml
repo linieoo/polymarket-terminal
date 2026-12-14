@@ -21,6 +21,7 @@ polysim-record-prices = "polysim.prices:main"
 polysim-official = "polysim.official:main"
 polysim-report = "polysim.strategy.report:main"
 polysim-twap-check = "polysim.twapcheck:main"
+polysim-chainlink-history = "polysim.chainlink:main"
 
 [build-system]
 requires = ["setuptools>=68"]

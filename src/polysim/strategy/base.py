@@ -313,6 +313,7 @@ class StrategyBot:
             "secs_left": w.end_s - now / 1000, "k": f.k if f else None, "k_src": k_src, "k_official": w.k_official,
             "own_k": self.model.own_twap_at(w.start_s), "basis": self.model.basis, "twap_err": self.model.twap_err,
             "spot": spot, "spot_src": spot_src, "spot_age_ms": (now - prim[0]) if prim else None,
+            "cl_twap": self.model.chainlink_twap_at(now // 1000),
             "s10": sig["s10"], "s60": sig["s60"], "s300": sig["s300"], "sigma": sig["model"],
             "p_up": f.p_up if f else None, "mean": f.mean if f else None, "sd": f.sd if f else None,
             "up_bids": up_bids, "up_asks": up_asks, "down_bids": dn_bids, "down_asks": dn_asks,

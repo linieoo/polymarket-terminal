@@ -2,10 +2,11 @@
 
 The markets resolve Up when the Chainlink BTC/USD 60-second TWAP at the end
 of the window is at least the TWAP at the start (the price to beat, K).
-Chainlink's own stream needs keys we do not have, so the model runs on a
-public reference price (Coinbase BTC-USD, Binance BTCUSDT as a fallback)
-sampled once a second, and learns the gap to Chainlink from the official
-numbers Gamma publishes for every window (``WindowInfo``):
+The model runs on the best reference price it has, sampled once a second:
+Chainlink BTC/USD itself (through Gravia, see ``chainlink.py``), else
+Coinbase BTC-USD, else Binance BTCUSDT, each moved by its learned gap to
+the best one. It learns the remaining gap to the official numbers Gamma
+publishes for every window (``WindowInfo``):
 
 - ``basis``: official K minus our own TWAP over the same 60 s, smoothed
   over windows;
@@ -64,16 +65,25 @@ def norm_ppf(p: float) -> float:
 
 
 class RefPrice:
-    """The latest public BTC/USD price: the primary source while it is fresh,
-    otherwise another source moved by the running gap between the two."""
+    """The latest BTC/USD price on one scale: the best-ranked fresh source
+    (Chainlink, then Coinbase, then Binance), moved by its running gap to the
+    best-ranked source seen so far, so a switch of source does not jump."""
 
-    def __init__(self, primary: str = "coinbase", stale_ms: int = 3000) -> None:
-        self.primary = primary
+    ORDER = ("chainlink", "coinbase", "binance")
+
+    def __init__(self, order: tuple[str, ...] = ORDER, stale_ms: int = 3000) -> None:
+        self.order = order
         self.stale_ms = stale_ms
         self.last: dict[str, tuple[int, float]] = {}  # source -> (source ts ms, price)
-        self.gap: dict[str, float] = {}  # source -> EWMA of primary - source
+        self.gap: dict[tuple[str, str], float] = {}  # (higher, lower) -> EWMA of higher - lower
+
+    @property
+    def primary(self) -> str:
+        return next((s for s in self.order if s in self.last), self.order[0])
 
     def on_tick(self, t: PriceTick) -> None:
+        if t.source not in self.order:
+            return
         try:
             p = float(t.price)
         except ValueError:
@@ -81,25 +91,35 @@ class RefPrice:
         if p <= 0:
             return
         self.last[t.source] = (t.ts, p)
-        if t.source != self.primary:  # the gap is learned on fresh primary prints only
-            return
-        prim = (t.ts, p)
-        for src, (ts, q) in self.last.items():
-            if src != self.primary and abs(ts - prim[0]) <= 1000:
-                g = prim[1] - q
-                self.gap[src] = g if src not in self.gap else self.gap[src] + 0.02 * (g - self.gap[src])
+        i = self.order.index(t.source)
+        for lo in self.order[i + 1:]:  # learned on fresh prints of the higher-ranked source
+            if lo in self.last and abs(self.last[lo][0] - t.ts) <= 1000:
+                g = p - self.last[lo][1]
+                k = (t.source, lo)
+                self.gap[k] = g if k not in self.gap else self.gap[k] + 0.02 * (g - self.gap[k])
+
+    def correction(self, src: str) -> float | None:
+        top = self.primary
+        if src == top:
+            return 0.0
+        if (top, src) in self.gap:
+            return self.gap[(top, src)]
+        for m in self.order:
+            if (top, m) in self.gap and (m, src) in self.gap:
+                return self.gap[(top, m)] + self.gap[(m, src)]
+        return None
 
     def price(self, now_ms: int) -> tuple[float | None, str]:
-        prim = self.last.get(self.primary)
-        if prim is not None and now_ms - prim[0] <= self.stale_ms:
-            return prim[1], self.primary
-        best = None
-        for src, (ts, q) in self.last.items():
-            if src != self.primary and now_ms - ts <= self.stale_ms and (best is None or ts > best[0]):
-                best = (ts, q + self.gap.get(src, 0.0), src)
-        if best is not None:
-            return best[1], best[2]
-        return (prim[1], self.primary + "-stale") if prim is not None else (None, "")
+        for src in self.order:
+            got = self.last.get(src)
+            if got is not None and now_ms - got[0] <= self.stale_ms:
+                c = self.correction(src)
+                if c is not None:
+                    return got[1] + c, src
+        top = self.primary
+        if top in self.last:
+            return self.last[top][1], top + "-stale"
+        return None, ""
 
 
 class SecondTape:
@@ -177,10 +197,11 @@ class TwapModel:
     window a bot follows."""
 
     def __init__(self, sigma_floor: float = 1.5e-5, sigma_weights: tuple[float, float, float] = (0.0, 0.5, 0.5),
-                 basis_alpha: float = 0.2, twap_err0: float = 8.0, twap_err_floor: float = 2.0,
-                 primary: str = "coinbase", lag_s: int = 1) -> None:
-        self.ref = RefPrice(primary)
+                 basis_alpha: float = 0.2, twap_err0: float = 8.0, twap_err_floor: float = 0.5,
+                 order: tuple[str, ...] = RefPrice.ORDER, lag_s: int = 1) -> None:
+        self.ref = RefPrice(order)
         self.tape = SecondTape()
+        self.cl_twap = SecondTape()  # Chainlink's own 60 s TWAP, when the stream is there
         self.sigma_floor = sigma_floor
         self.sigma_weights = sigma_weights  # weights of the 10 s, 60 s and 300 s variances
         self.basis_alpha = basis_alpha
@@ -195,16 +216,22 @@ class TwapModel:
 
     # ----------------------------------------------------------- inputs
     def on_tick(self, t: PriceTick) -> None:
+        if t.source == "chainlink_twap60":
+            try:
+                self.cl_twap.update(t.ts, float(t.price))
+            except ValueError:
+                pass
+            return
         self.ref.on_tick(t)
-        if t.source == self.ref.primary or self.ref.primary not in self.ref.last:
-            p, _ = self.ref.price(t.ts)
-        else:
-            prim_ts = self.ref.last[self.ref.primary][0]
-            if t.ts - prim_ts <= self.ref.stale_ms:
-                return  # the primary is fresh: the tape follows it alone
-            p, _ = self.ref.price(t.ts)
-        if p is not None:
+        p, src = self.ref.price(t.ts)
+        if p is not None and src == t.source:  # the tape follows the source in use
             self.tape.update(t.ts, p)
+
+    def chainlink_twap_at(self, sec: int) -> float | None:
+        """Chainlink's own 60 s TWAP at ``sec`` (its last value in that second), if streamed."""
+        if self.cl_twap.cur_sec is None or not self.cl_twap.first <= sec <= self.cl_twap.cur_sec:
+            return None
+        return self.cl_twap.value(sec)
 
     def own_twap_at(self, sec: int) -> float | None:
         """Our version of the official 60 s TWAP at ``sec``: the per-second
@@ -251,6 +278,9 @@ class TwapModel:
         else our own TWAP at the start."""
         if official is not None:
             return official - self.basis, "official"
+        cl = self.chainlink_twap_at(start_s)
+        if cl is not None:
+            return cl - self.basis, "chainlink"
         own = self.own_twap_at(start_s)
         return (own, "own") if own is not None else (None, "")
 
