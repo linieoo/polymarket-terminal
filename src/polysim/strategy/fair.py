@@ -198,7 +198,7 @@ class TwapModel:
 
     def __init__(self, sigma_floor: float = 1.5e-5, sigma_weights: tuple[float, float, float] = (0.0, 0.5, 0.5),
                  basis_alpha: float = 0.2, twap_err0: float = 8.0, twap_err_floor: float = 0.5,
-                 order: tuple[str, ...] = RefPrice.ORDER, lag_s: int = 1) -> None:
+                 order: tuple[str, ...] = RefPrice.ORDER, lag_s: int | None = None) -> None:
         self.ref = RefPrice(order)
         self.tape = SecondTape()
         self.cl_twap = SecondTape()  # Chainlink's own 60 s TWAP, when the stream is there
@@ -209,9 +209,7 @@ class TwapModel:
         self.twap_err = twap_err0  # spread of a single window's gap around the basis, USD
         self.twap_err_floor = twap_err_floor
         self.calibrations = 0
-        # The official TWAP "at t" matched our per-second Coinbase samples best over the
-        # seconds t-61 .. t-2, i.e. prices up to one second before t (14 Dec, 32 numbers)
-        self.lag_s = lag_s
+        self._lag = lag_s  # None: by source, see ``lag_s``
         self._sig_cache: tuple[int | None, dict] = (None, {})
 
     # ----------------------------------------------------------- inputs
@@ -226,6 +224,15 @@ class TwapModel:
         p, src = self.ref.price(t.ts)
         if p is not None and src == t.source:  # the tape follows the source in use
             self.tape.update(t.ts, p)
+
+    @property
+    def lag_s(self) -> int:
+        """How far the official TWAP's 60 seconds end before its time stamp, on
+        our per-second tape. Measured 14 Dec (288 official numbers): Chainlink
+        spot over t-62 .. t-3 (sd $0.23); public exchanges best 3-4 s back."""
+        if self._lag is not None:
+            return self._lag
+        return 2 if self.ref.primary == "chainlink" else 3
 
     def chainlink_twap_at(self, sec: int) -> float | None:
         """Chainlink's own 60 s TWAP at ``sec`` (its last value in that second), if streamed."""

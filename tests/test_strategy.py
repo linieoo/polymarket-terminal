@@ -135,11 +135,14 @@ def test_final_minute_uses_the_part_of_the_average_already_fixed():
     assert f2.p_up < 0.01  # spot is above K, but the average cannot get there
 
 
-def test_official_twap_lags_our_samples_by_a_second():
-    m = TwapModel()  # lag 1: the TWAP at t averages the samples of seconds t-61 .. t-2
+def test_official_twap_lags_our_samples_by_source():
+    m = TwapModel()  # exchanges: the TWAP at t averages the samples of seconds t-63 .. t-4
     for t in range(0, 200_000, 1000):
         m.on_tick(PriceTick(asset="btcusd", ts=t, source="coinbase", price=str(1000 + t // 1000)))
-    assert m.own_twap_at(100) == pytest.approx(1000 + (39 + 98) / 2)
+    assert m.lag_s == 3 and m.own_twap_at(100) == pytest.approx(1000 + (37 + 96) / 2)
+    m.on_tick(PriceTick(asset="btcusd", ts=200_000, source="chainlink", price="1200"))
+    assert m.lag_s == 2  # Chainlink spot: seconds t-62 .. t-3
+    assert TwapModel(lag_s=1).lag_s == 1
 
 
 def test_calibration_learns_the_gap_to_chainlink():

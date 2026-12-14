@@ -139,7 +139,7 @@ class StrategyBot:
         "need_official_k": 0,  # 1: never act on our own price-to-beat estimate
         "sigma_floor": 1.5e-5,
         "twap_err0": 8.0,
-        "twap_lag_s": 1,  # official TWAP at t ~ our samples up to t-1 s (twap-check, 14 Dec)
+        "twap_lag_s": -1,  # -1: by source (Chainlink 2 s, exchanges 3 s; twap-check 14 Dec)
     }
 
     def __init__(self, **params) -> None:
@@ -150,7 +150,7 @@ class StrategyBot:
             p[k] = type(p[k])(v) if not isinstance(p[k], str) else str(v)
         self.p = p
         self.series = tuple(s.strip() for s in str(p["series"]).split(",") if s.strip())
-        self.model = TwapModel(sigma_floor=p["sigma_floor"], twap_err0=p["twap_err0"], lag_s=p["twap_lag_s"])
+        self.model = TwapModel(sigma_floor=p["sigma_floor"], twap_err0=p["twap_err0"], lag_s=None if p["twap_lag_s"] < 0 else p["twap_lag_s"])
         self.windows: dict[str, Window] = {}  # slug -> window
         self.by_asset: dict[str, Window] = {}
         self._nmarkets = -1
