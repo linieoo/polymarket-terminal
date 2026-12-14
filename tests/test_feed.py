@@ -145,3 +145,12 @@ def test_feed_report_histogram_percentiles():
     d = h.dist()
     assert d == {**_dist(xs), "p50": d["p50"]} and abs(d["p50"] - _dist(xs)["p50"]) <= 1
     assert h.over(250) == 1 and h.n == 101
+
+
+def test_to_u_fast_path_matches_decimal():
+    from decimal import Decimal
+
+    from polysim.units import D_MICRO, to_u
+    for v in ("0", "0.5", "0.52", "100", "33343.4", "0.000001", "0.0000005", "1.1234567", "12.", "-0.5", "1e-3",
+              ".5", "5.00", "007.10", " 1.0", 3, 0.25, Decimal("0.33")):
+        assert to_u(v) == int((Decimal(str(v)) * D_MICRO).to_integral_value()), v

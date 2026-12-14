@@ -15,6 +15,10 @@ D_MICRO = Decimal(MICRO)
 
 def to_u(value: str | int | float | Decimal) -> int:
     """Convert a decimal string such as ``"0.52"`` or ``"33343.4"`` to micro units."""
+    if type(value) is str:  # the feed's plain "123.45": exact without Decimal (hot path)
+        i, dot, f = value.partition(".")
+        if i.isdigit() and i.isascii() and (not f or (f.isdigit() and f.isascii() and len(f) <= 6)):
+            return int(i) * MICRO + (int(f.ljust(6, "0")) if f else 0)
     d = Decimal(str(value))
     return int((d * D_MICRO).to_integral_value())
 
