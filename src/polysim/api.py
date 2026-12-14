@@ -228,7 +228,8 @@ class PaperClient:
                 amt = min(amt, (_dec("max_spend", max_spend) / (1 + rate * (1 - price)))
                           .quantize(Decimal("0.01"), rounding=ROUND_DOWN))
             price_u = _floor_tick(to_u(price), rules.tick_u)
-            o = self._order(asset, BUY, price_u, to_u(amt) * MICRO // price_u // 10_000 * 10_000, order_type)
+            # size_u: the shares the budget buys at the worst price (fills at better prices buy more)
+            o = self._order(asset, BUY, price_u, to_u(amt) * MICRO // price_u, order_type)
             o.amount_u = to_u(amt)
         else:
             if shares is None or amount is not None or max_spend is not None or max_price is not None:

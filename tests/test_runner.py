@@ -220,10 +220,10 @@ def test_a_bot_awaiting_something_else_is_reported(tmp_path):
 
     class Bad:
         async def on_market_event(self, ctx, ev):
-            await asyncio.sleep(0.5)
+            await asyncio.Event().wait()  # never set: only a real-world event could end it
 
     with pytest.raises(RuntimeError, match="outside the paper venue"):
-        run(paths, {"x": Bad()})
+        run(paths, {"x": Bad()}, settle_timeout_s=0.2)
 
 
 def test_replay_command_runs_the_example_bots(tmp_path, capsys):

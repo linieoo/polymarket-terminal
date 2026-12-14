@@ -30,6 +30,7 @@ import asyncio
 import heapq
 import itertools
 import json
+import time
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -148,6 +149,7 @@ class PaperVenue:
         self._cancel_waiters: dict[str, tuple[asyncio.Future, dict, int]] = {}
         self._cancel_batches: dict[int, dict] = {}
         self._active = 0
+        self.settle_timeout_s = 5.0
         self.errors: list[tuple[str, BaseException]] = []
         ex.listen(self._on_record)
 
@@ -190,15 +192,21 @@ class PaperVenue:
 
         asyncio.get_running_loop().create_task(run())
 
-    async def settle(self, limit: int = 100_000) -> None:
-        """Let bot tasks run until each one finishes or waits on the venue."""
+    async def settle(self) -> None:
+        """Let bot tasks run until each one finishes or waits on the venue.
+        A bot that waits on anything else (asyncio.sleep, a network call)
+        would stall the virtual clock: after ``settle_timeout_s`` of wall
+        time that is reported as an error."""
         n = 0
+        t0 = None
         while self._active > 0:
             await asyncio.sleep(0)
             n += 1
-            if n > limit:
-                raise RuntimeError("a bot is awaiting something outside the paper venue "
-                                   "(use ctx.sleep / ctx.client, not asyncio.sleep or network calls)")
+            if n % 1000 == 0:
+                t0 = t0 or time.monotonic()
+                if time.monotonic() - t0 > self.settle_timeout_s:
+                    raise RuntimeError("a bot is awaiting something outside the paper venue "
+                                       "(use ctx.sleep / ctx.client, not asyncio.sleep or network calls)")
 
     # --------------------------------------------------------- orders
     async def send_order(self, ctx: BotContext, o: Order) -> AcceptedOrder | RejectedOrder:
@@ -209,7 +217,12 @@ class PaperVenue:
         fut = asyncio.get_running_loop().create_future()
         self._order_waiters[o.order_id] = fut
         self.ex.submit(o)
-        return answer_from_reply(await self._wait(fut))
+        reply = await self._wait(fut)
+        # when the bot had its answer, against when it sent: the latency it lives with
+        self.ex._emit("answer_seen", bot_id=ctx.bot_id, order_id=o.order_id, send_ts=o.send_ts,
+                      decided_ts=reply["ts"], seen_ts=self.now_ms(), wait_ms=self.now_ms() - o.send_ts,
+                      status=reply["status"] or "rejected")
+        return answer_from_reply(reply)
 
     async def send_cancel(self, ctx: BotContext, ids: list[str] | None) -> CancelOrdersResponse:
         send = self.now_ms() + ctx.think_ms + self.sign_ms
@@ -304,7 +317,8 @@ def user_message(rec: dict, ex: SimExchange) -> dict:
 async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: SimExchange | None = None,
                       deposit: Decimal = Decimal("1000"), feed_delay_ms: int | None = None,
                       think_ms: int = 0, lookahead_ms: int = 5000, raise_errors: bool = True,
-                      price_paths: list[str] | list[Path] | None = None) -> SimExchange:
+                      price_paths: list[str] | list[Path] | None = None,
+                      settle_timeout_s: float = 5.0) -> SimExchange:
     """Replay archives with async bots on a virtual clock. Returns the exchange
     (telemetry in ``ex.sink``). A bot's exception is logged as ``bot_error``
     and, with ``raise_errors``, raised once the replay has finished.
@@ -313,6 +327,7 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
     ex = ex or SimExchange(mode="replay")
     clock = VirtualClock()
     venue = PaperVenue(ex, clock)
+    venue.settle_timeout_s = settle_timeout_s
     for bid, bot in bots.items():
         ctx = BotContext(bid, venue, think_ms=think_ms)
         ctx.client = PaperClient(venue, ctx)
