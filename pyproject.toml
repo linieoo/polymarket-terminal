@@ -16,6 +16,7 @@ live = ["polymarket-client>=0.23"]
 polysim-record = "polysim.recorder:main"
 polysim-feed-report = "polysim.feedreport:main"
 polysim-replay = "polysim.replaycli:main"
+polysim-paper = "polysim.livepaper:main"
 
 [build-system]
 requires = ["setuptools>=68"]

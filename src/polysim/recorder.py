@@ -116,10 +116,11 @@ class Archive:
 
     _STOP = object()
 
-    def __init__(self, out: Path, gzip_live: bool = True, on_frame=None) -> None:
+    def __init__(self, out: Path, gzip_live: bool = True, on_frame=None, write_files: bool = True) -> None:
         self.out = out
         self.out.mkdir(parents=True, exist_ok=True)
         self.gzip_live = gzip_live
+        self.write_files = write_files  # False: only call on_frame (paper runs that don't record)
         self.on_frame = on_frame  # called on the writer thread with (text, recv_ns)
         self._hour = None
         self._fh = None
@@ -187,12 +188,13 @@ class Archive:
             else:
                 head.update(body)
             try:
-                fh = self._file(recv_ns)
-                fh.write(json.dumps(head, separators=(",", ":")) + "\n")
-                now = time.monotonic()
-                if now - self._last_flush >= 1.0:
-                    fh.flush()
-                    self._last_flush = now
+                if self.write_files:
+                    fh = self._file(recv_ns)
+                    fh.write(json.dumps(head, separators=(",", ":")) + "\n")
+                    now = time.monotonic()
+                    if now - self._last_flush >= 1.0:
+                        fh.flush()
+                        self._last_flush = now
             except Exception as e:  # keep going; a full disk is caught by the guard
                 log.error("archive write failed: %s", e)
             if isinstance(body, tuple) and self.on_frame:
@@ -228,8 +230,8 @@ def take_lock(out: Path):
 
 
 class Recorder:
-    def __init__(self, out: Path, series: list[str], gzip_live: bool = True) -> None:
-        self.archive = Archive(out, gzip_live, on_frame=self._on_frame)
+    def __init__(self, out: Path, series: list[str], gzip_live: bool = True, write_files: bool = True) -> None:
+        self.archive = Archive(out, gzip_live, on_frame=self._on_frame, write_files=write_files)
         self.loop: asyncio.AbstractEventLoop | None = None
         self.ws = None
         self.series = series
@@ -261,9 +263,13 @@ class Recorder:
                 tm = market_from_gamma(m, start, step)
                 self.markets[slug] = tm
                 self.archive.write({"ctl": "market", "slug": slug, "market": m})
+                self.on_market(slug, m)
         for slug, tm in list(self.markets.items()):
             if now > tm.end_s + KEEP_AFTER_END_S:
                 del self.markets[slug]
+
+    def on_market(self, slug: str, gamma: dict) -> None:
+        """Hook for subclasses; called on the discovery thread."""
 
     def wanted_assets(self) -> set[str]:
         return {a for tm in self.markets.values() for a in tm.assets}

@@ -1,0 +1,159 @@
+"""Paper trading on the live feed: bots on the real clock, fills simulated.
+
+    polysim-paper --bot polysim.bots.examples:ProbeTaker --bot mybots:MyBot=b2 --out data/paper
+
+Connects to the market channel like the recorder (same discovery of the BTC
+5m/15m windows), feeds every event to the paper exchange and to the bots as
+it arrives, and answers orders at decision time plus the network leg back.
+Nothing is sent to Polymarket except the market-channel subscription.
+
+The exchange only decides an order once its market's feed is
+``resolve_guard_ms`` past the match time, so on the live feed answers come
+that much later than they would live (see docs/race-model.md). Replays of the
+recording (``--record``) give the exact timing.
+
+Telemetry goes to ``<out>/<run>/telemetry.jsonl``; a status line per bot is
+logged every minute. Stop with Ctrl-C or ``pkill -TERM -f polysim-paper``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import time
+from decimal import Decimal
+from pathlib import Path
+
+from .api import PaperClient
+from .config import SimSettings
+from .engine import SimExchange
+from .feed import parse_raw
+from .latency import LatencyModel
+from .recorder import Recorder
+from .replaycli import load_bot
+from .runner import BotContext, PaperVenue, _register
+from .telemetry import JsonlSink
+
+log = logging.getLogger("polysim.paper")
+
+
+class RealClock:
+    """Exchange-clock milliseconds from the host clock; callbacks on the loop."""
+
+    def __init__(self, latency: LatencyModel) -> None:
+        self.latency = latency
+        self.loop: asyncio.AbstractEventLoop | None = None
+
+    @property
+    def now(self) -> int:
+        return self.latency.local_ns_to_exch_ms(time.time_ns())
+
+    def call_at(self, t: int, fn) -> None:
+        self.loop.call_later(max(0.0, (t - self.now) / 1000), fn)
+
+
+class LivePaper(Recorder):
+    def __init__(self, out: Path, series: list[str], bots: dict, deposit: Decimal, record: bool,
+                 settings: SimSettings | None = None, latency: LatencyModel | None = None) -> None:
+        super().__init__(out / "raw", series, write_files=record)
+        self.latency = latency or LatencyModel()
+        self.sink = JsonlSink(out / "telemetry.jsonl")
+        self.ex = SimExchange(settings or SimSettings(), self.latency, self.sink, mode="paper-live")
+        self.clock = RealClock(self.latency)
+        self.venue = PaperVenue(self.ex, self.clock)
+        self.n = 0
+        for bid, bot in bots.items():
+            ctx = BotContext(bid, self.venue)
+            ctx.client = PaperClient(self.venue, ctx)
+            self.venue.bots[bid] = (bot, ctx)
+            self.ex.account(bid).deposit(deposit)
+
+    # discovery thread -> loop
+    def on_market(self, slug: str, gamma: dict) -> None:
+        if self.loop is not None:
+            self.loop.call_soon_threadsafe(_register, self.ex, self.venue, {"slug": slug, "market": gamma})
+        else:
+            _register(self.ex, self.venue, {"slug": slug, "market": gamma})
+
+    # writer thread -> loop
+    def _on_frame(self, text: str, recv_ns: int) -> None:
+        super()._on_frame(text, recv_ns)
+        if self.loop is None or text in ("PING", "PONG"):
+            return
+        self.n += 1
+        try:
+            evs = parse_raw(text, recv_ns, self.n)
+        except ValueError:
+            return
+        if evs:
+            self.loop.call_soon_threadsafe(self._on_events, evs)
+
+    def _on_events(self, evs) -> None:
+        for ev in evs:
+            self.ex.on_feed(ev)
+            for bot, ctx in self.venue.bots.values():
+                ctx._received(ev)
+                if hasattr(bot, "on_market_event") and (not hasattr(bot, "accepts") or bot.accepts(ev)):
+                    self.venue.spawn(bot.on_market_event(ctx, ev), ctx.bot_id)
+
+    async def _ticker(self) -> None:
+        """Resolve orders on quiet markets too."""
+        while True:
+            await asyncio.sleep(0.1)
+            self.ex.process()
+
+    async def _bot_status(self) -> None:
+        while True:
+            await asyncio.sleep(60)
+            for bid in self.venue.bots:
+                acc = self.ex.account(bid)
+                orders = [o for o in self.ex.orders.values() if o.bot_id == bid]
+                log.info("bot %s | orders %d (open %d) | fills %d | cash %s | fees %s | errors %d", bid,
+                         len(orders), len(self.ex.open_orders(bid)),
+                         sum(1 for f in self.ex.fills if f.bot_id == bid), acc.cash.quantize(Decimal("0.01")),
+                         acc.fees_paid, sum(1 for b, _ in self.venue.errors if b == bid))
+            self.sink.flush()
+
+    async def run(self) -> None:
+        loop = asyncio.get_running_loop()
+        self.loop = loop
+        self.clock.loop = loop
+        for _, (bot, ctx) in self.venue.bots.items():
+            if hasattr(bot, "on_start"):
+                self.venue.spawn(bot.on_start(ctx), ctx.bot_id)
+        extra = [asyncio.create_task(self._ticker()), asyncio.create_task(self._bot_status())]
+        try:
+            await super().run()
+        finally:
+            for t in extra:
+                t.cancel()
+            for bot, ctx in self.venue.bots.values():
+                if hasattr(bot, "on_stop"):
+                    self.venue.spawn(bot.on_stop(ctx), ctx.bot_id)
+            await asyncio.sleep(1.0)
+            self.ex.flush_reports()
+            self.sink.close()
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Paper-trade bots on the live Polymarket feed")
+    ap.add_argument("--bot", action="append", required=True, help="module:Class[=id]")
+    ap.add_argument("--out", default="data/paper")
+    ap.add_argument("--series", default="5m,15m")
+    ap.add_argument("--deposit", default="1000")
+    ap.add_argument("--record", action="store_true", help="also record the raw feed of this run (13 GB/day)")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    run_dir = Path(args.out) / time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+    bots = dict(load_bot(s) for s in args.bot)
+    lp = LivePaper(run_dir, [s.strip() for s in args.series.split(",") if s.strip()], bots,
+                   Decimal(args.deposit), args.record)
+    (run_dir / "run.json").write_text(json.dumps({"bots": args.bot, "series": args.series,
+                                                  "deposit": args.deposit, "record": args.record}))
+    log.info("paper run in %s with bots %s", run_dir, ", ".join(bots))
+    asyncio.run(lp.run())
+
+
+__all__ = ["LivePaper", "RealClock", "main"]

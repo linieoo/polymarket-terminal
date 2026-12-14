@@ -28,6 +28,7 @@ Rules last checked against docs.polymarket.com on 14 Dec 2026 (NEX)
 | `api.py` | what bots code against: the order methods of the official SDK (`place_limit_order`, `place_market_order`, `cancel_order`, ...), on paper |
 | `runner.py` | async bots on a virtual clock over recordings (`replay_bots`); answers at decision time plus the leg back; user-channel fills |
 | `replaycli.py` | `polysim-replay`: replay recorded hours with bots, print a summary, write telemetry |
+| `livepaper.py` | `polysim-paper`: the same bots on the live feed and the real clock, fills simulated |
 | `bots/examples.py` | two probe bots (a taker and a maker) that exercise everything |
 | `replay.py` | older synchronous replay helper (tests) |
 | `latency.py`, `telemetry.py` | latency model, JSONL telemetry sinks |
@@ -73,6 +74,6 @@ for ev in feed_events:            # live feed or polysim.feed.read_archive(...)
 
 ## Not built yet
 
-- Paper trading on the live feed (bots on the real clock), and the live client
-  wrapper around the SDK (a manual switch, off).
+- The live client wrapper around the SDK (a manual switch, off), for a server
+  in a region where Polymarket allows trading.
 - BTC price feed for strategies; latency calibration from the bot host; strategy bots.
