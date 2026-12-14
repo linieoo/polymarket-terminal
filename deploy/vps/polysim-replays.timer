@@ -1,0 +1,9 @@
+[Unit]
+Description=Hourly replay of finished hours
+
+[Timer]
+OnCalendar=*-*-* *:20:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -230,3 +230,7 @@ def main(argv: list[str] | None = None) -> None:
 
 
 __all__ = ["analyse", "book_mid", "fit_pool", "main", "BUCKETS", "CAL_EDGES"]
+
+
+if __name__ == "__main__":
+    main()

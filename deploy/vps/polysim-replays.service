@@ -1,0 +1,16 @@
+[Unit]
+Description=Replay the finished hours this server recorded (deploy/vps/replay-hours.sh)
+
+[Service]
+Type=oneshot
+User=__USER__
+WorkingDirectory=__REPO__
+Environment=VENV=__VENV__
+ExecStart=__REPO__/deploy/vps/replay-hours.sh
+# after the recorders and live paper
+Nice=15
+IOSchedulingClass=idle
+CPUWeight=20
+MemoryMax=1500M
+StandardOutput=append:__REPO__/data/replays.log
+StandardError=append:__REPO__/data/replays.log

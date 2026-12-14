@@ -72,6 +72,16 @@ weight fitted on the earlier windows and scored on the later ones:
 Each window weighs the same in a bucket (rows one second apart are nearly
 the same observation), so the window counts are the sample size.
 
+On hours 14-20 of 14 Dec (81 five-minute windows; weight chosen on the
+windows before 18:00 or 17:00, scored on the rest), the pool without an
+intercept scored at 120-300 s left 0.186 against the model's 0.193 and the
+mid's 0.186 (split at 17:00: 0.186 / 0.189 / 0.187); at 60-120 s it was even
+(0.115 / 0.114 / 0.119; 0.130 / 0.131 / 0.138); in the last minute a weight
+of 0.2-0.4 still helped on the few windows with a two-sided book. A fitted
+intercept did worse on the later hours: the sample's Up rate (41%) is the
+hours' drift, not something to learn. Hence `mkt_w` 0.5 fading over the last
+60 s. Seven hours is a small sample: the server's hours check it.
+
 ## Bots
 
 | Bot | Plan | What it does | Main parameters |
@@ -85,7 +95,8 @@ Parameters are set with `--param <bot id>.<name>=<value>` on
 `polysim-replay` and `polysim-paper`. Shared ones: `series` (5m, 15m),
 `eval_ms` (250), `features_ms` (1000), `bankroll` (1000), `kelly_frac`
 (0.25), `need_official_k` (0), `max_book_age_ms` (2000; 0 turns the stale-book hold off),
-`mkt_w` (0: model only), `mkt_w_fade_s` (60), `mkt_max_spread` (0.05).
+`mkt_w` (0: model only; 0.5 for `TwapTaker`, `LateTaker` and `FairMaker`
+since 15 Dec), `mkt_w_fade_s` (60), `mkt_max_spread` (0.05).
 
 ## Testing many variants
 

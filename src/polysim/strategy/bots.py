@@ -45,7 +45,10 @@ class TwapTaker(StrategyBot):
                 "stop_before_end_s": 2.0,
                 "only_last_s": 0.0,  # > 0: trade only this many seconds before the close
                 "need_exact_k": 0,  # 1: only with the official or Chainlink price to beat
-                "cooldown_ms": 1500}
+                "cooldown_ms": 1500,
+                # 14 Dec replays: away from the close the book is as good a forecaster as the model,
+                # and buying wherever the model alone is above the ask bought its errors
+                "mkt_w": 0.5}
 
     def __init__(self, **params) -> None:
         super().__init__(**params)
@@ -135,6 +138,7 @@ class FairMaker(StrategyBot):
                 "pull_move_usd": 25.0,  # B5: pull when the reference moved this much in 2 s
                 "pull_pause_ms": 3000,
                 "max_window_usd": 250.0,  # stop bidding in a window once fills cost this much
+                "mkt_w": 0.5,  # quote around the model pooled with the book (see TwapTaker)
                 "min_price": 0.03,
                 "max_price": 0.97}
 

@@ -477,9 +477,9 @@ def test_pooled_fair_weighs_in_the_book_away_from_the_close(hour, tmp_path):
         assert r["p_up"] == pytest.approx(pool(r["p_model"], mid, 0.5), abs=1e-9)
     late = [r for r in feats if r["secs_left"] <= 0.5]
     assert all(r["p_up"] == pytest.approx(r["p_model"], abs=1e-3) for r in late)
-    # off by default: p_up is the model
+    # mkt_w=0: p_up is the model
     out2 = tmp_path / "run2.jsonl"
-    run(paths, prices, {"a1": TwapTaker(series="5m")}, sink_path=out2)
+    run(paths, prices, {"a1": TwapTaker(series="5m", mkt_w=0)}, sink_path=out2)
     assert all(r["p_up"] == r["p_model"] for r in map(json.loads, open(out2))
                if r["type"] == "features" and r["p_up"] is not None)
 
