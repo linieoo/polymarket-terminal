@@ -151,25 +151,46 @@ def parse_price(src: str, raw: str, recv_ns: int = 0, ingest: int = 0) -> list[P
 
 class PriceRecorder:
     def __init__(self, out: Path, sources: list[str], write_files: bool = True, on_tick=None,
-                 poller: GammaPoller | None = None) -> None:
+                 poller: GammaPoller | None = None, relay: str | None = None) -> None:
         self.archive = Archive(out, prefix="prices", write_files=write_files)
         self.sources = sources
         self.on_tick = on_tick  # called on the event loop with each PriceTick / WindowInfo (live paper)
         self.poller = poller or GammaPoller()
         self.stop = asyncio.Event()
         self.counts: dict[str, int] = {s: 0 for s in sources}
+        # relay: "host:port" to also send every record as a UDP datagram, so that
+        # live paper runs share this recorder's feeds (Gravia allows one connection per key)
+        self.relay_addr = None
+        self._relay_sock = None
+        if relay:
+            import socket
+
+            host, _, port = relay.rpartition(":")
+            self.relay_addr = (host or "127.0.0.1", int(port))
+            self._relay_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self._relay_sock.setblocking(False)
+
+    def _out(self, src: str, text: str, recv_ns: int) -> None:
+        """One received record: to the file, the relay and the live-paper hook."""
+        self.archive.write({"src": src, "raw": text})
+        self.counts[src] = self.counts.get(src, 0) + 1
+        if self._relay_sock is not None:
+            data = json.dumps({"src": src, "raw": text, "recv_ns": recv_ns}, separators=(",", ":")).encode()
+            if len(data) < 60_000:
+                try:
+                    self._relay_sock.sendto(data, self.relay_addr)
+                except OSError:
+                    pass  # nobody listening, or the buffer is full: the file has it
+        if self.on_tick:
+            for t in parse_price(src, text, recv_ns):
+                self.on_tick(t)
 
     async def _gamma(self) -> None:
         while True:
             changed = await asyncio.to_thread(self.poller.poll_once, time.time())
             for c in changed:
                 text = json.dumps(c, separators=(",", ":"))
-                recv_ns = time.time_ns()
-                self.archive.write({"src": "gamma", "raw": text})
-                self.counts["gamma"] = self.counts.get("gamma", 0) + 1
-                if self.on_tick:
-                    for t in parse_price("gamma", text, recv_ns):
-                        self.on_tick(t)
+                self._out("gamma", text, time.time_ns())
             await asyncio.sleep(self.poller.every_s)
 
     async def _gravia(self) -> None:
@@ -194,13 +215,9 @@ class PriceRecorder:
                         if not keep_frame(text):
                             continue
                         recv_ns = time.time_ns()
-                        self.archive.write({"src": "gravia", "raw": text})
-                        self.counts["gravia"] = self.counts.get("gravia", 0) + 1
                         if '"type":"error"' in text.replace(" ", ""):
                             log.warning("gravia: %s", text[:300])
-                        if self.on_tick:
-                            for t in parse_price("gravia", text, recv_ns):
-                                self.on_tick(t)
+                        self._out("gravia", text, recv_ns)
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # 429 stream_limit_reached, 503 stale upstream, network
@@ -227,12 +244,7 @@ class PriceRecorder:
                     self.archive.write({"ctl": "connected", "src": name})
                     async for frame in ws:
                         text = frame if isinstance(frame, str) else frame.decode()
-                        recv_ns = time.time_ns()
-                        self.archive.write({"src": name, "raw": text})
-                        self.counts[name] += 1
-                        if self.on_tick:
-                            for t in parse_price(name, text, recv_ns):
-                                self.on_tick(t)
+                        self._out(name, text, time.time_ns())
             except asyncio.CancelledError:
                 raise
             except Exception as e:
@@ -265,6 +277,7 @@ def main(argv: list[str] | None = None) -> None:
                                              "official window prices (Gamma)")
     ap.add_argument("--out", default="data/prices")
     ap.add_argument("--sources", default="coinbase,binance,gamma,gravia")
+    ap.add_argument("--relay", default=None, help="also send every record to this UDP host:port (for polysim-paper)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     out = Path(args.out)
@@ -272,7 +285,35 @@ def main(argv: list[str] | None = None) -> None:
     if lock is None:
         raise SystemExit(f"another price recorder is writing to {out}")
     sources = [s.strip() for s in args.sources.split(",") if s.strip() in SOURCES]
-    asyncio.run(PriceRecorder(out, sources).run())
+    asyncio.run(PriceRecorder(out, sources, relay=args.relay).run())
 
 
-__all__ = ["GammaPoller", "PriceRecorder", "fetch_event", "gamma_compact", "parse_price", "main"]
+class RelayListener(asyncio.DatagramProtocol):
+    """Receives a price recorder's ``--relay`` datagrams and hands each
+    parsed PriceTick / WindowInfo to ``on_tick`` (on the event loop)."""
+
+    def __init__(self, on_tick) -> None:
+        self.on_tick = on_tick
+        self.n = 0
+
+    def datagram_received(self, data: bytes, addr) -> None:
+        try:
+            m = json.loads(data)
+            evs = parse_price(m["src"], m["raw"], int(m["recv_ns"]))
+        except (ValueError, KeyError, TypeError):
+            return
+        self.n += 1
+        for ev in evs:
+            self.on_tick(ev)
+
+
+async def listen_relay(addr: str, on_tick) -> asyncio.DatagramTransport:
+    host, _, port = addr.rpartition(":")
+    loop = asyncio.get_running_loop()
+    transport, _ = await loop.create_datagram_endpoint(lambda: RelayListener(on_tick),
+                                                       local_addr=(host or "127.0.0.1", int(port)))
+    return transport
+
+
+__all__ = ["GammaPoller", "PriceRecorder", "RelayListener", "fetch_event", "gamma_compact", "listen_relay",
+           "parse_price", "main"]

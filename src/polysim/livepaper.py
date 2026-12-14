@@ -33,9 +33,9 @@ from .engine import SimExchange
 from .events import PriceTick, WindowInfo
 from .feed import parse_raw
 from .latency import LatencyModel
-from .prices import SOURCES, PriceRecorder
+from .prices import SOURCES, PriceRecorder, listen_relay
 from .recorder import Recorder
-from .replaycli import load_bot
+from .replaycli import expand_variants, make_bot
 from .runner import BotContext, PaperVenue, _register
 from .telemetry import JsonlSink
 
@@ -60,10 +60,11 @@ class RealClock:
 class LivePaper(Recorder):
     def __init__(self, out: Path, series: list[str], bots: dict, deposit: Decimal, record: bool,
                  settings: SimSettings | None = None, latency: LatencyModel | None = None,
-                 price_sources: list[str] | None = None) -> None:
+                 price_sources: list[str] | None = None, price_relay: str | None = None) -> None:
         super().__init__(out / "raw", series, write_files=record)
         self.record = record
         self.price_sources = price_sources or []
+        self.price_relay = price_relay
         self.latency = latency or LatencyModel()
         self.sink = JsonlSink(out / "telemetry.jsonl")
         self.ex = SimExchange(settings or SimSettings(), self.latency, self.sink, mode="paper-live")
@@ -135,11 +136,14 @@ class LivePaper(Recorder):
             pr = PriceRecorder(self.archive.out.parent / "prices", self.price_sources, write_files=self.record,
                                on_tick=lambda ev: self._on_events([ev]))
             extra += [asyncio.create_task(pr._source(s)) for s in self.price_sources]
+        relay = await listen_relay(self.price_relay, lambda ev: self._on_events([ev])) if self.price_relay else None
         try:
             await super().run()
         finally:
             for t in extra:
                 t.cancel()
+            if relay is not None:
+                relay.close()
             for bot, ctx in self.venue.bots.values():
                 if hasattr(bot, "on_stop"):
                     self.venue.spawn(bot.on_stop(ctx), ctx.bot_id)
@@ -157,18 +161,26 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--deposit", default="1000")
     ap.add_argument("--record", action="store_true", help="also record the raw feed of this run (13 GB/day)")
     ap.add_argument("--prices", default="", help=f"reference price feeds for the bots: {','.join(SOURCES)}")
+    ap.add_argument("--price-relay", default=None,
+                    help="host:port where a price recorder started with --relay sends its records")
+    ap.add_argument("--isolated", action="store_true", help="each bot trades as if it were the only paper bot")
+    ap.add_argument("--vary", action="append", default=[], help="bot parameter values to sweep: id.key=v1,v2,...")
     ap.add_argument("--guard-ms", type=int, default=50,
                     help="decide an order once its market's feed is this far past it (in-order stream: small)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     run_dir = Path(args.out) / time.strftime("%Y%m%d-%H%M%S", time.gmtime())
-    bots = dict(load_bot(s, args.param) for s in args.bot)
+    bots = {bid: make_bot(target, kw) for target, bid, kw in expand_variants(args.bot, args.param, args.vary)}
     lp = LivePaper(run_dir, [s.strip() for s in args.series.split(",") if s.strip()], bots,
                    Decimal(args.deposit), args.record,
-                   settings=SimSettings(resolve_guard_ms=args.guard_ms, quiet_market_guard_ms=2000),
-                   price_sources=[s.strip() for s in args.prices.split(",") if s.strip() in SOURCES])
-    (run_dir / "run.json").write_text(json.dumps({"bots": args.bot, "series": args.series,
-                                                  "deposit": args.deposit, "record": args.record}))
+                   settings=SimSettings(resolve_guard_ms=args.guard_ms, quiet_market_guard_ms=2000,
+                                        isolated_bots=args.isolated),
+                   price_sources=[s.strip() for s in args.prices.split(",") if s.strip() in SOURCES],
+                   price_relay=args.price_relay)
+    (run_dir / "run.json").write_text(json.dumps({"bots": args.bot, "bot_ids": list(bots), "params": args.param,
+                                                  "vary": args.vary, "isolated": args.isolated,
+                                                  "series": args.series, "deposit": args.deposit,
+                                                  "record": args.record, "price_relay": args.price_relay}))
     log.info("paper run in %s with bots %s", run_dir, ", ".join(bots))
     asyncio.run(lp.run())
 

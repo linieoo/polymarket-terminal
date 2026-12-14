@@ -31,7 +31,8 @@ else
 fi
 
 mkdir -p "$REPO/data/raw" "$REPO/data/prices"
-for f in polysim-record.service polysim-prices.service polysim-prune.service polysim-prune.timer; do
+[ -e "$REPO/data/paper.env" ] || cp "$REPO/deploy/vps/paper.env.example" "$REPO/data/paper.env"
+for f in polysim-record.service polysim-prices.service polysim-prune.service polysim-prune.timer polysim-paper.service; do
     sed -e "s|__USER__|$USER_NAME|g" -e "s|__REPO__|$REPO|g" -e "s|__VENV__|$VENV|g" \
         "$REPO/deploy/vps/$f" | $SUDO tee "/etc/systemd/system/$f" >/dev/null
 done
@@ -44,4 +45,5 @@ fi
 $SUDO systemctl daemon-reload
 "$VENV/bin/python" -c "import polysim, sys; print('polysim installed, Python', sys.version.split()[0])"
 echo "Start:  sudo systemctl enable --now polysim-record polysim-prices polysim-prune.timer"
+echo "Paper:  edit $REPO/data/paper.env, then sudo systemctl enable --now polysim-paper"
 echo "Status: systemctl status polysim-record polysim-prices; tail -f $REPO/data/recorder.log"

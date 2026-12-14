@@ -1,0 +1,21 @@
+[Unit]
+Description=Live paper trading of the strategy bots (polysim-paper)
+After=network-online.target polysim-prices.service
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+# PAPER_ARGS=--bot ... --param ... --vary ... --isolated (see paper.env.example)
+EnvironmentFile=__REPO__/data/paper.env
+ExecStart=__VENV__/bin/polysim-paper --price-relay 127.0.0.1:47100 --out data/paper $PAPER_ARGS
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=30
+# the recorders come first
+Nice=10
+StandardOutput=append:__REPO__/data/paper.log
+StandardError=append:__REPO__/data/paper.log
+
+[Install]
+WantedBy=multi-user.target

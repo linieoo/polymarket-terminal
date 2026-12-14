@@ -7,7 +7,8 @@ Wants=network-online.target
 User=__USER__
 WorkingDirectory=__REPO__
 # The Gravia key is read from ~/.polysim.env (GRAVIA_API_KEY=...), never from here.
-ExecStart=__VENV__/bin/polysim-record-prices --out data/prices
+# --relay: live paper runs (polysim-paper.service) get every record over local UDP
+ExecStart=__VENV__/bin/polysim-record-prices --out data/prices --relay 127.0.0.1:47100
 Restart=always
 RestartSec=5
 TimeoutStopSec=30

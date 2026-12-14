@@ -111,6 +111,12 @@ ssh vps 'sudo systemctl enable --now polysim-record polysim-prices polysim-prune
 polysim-pull --host vps --every 600
 ```
 
+Live paper trading on the server: `data/paper.env` holds the bots
+(`PAPER_ARGS=--isolated --bot ...`), then `systemctl enable --now
+polysim-paper`. It takes reference prices from the price recorder over local
+UDP (`--relay` / `--price-relay`, so Gravia's one connection is shared) and
+writes `data/paper/<run>/telemetry.jsonl` for `polysim-report`.
+
 `polysim-pull` copies files untouched for 3 minutes, checks their SHA-256
 and then writes `<file>.copied` on the server; the server's hourly prune
 deletes only marked files older than a day (or oldest first below 15 GB

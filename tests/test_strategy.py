@@ -435,3 +435,25 @@ def test_report_splits_pnl_by_book_age_and_sets_gap_windows_apart(tmp_path):
     ages = bot["pnl_by_book_age"]
     assert list(ages) == ["<1s", ">=5s"]
     assert ages["<1s"]["pnl"] == pytest.approx(4.0) and ages[">=5s"]["pnl"] == pytest.approx(9.0)
+
+
+def test_price_relay_hands_the_recorders_records_to_a_paper_run(tmp_path):
+    from polysim.prices import PriceRecorder, listen_relay
+
+    got = []
+
+    async def go():
+        tr = await listen_relay("127.0.0.1:47931", got.append)
+        pr = PriceRecorder(tmp_path / "prices", ["coinbase"], write_files=False, relay="127.0.0.1:47931")
+        cb = {"type": "ticker", "product_id": "BTC-USD", "price": "101234.56", "time": "2026-12-14T22:00:01.500000Z",
+              "last_size": "0.01"}
+        pr._out("coinbase", json.dumps(cb), 1_797_285_601_520_000_000)
+        for _ in range(50):
+            if got:
+                break
+            await asyncio.sleep(0.01)
+        tr.close()
+
+    asyncio.run(go())
+    (t,) = got
+    assert (t.source, t.price, t.recv_ns) == ("coinbase", "101234.56", 1_797_285_601_520_000_000)
