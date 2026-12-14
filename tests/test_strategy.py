@@ -261,6 +261,8 @@ def test_twap_taker_buys_the_side_the_model_prices_above_the_ask(hour, tmp_path)
     rep = build([str(out)])["bots"]["a1"]
     assert rep["pnl"]["resolved_settlements"] == 1 and rep["pnl"]["pnl_resolved"] == pytest.approx(end["pnl"], abs=0.01)
     assert rep["pnl"]["entry_edge_vs_model"] > 0 and rep["forecast"]
+    (bucket,) = rep["pnl_by_secs_left"].values()
+    assert bucket["fills"] == len(fills) and bucket["pnl"] == pytest.approx(end["pnl"], abs=0.02)
     assert rep["price_to_beat"]["final_gap_official_minus_ours"]["n"] == 1
 
 
@@ -366,3 +368,24 @@ def test_report_keeps_replay_files_apart_and_settles_on_the_official_result(tmp_
     rep = build([str(pa), str(pb)])["bots"]["a1"]["pnl"]
     assert rep["resolved_settlements"] == 2 and rep["settled_on_official_result"] == 1
     assert rep["pnl_resolved"] == pytest.approx(10 * 0.5 - 10 * 0.4)
+
+
+def test_late_taker_waits_for_the_final_seconds(hour, tmp_path):
+    from polysim.strategy import LateTaker
+    paths, prices = hour
+    out = tmp_path / "run.jsonl"
+    run(paths, prices, {"a3": LateTaker(only_last_s=60)}, sink_path=out)
+    rows = [json.loads(x) for x in open(out)]
+    buys = [r for r in rows if r["type"] == "decision" and r["action"] == "buy"]
+    assert buys and all(r["ts"] >= (S + 840) * 1000 for r in buys)
+    assert any(r["reason"] == "too_early" for r in rows if r["type"] == "decision")
+
+
+def test_maker_stops_bidding_once_a_window_cost_its_cap(hour, tmp_path):
+    paths, prices = hour
+    out = tmp_path / "run.jsonl"
+    bot = FairMaker(series="15m", max_window_usd=0.0)
+    run(paths, prices, {"b1": bot}, sink_path=out)
+    rows = [json.loads(x) for x in open(out)]
+    assert not [r for r in rows if r["type"] == "decision" and r["action"] in ("quote", "requote")]
+    assert any(r.get("reason") == "window_cap_reached" for r in rows if r["type"] == "decision")

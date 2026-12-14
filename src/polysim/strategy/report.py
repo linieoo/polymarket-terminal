@@ -6,7 +6,8 @@ Per bot:
 
 - P&L: settled payouts minus cost and fees, split per fill into the entry
   edge against the bot's own model, fees, and settlement luck (outcome minus
-  the model's probability). Positions still open at the end are listed apart.
+  the model's probability), also by seconds to close at the fill. Positions
+  still open at the end are listed apart.
 - Mark-outs: the token's mid 1, 5, 30 and 60 s after each fill against the
   price paid (the bot's own book view, from its features rows).
 - Forecast quality: Brier score and log loss of the model's P(Up) and of the
@@ -54,6 +55,10 @@ def _bucket(secs: float) -> str:
         if lo <= secs < hi:
             return f"{lo}-{hi}s"
     return "other"
+
+
+def _bucket_order(label: str) -> float:
+    return next((lo for lo, hi in BUCKETS if f"{lo}-{hi}s" == label), 9e9)
 
 
 def _end_key(slug: str) -> int:
@@ -165,6 +170,7 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
     by_window = defaultdict(lambda: {"cost": 0.0, "fees": 0.0, "payout": 0.0, "shares": 0.0, "resolved": False})
     maker_shares = taker_shares = 0.0
     held: dict[tuple, dict] = {}  # (file, token) -> {shares, window, outcome}
+    by_left: dict[str, dict] = {}  # seconds-to-close bucket at the fill -> P&L parts
     for f in fills:
         fi = f["_f"]
         size = f["size_u"] / 1e6
@@ -198,6 +204,15 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
             luck_sum += (won - q) * size
             split_n += 1
             mark_settle.append((won - price))
+            left = row["secs_left"] - (f["ts"] - row["ts"]) / 1000
+            b = by_left.setdefault(_bucket(left), {"fills": 0, "shares": 0.0, "cost": 0.0, "pnl": 0.0,
+                                                   "entry_edge": 0.0, "luck": 0.0})
+            b["fills"] += 1
+            b["shares"] += size
+            b["cost"] += size * price
+            b["pnl"] += (won - price) * size - fe
+            b["entry_edge"] += (q - price) * size
+            b["luck"] += (won - q) * size
         if fr and sign > 0:
             key = "up_mid" if outcome == "Up" else "down_mid"
             for hz in HORIZONS:
@@ -272,12 +287,14 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
                 "settled_on_official_result": by_official, "open_settlements": len(open_w), "open_cost": round(sum(v["cost"] for v in open_w.values()), 2),
                 "split_fills": split_n, "entry_edge_vs_model": round(edge_sum, 2),
                 "settlement_luck": round(luck_sum, 2)},
+        "pnl_by_secs_left": {k: {kk: (round(vv, 2) if isinstance(vv, float) else vv) for kk, vv in v.items()}
+                             for k, v in sorted(by_left.items(), key=lambda kv: _bucket_order(kv[0]))},
         "markout_per_share": {f"{h}s": _r(sum(v) / len(v)) if v else None for h, v in marks.items()}
         | {"settle": _r(sum(mark_settle) / len(mark_settle)) if mark_settle else None},
         "risk": {"settlements": len(series), "win_rate": _r(sum(1 for x in series if x > 0) / len(series)) if series else None,
                  "worst_window": _r(min(series), 2) if series else None,
                  "best_window": _r(max(series), 2) if series else None, "max_drawdown": round(dd, 2)},
-        "forecast": dict(sorted(fq.items(), key=lambda kv: [lo for lo, hi in BUCKETS if f"{lo}-{hi}s" == kv[0]] or [9e9])),
+        "forecast": dict(sorted(fq.items(), key=lambda kv: _bucket_order(kv[0]))),
         "execution": {"decisions": dict(decisions.most_common(25)), "answers": dict(answers.most_common(15)),
                       "races": dict(races), "answer_wait_ms_p50": _q(waits, 0.5), "answer_wait_ms_p90": _q(waits, 0.9),
                       "maker_fill_ratio": _r(maker_shares / quoted) if quoted else None},

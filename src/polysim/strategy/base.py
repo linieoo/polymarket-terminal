@@ -274,6 +274,9 @@ class StrategyBot:
             self.cost[tok] = self.cost.get(tok, 0.0) + sign * size * price
             self.fees[tok] = self.fees.get(tok, 0.0) + fee
             self.inflight.pop(msg["order_id"], None)
+            w = self.by_asset.get(tok)
+            if w is not None and msg.get("trader_side") == "MAKER":  # taker buys count at the answer
+                w.spent_usd += sign * size * price
             o = self.orders.get(msg["order_id"])
             if o is not None:
                 o["matched"] += size

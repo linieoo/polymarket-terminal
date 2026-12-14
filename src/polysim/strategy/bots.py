@@ -2,6 +2,8 @@
 
 - ``TwapTaker`` (A1): buys whichever side the book sells cheaper than the
   TWAP model's probability by more than the taker fee plus ``edge_min``.
+- ``LateTaker`` (A3): the same, only in the final ``only_last_s`` seconds
+  and only on an exact price to beat.
 - ``FairMaker`` (B1 with B5 close-out): rests post-only bids on Up and Down
   around the model price, skewed by inventory; pulls them before the close
   and when the reference price jumps.
@@ -41,6 +43,8 @@ class TwapTaker(StrategyBot):
                 "min_price": 0.03,
                 "max_price": 0.97,
                 "stop_before_end_s": 2.0,
+                "only_last_s": 0.0,  # > 0: trade only this many seconds before the close
+                "need_exact_k": 0,  # 1: only with the official or Chainlink price to beat
                 "cooldown_ms": 1500}
 
     def __init__(self, **params) -> None:
@@ -52,6 +56,10 @@ class TwapTaker(StrategyBot):
         now = ctx.now_ms()
         if f.secs_left < p["stop_before_end_s"]:
             return self.hold(ctx, w, "too_close_to_end")
+        if p["only_last_s"] > 0 and f.secs_left > p["only_last_s"]:
+            return self.hold(ctx, w, "too_early")
+        if p["need_exact_k"] and k_src not in ("official", "chainlink"):
+            return self.hold(ctx, w, "k_not_exact", k_src=k_src)
         best = None
         for outcome in ("Up", "Down"):
             q = f.p_up if outcome == "Up" else 1.0 - f.p_up
@@ -96,6 +104,24 @@ class TwapTaker(StrategyBot):
         await self.buy_now(ctx, w, tok, usd, limit, did)
 
 
+class LateTaker(TwapTaker):
+    """A3: the final-minute TWAP lock. Most of the final average is already
+    fixed late in a window, so the model is far surer than the book there
+    (14 Dec replays: Brier 0.07 against the mid's 0.26 at 10-30 s left).
+    Buys the side the book sells below the model, only in the last
+    ``only_last_s`` seconds and only on an exact price to beat."""
+
+    strategy = "A3-late-taker"
+    defaults = {**TwapTaker.defaults,
+                "only_last_s": 90.0,
+                "need_exact_k": 1,
+                "edge_min": 0.02,
+                "max_price": 0.99,
+                "max_order_usd": 30.0,
+                "max_window_usd": 100.0,
+                "cooldown_ms": 1000}
+
+
 class FairMaker(StrategyBot):
     strategy = "B1-fair-maker"
     defaults = {**StrategyBot.defaults,
@@ -108,6 +134,7 @@ class FairMaker(StrategyBot):
                 "pull_before_end_s": 20.0,  # B5: no quotes in the last seconds
                 "pull_move_usd": 25.0,  # B5: pull when the reference moved this much in 2 s
                 "pull_pause_ms": 3000,
+                "max_window_usd": 250.0,  # stop bidding in a window once fills cost this much
                 "min_price": 0.03,
                 "max_price": 0.97}
 
@@ -139,6 +166,8 @@ class FairMaker(StrategyBot):
             return await self._pull(ctx, w, "spot_jump")
         if now < self.pause_until:
             return await self._pull(ctx, w, "paused")
+        if w.spent_usd >= p["max_window_usd"]:  # cash stays locked until settlement
+            return await self._pull(ctx, w, "window_cap_reached")
         inv = self.inventory(w.up) - self.inventory(w.down)
         fair = {"Up": f.p_up, "Down": 1.0 - f.p_up}
         skew = p["skew_per_share"] * inv
@@ -335,4 +364,4 @@ class ChainArb(StrategyBot):
         await self.buy_now(ctx, w15, tok, usd, limit, did)
 
 
-__all__ = ["ChainArb", "FairMaker", "TwapTaker"]
+__all__ = ["ChainArb", "FairMaker", "LateTaker", "TwapTaker"]

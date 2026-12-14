@@ -50,7 +50,8 @@ simulated random walks the model is calibrated in every probability bucket.
 | Bot | Plan | What it does | Main parameters |
 |---|---|---|---|
 | `TwapTaker` | A1 | Buys the side whose ask is below the model probability by more than the fee plus `edge_min`; FAK market order with a price cap that keeps that edge; quarter Kelly, capped per order and per window | `edge_min` 0.03, `max_order_usd` 25, `max_window_usd` 60, `cooldown_ms` 1500 |
-| `FairMaker` | B1 + B5 | Post-only bids on Up and Down at the model price minus `half_spread`, skewed by net inventory, never at or through the ask; requotes when the target moves a tick; pulls everything `pull_before_end_s` before the close and when the reference moves `pull_move_usd` in 2 s | `half_spread` 0.02, `size` 10, `max_inventory` 60, `pull_before_end_s` 20 |
+| `LateTaker` | A3 | `TwapTaker` limited to the last `only_last_s` seconds of a window and only once the official start price (or Chainlink's own TWAP) is known, where the model beat the market mid on 14 Dec; lower edge bar, higher price cap | `only_last_s` 90, `need_exact_k` 1, `edge_min` 0.02, `max_price` 0.99, `max_order_usd` 30, `max_window_usd` 100 |
+| `FairMaker` | B1 + B5 | Post-only bids on Up and Down at the model price minus `half_spread`, skewed by net inventory, never at or through the ask; requotes when the target moves a tick; pulls everything `pull_before_end_s` before the close and when the reference moves `pull_move_usd` in 2 s | `half_spread` 0.02, `size` 10, `max_inventory` 60, `pull_before_end_s` 20, `max_window_usd` 250 (cash put into one window, maker fills included; quotes are pulled once reached) |
 | `ChainArb` | C3 | **Lock**: in the third 5m window of a 15m window, with K5 >= K15 (official numbers, or our own TWAPs at least `k_margin_own_usd` apart before those are out) the pair 15m Up + 5m Down pays at least 1 in every outcome (5m Up + 15m Down when K5 < K15); buys it when the two asks plus fees are below 1 - `lock_edge_min` (first leg FOK, second FAK, a missed second leg is logged as `leg_risk`). **RV**: prices the 15m market from the 5m mid (implied position against K5, plus K5 - K15, plus the moves after the 5m end) and buys the cheap 15m side | `lock_edge_min` 0.01, `max_pair_usd` 50, `rv_edge_min` 0.04, `rv_max_spread` 0.04 |
 
 Parameters are set with `--param <bot id>.<name>=<value>` on
@@ -76,7 +77,8 @@ settlements), each bot writes:
 model, fees and settlement luck; mark-outs at 1, 5, 30, 60 s and settlement;
 Brier score and log loss of the model and of the market mid on the same
 rows by seconds to close; decisions, answers, race outcomes, maker fill
-ratio; P&L per settlement time, worst, drawdown, win rate; and the
+ratio; P&L by seconds to close at entry (fills, cost, entry edge, luck);
+P&L per settlement time, worst, drawdown, win rate; and the
 price-to-beat calibration.
 
 ## Known limits
