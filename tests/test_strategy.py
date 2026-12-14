@@ -342,3 +342,24 @@ def test_twap_check_finds_the_source_that_tracks_the_official_price(tmp_path):
     assert cb["n"] == 10 and cb["mean_gap"] == pytest.approx(1.5) and cb["sd"] == pytest.approx(0.0, abs=1e-6)
     assert out["by_source"]["binance"]["[t-60,t)"]["sd"] > 2.5
     assert out["closest"]["source"] == "coinbase" and out["closest"]["variant"] == "[t-60,t)"
+
+
+def test_report_keeps_replay_files_apart_and_settles_on_the_official_result(tmp_path):
+    w1, w2 = f"btc-updown-5m-{S}", f"btc-updown-5m-{S + 3600}"
+    a = [{"type": "bot_run", "bot_id": "a1", "strategy": "x"},
+         {"type": "order_link", "bot_id": "a1", "order_id": "0xpaper00000001", "window": w1, "outcome": "Up",
+          "kind": "FAK", "status": "matched"},
+         {"type": "fill", "bot_id": "a1", "order_id": "0xpaper00000001", "asset": "U1", "side": "BUY",
+          "liquidity": "taker", "price_u": 500_000, "size_u": 10_000_000, "fee": "0", "ts": S * 1000 + 5},
+         # the replay ended before the market_resolved message; the official final price says Up
+         {"type": "final_calib", "bot_id": "a1", "window": w1, "official_winner": "Up", "gap": 0.0}]
+    b = [{"type": "order_link", "bot_id": "a1", "order_id": "0xpaper00000001", "window": w2, "outcome": "Down",
+          "kind": "FAK", "status": "matched"},
+         {"type": "fill", "bot_id": "a1", "order_id": "0xpaper00000001", "asset": "D2", "side": "BUY",
+          "liquidity": "taker", "price_u": 400_000, "size_u": 10_000_000, "fee": "0", "ts": (S + 3600) * 1000 + 5},
+         {"type": "settlement", "bot_id": "a1", "asset": "D2", "payout": "0", "winner": False},
+         {"type": "window_end", "bot_id": "a1", "window": w2, "winner": "Up"}]
+    pa, pb = write(tmp_path / "a.jsonl", a), write(tmp_path / "b.jsonl", b)
+    rep = build([str(pa), str(pb)])["bots"]["a1"]["pnl"]
+    assert rep["resolved_settlements"] == 2 and rep["settled_on_official_result"] == 1
+    assert rep["pnl_resolved"] == pytest.approx(10 * 0.5 - 10 * 0.4)

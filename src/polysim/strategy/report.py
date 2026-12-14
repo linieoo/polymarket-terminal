@@ -89,8 +89,8 @@ class _Feat:
 
 
 def build(paths: list[str]) -> dict:
-    feats: dict[tuple[str, str], _Feat] = defaultdict(_Feat)  # (bot, window) -> rows
-    links: dict[str, dict] = {}  # order id -> order_link row
+    feats: dict[tuple, _Feat] = defaultdict(_Feat)  # (file, bot, window) -> rows
+    links: dict[tuple, dict] = {}  # (file, order id) -> order_link row
     fills: dict[str, list[dict]] = defaultdict(list)
     settles: dict[str, list[dict]] = defaultdict(list)
     decisions: dict[str, Counter] = defaultdict(Counter)
@@ -103,47 +103,55 @@ def build(paths: list[str]) -> dict:
     winners: dict[str, str] = {}
     ends: dict[str, list[dict]] = defaultdict(list)
     runs: dict[str, dict] = {}
-    for r in read_records(paths):
-        t = r.get("type")
-        bot = r.get("bot_id")
-        if t == "features":
-            feats[(bot, r["window"])].add(r)
-        elif t == "order_link":
-            if r.get("order_id"):
-                links[r["order_id"]] = r
-            if r.get("kind") != "cancel":
-                answers[bot][f'{r["kind"]}:{r["status"]}' + (f' ({r["error"][:50]})' if r.get("error") else "")] += 1
-            if r.get("kind") == "GTC-post" and r.get("status") == "live":
-                quoted[bot] += float(r["size"])
-        elif t == "fill":
-            fills[bot].append(r)
-        elif t == "settlement":
-            settles[bot].append(r)
-        elif t == "decision":
-            decisions[bot][f'{r["action"]}:{r["reason"]}'] += 1
-        elif t == "race":
-            races[bot][str(r.get("outcome"))] += 1
-        elif t == "answer_seen":
-            waits[bot].append(r["wait_ms"])
-        elif t == "k_calib":
-            kcal[bot].append(r)
-        elif t == "final_calib":
-            fcal[bot].append(r)
-            if r.get("official_winner"):
-                winners.setdefault(r["window"], r["official_winner"])
-        elif t == "window_end":
-            winners[r["window"]] = r["winner"]
-            ends[bot].append(r)
-        elif t == "bot_run":
-            runs[bot] = r
-
+    # Each file is its own replay: order ids and accounts restart, so keys carry the file number.
+    for fi, path in enumerate(paths):
+        for r in read_records([path]):
+            r["_f"] = fi
+            _collect(r, fi, feats, links, fills, settles, decisions, answers, races, waits, quoted, kcal, fcal,
+                     winners, ends, runs)
     bots = sorted(set(runs) | set(fills) | set(decisions))
-    out = {"windows_resolved": len(winners), "bots": {}}
+    out = {"files": len(paths), "windows_resolved": len(winners), "bots": {}}
     for bot in bots:
         out["bots"][bot] = _bot_report(bot, runs.get(bot), feats, links, fills[bot], settles[bot], decisions[bot],
                                        answers[bot], races[bot], waits[bot], quoted[bot], kcal[bot], fcal[bot],
                                        winners, ends[bot])
     return out
+
+
+def _collect(r, fi, feats, links, fills, settles, decisions, answers, races, waits, quoted, kcal, fcal, winners,
+             ends, runs) -> None:
+    t = r.get("type")
+    bot = r.get("bot_id")
+    if t == "features":
+        feats[(fi, bot, r["window"])].add(r)
+    elif t == "order_link":
+        if r.get("order_id"):
+            links[(fi, r["order_id"])] = r
+        if r.get("kind") != "cancel":
+            answers[bot][f'{r["kind"]}:{r["status"]}' + (f' ({r["error"][:50]})' if r.get("error") else "")] += 1
+        if r.get("kind") == "GTC-post" and r.get("status") == "live":
+            quoted[bot] += float(r["size"])
+    elif t == "fill":
+        fills[bot].append(r)
+    elif t == "settlement":
+        settles[bot].append(r)
+    elif t == "decision":
+        decisions[bot][f'{r["action"]}:{r["reason"]}'] += 1
+    elif t == "race":
+        races[bot][str(r.get("outcome"))] += 1
+    elif t == "answer_seen":
+        waits[bot].append(r["wait_ms"])
+    elif t == "k_calib":
+        kcal[bot].append(r)
+    elif t == "final_calib":
+        fcal[bot].append(r)
+        if r.get("official_winner"):
+            winners.setdefault(r["window"], r["official_winner"])
+    elif t == "window_end":
+        winners[r["window"]] = r["winner"]
+        ends[bot].append(r)
+    elif t == "bot_run":
+        runs[bot] = r
 
 
 def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, races, waits, quoted, kcal, fcal,
@@ -156,7 +164,9 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
     mark_settle = []
     by_window = defaultdict(lambda: {"cost": 0.0, "fees": 0.0, "payout": 0.0, "shares": 0.0, "resolved": False})
     maker_shares = taker_shares = 0.0
+    held: dict[tuple, dict] = {}  # (file, token) -> {shares, window, outcome}
     for f in fills:
+        fi = f["_f"]
         size = f["size_u"] / 1e6
         price = f["price_u"] / 1e6
         fe = float(f.get("fee") or 0)
@@ -167,7 +177,7 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
             maker_shares += size
         else:
             taker_shares += size
-        link = links.get(f["order_id"], {})
+        link = links.get((fi, f["order_id"]), {})
         win = link.get("window")
         outcome = link.get("outcome")
         if win:
@@ -175,9 +185,11 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
             bw["cost"] += sign * size * price
             bw["fees"] += fe
             bw["shares"] += size
+            h = held.setdefault((fi, f["asset"]), {"shares": 0.0, "window": win, "outcome": outcome})
+            h["shares"] += sign * size
         if not win or not outcome:
             continue
-        fr = feats.get((bot, win))
+        fr = feats.get((fi, bot, win))
         row = fr.before(f["ts"]) if fr else None
         if row and row.get("p_up") is not None and win in winners and sign > 0:
             q = row["p_up"] if outcome == "Up" else 1 - row["p_up"]
@@ -188,18 +200,31 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
             mark_settle.append((won - price))
         if fr and sign > 0:
             key = "up_mid" if outcome == "Up" else "down_mid"
-            for h in HORIZONS:
-                later = fr.after(f["ts"] + h * 1000)
+            for hz in HORIZONS:
+                later = fr.after(f["ts"] + hz * 1000)
                 if later and later.get(key) is not None:
-                    marks[h].append(later[key] - price)
+                    marks[hz].append(later[key] - price)
     payout = 0.0
-    for s in settles:
-        p = float(s.get("payout") or 0)
+    settled = set()
+    for st in settles:
+        p = float(st.get("payout") or 0)
         payout += p
-        win = next((r["window"] for r in links.values() if r.get("token") == s["asset"]), None)
-        if win:
-            by_window[_end_key(win)]["payout"] += p
-            by_window[_end_key(win)]["resolved"] = True
+        h = held.get((st["_f"], st["asset"]))
+        if h:
+            settled.add((st["_f"], st["asset"]))
+            by_window[_end_key(h["window"])]["payout"] += p
+            by_window[_end_key(h["window"])]["resolved"] = True
+    # positions the replay ended with (the resolution came after its last market record):
+    # settle them on the official result when it is known
+    by_official = 0
+    for key, h in held.items():
+        if key in settled or h["window"] not in winners or not h["outcome"]:
+            continue
+        p = h["shares"] if winners[h["window"]] == h["outcome"] else 0.0
+        payout += p
+        by_official += 1
+        by_window[_end_key(h["window"])]["payout"] += p
+        by_window[_end_key(h["window"])]["resolved"] = True
     resolved = {w: v for w, v in by_window.items() if v["resolved"]}
     open_w = {w: v for w, v in by_window.items() if not v["resolved"]}
     pnl_resolved = sum(v["payout"] - v["cost"] - v["fees"] for v in resolved.values())
@@ -215,7 +240,7 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
         dd = max(dd, peak - cum)
     # -------------------------------------------------------- forecast
     fq: dict[str, dict] = {}
-    for (b, win), fr in feats.items():
+    for (_, b, win), fr in feats.items():
         if b != bot or win not in winners:
             continue
         y = 1.0 if winners[win] == "Up" else 0.0
@@ -244,7 +269,7 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
         "fills": len(fills), "maker_shares": round(maker_shares, 2), "taker_shares": round(taker_shares, 2),
         "pnl": {"resolved_settlements": len(resolved), "pnl_resolved": round(pnl_resolved, 2),
                 "net_cost": round(cost, 2), "fees": round(fee, 4), "payouts": round(payout, 2),
-                "open_settlements": len(open_w), "open_cost": round(sum(v["cost"] for v in open_w.values()), 2),
+                "settled_on_official_result": by_official, "open_settlements": len(open_w), "open_cost": round(sum(v["cost"] for v in open_w.values()), 2),
                 "split_fills": split_n, "entry_edge_vs_model": round(edge_sum, 2),
                 "settlement_luck": round(luck_sum, 2)},
         "markout_per_share": {f"{h}s": _r(sum(v) / len(v)) if v else None for h, v in marks.items()}
