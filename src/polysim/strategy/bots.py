@@ -7,7 +7,8 @@
   and when the reference price jumps.
 - ``ChainArb`` (C3): the 15-minute window ends on the same TWAP as its
   third 5-minute window and starts on the same TWAP as its first. In the
-  third 5-minute window, when the two prices to beat differ, one pair of
+  third 5-minute window, when the two prices to beat differ (official
+  numbers, or our own TWAPs with a margin before those are out), one pair of
   tokens (15m Up + 5m Down if K5 >= K15, else 5m Up + 15m Down) pays at
   least 1 in every outcome, so buying it below 1 after fees locks a profit.
   It also prices the 15m market from the 5m book (``rv``) and buys the 15m
@@ -191,7 +192,8 @@ class ChainArb(StrategyBot):
                 "series": "5m,15m",
                 "lock": 1,  # buy the locked pair in the third 5m window
                 "lock_edge_min": 0.01,  # 1 - (ask_a + ask_b + fees), per pair
-                "k_margin_usd": 0.0,  # min |K5 - K15| (official numbers) to trust the order
+                "k_margin_usd": 0.0,  # min |K5 - K15| when both are official numbers
+                "k_margin_own_usd": 15.0,  # ... when either is our own TWAP (gap to Chainlink sd ~3 USD)
                 "max_pair_usd": 50.0,
                 "max_window_pairs_usd": 150.0,
                 "rv": 1,  # buy the 15m side that is cheap against the 5m book
@@ -233,12 +235,19 @@ class ChainArb(StrategyBot):
 
     async def _lock(self, ctx, w15: Window, w5: Window) -> bool:
         p = self.p
-        if w15.k_official is None or w5.k_official is None:
-            self.hold(ctx, w15, "lock_needs_official_k")
-            return False
-        dk = w5.k_official - w15.k_official
-        if abs(dk) < p["k_margin_usd"]:
-            self.hold(ctx, w15, "lock_k_too_close", dk=dk)
+        if w15.k_official is not None and w5.k_official is not None:
+            dk, margin, k_src = w5.k_official - w15.k_official, p["k_margin_usd"], "official"
+        else:
+            # Gamma publishes the official price to beat minutes into a window: use our own
+            # TWAPs (same basis, so it cancels) with a wider margin
+            k5, s5 = self.model.k_for(w5.start_s, w5.k_official)
+            k15, s15 = self.model.k_for(w15.start_s, w15.k_official)
+            if k5 is None or k15 is None:
+                self.hold(ctx, w15, "lock_no_k")
+                return False
+            dk, margin, k_src = k5 - k15, p["k_margin_own_usd"], f"{s5}/{s15}"
+        if abs(dk) < margin:
+            self.hold(ctx, w15, "lock_k_too_close", dk=dk, k_src=k_src)
             return False
         a, b = ((w15, "Up"), (w5, "Down")) if dk >= 0 else ((w5, "Up"), (w15, "Down"))
         ta, tb = a[0].token(a[1]), b[0].token(b[1])
@@ -248,7 +257,7 @@ class ChainArb(StrategyBot):
             return False
         pa, pb = ba.best_ask / 1e6, bb.best_ask / 1e6
         cost = pa + pb + taker_fee(pa, p["fee_rate"]) + taker_fee(pb, p["fee_rate"])
-        info = {"dk": dk, "leg_a": f"{a[0].series} {a[1]}", "leg_b": f"{b[0].series} {b[1]}", "ask_a": pa,
+        info = {"dk": dk, "k_src": k_src, "leg_a": f"{a[0].series} {a[1]}", "leg_b": f"{b[0].series} {b[1]}", "ask_a": pa,
                 "ask_b": pb, "pair_cost": cost, "edge": 1.0 - cost}
         if 1.0 - cost < p["lock_edge_min"]:
             self.hold(ctx, w15, "lock_edge_below_min", **info)
