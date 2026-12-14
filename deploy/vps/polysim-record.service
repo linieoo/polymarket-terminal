@@ -1,0 +1,19 @@
+[Unit]
+Description=Polymarket market feed recorder (polysim-record)
+After=network-online.target time-sync.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+ExecStart=__VENV__/bin/polysim-record --out data/raw
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+# the recorder must not fall behind the feed
+Nice=-5
+StandardOutput=append:__REPO__/data/recorder.log
+StandardError=append:__REPO__/data/recorder.log
+
+[Install]
+WantedBy=multi-user.target

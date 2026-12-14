@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Set up the recorders on an Ubuntu VPS (22.04 or 24.04).
+#
+#   bash deploy/vps/install.sh        # from the unpacked repo, as the login user
+#
+# Installs Python 3.12 in ~/polysim-venv (uv fetches it on 22.04), chrony for
+# an accurate clock, and systemd units for the market recorder, the price
+# recorder and the hourly prune of hours already copied off the server.
+# Nothing is started: see the last lines it prints.
+set -euo pipefail
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
+USER_NAME=$(id -un)
+SUDO=""
+[ "$(id -u)" -ne 0 ] && SUDO=sudo
+VENV="$HOME/polysim-venv"
+
+$SUDO apt-get update -q
+$SUDO apt-get install -y -q python3-venv chrony
+$SUDO systemctl enable --now chrony
+
+if command -v python3.12 >/dev/null; then
+    python3.12 -m venv "$VENV"
+    "$VENV/bin/pip" install -q --upgrade pip
+    "$VENV/bin/pip" install -q -e "$REPO"
+else
+    # uv from PyPI, then a standalone Python 3.12 for the venv
+    python3 -m venv "$HOME/.polysim-uv"
+    "$HOME/.polysim-uv/bin/pip" install -q uv
+    "$HOME/.polysim-uv/bin/uv" venv -q --python 3.12 "$VENV"
+    VIRTUAL_ENV="$VENV" "$HOME/.polysim-uv/bin/uv" pip install -q -e "$REPO"
+fi
+
+mkdir -p "$REPO/data/raw" "$REPO/data/prices"
+for f in polysim-record.service polysim-prices.service polysim-prune.service polysim-prune.timer; do
+    sed -e "s|__USER__|$USER_NAME|g" -e "s|__REPO__|$REPO|g" -e "s|__VENV__|$VENV|g" \
+        "$REPO/deploy/vps/$f" | $SUDO tee "/etc/systemd/system/$f" >/dev/null
+done
+$SUDO systemctl daemon-reload
+"$VENV/bin/python" -c "import polysim, sys; print('polysim installed, Python', sys.version.split()[0])"
+echo "Start:  sudo systemctl enable --now polysim-record polysim-prices polysim-prune.timer"
+echo "Status: systemctl status polysim-record polysim-prices; tail -f $REPO/data/recorder.log"

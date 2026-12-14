@@ -27,6 +27,7 @@ Rules last checked against docs.polymarket.com on 14 Dec 2026 (NEX)
 | `feedreport.py` | measures a recording: feed lag, sequencing, trades on both tokens, book-after-trade delay (`polysim-feed-report`) |
 | `api.py` | what bots code against: the order methods of the official SDK (`place_limit_order`, `place_market_order`, `cancel_order`, ...), on paper |
 | `runner.py` | async bots on a virtual clock over recordings (`replay_bots`); answers at decision time plus the leg back; user-channel fills |
+| `pull.py` | `polysim-pull`: copy finished hours from the recording server, checksum, mark copied |
 | `replaycli.py` | `polysim-replay`: replay recorded hours with bots, print a summary, write telemetry |
 | `livepaper.py` | `polysim-paper`: the same bots on the live feed and the real clock, fills simulated |
 | `prices.py` | `polysim-record-prices`: public BTC/USD trades from Coinbase and Binance (no account), merged into replays as `PriceTick`; polls Gamma for each window's official price to beat and final price (`WindowInfo`) |
@@ -93,6 +94,28 @@ for ev in feed_events:            # live feed or polysim.feed.read_archive(...)
     ex.on_feed(ev)
     ...                           # bots call ex.submit(make_order(...)) / ex.cancel(...)
 ```
+
+## Recording server
+
+The recorders run on a small Linux server (systemd units in `deploy/vps/`);
+a computer at home pulls each finished hour and keeps it.
+
+```bash
+# from a machine with the repo and an ssh key the server accepts
+git archive HEAD | ssh vps 'mkdir -p polymarket-terminal && tar -x -C polymarket-terminal'
+ssh vps 'bash polymarket-terminal/deploy/vps/install.sh'
+ssh vps 'sudo systemctl enable --now polysim-record polysim-prices polysim-prune.timer'
+# the Gravia key goes in ~/.polysim.env on the server (GRAVIA_API_KEY=..., mode 600), never in the repo
+
+# on the computer that keeps the data (Linux, macOS or Windows with OpenSSH)
+polysim-pull --host vps --every 600
+```
+
+`polysim-pull` copies files untouched for 3 minutes, checks their SHA-256
+and then writes `<file>.copied` on the server; the server's hourly prune
+deletes only marked files older than a day (or oldest first below 15 GB
+free). The market feed is about 5 GB an hour on the wire (the server does not
+compress it) and 0.55 GB an hour stored.
 
 ## Not built yet
 

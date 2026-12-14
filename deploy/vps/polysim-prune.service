@@ -1,0 +1,8 @@
+[Unit]
+Description=Delete recordings already copied off this server
+
+[Service]
+Type=oneshot
+User=__USER__
+Environment=DATA=__REPO__/data KEEP_HOURS=24 MIN_FREE_GB=15
+ExecStart=/bin/bash __REPO__/deploy/vps/prune.sh

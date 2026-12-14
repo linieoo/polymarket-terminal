@@ -1,0 +1,18 @@
+[Unit]
+Description=BTC reference price recorder (polysim-record-prices: Coinbase, Binance, Gamma, Gravia/Chainlink)
+After=network-online.target time-sync.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+# The Gravia key is read from ~/.polysim.env (GRAVIA_API_KEY=...), never from here.
+ExecStart=__VENV__/bin/polysim-record-prices --out data/prices
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+StandardOutput=append:__REPO__/data/prices.log
+StandardError=append:__REPO__/data/prices.log
+
+[Install]
+WantedBy=multi-user.target
