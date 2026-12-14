@@ -543,3 +543,60 @@ def test_calib_scores_model_mid_and_pool_on_held_out_windows(tmp_path):
     assert f["mid_weight"] >= 0.6 and f["test_brier_fit"] < f["test_brier_model"]
     w, c = fit_pool([("w", 1.0, 0.7, 0.7, 1.0), ("w", 1.0, 0.7, 0.7, 0.0), ("v", 1.0, 0.7, 0.7, 1.0)] * 3)
     assert c == pytest.approx(math.log(2) - math.log(0.7 / 0.3), abs=1e-3)  # 2 of 3 won at 0.7
+
+
+def test_lead_price_is_the_exchanges_moved_by_their_gap_to_chainlink_at_the_same_time():
+    from polysim.strategy.fair import RefPrice
+    ref = RefPrice()
+    events = []  # (arrival, tick): coinbase trends $1/s and arrives in 50 ms; Chainlink = coinbase + 5, 900 ms late
+    for t in range(0, 60_000, 100):
+        events.append((t + 50, PriceTick(asset="btcusd", ts=t, source="coinbase", price=f"{100 + t / 1000:.3f}")))
+        if t % 1000 == 0:
+            events.append((t + 900, PriceTick(asset="btcusd", ts=t, source="chainlink", price=f"{105 + t / 1000:.3f}")))
+    for _, tick in sorted(events, key=lambda e: e[0]):
+        ref.on_tick(tick)
+    assert ref.lead_gap["coinbase"] == pytest.approx(5.0, abs=1e-6)
+    assert ref.gap[("chainlink", "coinbase")] < 4.5  # the arrival-time gap carries the trend x the delay
+    lead, src = ref.lead_price(60_000)
+    assert src == "lead" and lead == pytest.approx(105 + 59.9, abs=1e-6)
+    spot, _ = ref.price(60_000)
+    assert spot == pytest.approx(105 + 59.0)  # Chainlink's last tick, a second old
+
+
+def test_pair_taker_opens_on_the_cheap_side_and_completes_when_the_other_dips(tmp_path):
+    from polysim.strategy import PairTaker
+    frames = [market(f"btc-updown-5m-{W5}", "0x05", "U5", "D5")]
+    t0, t1 = W5 + 30, W5 + 120
+    for t, (ub, ua, db, da) in ((t0, ("0.38", "0.40", "0.60", "0.62")), (t1, ("0.50", "0.52", "0.48", "0.50"))):
+        frames.append(frame(t * 1000, book(t * 1000 - 40, "U5", "0x05", bids=[(ub, "200")], asks=[(ua, "200")])))
+        frames.append(frame(t * 1000, book(t * 1000 - 40, "D5", "0x05", bids=[(db, "200")], asks=[(da, "200")])))
+    frames += keepalive(t0, W5 + 300, [("U5", "0x05")])
+    frames.append(frame((W5 + 330) * 1000, resolved((W5 + 329) * 1000, "0x05", "U5")))
+    frames.append(frame((W5 + 331) * 1000, change((W5 + 331) * 1000, "U5", "0x05", "0.01", "5", "BUY")))
+    mpath = write(tmp_path / "market-20261214-14.jsonl", sorted(frames, key=lambda r: r.get("recv_ns", 0)))
+    ppath = write(tmp_path / "prices-20261214-14.jsonl", price_lines(S + 400, S + 935))
+    gpath = write(tmp_path / "official-20261214.jsonl",
+                  [gamma_line(W5 + 20, f"btc-updown-5m-{W5}", k=46850.5),
+                   gamma_line(W5 + 326, f"btc-updown-5m-{W5}", k=46850.5, final=46899.0)])
+    out = tmp_path / "run.jsonl"
+    run([mpath], [ppath, gpath], {"c1": PairTaker(series="5m", leg_usd=10, max_unpaired=25)}, sink_path=out)
+    rows = [json.loads(x) for x in open(out)]
+    buys = [r for r in rows if r["type"] == "decision" and r["action"] == "buy"]
+    assert [b["reason"] for b in buys][:2] == ["open_pair", "complete_pair"]
+    assert buys[0]["outcome"] == "Up" and buys[0]["ts"] < t1 * 1000 <= buys[1]["ts"] and buys[1]["outcome"] == "Down"
+    assert buys[1]["pair_cost"] == pytest.approx(0.40 + taker_fee(0.40) + 0.50 + taker_fee(0.50), abs=1e-3)
+    (end,) = [r for r in rows if r["type"] == "window_end"]
+    assert abs(end["shares_up"] - end["shares_down"]) < 5 and end["shares_down"] > 0
+    assert end["pnl"] == pytest.approx(min(end["shares_up"], end["shares_down"]) * (1 - buys[1]["pair_cost"]), abs=0.3)
+
+
+def test_pair_maker_keeps_both_bids_under_one_and_prices_the_other_side_off_its_holding():
+    from polysim.strategy import PairMaker
+    from polysim.strategy.base import Window
+    m = PairMaker(pair_margin=0.02)
+    w = Window(slug=f"btc-updown-5m-{W5}", series="5m", start_s=W5, end_s=W5 + 300, market_id="0x05", up="U", down="D")
+    t = m.adjust_targets(w, {"Up": 0.52, "Down": 0.50})
+    assert t["Up"] + t["Down"] == pytest.approx(0.98) and t["Up"] - t["Down"] == pytest.approx(0.02)
+    m.pos["U"], m.cost["U"], m.fees["U"] = 10.0, 6.0, 0.0  # 10 Up at 0.60
+    t = m.adjust_targets(w, {"Up": 0.48, "Down": 0.45})
+    assert t["Down"] == pytest.approx(0.38) and t["Up"] == pytest.approx(0.48)

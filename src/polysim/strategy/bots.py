@@ -4,9 +4,13 @@
   TWAP model's probability by more than the taker fee plus ``edge_min``.
 - ``LateTaker`` (A3): the same, only in the final ``only_last_s`` seconds
   and only on an exact price to beat.
+- ``LeadTaker`` (A4): ``LateTaker`` pricing the open seconds of the final
+  average from the exchanges' nowcast of Chainlink (``spot_lead``).
 - ``FairMaker`` (B1 with B5 close-out): rests post-only bids on Up and Down
   around the model price, skewed by inventory; pulls them before the close
   and when the reference price jumps.
+- ``PairTaker`` (C1) and ``PairMaker`` (C2): build Up + Down pairs for
+  less than 1 over a window (see their docstrings).
 - ``ChainArb`` (C3): the 15-minute window ends on the same TWAP as its
   third 5-minute window and starts on the same TWAP as its first. In the
   third 5-minute window, when the two prices to beat differ (official
@@ -125,6 +129,25 @@ class LateTaker(TwapTaker):
                 "cooldown_ms": 1000}
 
 
+class LeadTaker(LateTaker):
+    """A4: the late taker on the exchanges' nowcast of Chainlink. The
+    official result averages Chainlink's per-second prices; Chainlink
+    reaches us about 0.9 s after it observes a price, while Coinbase and
+    Binance prints arrive within ~0.1 s. In the last minute the seconds of
+    the average still open are priced from the exchanges (moved by their
+    learned gap to Chainlink) instead of Chainlink's last tick.
+
+    Test it only on hours recorded with live Chainlink timing (the server's,
+    from 14 Dec 21:40 UTC): the Chainlink history files are stamped about a
+    second late, which would hand this bot a lead it never has live."""
+
+    strategy = "A4-lead-taker"
+    defaults = {**LateTaker.defaults,
+                "spot_lead": 1,
+                "only_last_s": 60.0,
+                "edge_min": 0.03}
+
+
 class FairMaker(StrategyBot):
     strategy = "B1-fair-maker"
     defaults = {**StrategyBot.defaults,
@@ -149,6 +172,10 @@ class FairMaker(StrategyBot):
 
     def _quotes(self, w: Window) -> dict[str, tuple[str, dict]]:
         return {o["token"]: (oid, o) for oid, o in self.orders.items() if o["window"] == w.slug}
+
+    def adjust_targets(self, w: Window, target: dict[str, float]) -> dict[str, float]:
+        """Last say on the bid prices (subclasses)."""
+        return target
 
     async def _pull(self, ctx, w: Window, reason: str) -> None:
         ids = [oid for oid, _ in self._quotes(w).values()]
@@ -176,6 +203,7 @@ class FairMaker(StrategyBot):
         fair = {"Up": f.p_up, "Down": 1.0 - f.p_up}
         skew = p["skew_per_share"] * inv
         target = {"Up": fair["Up"] - p["half_spread"] - skew, "Down": fair["Down"] - p["half_spread"] + skew}
+        target = self.adjust_targets(w, target)
         quotes = self._quotes(w)
         for outcome in ("Up", "Down"):
             tok = w.token(outcome)
@@ -369,3 +397,123 @@ class ChainArb(StrategyBot):
 
 
 __all__ = ["ChainArb", "FairMaker", "LateTaker", "TwapTaker"]
+
+
+def _avg_cost(bot: StrategyBot, token: str) -> float | None:
+    """Average price paid per share held of ``token``, fees included."""
+    n = bot.pos.get(token, 0.0)
+    if n <= 1e-9:
+        return None
+    return (bot.cost.get(token, 0.0) + bot.fees.get(token, 0.0)) / n
+
+
+class PairTaker(StrategyBot):
+    """C1: own Up and Down for less than 1 together; one of them pays 1.
+
+    On NEX the two books mirror each other, so at any moment ask(Up) +
+    ask(Down) = 1 + the spread: the pair cannot be bought below 1 at once. It
+    is built over time instead: buy the side that is cheap (at most
+    ``first_max``), then the other side once its ask plus the first side's
+    average cost (fees included) is at most ``pair_max``. Until then the
+    position is a bet on the first side; a window that runs away leaves it
+    one-sided (``unpaired`` in the report's window_end rows). It pays only if
+    the book swings back more often than fair odds say."""
+
+    strategy = "C1-pair-taker"
+    defaults = {**StrategyBot.defaults,
+                "first_max": 0.45,  # open a pair with a side asked at most this
+                "pair_max": 0.97,  # complete it while both legs together cost at most this per pair
+                "first_need_fair": 0,  # 1: open only where the fair price is at least ask + fee
+                "leg_usd": 10.0,  # first leg size
+                "max_unpaired": 25.0,  # shares of one side without the other
+                "max_window_usd": 100.0,
+                "first_until_s": 60.0,  # no new first legs in the last seconds
+                "stop_before_end_s": 2.0,
+                "cooldown_ms": 1500}
+
+    def __init__(self, **params) -> None:
+        super().__init__(**params)
+        self.next_ms = 0
+
+    async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:
+        p = self.p
+        now = ctx.now_ms()
+        if f.secs_left < p["stop_before_end_s"]:
+            return self.hold(ctx, w, "too_close_to_end")
+        if now < self.next_ms:
+            return self.hold(ctx, w, "cooldown")
+        ask = {}
+        for o in ("Up", "Down"):
+            a = ctx.book(w.token(o)).best_ask
+            ask[o] = a / 1e6 if a is not None else None
+        held = {o: self.inventory(w.token(o)) for o in ("Up", "Down")}
+        heavy = "Up" if held["Up"] > held["Down"] else "Down"
+        light = "Down" if heavy == "Up" else "Up"
+        unpaired = held[heavy] - held[light]
+        info = {"held_up": held["Up"], "held_down": held["Down"], "ask_up": ask["Up"], "ask_down": ask["Down"],
+                "k_src": k_src}
+        room = p["max_window_usd"] - w.spent_usd
+        if unpaired >= MIN_SHARES:  # complete the pair
+            a = ask[light]
+            avg = _avg_cost(self, w.token(heavy))
+            if a is None or avg is None:
+                return self.hold(ctx, w, "no_ask", **info)
+            cap = p["pair_max"] - avg  # the most the light side may cost, fee included
+            pair = avg + a + taker_fee(a, p["fee_rate"])
+            info |= {"outcome": light, "avg_other": avg, "pair_cost": pair}
+            if pair > p["pair_max"]:
+                return self.hold(ctx, w, "pair_too_dear", **info)
+            limit = max_buy_price(cap, 0.0, p["fee_rate"])
+            usd = min(unpaired * a, room)
+            if limit is None or usd < MIN_SHARES * a:
+                return self.hold(ctx, w, "window_cap_reached", **info)
+            usd = math.floor(usd * 100) / 100
+            did = self.decide(ctx, w, "buy", "complete_pair", usd=usd, limit=limit, **info)
+            self.next_ms = now + p["cooldown_ms"]
+            return await self.buy_now(ctx, w, w.token(light), usd, limit, did)
+        if f.secs_left < p["first_until_s"]:
+            return self.hold(ctx, w, "too_late_to_open", **info)
+        cands = [(ask[o], o) for o in ("Up", "Down") if ask[o] is not None and ask[o] <= p["first_max"]]
+        if not cands:
+            return self.hold(ctx, w, "nothing_cheap", **info)
+        a, o = min(cands)
+        q = f.p_up if o == "Up" else 1.0 - f.p_up
+        info |= {"outcome": o, "q": q}
+        if p["first_need_fair"] and q < a + taker_fee(a, p["fee_rate"]):
+            return self.hold(ctx, w, "cheap_for_a_reason", **info)
+        usd = min(p["leg_usd"], room, (p["max_unpaired"] - unpaired) * a)
+        if usd < MIN_SHARES * a:
+            return self.hold(ctx, w, "window_cap_reached", **info)
+        usd = math.floor(usd * 100) / 100
+        did = self.decide(ctx, w, "buy", "open_pair", usd=usd, limit=round(a, 2), **info)
+        self.next_ms = now + p["cooldown_ms"]
+        await self.buy_now(ctx, w, w.token(o), usd, round(a, 2), did)
+
+
+class PairMaker(FairMaker):
+    """C2: ``FairMaker`` that bids for pairs: the two bids together stay at
+    most 1 - ``pair_margin``, and once one side is held the other side's bid
+    stays below 1 - ``pair_margin`` - its average cost, so a fill completes a
+    pair at a profit (makers pay no fee). ``max_inventory`` caps the
+    unpaired shares of one side."""
+
+    strategy = "C2-pair-maker"
+    defaults = {**FairMaker.defaults,
+                "pair_margin": 0.02,
+                "max_inventory": 30.0}
+
+    def adjust_targets(self, w: Window, target: dict[str, float]) -> dict[str, float]:
+        m = self.p["pair_margin"]
+        t = dict(target)
+        over = t["Up"] + t["Down"] - (1.0 - m)
+        if over > 0:
+            t["Up"] -= over / 2
+            t["Down"] -= over / 2
+        held = {o: self.pos.get(w.token(o), 0.0) for o in ("Up", "Down")}
+        for heavy, light in (("Up", "Down"), ("Down", "Up")):
+            if held[heavy] - held[light] >= MIN_SHARES:
+                avg = _avg_cost(self, w.token(heavy))
+                if avg is not None:
+                    t[light] = min(t[light], 1.0 - m - avg)
+        return t
+

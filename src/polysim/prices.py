@@ -33,6 +33,7 @@ import asyncio
 import json
 import logging
 import signal
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -315,7 +316,9 @@ class RelayListener(asyncio.DatagramProtocol):
         sock = transport.get_extra_info("socket")
         if sock is None:
             return
-        for opt in (getattr(socket, "SO_RCVBUFFORCE", None), socket.SO_RCVBUF):  # FORCE passes rmem_max as root
+        # SO_RCVBUFFORCE (33 on Linux; Python may not name it) passes net.core.rmem_max with CAP_NET_ADMIN
+        force = getattr(socket, "SO_RCVBUFFORCE", 33 if sys.platform.startswith("linux") else None)
+        for opt in (force, socket.SO_RCVBUF):
             if opt is None:
                 continue
             try:

@@ -146,6 +146,7 @@ class StrategyBot:
         "mkt_w": 0.0,
         "mkt_w_fade_s": 60.0,
         "mkt_max_spread": 0.05,  # only a book this tight counts as a price
+        "spot_lead": 0,  # 1: the model's current price is the exchanges' nowcast of Chainlink (fair.RefPrice.lead_price)
     }
 
     def __init__(self, **params) -> None:
@@ -156,7 +157,8 @@ class StrategyBot:
             p[k] = type(p[k])(v) if not isinstance(p[k], str) else str(v)
         self.p = p
         self.series = tuple(s.strip() for s in str(p["series"]).split(",") if s.strip())
-        self.model = TwapModel(sigma_floor=p["sigma_floor"], twap_err0=p["twap_err0"], lag_s=None if p["twap_lag_s"] < 0 else p["twap_lag_s"])
+        self.model = TwapModel(sigma_floor=p["sigma_floor"], twap_err0=p["twap_err0"], lag_s=None if p["twap_lag_s"] < 0 else p["twap_lag_s"],
+                               lead=bool(p["spot_lead"]))
         self.windows: dict[str, Window] = {}  # slug -> window
         self.by_asset: dict[str, Window] = {}
         self._nmarkets = -1
@@ -168,6 +170,7 @@ class StrategyBot:
         self.cost: dict[str, float] = {}  # token -> pUSD paid (net of sales)
         self.fees: dict[str, float] = {}
         self.inflight: dict[str, tuple[str, float]] = {}  # order id -> (token, shares) matched, trade not seen yet
+        self.traded_early: dict[str, float] = {}  # order id -> shares whose trade message beat the order's answer
         self.orders: dict[str, dict] = {}  # resting order id -> {token, price, size, matched, window}
         self.run_id = ""
 
@@ -298,7 +301,16 @@ class StrategyBot:
             self.pos[tok] = self.pos.get(tok, 0.0) + sign * size
             self.cost[tok] = self.cost.get(tok, 0.0) + sign * size * price
             self.fees[tok] = self.fees.get(tok, 0.0) + fee
-            self.inflight.pop(msg["order_id"], None)
+            oid = msg["order_id"]
+            got = self.inflight.get(oid)
+            if got is not None:  # the answer came first: these shares are in pos now
+                left = got[1] - size
+                if left > 1e-9:
+                    self.inflight[oid] = (got[0], left)
+                else:
+                    del self.inflight[oid]
+            elif msg.get("trader_side") != "MAKER":  # a taker trade before its order's answer
+                self.traded_early[oid] = self.traded_early.get(oid, 0.0) + size
             w = self.by_asset.get(tok)
             if w is not None and msg.get("trader_side") == "MAKER":  # taker buys count at the answer
                 w.spent_usd += sign * size * price
@@ -369,6 +381,7 @@ class StrategyBot:
             "secs_left": w.end_s - now / 1000, "k": f.k if f else None, "k_src": k_src, "k_official": w.k_official,
             "own_k": self.model.own_twap_at(w.start_s), "basis": self.model.basis, "twap_err": self.model.twap_err,
             "spot": spot, "spot_src": spot_src, "spot_age_ms": (now - prim[0]) if prim else None,
+            "spot_lead": self.model.ref.lead_price(now)[0] if self.model.ref.primary == "chainlink" else None,
             "cl_twap": self.model.chainlink_twap_at(now // 1000),
             "s10": sig["s10"], "s60": sig["s60"], "s300": sig["s300"], "sigma": sig["model"],
             "p_up": f.p_up if f else None, "p_model": (f.p_model if f.p_model is not None else f.p_up) if f else None,
@@ -450,7 +463,10 @@ class StrategyBot:
                 order_id=getattr(resp, "order_id", None), error=None if resp.ok else resp.message,
                 shares=str(getattr(resp, "taking_amount", "")) if resp.ok else None)
         if resp.ok and status == "matched" and resp.taking_amount:
-            self.inflight[resp.order_id] = (token, float(resp.taking_amount))
+            # shares matched but not yet in pos: the ones whose trade message has not arrived
+            left = float(resp.taking_amount) - self.traded_early.pop(resp.order_id, 0.0)
+            if left > 1e-9:
+                self.inflight[resp.order_id] = (token, left)
             w.spent_usd += float(resp.making_amount or 0)
         return resp
 

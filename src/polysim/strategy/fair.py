@@ -70,12 +70,17 @@ class RefPrice:
     best-ranked source seen so far, so a switch of source does not jump."""
 
     ORDER = ("chainlink", "coinbase", "binance")
+    LEADS = ("coinbase", "binance")  # trade before Chainlink reports (lead_price)
 
     def __init__(self, order: tuple[str, ...] = ORDER, stale_ms: int = 3000) -> None:
         self.order = order
         self.stale_ms = stale_ms
         self.last: dict[str, tuple[int, float]] = {}  # source -> (source ts ms, price)
         self.gap: dict[tuple[str, str], float] = {}  # (higher, lower) -> EWMA of higher - lower
+        # lead_price: each exchange's recent prints, and its gap to Chainlink at the same source time
+        self.recent: dict[str, deque] = {s: deque(maxlen=4096) for s in self.LEADS}
+        self.lead_gap: dict[str, float] = {}
+        self.lead_n: dict[str, int] = {}
 
     @property
     def primary(self) -> str:
@@ -91,12 +96,51 @@ class RefPrice:
         if p <= 0:
             return
         self.last[t.source] = (t.ts, p)
+        rec = self.recent.get(t.source)
+        if rec is not None:
+            rec.append((t.ts, p))
+        elif t.source == "chainlink":
+            self._learn_lead_gap(t.ts, p)
         i = self.order.index(t.source)
         for lo in self.order[i + 1:]:  # learned on fresh prints of the higher-ranked source
             if lo in self.last and abs(self.last[lo][0] - t.ts) <= 1000:
                 g = p - self.last[lo][1]
                 k = (t.source, lo)
                 self.gap[k] = g if k not in self.gap else self.gap[k] + 0.02 * (g - self.gap[k])
+
+    def _learn_lead_gap(self, ts: int, p: float) -> None:
+        """Chainlink's price at its observation time against each exchange's
+        last print at or before that time (not the print we hold when the
+        Chainlink tick reaches us ~0.9 s later, which a trend would bias)."""
+        for src, rec in self.recent.items():
+            at = None
+            for t, v in reversed(rec):
+                if t <= ts:
+                    at = (t, v)
+                    break
+            if at is None or ts - at[0] > 1000:
+                continue
+            g = p - at[1]
+            n = self.lead_n.get(src, 0)
+            self.lead_gap[src] = g if n == 0 else self.lead_gap[src] + 0.05 * (g - self.lead_gap[src])
+            self.lead_n[src] = n + 1
+
+    def lead_price(self, now_ms: int, fresh_ms: int = 1500, min_samples: int = 30) -> tuple[float | None, str]:
+        """Where Chainlink is now, from the exchanges: the mean of their fresh
+        prints moved by their gap to Chainlink. Chainlink reaches us about
+        0.9 s after it observes a price (Gravia, 14 Dec), so this is newer than
+        its last tick. Falls back to ``price`` without Chainlink or fresh prints."""
+        if self.primary != "chainlink":
+            return self.price(now_ms)
+        vals = []
+        for src in self.LEADS:
+            got = self.last.get(src)
+            if got is None or now_ms - got[0] > fresh_ms or self.lead_n.get(src, 0) < min_samples:
+                continue
+            vals.append(got[1] + self.lead_gap[src])
+        if not vals:
+            return self.price(now_ms)
+        return sum(vals) / len(vals), "lead"
 
     def correction(self, src: str) -> float | None:
         top = self.primary
@@ -219,8 +263,9 @@ class TwapModel:
 
     def __init__(self, sigma_floor: float = 1.5e-5, sigma_weights: tuple[float, float, float] = (0.0, 0.5, 0.5),
                  basis_alpha: float = 0.2, twap_err0: float = 8.0, twap_err_floor: float = 0.5,
-                 order: tuple[str, ...] = RefPrice.ORDER, lag_s: int | None = None) -> None:
+                 order: tuple[str, ...] = RefPrice.ORDER, lag_s: int | None = None, lead: bool = False) -> None:
         self.ref = RefPrice(order)
+        self.lead = lead  # the open part of the average follows the exchanges' nowcast (RefPrice.lead_price)
         self.tape = SecondTape()
         self.cl_twap = SecondTape()  # Chainlink's own 60 s TWAP, when the stream is there
         self.sigma_floor = sigma_floor
@@ -315,7 +360,7 @@ class TwapModel:
     def fair(self, now_ms: int, start_s: int, end_s: int, k: float, k_src: str,
              spot: float | None = None) -> Fair | None:
         if spot is None:
-            spot, _ = self.ref.price(now_ms)
+            spot, _ = self.ref.lead_price(now_ms) if self.lead else self.ref.price(now_ms)
         sig = self.sigmas()["model"]
         if spot is None or sig is None or k is None:
             return None
