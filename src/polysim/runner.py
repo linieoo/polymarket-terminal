@@ -361,6 +361,14 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
     n = 0
     started = False
 
+    def market_live(mk: str) -> bool:
+        """False once the market's window has closed (slug btc-updown-5m-<start>)."""
+        head, _, start = venue.slug_of.get(mk, "").rpartition("-")
+        if not start.isdigit():
+            return True
+        length = 900 if head.endswith("15m") else 300 if head.endswith("5m") else None
+        return length is None or (int(start) + length) * 1000 > ex.hist.watermark
+
     def emit_holes() -> None:
         for mk, a, b, kind in ex.hist.drain_new_holes():
             ex._emit("feed_gap", asset=mk, slug=venue.slug_of.get(mk, ""), start=a, end=b, ms=b - a, kind=kind)
@@ -383,7 +391,7 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
                 _register(ex, venue, rec)
                 continue
             if ctl in ("disconnected", "stopped") and "_price" not in rec:  # the market recorder's link dropped
-                ex.hist.disconnect()
+                ex.hist.disconnect(live=market_live)
                 continue
             raw = rec.get("raw")
             if raw is None:

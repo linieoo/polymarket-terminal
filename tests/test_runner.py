@@ -335,6 +335,15 @@ def test_orders_arriving_in_a_feed_hole_are_refused_and_the_hole_is_logged(tmp_p
     assert (g["slug"], g["start"], g["end"], g["kind"]) == ("btc-updown-5m-1", 2900, 8000, "disconnect")
 
 
+def test_a_disconnect_after_the_window_closed_opens_no_hole(tmp_path):
+    # btc-updown-5m-1 closes at 301 s; the link drops at 305 s and never sends its book again
+    frames = [frame(1040, book(1000, asks=[("0.50", "100")]))] + clock_frames(1100, 304_000, step=1000) + [
+        {"recv_ns": 305_000 * 1_000_000, "ctl": "disconnected", "conn": 1},
+        {"recv_ns": 306_000 * 1_000_000, "ctl": "connected", "conn": 2}]
+    ex = run(archive(tmp_path, frames), {})
+    assert not ex.sink.of_type("feed_gap")
+
+
 def test_isolated_bots_each_see_the_whole_book(tmp_path):
     paths = archive(tmp_path, [frame(1040, book(1000, asks=[("0.50", "30")]))] + clock_frames(1100, 3000))
     got = {}

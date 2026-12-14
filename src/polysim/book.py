@@ -201,11 +201,14 @@ class BookHistory:
     def _open_hole(self, asset: str, start: int, kind: str) -> None:
         self.gap_open.setdefault(self.market_key(asset), (start, kind))
 
-    def disconnect(self) -> None:
+    def disconnect(self, live=None) -> None:
         """The recording's connection dropped: every market's book is unknown
-        from its last message until its next full book."""
+        from its last message until its next full book. ``live(market key)``
+        leaves out markets that are over (no full book will come to close
+        their hole, so it would run to the end of the recording)."""
         for k, wm in self.market_wm.items():
-            self.gap_open.setdefault(k, (wm, "disconnect"))
+            if live is None or live(k):
+                self.gap_open.setdefault(k, (wm, "disconnect"))
 
     def _close_hole(self, asset: str, ts: int) -> None:
         k = self.market_key(asset)
