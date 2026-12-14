@@ -30,12 +30,12 @@ import hashlib
 import json
 import os
 import subprocess
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from ..api import RequestRejectedError, UserInputError
 from ..events import BookSnapshot, LevelUpdate, MarketResolved, PriceTick, WindowInfo
-from .fair import Fair, TwapModel
+from .fair import Fair, TwapModel, pool
 
 TICK = 0.01
 MIN_SHARES = 5.0
@@ -141,6 +141,11 @@ class StrategyBot:
         "twap_err0": 8.0,
         "twap_lag_s": -1,  # -1: by source (Chainlink 2 s, exchanges 3 s; twap-check 14 Dec)
         "max_book_age_ms": 2000,  # no new orders when the window's newest book message is older (0: off)
+        # The fair price weighs in the book (logit pool, see fair.pool): weight of the book's mid,
+        # falling linearly to 0 over the last mkt_w_fade_s seconds, where the model knows best.
+        "mkt_w": 0.0,
+        "mkt_w_fade_s": 60.0,
+        "mkt_max_spread": 0.05,  # only a book this tight counts as a price
     }
 
     def __init__(self, **params) -> None:
@@ -306,7 +311,30 @@ class StrategyBot:
         k, src = self.model.k_for(w.start_s, w.k_official)
         if k is None:
             return None, ""
-        return self.model.fair(ctx.now_ms(), w.start_s, w.end_s, k, src), src
+        f = self.model.fair(ctx.now_ms(), w.start_s, w.end_s, k, src)
+        return (self.pooled(ctx, w, f) if f is not None else None), src
+
+    def book_mid_up(self, ctx, w: Window) -> float | None:
+        """The book's price of Up: the Up mid, else one minus the Down mid, if tight enough."""
+        for tok, flip in ((w.up, False), (w.down, True)):
+            b = ctx.book(tok)
+            bb, ba = b.best_bid, b.best_ask
+            if bb is not None and ba is not None and (ba - bb) / 1e6 <= self.p["mkt_max_spread"] + 1e-9:
+                m = (bb + ba) / 2e6
+                return 1.0 - m if flip else m
+        return None
+
+    def pooled(self, ctx, w: Window, f: Fair) -> Fair:
+        wt = self.p["mkt_w"]
+        fade = self.p["mkt_w_fade_s"]
+        if wt > 0 and fade > 0 and f.secs_left < fade:
+            wt *= max(0.0, f.secs_left) / fade
+        if wt <= 0:
+            return f
+        m = self.book_mid_up(ctx, w)
+        if m is None:
+            return f
+        return replace(f, p_up=pool(f.p_up, m, wt), p_model=f.p_up, mid=m)
 
     def features(self, ctx, w: Window, f: Fair | None, k_src: str) -> dict:
         now = ctx.now_ms()
@@ -324,7 +352,8 @@ class StrategyBot:
             "spot": spot, "spot_src": spot_src, "spot_age_ms": (now - prim[0]) if prim else None,
             "cl_twap": self.model.chainlink_twap_at(now // 1000),
             "s10": sig["s10"], "s60": sig["s60"], "s300": sig["s300"], "sigma": sig["model"],
-            "p_up": f.p_up if f else None, "mean": f.mean if f else None, "sd": f.sd if f else None,
+            "p_up": f.p_up if f else None, "p_model": (f.p_model if f.p_model is not None else f.p_up) if f else None,
+            "mean": f.mean if f else None, "sd": f.sd if f else None,
             "up_bids": up_bids, "up_asks": up_asks, "down_bids": dn_bids, "down_asks": dn_asks,
             "up_mid": mid(up_bids, up_asks), "down_mid": mid(dn_bids, dn_asks),
             "imbalance_up": (bid_d - ask_d) / (bid_d + ask_d) if bid_d + ask_d > 0 else None,

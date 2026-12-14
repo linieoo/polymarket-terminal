@@ -190,6 +190,27 @@ class Fair:
     sd: float  # its standard deviation incl. our TWAP noise
     k: float  # price to beat, our price scale
     secs_left: float
+    p_model: float | None = None  # the model alone, when p_up also weighs in the book (``pool``)
+    mid: float | None = None  # the book's Up price used for that
+
+
+def logit(p: float, clip: float = 1e-4) -> float:
+    p = min(max(p, clip), 1.0 - clip)
+    return math.log(p / (1.0 - p))
+
+
+def sigmoid(x: float) -> float:
+    if x >= 0:
+        return 1.0 / (1.0 + math.exp(-x))
+    e = math.exp(x)
+    return e / (1.0 + e)
+
+
+def pool(p_model: float, mid: float, weight: float) -> float:
+    """Logit pool of the model and the book: logit q = (1 - w) logit p + w logit mid.
+    14 Dec replays: where the model and the book disagree away from the
+    close, the book was right more often than the model (``polysim-calib``)."""
+    return sigmoid((1.0 - weight) * logit(p_model) + weight * logit(mid))
 
 
 class TwapModel:
@@ -326,4 +347,4 @@ class TwapModel:
         return Fair(p_up=p, mean=mean, sd=sd, k=k, secs_left=secs_left)
 
 
-__all__ = ["Fair", "RefPrice", "SecondTape", "TwapModel", "norm_cdf", "norm_ppf", "TWAP_S"]
+__all__ = ["Fair", "RefPrice", "SecondTape", "TwapModel", "logit", "norm_cdf", "norm_ppf", "pool", "sigmoid", "TWAP_S"]

@@ -54,6 +54,24 @@ sigma^2 r^3 / (3 * 60^2). Sigma blends the 60 s and 300 s realised
 volatility of the one-second tape (floor 1.5e-5 per root-second). On
 simulated random walks the model is calibrated in every probability bucket.
 
+**Mixing in the book.** On the 14 Dec hours the model beat the book's mid
+only in the last minute; further out the two scored about the same, and
+where they disagreed the book was right more often (at 60-120 s left, model
+P(Up) 0.45-0.75 came true 23-38% of the time). A taker that buys whenever
+the model is above the ask picks exactly those disagreements. With
+`mkt_w` > 0 the bots use the logit pool
+`logit q = (1 - w) logit p_model + w logit mid`, where the weight falls
+linearly to 0 over the last `mkt_w_fade_s` seconds (60) and the mid counts
+only on a book no wider than `mkt_max_spread` (0.05); features rows keep
+both `p_model` and the pooled `p_up`. `polysim-calib` scores the model, the
+mid and the pool by seconds to close on a run's features rows, with the
+weight fitted on the earlier windows and scored on the later ones:
+
+    polysim-calib data/replays/v5/*.jsonl --bot a1 --split-at 2026-12-14T18:00Z --json calib.json
+
+Each window weighs the same in a bucket (rows one second apart are nearly
+the same observation), so the window counts are the sample size.
+
 ## Bots
 
 | Bot | Plan | What it does | Main parameters |
@@ -66,7 +84,8 @@ simulated random walks the model is calibrated in every probability bucket.
 Parameters are set with `--param <bot id>.<name>=<value>` on
 `polysim-replay` and `polysim-paper`. Shared ones: `series` (5m, 15m),
 `eval_ms` (250), `features_ms` (1000), `bankroll` (1000), `kelly_frac`
-(0.25), `need_official_k` (0), `max_book_age_ms` (2000; 0 turns the stale-book hold off).
+(0.25), `need_official_k` (0), `max_book_age_ms` (2000; 0 turns the stale-book hold off),
+`mkt_w` (0: model only), `mkt_w_fade_s` (60), `mkt_max_spread` (0.05).
 
 ## Testing many variants
 

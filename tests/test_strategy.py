@@ -8,6 +8,7 @@ defined). The official price to beat of the 5m window equals our own TWAP
 """
 
 import asyncio
+import math
 import json
 from datetime import datetime, timezone
 
@@ -457,3 +458,83 @@ def test_price_relay_hands_the_recorders_records_to_a_paper_run(tmp_path):
     asyncio.run(go())
     (t,) = got
     assert (t.source, t.price, t.recv_ns) == ("coinbase", "101234.56", 1_797_285_601_520_000_000)
+
+
+def test_pooled_fair_weighs_in_the_book_away_from_the_close(hour, tmp_path):
+    from polysim.strategy.fair import pool
+    assert pool(0.9, 0.6, 0.0) == pytest.approx(0.9) and pool(0.9, 0.6, 1.0) == pytest.approx(0.6)
+    assert 0.6 < pool(0.9, 0.6, 0.5) < 0.9 and pool(0.5, 0.5, 0.3) == pytest.approx(0.5)
+    paths, prices = hour
+    out = tmp_path / "run.jsonl"
+    run(paths, prices, {"a1": TwapTaker(series="5m", mkt_w=0.5, mkt_w_fade_s=60)}, sink_path=out)
+    rows = [json.loads(x) for x in open(out)]
+    feats = [r for r in rows if r["type"] == "features" and r["p_up"] is not None]
+    far = [r for r in feats if r["secs_left"] > 60 and r["up_bids"] and r["up_asks"]
+           and r["up_asks"][0][0] - r["up_bids"][0][0] <= 0.05]
+    assert far, "need rows with a tight book before the last minute"
+    for r in far:
+        mid = (r["up_bids"][0][0] + r["up_asks"][0][0]) / 2
+        assert r["p_up"] == pytest.approx(pool(r["p_model"], mid, 0.5), abs=1e-9)
+    late = [r for r in feats if r["secs_left"] <= 0.5]
+    assert all(r["p_up"] == pytest.approx(r["p_model"], abs=1e-3) for r in late)
+    # off by default: p_up is the model
+    out2 = tmp_path / "run2.jsonl"
+    run(paths, prices, {"a1": TwapTaker(series="5m")}, sink_path=out2)
+    assert all(r["p_up"] == r["p_model"] for r in map(json.loads, open(out2))
+               if r["type"] == "features" and r["p_up"] is not None)
+
+
+def test_markouts_use_one_sided_books_and_the_payout_after_the_close(tmp_path):
+    w = f"btc-updown-5m-{S}"
+    t = (S + 250) * 1000  # 50 s before the close
+    oid = "0xpaper00000001"
+    feat = {"type": "features", "bot_id": "a3", "window": w, "p_up": 0.9}
+    rows = [{"type": "bot_run", "bot_id": "a3", "strategy": "x"},
+            feat | {"ts": t - 100, "secs_left": 50.1, "up_bids": [[0.89, 10]], "up_asks": [[0.91, 10]]},
+            feat | {"ts": t + 1000, "secs_left": 49, "up_bids": [[0.95, 10]], "up_asks": [[0.97, 10]]},
+            # the winner's asks are gone: only bids left
+            feat | {"ts": t + 5000, "secs_left": 45, "up_bids": [[0.99, 10]], "up_asks": []},
+            feat | {"ts": t + 30000, "secs_left": 20, "up_bids": [[0.99, 10]], "up_asks": []},
+            {"type": "order_link", "bot_id": "a3", "order_id": oid, "window": w, "outcome": "Up", "kind": "FAK",
+             "status": "matched", "book_age_ms": 100},
+            {"type": "fill", "bot_id": "a3", "order_id": oid, "asset": "U1", "side": "BUY", "liquidity": "taker",
+             "price_u": 900_000, "size_u": 10_000_000, "fee": "0", "ts": t},
+            {"type": "window_end", "bot_id": "a3", "window": w, "winner": "Up"}]
+    p = write(tmp_path / "r.jsonl", rows)
+    bot = build([str(p)])["bots"]["a3"]
+    mk = bot["markout_per_share"]
+    assert mk["1s"] == pytest.approx(0.06) and mk["5s"] == pytest.approx(0.09)
+    assert mk["30s"] == pytest.approx(0.09) and mk["60s"] == pytest.approx(0.1)  # 60 s is past the close: payout 1
+    assert bot["markouts_one_sided_book"] == 2 and bot["markouts_at_payout"] == 1 and bot["markouts_skipped"] == 0
+
+
+def test_calib_scores_model_mid_and_pool_on_held_out_windows(tmp_path):
+    import random
+    from polysim.strategy.calib import analyse, book_mid, fit_pool
+    assert book_mid({"up_bids": [[0.4, 1]], "up_asks": [[0.42, 1]]}, 0.05) == pytest.approx(0.41)
+    assert book_mid({"up_bids": [[0.4, 1]], "up_asks": [[0.6, 1]], "down_bids": [[0.58, 1]],
+                     "down_asks": [[0.6, 1]]}, 0.05) == pytest.approx(0.41)
+    assert book_mid({"up_bids": [[0.4, 1]], "up_asks": []}, 0.05) is None
+    rnd = random.Random(7)
+    rows = []
+    # truth = the mid; the model is overconfident (its logit is 3x the truth's)
+    for i in range(160):
+        w = f"btc-updown-5m-{S + 300 * i}"
+        truth = rnd.uniform(0.15, 0.85)
+        lt = math.log(truth / (1 - truth))
+        p_model = 1 / (1 + math.exp(-3 * lt))
+        m = round(truth, 2)
+        y = "Up" if rnd.random() < truth else "Down"
+        for k in range(5):
+            rows.append({"type": "features", "bot_id": "a1", "window": w, "ts": (S + 300 * i + 100 + k) * 1000,
+                         "secs_left": 200 - k, "p_up": p_model, "up_bids": [[m - 0.01, 5]], "up_asks": [[m + 0.01, 5]]})
+        rows.append({"type": "window_end", "bot_id": "a1", "window": w, "winner": y})
+    p = write(tmp_path / "f.jsonl", rows)
+    rep = analyse([str(p)])
+    b = rep["buckets"]["120-300s"]
+    assert b["windows"] == 160 and b["windows_with_mid"] == 160 and b["rows"] == 800
+    assert b["brier_by_mid_weight"]["1.0"] < b["brier_by_mid_weight"]["0.0"]
+    f = b["fit"]
+    assert f["mid_weight"] >= 0.6 and f["test_brier_fit"] < f["test_brier_model"]
+    w, c = fit_pool([("w", 1.0, 0.7, 0.7, 1.0), ("w", 1.0, 0.7, 0.7, 0.0), ("v", 1.0, 0.7, 0.7, 1.0)] * 3)
+    assert c == pytest.approx(math.log(2) - math.log(0.7 / 0.3), abs=1e-3)  # 2 of 3 won at 0.7

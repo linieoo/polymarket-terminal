@@ -8,8 +8,10 @@ Per bot:
   edge against the bot's own model, fees, and settlement luck (outcome minus
   the model's probability), also by seconds to close at the fill. Positions
   still open at the end are listed apart.
-- Mark-outs: the token's mid 1, 5, 30 and 60 s after each fill against the
-  price paid (the bot's own book view, from its features rows).
+- Mark-outs: what the token is worth 1, 5, 30 and 60 s after each fill
+  against the price paid (the bot's own book view, from its features rows:
+  the mid, or the one side left on a one-sided book; the payout once the
+  window has closed).
 - Forecast quality: Brier score and log loss of the model's P(Up) and of the
   Up mid on the same rows, by seconds to close.
 - Execution: decisions by action and reason, order answers, race outcomes,
@@ -51,6 +53,25 @@ def _spread(row: dict, outcome: str) -> float | None:
     if not bids or not asks:
         return None
     return asks[0][0] - bids[0][0]
+
+
+def _mark(row: dict, outcome: str) -> tuple[float, bool] | None:
+    """What a token is worth at a features row: its mid on a tight book; on a
+    one-sided book (common near the close, when one side is all but decided)
+    the side that is there, bid or ask; None on a wide or empty book. Leaving
+    one-sided books out would drop mostly the winners (their asks are gone)
+    and keep the losers, so late mark-outs would look far worse than they are."""
+    bids, asks = (row.get("up_bids"), row.get("up_asks")) if outcome == "Up" else \
+        (row.get("down_bids"), row.get("down_asks"))
+    if bids and asks:
+        if asks[0][0] - bids[0][0] > TIGHT_SPREAD:
+            return None
+        return (bids[0][0] + asks[0][0]) / 2, False
+    if bids:
+        return bids[0][0], True
+    if asks:
+        return asks[0][0], True
+    return None
 
 
 def _cal_bucket(p: float) -> str:
@@ -268,7 +289,7 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
     by_left: dict[str, dict] = {}  # seconds-to-close bucket at the fill -> P&L parts
     by_age: dict[str, dict] = {}  # book age when the order was sent -> P&L parts
     fill_cal: dict[str, list] = {}  # model probability of the side bought -> [shares, sum q, sum won, sum price, n]
-    mark_skipped = 0
+    mark_skipped = mark_one_sided = mark_past_end = 0
     for f in fills:
         fi = f["_f"]
         size = f["size_u"] / 1e6
@@ -327,16 +348,22 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
             c[3] += price * size
             c[4] += 1
         if fr and sign > 0:
-            key = "up_mid" if outcome == "Up" else "down_mid"
+            end_ms = _window_span_ms(win)[1]
             for hz in HORIZONS:
-                later = fr.after(f["ts"] + hz * 1000)
-                if not later or later.get(key) is None:
+                t = f["ts"] + hz * 1000
+                if t >= end_ms:  # past the close the token is worth its payout
+                    if win in winners:
+                        marks[hz].append((1.0 if winners[win] == outcome else 0.0) - price)
+                        mark_past_end += 1
                     continue
-                sp = _spread(later, outcome)
-                if later.get("secs_left", 1) < 0 or sp is None or sp > TIGHT_SPREAD:
-                    mark_skipped += 1  # no usable price that late (wide or one-sided book)
+                later = fr.after(t)
+                m = _mark(later, outcome) if later else None
+                if m is None:
+                    mark_skipped += 1  # no book, or a wide one
                     continue
-                marks[hz].append(later[key] - price)
+                if m[1]:
+                    mark_one_sided += 1
+                marks[hz].append(m[0] - price)
     payout = 0.0
     settled = set()
     for st in settles:
@@ -437,7 +464,8 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
         # is the model's probability right? fills: probability of the side bought vs how often it won
         "fill_calibration": _cal_table(fill_cal),
         "forecast_calibration": {k: _cal_table(v) for k, v in sorted(rel.items(), key=lambda kv: _bucket_order(kv[0]))},
-        "markouts_skipped_wide_book": mark_skipped,
+        "markouts_skipped": mark_skipped, "markouts_one_sided_book": mark_one_sided,
+        "markouts_at_payout": mark_past_end,
         "execution": {"decisions": dict(decisions.most_common(25)), "answers": dict(answers.most_common(15)),
                       "races": dict(races), "answer_wait_ms_p50": _q(waits, 0.5), "answer_wait_ms_p90": _q(waits, 0.9),
                       "maker_fill_ratio": _r(maker_shares / quoted) if quoted else None},
