@@ -7,10 +7,11 @@ Connects to the market channel like the recorder (same discovery of the BTC
 it arrives, and answers orders at decision time plus the network leg back.
 Nothing is sent to Polymarket except the market-channel subscription.
 
-The exchange only decides an order once its market's feed is
-``resolve_guard_ms`` past the match time, so on the live feed answers come
-that much later than they would live (see docs/race-model.md). Replays of the
-recording (``--record``) give the exact timing.
+The exchange only decides an order once its market's feed is past the match
+time (``--guard-ms``, 50 ms by default: a market's sequenced stream arrives in
+order), so on the live feed answers come about one feed delay later than they
+would live; first test, 14 Dec with the 250 ms guard: median ~0.5 s. Replays
+of the recording (``--record``) give the exact timing.
 
 Telemetry goes to ``<out>/<run>/telemetry.jsonl``; a status line per bot is
 logged every minute. Stop with Ctrl-C or ``pkill -TERM -f polysim-paper``.
@@ -155,12 +156,15 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--deposit", default="1000")
     ap.add_argument("--record", action="store_true", help="also record the raw feed of this run (13 GB/day)")
     ap.add_argument("--prices", default="", help=f"reference price feeds for the bots: {','.join(SOURCES)}")
+    ap.add_argument("--guard-ms", type=int, default=50,
+                    help="decide an order once its market's feed is this far past it (in-order stream: small)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     run_dir = Path(args.out) / time.strftime("%Y%m%d-%H%M%S", time.gmtime())
     bots = dict(load_bot(s) for s in args.bot)
     lp = LivePaper(run_dir, [s.strip() for s in args.series.split(",") if s.strip()], bots,
                    Decimal(args.deposit), args.record,
+                   settings=SimSettings(resolve_guard_ms=args.guard_ms, quiet_market_guard_ms=2000),
                    price_sources=[s.strip() for s in args.prices.split(",") if s.strip() in SOURCES])
     (run_dir / "run.json").write_text(json.dumps({"bots": args.bot, "series": args.series,
                                                   "deposit": args.deposit, "record": args.record}))
