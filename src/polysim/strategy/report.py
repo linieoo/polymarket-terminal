@@ -39,6 +39,34 @@ BUCKETS = ((0, 10), (10, 30), (30, 60), (60, 120), (120, 300), (300, 900))
 HORIZONS = (1, 5, 30, 60)
 AGE_BUCKETS = ((0, 1000, "<1s"), (1000, 2000, "1-2s"), (2000, 5000, "2-5s"), (5000, 10**12, ">=5s"))
 GAP_FLAG_MS = 1000  # a window that lost this much of its recording is not counted as clean
+# A mid is only a price when the book is tight: near the close books go one-sided or 0.01/0.99,
+# and their "mid" of ~0.5 says nothing. Mark-outs and the tight-book forecast use rows within this.
+TIGHT_SPREAD = 0.05
+CAL_EDGES = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0001)
+
+
+def _spread(row: dict, outcome: str) -> float | None:
+    bids, asks = (row.get("up_bids"), row.get("up_asks")) if outcome == "Up" else \
+        (row.get("down_bids"), row.get("down_asks"))
+    if not bids or not asks:
+        return None
+    return asks[0][0] - bids[0][0]
+
+
+def _cal_bucket(p: float) -> str:
+    for lo, hi in zip(CAL_EDGES, CAL_EDGES[1:]):
+        if lo <= p < hi:
+            return f"{lo:.1f}-{min(hi, 1.0):.1f}"
+    return "other"
+
+
+def _cal_table(acc: dict) -> dict:
+    out = {}
+    for k in sorted(acc):
+        w, sq, sy, sp, n = acc[k]
+        out[k] = {"n": n, "weight": round(w, 2), "mean_p": _r(sq / w), "observed": _r(sy / w)} | \
+                 ({"mean_price": _r(sp / w)} if sp else {})
+    return out
 
 
 def _age_bucket(ms) -> str:
@@ -239,6 +267,8 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
     held: dict[tuple, dict] = {}  # (file, token) -> {shares, window, outcome}
     by_left: dict[str, dict] = {}  # seconds-to-close bucket at the fill -> P&L parts
     by_age: dict[str, dict] = {}  # book age when the order was sent -> P&L parts
+    fill_cal: dict[str, list] = {}  # model probability of the side bought -> [shares, sum q, sum won, sum price, n]
+    mark_skipped = 0
     for f in fills:
         fi = f["_f"]
         size = f["size_u"] / 1e6
@@ -290,12 +320,23 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
             a["pnl"] += (won - price) * size - fe
             a["entry_edge"] += (q - price) * size
             a["luck"] += (won - q) * size
+            c = fill_cal.setdefault(_cal_bucket(q), [0.0, 0.0, 0.0, 0.0, 0])
+            c[0] += size
+            c[1] += q * size
+            c[2] += won * size
+            c[3] += price * size
+            c[4] += 1
         if fr and sign > 0:
             key = "up_mid" if outcome == "Up" else "down_mid"
             for hz in HORIZONS:
                 later = fr.after(f["ts"] + hz * 1000)
-                if later and later.get(key) is not None:
-                    marks[hz].append(later[key] - price)
+                if not later or later.get(key) is None:
+                    continue
+                sp = _spread(later, outcome)
+                if later.get("secs_left", 1) < 0 or sp is None or sp > TIGHT_SPREAD:
+                    mark_skipped += 1  # no usable price that late (wide or one-sided book)
+                    continue
+                marks[hz].append(later[key] - price)
     payout = 0.0
     settled = set()
     for st in settles:
@@ -334,6 +375,7 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
         dd = max(dd, peak - cum)
     # -------------------------------------------------------- forecast
     fq: dict[str, dict] = {}
+    rel: dict[str, dict] = {}  # secs-left bucket -> probability bucket -> [rows, sum p, sum y, 0, n]
     for (_, b, win), fr in feats.items():
         if b != bot or win not in winners:
             continue
@@ -343,7 +385,8 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
                 continue
             k = _bucket(r["secs_left"])
             d = fq.setdefault(k, {"n": 0, "brier_model": 0.0, "logloss_model": 0.0, "n_mid": 0, "brier_mid": 0.0,
-                                  "brier_model_same_rows": 0.0})
+                                  "brier_model_same_rows": 0.0, "n_tight": 0, "brier_mid_tight": 0.0,
+                                  "brier_model_tight": 0.0})
             p = min(max(r["p_up"], 1e-6), 1 - 1e-6)
             d["n"] += 1
             d["brier_model"] += (p - y) ** 2
@@ -352,11 +395,23 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
                 d["n_mid"] += 1
                 d["brier_mid"] += (r["up_mid"] - y) ** 2
                 d["brier_model_same_rows"] += (p - y) ** 2
+                sp = _spread(r, "Up")
+                if sp is not None and sp <= TIGHT_SPREAD:
+                    d["n_tight"] += 1
+                    d["brier_mid_tight"] += (r["up_mid"] - y) ** 2
+                    d["brier_model_tight"] += (p - y) ** 2
+            c = rel.setdefault(k, {}).setdefault(_cal_bucket(p), [0.0, 0.0, 0.0, 0.0, 0])
+            c[0] += 1
+            c[1] += p
+            c[2] += y
+            c[4] += 1
     for k, d in fq.items():
-        n, nm = d["n"], d["n_mid"]
+        n, nm, nt = d["n"], d["n_mid"], d["n_tight"]
         fq[k] = {"rows": n, "brier_model": _r(d["brier_model"] / n), "logloss_model": _r(d["logloss_model"] / n),
                  "rows_with_mid": nm, "brier_mid": _r(d["brier_mid"] / nm) if nm else None,
-                 "brier_model_same_rows": _r(d["brier_model_same_rows"] / nm) if nm else None}
+                 "brier_model_same_rows": _r(d["brier_model_same_rows"] / nm) if nm else None,
+                 "rows_tight_book": nt, "brier_mid_tight": _r(d["brier_mid_tight"] / nt) if nt else None,
+                 "brier_model_tight": _r(d["brier_model_tight"] / nt) if nt else None}
     return {
         "strategy": run.get("strategy") if run else None,
         "params_hash": run.get("params_hash") if run else None,
@@ -379,6 +434,10 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
                  "worst_window": _r(min(series), 2) if series else None,
                  "best_window": _r(max(series), 2) if series else None, "max_drawdown": round(dd, 2)},
         "forecast": dict(sorted(fq.items(), key=lambda kv: _bucket_order(kv[0]))),
+        # is the model's probability right? fills: probability of the side bought vs how often it won
+        "fill_calibration": _cal_table(fill_cal),
+        "forecast_calibration": {k: _cal_table(v) for k, v in sorted(rel.items(), key=lambda kv: _bucket_order(kv[0]))},
+        "markouts_skipped_wide_book": mark_skipped,
         "execution": {"decisions": dict(decisions.most_common(25)), "answers": dict(answers.most_common(15)),
                       "races": dict(races), "answer_wait_ms_p50": _q(waits, 0.5), "answer_wait_ms_p90": _q(waits, 0.9),
                       "maker_fill_ratio": _r(maker_shares / quoted) if quoted else None},
