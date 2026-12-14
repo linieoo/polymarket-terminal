@@ -134,3 +134,14 @@ def test_feed_report_pairs_trades_and_times_the_book_after(tmp_path):
     assert r["book_after_trade"]["exchange_ms"]["p50"] == 3
     assert r["sequencing"]["gaps"] == 1 and r["sequencing"]["applied"] == 2
     assert r["feed_lag_ms"]["p50"] == 49
+
+
+def test_feed_report_histogram_percentiles():
+    from polysim.feedreport import _Hist, _dist
+    xs = [float(i) for i in range(1, 101)] + [2500.4]
+    h = _Hist()
+    for x in xs:
+        h.add(x)
+    d = h.dist()
+    assert d == {**_dist(xs), "p50": d["p50"]} and abs(d["p50"] - _dist(xs)["p50"]) <= 1
+    assert h.over(250) == 1 and h.n == 101

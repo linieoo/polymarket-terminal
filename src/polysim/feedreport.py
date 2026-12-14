@@ -38,17 +38,52 @@ def _dist(xs: list[float]) -> dict:
             "max": round(max(xs), 1) if xs else None}
 
 
+class _Hist:
+    """1 ms histogram: an hour of the NEX feed has ~10M events, too many to keep
+    as a list of floats on a laptop that is also recording."""
+
+    def __init__(self) -> None:
+        self.c: Counter[int] = Counter()
+        self.n = 0
+        self.max: float | None = None
+
+    def add(self, x: float) -> None:
+        self.c[round(x)] += 1
+        self.n += 1
+        if self.max is None or x > self.max:
+            self.max = x
+
+    def over(self, limit: float) -> int:
+        return sum(v for k, v in self.c.items() if k > limit)
+
+    def dist(self) -> dict:
+        out: dict = {"n": self.n}
+        keys = sorted(self.c)
+        for name, q in (("p50", 0.5), ("p95", 0.95), ("p99", 0.99)):
+            if not self.n:
+                out[name] = None
+                continue
+            want, acc = q * (self.n - 1), 0
+            for k in keys:
+                acc += self.c[k]
+                if acc > want:
+                    out[name] = float(k)
+                    break
+        out["max"] = round(self.max, 1) if self.max is not None else None
+        return out
+
+
 def feed_report(paths: list[str] | list[Path], pair_window_ms: int = 5) -> dict:
     sibling: dict[str, str] = {}
     markets: dict[str, str] = {}
     types: Counter[str] = Counter()
     ctl: Counter[str] = Counter()
-    lag_ms: list[float] = []
-    lag_by_type: dict[str, list[float]] = defaultdict(list)
+    lag_ms = _Hist()
+    lag_by_type: dict[str, _Hist] = defaultdict(_Hist)
     backwards = 0
     last_ts: dict[str, int] = {}
     wm = 0  # newest exchange ts seen on any token (the simulator's watermark)
-    behind: list[float] = []  # how far behind the watermark late events arrive
+    behind = _Hist()  # how far behind the watermark late events arrive
     seq: dict[str, tuple[str, int]] = {}
     seq_stats: Counter[str] = Counter()
     trades: dict[str, list[tuple[int, int, int, int]]] = defaultdict(list)  # asset -> (ts, price, size, recv_ns)
@@ -80,15 +115,21 @@ def feed_report(paths: list[str] | list[Path], pair_window_ms: int = 5) -> dict:
         for m in data if isinstance(data, list) else [data]:
             if isinstance(m, dict):
                 types[m.get("event_type", "?")] += 1
-        for ev in parse_raw(raw, recv_ns, n):
+        evs = parse_raw(raw, recv_ns, n)
+        # NEX: is one (epoch, seq) shared by the Up and Down entries of a change?
+        in_frame = {(e.asset, e.epoch, e.seq) for e in evs if isinstance(e, LevelUpdate) and e.epoch}
+        for a, ep, sq in in_frame:
+            if (sibling.get(a, ""), ep, sq) in in_frame:
+                seq_stats["same_seq_as_other_token_in_frame"] += 1
+        for ev in evs:
             n_events += 1
             if ev.ts and recv_ns:
-                lag_ms.append(recv_ns / 1e6 - ev.ts)
-                lag_by_type[type(ev).__name__].append(recv_ns / 1e6 - ev.ts)
+                lag_ms.add(recv_ns / 1e6 - ev.ts)
+                lag_by_type[type(ev).__name__].add(recv_ns / 1e6 - ev.ts)
             if ev.ts < last_ts.get(ev.asset, 0):
                 backwards += 1
             if ev.ts < wm:
-                behind.append(wm - ev.ts)
+                behind.add(wm - ev.ts)
             wm = max(wm, ev.ts)
             last_ts[ev.asset] = max(ev.ts, last_ts.get(ev.asset, 0))
             if isinstance(ev, TradePrint):
@@ -155,14 +196,14 @@ def feed_report(paths: list[str] | list[Path], pair_window_ms: int = 5) -> dict:
         "recorder_control_lines": dict(ctl),
         "tokens_seen": len(last_ts),
         "markets": sorted(set(markets.values())),
-        "feed_lag_ms": _dist(lag_ms),
-        "feed_lag_ms_by_type": {k: _dist(v) for k, v in sorted(lag_by_type.items())},
+        "feed_lag_ms": lag_ms.dist(),
+        "feed_lag_ms_by_type": {k: v.dist() for k, v in sorted(lag_by_type.items())},
         "timestamps_backwards": backwards,
         # An event older than the watermark by more than resolve_guard_ms arrives
         # after the simulator may already have decided an order that it affects.
-        "behind_watermark_ms": {**_dist(behind), "events_total": n_events,
-                                "over_250ms": sum(1 for b in behind if b > 250),
-                                "over_1000ms": sum(1 for b in behind if b > 1000)},
+        "behind_watermark_ms": {**behind.dist(), "events_total": n_events,
+                                "over_250ms": behind.over(250),
+                                "over_1000ms": behind.over(1000)},
         "sequencing": dict(seq_stats),
         "trade_prints": total,
         "trades_printed_on_both_tokens": {"paired": paired, "share": round(paired / total, 3) if total else None,
