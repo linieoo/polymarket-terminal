@@ -600,3 +600,12 @@ def test_pair_maker_keeps_both_bids_under_one_and_prices_the_other_side_off_its_
     m.pos["U"], m.cost["U"], m.fees["U"] = 10.0, 6.0, 0.0  # 10 Up at 0.60
     t = m.adjust_targets(w, {"Up": 0.48, "Down": 0.45})
     assert t["Down"] == pytest.approx(0.38) and t["Up"] == pytest.approx(0.48)
+
+
+def test_calib_lead_check_scores_the_nowcast_against_the_next_chainlink_price():
+    from polysim.strategy.calib import lead_check
+    # Chainlink trails the exchanges by one row: the nowcast is the next Chainlink price
+    rs = [{"ts": 1000 * i, "spot_src": "chainlink", "spot": 100.0 + i, "spot_lead": 101.0 + i} for i in range(10)]
+    out = lead_check({"w": rs})
+    assert out["1s"] == {"rows": 9, "mae_chainlink_now": 1.0, "mae_lead_now": 0.0}
+    assert out["2s"]["mae_chainlink_now"] == 2.0 and out["2s"]["mae_lead_now"] == 1.0

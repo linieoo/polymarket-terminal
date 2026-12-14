@@ -136,6 +136,29 @@ def fit_pool(xs) -> tuple[float, float]:
     return best[1], best[2]
 
 
+def lead_check(rows: dict[str, list[dict]]) -> dict:
+    """Does the exchanges' nowcast (``spot_lead``) tell where Chainlink goes?
+    Mean absolute error, in USD, of the Chainlink price 1 and 2 features rows
+    later (about 1 and 2 s) against Chainlink's price now and against the
+    nowcast now."""
+    out = {}
+    for k in (1, 2):
+        n = e_spot = e_lead = 0.0
+        for rs in rows.values():
+            rs = sorted(rs, key=lambda r: r["ts"])
+            for a, b in zip(rs, rs[k:]):
+                if a.get("spot_src") != "chainlink" or b.get("spot_src") != "chainlink" or a.get("spot_lead") is None:
+                    continue
+                if not 900 * k <= b["ts"] - a["ts"] <= 1100 * k:
+                    continue
+                n += 1
+                e_spot += abs(b["spot"] - a["spot"])
+                e_lead += abs(b["spot"] - a["spot_lead"])
+        out[f"{k}s"] = {"rows": int(n), "mae_chainlink_now": _r(e_spot / n, 3) if n else None,
+                        "mae_lead_now": _r(e_lead / n, 3) if n else None}
+    return out
+
+
 def analyse(paths: list[str], bot: str | None = None, split_at: int | None = None, max_spread: float = 0.05) -> dict:
     pick, rows, winners = load(paths, bot)
     by_b = samples(rows, winners, max_spread)
@@ -145,7 +168,7 @@ def analyse(paths: list[str], bot: str | None = None, split_at: int | None = Non
         split_at = (a + b) // 2
     out = {"bot": pick, "windows": len(wins), "split_at": split_at,
            "split_at_utc": datetime.fromtimestamp(split_at, timezone.utc).strftime("%Y-%m-%d %H:%M") if split_at else None,
-           "max_spread": max_spread, "buckets": {}}
+           "max_spread": max_spread, "lead_check": lead_check(rows), "buckets": {}}
     for b in sorted(by_b, key=_bucket_order):
         xs = by_b[b]
         both = [x for x in xs if x[3] is not None]
@@ -196,6 +219,10 @@ def text(rep: dict) -> str:
                      f"{bw.get('0.5', ''):>6} | {f.get('mid_weight', ''):>5} {f.get('intercept', ''):>6} "
                      f"{f.get('test_brier_model', ''):>11} {f.get('test_brier_mid', ''):>6} "
                      f"{f.get('test_brier_fit', ''):>6} {f.get('test_brier_fit_no_intercept', ''):>6}")
+    lc = rep.get("lead_check") or {}
+    lines.append("Chainlink 1 s / 2 s ahead, mean abs error (USD): " + ", ".join(
+        f"{k}: now {v['mae_chainlink_now']} vs exchanges' nowcast {v['mae_lead_now']} ({v['rows']} rows)"
+        for k, v in lc.items()))
     lines.append("")
     lines.append("calibration by decile (rows, mean forecast -> observed Up), windows weigh 1 per bucket:")
     for b, d in rep["buckets"].items():
