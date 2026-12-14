@@ -9,12 +9,19 @@ and rebuilt from the numbers.
 
 The markets resolve Up when the Chainlink BTC/USD 60 s TWAP at the end is at
 least the TWAP at the start (the price to beat). Gamma publishes both for
-every window in `eventMetadata`: `priceToBeat` about 20 s after the start,
+every window in `eventMetadata`: `priceToBeat` about 22 s after the start,
 `finalPrice` with the resolution (checked 14 Dec 2026 on
-`/events?slug=btc-updown-5m-…`). Chainlink's own stream needs keys, so:
+`/events?slug=btc-updown-5m-…`). The plain URL is served from a CloudFront
+cache (`max-age=300`) that showed the number only 212 s in, so the poll adds
+a unique parameter. Chainlink's own stream needs keys, so:
 
 - the model runs on Coinbase BTC-USD trades (Binance BTCUSDT moved by the
-  running gap when Coinbase is quiet), sampled once a second;
+  running gap when Coinbase is quiet), sampled once a second. On 14 Dec
+  (`polysim-twap-check`, 32 official numbers) Coinbase tracked the official
+  TWAP best: gap +$0.7 on average, $2.4 spread from window to window;
+  Binance sits about $29 lower (USDT) with a slightly wider spread. The
+  official TWAP at t matched our samples of seconds t-61 .. t-2 best, so the
+  model lags its window by `twap_lag_s` = 1 s;
 - every official price to beat is compared with our own 60 s TWAP over the
   same seconds; the smoothed difference is the **basis** and the spread of
   single windows around it the **TWAP error**, which widens the model;

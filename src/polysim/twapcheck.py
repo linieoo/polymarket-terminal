@@ -24,7 +24,8 @@ from .runner import _families
 from .strategy.fair import SecondTape
 
 # (label, first second relative to t, last second + 1 relative to t)
-VARIANTS = (("[t-60,t)", -60, 0), ("[t-59,t+1)", -59, 1), ("[t-61,t-1)", -61, -1), ("[t-30,t)", -30, 0))
+VARIANTS = (("[t-59,t+1)", -59, 1), ("[t-60,t)", -60, 0), ("[t-61,t-1)", -61, -1), ("[t-62,t-2)", -62, -2),
+            ("[t-63,t-3)", -63, -3), ("[t-30,t)", -30, 0))
 
 
 def _stats(xs: list[float]) -> dict:

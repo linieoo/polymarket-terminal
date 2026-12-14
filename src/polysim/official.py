@@ -13,7 +13,7 @@ The output has the price recorder's line format, one file per UTC day
 (``official-YYYYMMDD.jsonl.gz``), so it goes to ``polysim-replay --prices``
 next to the price files. The moment each number became public is not known
 for back-filled windows: the price to beat is placed ``--k-delay-s`` after
-the start (live polls on 14 Dec saw it about 20 s in) and the final price at
+the start (Gamma had it 22 s in on 14 Dec, past its CDN cache) and the final price at
 the market's ``closedTime`` (or the end plus ``--final-delay-s``). The lines
 are marked ``backfill``.
 """
@@ -117,7 +117,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--to", dest="t1", required=True, help="UTC, exclusive")
     ap.add_argument("--series", default="5m,15m")
     ap.add_argument("--out", default="data/official")
-    ap.add_argument("--k-delay-s", type=float, default=20.0)
+    ap.add_argument("--k-delay-s", type=float, default=22.0)
     ap.add_argument("--final-delay-s", type=float, default=30.0)
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")

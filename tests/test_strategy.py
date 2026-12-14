@@ -121,7 +121,7 @@ def test_normal_helpers():
 
 
 def test_final_minute_uses_the_part_of_the_average_already_fixed():
-    m = TwapModel(twap_err0=0.0, twap_err_floor=0.0)
+    m = TwapModel(twap_err0=0.0, twap_err_floor=0.0, lag_s=0)
     end = 1000
     # 100 until 970 s, then 110: 30 s of the final minute fixed at 100
     for t in range(800_000, 970_000, 250):
@@ -133,6 +133,13 @@ def test_final_minute_uses_the_part_of_the_average_already_fixed():
     assert f.p_up > 0.99  # mean 105 > 104 and only 30 s of a tiny volatility left
     f2 = m.fair(970_500, 700, end, k=106.0, k_src="official", spot=110.0)
     assert f2.p_up < 0.01  # spot is above K, but the average cannot get there
+
+
+def test_official_twap_lags_our_samples_by_a_second():
+    m = TwapModel()  # lag 1: the TWAP at t averages the samples of seconds t-61 .. t-2
+    for t in range(0, 200_000, 1000):
+        m.on_tick(PriceTick(asset="btcusd", ts=t, source="coinbase", price=str(1000 + t // 1000)))
+    assert m.own_twap_at(100) == pytest.approx(1000 + (39 + 98) / 2)
 
 
 def test_calibration_learns_the_gap_to_chainlink():

@@ -178,7 +178,7 @@ class TwapModel:
 
     def __init__(self, sigma_floor: float = 1.5e-5, sigma_weights: tuple[float, float, float] = (0.0, 0.5, 0.5),
                  basis_alpha: float = 0.2, twap_err0: float = 8.0, twap_err_floor: float = 2.0,
-                 primary: str = "coinbase") -> None:
+                 primary: str = "coinbase", lag_s: int = 1) -> None:
         self.ref = RefPrice(primary)
         self.tape = SecondTape()
         self.sigma_floor = sigma_floor
@@ -188,6 +188,9 @@ class TwapModel:
         self.twap_err = twap_err0  # spread of a single window's gap around the basis, USD
         self.twap_err_floor = twap_err_floor
         self.calibrations = 0
+        # The official TWAP "at t" matched our per-second Coinbase samples best over the
+        # seconds t-61 .. t-2, i.e. prices up to one second before t (14 Dec, 32 numbers)
+        self.lag_s = lag_s
         self._sig_cache: tuple[int | None, dict] = (None, {})
 
     # ----------------------------------------------------------- inputs
@@ -204,8 +207,9 @@ class TwapModel:
             self.tape.update(t.ts, p)
 
     def own_twap_at(self, sec: int) -> float | None:
-        """Our 60 s TWAP ending at ``sec`` (seconds sec-60 .. sec-1)."""
-        return self.tape.twap(sec - TWAP_S, sec)
+        """Our version of the official 60 s TWAP at ``sec``: the per-second
+        samples of seconds sec-60-lag .. sec-1-lag."""
+        return self.tape.twap(sec - TWAP_S - self.lag_s, sec - self.lag_s)
 
     def calibrate(self, start_s: int, official_k: float) -> dict | None:
         """Learn the Chainlink gap from one official price to beat."""
@@ -258,6 +262,8 @@ class TwapModel:
         if spot is None or sig is None or k is None:
             return None
         now_s = now_ms / 1000.0
+        secs_left = end_s - now_s
+        end_s -= self.lag_s  # the averaging window closes this much before the official time
         r = end_s - now_s
         if r > TWAP_S:
             mean = spot
@@ -280,7 +286,7 @@ class TwapModel:
         err2 = self.twap_err ** 2 * (2 if k_src == "own" else 1)
         sd = math.sqrt(spot * spot * var_log + err2)
         p = norm_cdf((mean - k) / sd) if sd > 0 else (1.0 if mean >= k else 0.0)
-        return Fair(p_up=p, mean=mean, sd=sd, k=k, secs_left=r)
+        return Fair(p_up=p, mean=mean, sd=sd, k=k, secs_left=secs_left)
 
 
 __all__ = ["Fair", "RefPrice", "SecondTape", "TwapModel", "norm_cdf", "norm_ppf", "TWAP_S"]

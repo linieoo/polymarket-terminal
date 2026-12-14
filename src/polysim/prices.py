@@ -12,8 +12,8 @@ records two public exchange feeds that need no account, as close proxies:
 - binance: wss://data-stream.binance.vision/ws/btcusdt@aggTrade (Binance's
   market-data-only host; aggregated trades with the trade time);
 - gamma: not a stream but a poll of Polymarket's Gamma API
-  (``/events?slug=``) for each window's official ``priceToBeat`` (the
-  Chainlink TWAP at the start, published about 20 s in) and ``finalPrice``
+  (``/events?slug=``, past its CDN cache) for each window's official
+  ``priceToBeat`` (the Chainlink TWAP at the start, out about 22 s in) and ``finalPrice``
   (the TWAP at the end, published with the resolution). Recording when they
   appeared lets replays hand them to bots at the same moment.
 
@@ -62,7 +62,10 @@ def gamma_compact(ev: dict) -> dict:
 def fetch_event(slug: str, timeout: float = 10.0) -> dict | None:
     import urllib.request
 
-    req = urllib.request.Request(f"{GAMMA}/events?slug={slug}", headers={"User-Agent": "polysim-recorder"})
+    # The plain URL is served from a CDN cache (max-age 300 s, measured 14 Dec: price to beat
+    # visible 212 s into a window instead of 22 s); a unique parameter asks for a fresh copy.
+    url = f"{GAMMA}/events?slug={slug}&_={time.time_ns() // 1_000_000}"
+    req = urllib.request.Request(url, headers={"User-Agent": "polysim-recorder"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         data = json.loads(r.read().decode())
     return data[0] if data else None
