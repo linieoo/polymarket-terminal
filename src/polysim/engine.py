@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import heapq
 import itertools
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
 from .book import BookHistory
@@ -87,6 +87,14 @@ class _Market:
     rules: MarketRules
     resolved: bool = False
     close_ts: int | None = None  # exchange ms after which no orders are accepted
+    tick_changes: list = field(default_factory=list)  # [(ts, tick_u)] from tick_size_change
+
+    def rules_at(self, t: int) -> MarketRules:
+        tick = None
+        for ts, tk in self.tick_changes:
+            if ts <= t:
+                tick = tk
+        return self.rules if tick is None else replace(self.rules, tick_u=tick)
 
 
 class SimExchange:
@@ -111,6 +119,7 @@ class SimExchange:
         self._ids = itertools.count(1)
         self._open_reports: list[tuple[Order, RaceReport]] = []
         self._listeners: list = []
+        self._pending_settle: list[MarketResolved] = []
         self.reports: list[RaceReport] = []
         self.fills: list[Fill] = []
 
@@ -130,9 +139,13 @@ class SimExchange:
             self.accounts[bot_id] = acc
         return acc
 
-    def rules_for(self, asset: str) -> MarketRules:
+    def rules_for(self, asset: str, t: int | None = None) -> MarketRules:
+        """The market's rules, with the tick size in force at exchange time
+        ``t`` (the latest known when ``t`` is None)."""
         m = self.asset_market.get(asset)
-        return m.rules if m else BTC_UPDOWN
+        if m is None:
+            return BTC_UPDOWN
+        return m.rules_at(t if t is not None else 1 << 62)
 
     def listen(self, fn) -> None:
         """Call ``fn(record)`` for every telemetry record (fills, replies, ...)."""
@@ -152,20 +165,30 @@ class SimExchange:
     def _push(self, order: Order, t: int, kind: int) -> None:
         heapq.heappush(self._queues.setdefault(self._mkey(order.asset), []), (t, kind, next(self._seq), order.order_id))
 
+    def next_queue_time(self) -> int | None:
+        """Earliest pending arrival, match or cancel on any market."""
+        heads = [q[0][0] for q in self._queues.values() if q]
+        return min(heads) if heads else None
+
     def open_orders(self, bot_id: str) -> list[Order]:
         return [o for o in self.orders.values()
                 if o.bot_id == bot_id and o.status in ("pending", "held", "live")]
 
     # ------------------------------------------------------------- feed
-    def on_feed(self, ev: FeedEvent) -> None:
+    def on_feed(self, ev: FeedEvent, process: bool = True) -> None:
+        """Add a feed event. Live, every event also resolves what it can
+        (``process``). A replay that feeds ahead of its bots' clock passes
+        ``process=False`` and calls ``process(watermark=now)`` itself."""
         self.hist.apply(ev)
         if isinstance(ev, TickSizeChange):
             m = self.asset_market.get(ev.asset)
             if m:
-                m.rules = replace(m.rules, tick_u=ev.new_tick_u)
-        self.process()
-        if isinstance(ev, MarketResolved):
-            self._settle(ev)
+                m.tick_changes.append((ev.ts, ev.new_tick_u))
+                m.tick_changes.sort()
+        elif isinstance(ev, MarketResolved):
+            self._pending_settle.append(ev)
+        if process:
+            self.process()
 
     # ----------------------------------------------------------- orders
     def submit(self, order: Order) -> Order:
@@ -177,9 +200,9 @@ class SimExchange:
         """
         if not order.order_id:
             order.order_id = f"sim-{next(self._ids)}"
-        rules = self.rules_for(order.asset)
         acc = self.account(order.bot_id)
         order.arrival_ts = order.send_ts + self.latency.sample_order_leg_ms()
+        rules = self.rules_for(order.asset, order.arrival_ts)
         m = self.asset_market.get(order.asset)
         if m is not None and not order.market:
             order.market = m.market_id
@@ -224,9 +247,10 @@ class SimExchange:
         return err_balance(acc.positions_u.get(order.asset, 0),
                            acc.reserved_shares_u.get(order.asset, 0) + order.size_u)
 
-    def cancel(self, bot_id: str, order_id: str, send_ts: int) -> str:
+    def cancel(self, bot_id: str, order_id: str, send_ts: int, leg_ms: int | None = None) -> str:
         """Send a cancel. Returns "" if it was sent, else the reason it is
-        refused at once (unknown order, already done, held)."""
+        refused at once (unknown order, already done, held). The outcome of
+        a sent cancel is a ``cancel_reply`` record at its arrival."""
         order = self.orders.get(order_id)
         if order is None or order.bot_id != bot_id:
             return ERR_NOT_FOUND
@@ -236,7 +260,7 @@ class SimExchange:
             self._emit("cancel_rejected", order_id=order_id, bot_id=bot_id, reason=ERR_HELD, send_ts=send_ts)
             return ERR_HELD
         order.cancel_sent_ts = send_ts
-        order.cancel_arrival_ts = send_ts + self.latency.sample_order_leg_ms()
+        order.cancel_arrival_ts = send_ts + (leg_ms if leg_ms is not None else self.latency.sample_order_leg_ms())
         self._push(order, order.cancel_arrival_ts, 2)
         self._emit("cancel_submitted", order_id=order_id, bot_id=bot_id, send_ts=send_ts,
                    cancel_arrival_ts=order.cancel_arrival_ts)
@@ -260,20 +284,34 @@ class SimExchange:
         mkeys = set(self._queues) | {self._mkey(k[0]) for k in self.resting}
         for mkey in mkeys:
             ready = watermark if watermark is not None else self.ready_until(mkey)
-            q = self._queues.get(mkey, [])
-            while q and q[0][0] <= ready:
-                t, kind, _, oid = heapq.heappop(q)
-                order = self.orders[oid]
-                self._advance_makers(t, mkey)
-                if kind == 0:
-                    self._on_arrival(order)
-                elif kind == 1:
-                    self._on_match(order)
-                elif kind == 2:
-                    self._on_cancel_arrival(order)
-            self._advance_makers(ready, mkey)
-            self._expire_gtd(ready, mkey)
+            self._process_market(mkey, ready)
+        if self._pending_settle:
+            keep = []
+            for ev in self._pending_settle:
+                mkey = self._mkey(ev.asset)
+                if watermark is None or ev.ts <= watermark:
+                    # Nothing comes after a resolution: settle what came before it, then pay.
+                    self._process_market(mkey, ev.ts)
+                    self._settle(ev)
+                else:
+                    keep.append(ev)
+            self._pending_settle = keep
         self._finalize_reports(watermark)
+
+    def _process_market(self, mkey: str, ready: int) -> None:
+        q = self._queues.get(mkey, [])
+        while q and q[0][0] <= ready:
+            t, kind, _, oid = heapq.heappop(q)
+            order = self.orders[oid]
+            self._advance_makers(t, mkey)
+            if kind == 0:
+                self._on_arrival(order)
+            elif kind == 1:
+                self._on_match(order)
+            elif kind == 2:
+                self._on_cancel_arrival(order)
+        self._advance_makers(ready, mkey)
+        self._expire_gtd(ready, mkey)
 
     def _virtual_makers(self, asset: str, book_side: str, price_u: int, t: int) -> list[Order]:
         out = []
@@ -295,9 +333,6 @@ class SimExchange:
         t = order.arrival_ts
         if self._closed_at(order, t):
             self._reject_late(order, ERR_MARKET_CLOSED, t)
-            return
-        if order.cancel_arrival_ts is not None and order.cancel_arrival_ts <= t:
-            self._finish_cancel(order, t)
             return
         plan, _, stp = plan_taker(self.hist, order, self.depletion,
                                   self._virtual_makers if self.settings.bot_crossing else None, t)
@@ -434,14 +469,26 @@ class SimExchange:
             self._kill(o, ts, "remainder below 0.01 shares cancelled")
 
     def _on_cancel_arrival(self, order: Order) -> None:
+        t = order.cancel_arrival_ts
+        reason = ""
         if order.status == "live":
-            self._advance_makers(order.cancel_arrival_ts, self._mkey(order.asset))
+            self._advance_makers(t, self._mkey(order.asset))
             if order.status == "live":
-                self._finish_cancel(order, order.cancel_arrival_ts)
+                self._finish_cancel(order, t)
+            else:
+                reason = ERR_DONE
         elif order.status == "held":
+            reason = ERR_HELD
             self._emit("cancel_rejected", order_id=order.order_id, bot_id=order.bot_id, reason=ERR_HELD,
                        send_ts=order.cancel_sent_ts)
+        elif order.status == "pending":
+            reason = ERR_NOT_FOUND  # the cancel overtook the order; the order still arrives
+        else:
+            reason = ERR_DONE
+        if reason:
             order.cancel_arrival_ts = None
+        self._emit("cancel_reply", bot_id=order.bot_id, order_id=order.order_id, ts=t,
+                   canceled=not reason, reason=reason)
 
     def _release_rest(self, order: Order, t: int) -> None:
         acc = self.account(order.bot_id)
