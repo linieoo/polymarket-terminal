@@ -10,7 +10,12 @@ records two public exchange feeds that need no account, as close proxies:
 - coinbase: wss://ws-feed.exchange.coinbase.com, channel ``ticker``, BTC-USD
   (one message per trade, with the trade time);
 - binance: wss://data-stream.binance.vision/ws/btcusdt@aggTrade (Binance's
-  market-data-only host; aggregated trades with the trade time).
+  market-data-only host; aggregated trades with the trade time);
+- gamma: not a stream but a poll of Polymarket's Gamma API
+  (``/events?slug=``) for each window's official ``priceToBeat`` (the
+  Chainlink TWAP at the start, published about 20 s in) and ``finalPrice``
+  (the TWAP at the end, published with the resolution). Recording when they
+  appeared lets replays hand them to bots at the same moment.
 
 Lines are ``{"recv_ns", "mono_ns", "run", "ingest", "src", "raw"}`` in hourly
 ``prices-YYYYMMDD-HH.jsonl.gz`` files (a few MB an hour). Replays merge them
@@ -29,8 +34,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from .events import PriceTick
-from .recorder import Archive, take_lock
+from .events import PriceTick, WindowInfo
+from .recorder import Archive, GAMMA, SERIES, take_lock
 
 log = logging.getLogger("polysim.prices")
 
@@ -38,7 +43,74 @@ SOURCES = {
     "coinbase": ("wss://ws-feed.exchange.coinbase.com",
                  {"type": "subscribe", "product_ids": ["BTC-USD"], "channels": ["ticker"]}),
     "binance": ("wss://data-stream.binance.vision/ws/btcusdt@aggTrade", None),
+    "gamma": (GAMMA, None),  # polled, see GammaPoller
 }
+GAMMA_POLL_S = 2.0
+GAMMA_GIVE_UP_S = 900  # stop asking for a window's final price this long after its end
+
+
+def gamma_compact(ev: dict) -> dict:
+    """The fields of a Gamma event that bots and reports use."""
+    meta = ev.get("eventMetadata") or {}
+    m = (ev.get("markets") or [{}])[0]
+    return {"slug": ev.get("slug", ""), "priceToBeat": meta.get("priceToBeat"), "finalPrice": meta.get("finalPrice"),
+            "closed": bool(ev.get("closed")), "outcomePrices": m.get("outcomePrices"),
+            "closedTime": m.get("closedTime"), "resolutionStatus": m.get("resolutionStatus"),
+            "start": ev.get("startTime") or m.get("eventStartTime"), "end": ev.get("endDate")}
+
+
+def fetch_event(slug: str, timeout: float = 10.0) -> dict | None:
+    import urllib.request
+
+    req = urllib.request.Request(f"{GAMMA}/events?slug={slug}", headers={"User-Agent": "polysim-recorder"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        data = json.loads(r.read().decode())
+    return data[0] if data else None
+
+
+class GammaPoller:
+    """Polls each running window until its price to beat is out, and each
+    ended window until its final price is out; records every change."""
+
+    def __init__(self, series: list[str] | None = None, every_s: float = GAMMA_POLL_S, fetch=fetch_event) -> None:
+        self.series = [SERIES[s] for s in (series or list(SERIES))]
+        self.every_s = every_s
+        self.fetch = fetch
+        self.seen: dict[str, dict] = {}  # slug -> last compact record
+
+    def wanted(self, now_s: float) -> list[str]:
+        out = []
+        for prefix, step in self.series:
+            cur = int(now_s) // step * step
+            for start in range(cur - step * (1 + GAMMA_GIVE_UP_S // step), cur + 1, step):
+                slug = f"{prefix}-{start}"
+                last = self.seen.get(slug) or {}
+                if start == cur:
+                    if now_s >= start + 1 and last.get("priceToBeat") is None:
+                        out.append(slug)
+                elif now_s < start + step + GAMMA_GIVE_UP_S and \
+                        (last.get("finalPrice") is None or last.get("priceToBeat") is None):
+                    out.append(slug)
+        return out
+
+    def poll_once(self, now_s: float) -> list[dict]:
+        """Fetch what is still missing; returns the records that changed."""
+        changed = []
+        for slug in self.wanted(now_s):
+            try:
+                ev = self.fetch(slug)
+            except Exception as e:  # retried next round
+                log.warning("gamma %s: %s", slug, e)
+                continue
+            if not ev:
+                continue
+            c = gamma_compact(ev)
+            if c != self.seen.get(slug):
+                self.seen[slug] = c
+                changed.append(c)
+        for slug in [s for s in self.seen if int(s.rsplit("-", 1)[1]) < now_s - 2 * GAMMA_GIVE_UP_S - 900]:
+            del self.seen[slug]
+        return changed
 
 
 def parse_price(src: str, raw: str, recv_ns: int = 0, ingest: int = 0) -> list[PriceTick]:
@@ -55,18 +127,41 @@ def parse_price(src: str, raw: str, recv_ns: int = 0, ingest: int = 0) -> list[P
     if src == "binance" and m.get("e") == "aggTrade":
         return [PriceTick(asset="btcusd", ts=int(m["T"]), recv_ns=recv_ns, ingest=ingest, source=src,
                           price=m["p"], size=m.get("q", ""))]
+    if src == "gamma" and m.get("slug"):
+        def num(x):
+            return "" if x is None else repr(float(x))
+        return [WindowInfo(asset=m["slug"], ts=recv_ns // 1_000_000, recv_ns=recv_ns, ingest=ingest,
+                           price_to_beat=num(m.get("priceToBeat")), final_price=num(m.get("finalPrice")),
+                           closed=bool(m.get("closed")), backfill=bool(m.get("backfill")))]
     return []
 
 
 class PriceRecorder:
-    def __init__(self, out: Path, sources: list[str], write_files: bool = True, on_tick=None) -> None:
+    def __init__(self, out: Path, sources: list[str], write_files: bool = True, on_tick=None,
+                 poller: GammaPoller | None = None) -> None:
         self.archive = Archive(out, prefix="prices", write_files=write_files)
         self.sources = sources
-        self.on_tick = on_tick  # called on the event loop with each PriceTick (live paper)
+        self.on_tick = on_tick  # called on the event loop with each PriceTick / WindowInfo (live paper)
+        self.poller = poller or GammaPoller()
         self.stop = asyncio.Event()
         self.counts: dict[str, int] = {s: 0 for s in sources}
 
+    async def _gamma(self) -> None:
+        while True:
+            changed = await asyncio.to_thread(self.poller.poll_once, time.time())
+            for c in changed:
+                text = json.dumps(c, separators=(",", ":"))
+                recv_ns = time.time_ns()
+                self.archive.write({"src": "gamma", "raw": text})
+                self.counts["gamma"] = self.counts.get("gamma", 0) + 1
+                if self.on_tick:
+                    for t in parse_price("gamma", text, recv_ns):
+                        self.on_tick(t)
+            await asyncio.sleep(self.poller.every_s)
+
     async def _source(self, name: str) -> None:
+        if name == "gamma":
+            return await self._gamma()
         import websockets
 
         url, sub = SOURCES[name]
@@ -114,9 +209,10 @@ class PriceRecorder:
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="Record public BTC/USD prices (Coinbase, Binance)")
+    ap = argparse.ArgumentParser(description="Record public BTC/USD prices (Coinbase, Binance) and the "
+                                             "official window prices (Gamma)")
     ap.add_argument("--out", default="data/prices")
-    ap.add_argument("--sources", default="coinbase,binance")
+    ap.add_argument("--sources", default="coinbase,binance,gamma")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     out = Path(args.out)
@@ -127,4 +223,4 @@ def main(argv: list[str] | None = None) -> None:
     asyncio.run(PriceRecorder(out, sources).run())
 
 
-__all__ = ["PriceRecorder", "parse_price", "main"]
+__all__ = ["GammaPoller", "PriceRecorder", "fetch_event", "gamma_compact", "parse_price", "main"]

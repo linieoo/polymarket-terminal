@@ -1,0 +1,279 @@
+"""Numbers every report computes (plan, section 7), from one run's telemetry.
+
+    polysim-report data/replays/run.jsonl [--json out.json]
+
+Per bot:
+
+- P&L: settled payouts minus cost and fees, split per fill into the entry
+  edge against the bot's own model, fees, and settlement luck (outcome minus
+  the model's probability). Positions still open at the end are listed apart.
+- Mark-outs: the token's mid 1, 5, 30 and 60 s after each fill against the
+  price paid (the bot's own book view, from its features rows).
+- Forecast quality: Brier score and log loss of the model's P(Up) and of the
+  Up mid on the same rows, by seconds to close.
+- Execution: decisions by action and reason, order answers, race outcomes,
+  answer waits, maker fill ratio.
+- Risk: P&L per settlement time (windows that end together, such as the
+  two legs of a 5m/15m pair, count as one), worst, max drawdown, win rate.
+- Price to beat: our TWAP against the official start and end prices.
+"""
+
+from __future__ import annotations
+
+import argparse
+import bisect
+import json
+import math
+from collections import Counter, defaultdict
+from pathlib import Path
+
+from ..feed import read_records
+
+BUCKETS = ((0, 10), (10, 30), (30, 60), (60, 120), (120, 300), (300, 900))
+HORIZONS = (1, 5, 30, 60)
+
+
+def _q(xs: list[float], p: float) -> float | None:
+    if not xs:
+        return None
+    s = sorted(xs)
+    return s[min(len(s) - 1, int(p * len(s)))]
+
+
+def _stats(xs: list[float]) -> dict:
+    if not xs:
+        return {"n": 0}
+    m = sum(xs) / len(xs)
+    sd = math.sqrt(sum((x - m) ** 2 for x in xs) / len(xs)) if len(xs) > 1 else 0.0
+    return {"n": len(xs), "mean": round(m, 3), "sd": round(sd, 3), "p50": round(_q(xs, 0.5), 3),
+            "abs_p90": round(_q([abs(x) for x in xs], 0.9), 3)}
+
+
+def _bucket(secs: float) -> str:
+    for lo, hi in BUCKETS:
+        if lo <= secs < hi:
+            return f"{lo}-{hi}s"
+    return "other"
+
+
+def _end_key(slug: str) -> int:
+    """When a window settles: its start plus its length (5m or 15m)."""
+    head, _, start = slug.rpartition("-")
+    return int(start) + (900 if head.endswith("15m") else 300)
+
+
+def _r(x, n=4):
+    return None if x is None else round(x, n)
+
+
+class _Feat:
+    """A bot's features rows of one window, searchable by time."""
+
+    def __init__(self) -> None:
+        self.ts: list[int] = []
+        self.rows: list[dict] = []
+
+    def add(self, r: dict) -> None:
+        self.ts.append(r["ts"])
+        self.rows.append(r)
+
+    def before(self, t: int) -> dict | None:
+        i = bisect.bisect_right(self.ts, t) - 1
+        return self.rows[i] if i >= 0 else None
+
+    def after(self, t: int, max_gap_ms: int = 3000) -> dict | None:
+        i = bisect.bisect_left(self.ts, t)
+        if i < len(self.ts) and self.ts[i] - t <= max_gap_ms:
+            return self.rows[i]
+        return None
+
+
+def build(paths: list[str]) -> dict:
+    feats: dict[tuple[str, str], _Feat] = defaultdict(_Feat)  # (bot, window) -> rows
+    links: dict[str, dict] = {}  # order id -> order_link row
+    fills: dict[str, list[dict]] = defaultdict(list)
+    settles: dict[str, list[dict]] = defaultdict(list)
+    decisions: dict[str, Counter] = defaultdict(Counter)
+    answers: dict[str, Counter] = defaultdict(Counter)
+    races: dict[str, Counter] = defaultdict(Counter)
+    waits: dict[str, list[int]] = defaultdict(list)
+    quoted: dict[str, float] = defaultdict(float)
+    kcal: dict[str, list[dict]] = defaultdict(list)
+    fcal: dict[str, list[dict]] = defaultdict(list)
+    winners: dict[str, str] = {}
+    ends: dict[str, list[dict]] = defaultdict(list)
+    runs: dict[str, dict] = {}
+    for r in read_records(paths):
+        t = r.get("type")
+        bot = r.get("bot_id")
+        if t == "features":
+            feats[(bot, r["window"])].add(r)
+        elif t == "order_link":
+            if r.get("order_id"):
+                links[r["order_id"]] = r
+            if r.get("kind") != "cancel":
+                answers[bot][f'{r["kind"]}:{r["status"]}' + (f' ({r["error"][:50]})' if r.get("error") else "")] += 1
+            if r.get("kind") == "GTC-post" and r.get("status") == "live":
+                quoted[bot] += float(r["size"])
+        elif t == "fill":
+            fills[bot].append(r)
+        elif t == "settlement":
+            settles[bot].append(r)
+        elif t == "decision":
+            decisions[bot][f'{r["action"]}:{r["reason"]}'] += 1
+        elif t == "race":
+            races[bot][str(r.get("outcome"))] += 1
+        elif t == "answer_seen":
+            waits[bot].append(r["wait_ms"])
+        elif t == "k_calib":
+            kcal[bot].append(r)
+        elif t == "final_calib":
+            fcal[bot].append(r)
+            if r.get("official_winner"):
+                winners.setdefault(r["window"], r["official_winner"])
+        elif t == "window_end":
+            winners[r["window"]] = r["winner"]
+            ends[bot].append(r)
+        elif t == "bot_run":
+            runs[bot] = r
+
+    bots = sorted(set(runs) | set(fills) | set(decisions))
+    out = {"windows_resolved": len(winners), "bots": {}}
+    for bot in bots:
+        out["bots"][bot] = _bot_report(bot, runs.get(bot), feats, links, fills[bot], settles[bot], decisions[bot],
+                                       answers[bot], races[bot], waits[bot], quoted[bot], kcal[bot], fcal[bot],
+                                       winners, ends[bot])
+    return out
+
+
+def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, races, waits, quoted, kcal, fcal,
+                winners, ends) -> dict:
+    # ------------------------------------------------------------- P&L
+    cost = fee = 0.0
+    edge_sum = luck_sum = 0.0
+    split_n = 0
+    marks = {h: [] for h in HORIZONS}
+    mark_settle = []
+    by_window = defaultdict(lambda: {"cost": 0.0, "fees": 0.0, "payout": 0.0, "shares": 0.0, "resolved": False})
+    maker_shares = taker_shares = 0.0
+    for f in fills:
+        size = f["size_u"] / 1e6
+        price = f["price_u"] / 1e6
+        fe = float(f.get("fee") or 0)
+        sign = 1.0 if f["side"] == "BUY" else -1.0
+        cost += sign * size * price
+        fee += fe
+        if f["liquidity"] == "maker":
+            maker_shares += size
+        else:
+            taker_shares += size
+        link = links.get(f["order_id"], {})
+        win = link.get("window")
+        outcome = link.get("outcome")
+        if win:
+            bw = by_window[_end_key(win)]
+            bw["cost"] += sign * size * price
+            bw["fees"] += fe
+            bw["shares"] += size
+        if not win or not outcome:
+            continue
+        fr = feats.get((bot, win))
+        row = fr.before(f["ts"]) if fr else None
+        if row and row.get("p_up") is not None and win in winners and sign > 0:
+            q = row["p_up"] if outcome == "Up" else 1 - row["p_up"]
+            won = 1.0 if winners[win] == outcome else 0.0
+            edge_sum += (q - price) * size
+            luck_sum += (won - q) * size
+            split_n += 1
+            mark_settle.append((won - price))
+        if fr and sign > 0:
+            key = "up_mid" if outcome == "Up" else "down_mid"
+            for h in HORIZONS:
+                later = fr.after(f["ts"] + h * 1000)
+                if later and later.get(key) is not None:
+                    marks[h].append(later[key] - price)
+    payout = 0.0
+    for s in settles:
+        p = float(s.get("payout") or 0)
+        payout += p
+        win = next((r["window"] for r in links.values() if r.get("token") == s["asset"]), None)
+        if win:
+            by_window[_end_key(win)]["payout"] += p
+            by_window[_end_key(win)]["resolved"] = True
+    resolved = {w: v for w, v in by_window.items() if v["resolved"]}
+    open_w = {w: v for w, v in by_window.items() if not v["resolved"]}
+    pnl_resolved = sum(v["payout"] - v["cost"] - v["fees"] for v in resolved.values())
+    # ------------------------------------------------------------ risk
+    order = sorted(resolved)
+    series, peak, cum, dd = [], 0.0, 0.0, 0.0
+    for w in order:
+        v = resolved[w]
+        x = v["payout"] - v["cost"] - v["fees"]
+        series.append(x)
+        cum += x
+        peak = max(peak, cum)
+        dd = max(dd, peak - cum)
+    # -------------------------------------------------------- forecast
+    fq: dict[str, dict] = {}
+    for (b, win), fr in feats.items():
+        if b != bot or win not in winners:
+            continue
+        y = 1.0 if winners[win] == "Up" else 0.0
+        for r in fr.rows:
+            if r.get("p_up") is None or r["secs_left"] < 0:
+                continue
+            k = _bucket(r["secs_left"])
+            d = fq.setdefault(k, {"n": 0, "brier_model": 0.0, "logloss_model": 0.0, "n_mid": 0, "brier_mid": 0.0,
+                                  "brier_model_same_rows": 0.0})
+            p = min(max(r["p_up"], 1e-6), 1 - 1e-6)
+            d["n"] += 1
+            d["brier_model"] += (p - y) ** 2
+            d["logloss_model"] += -(y * math.log(p) + (1 - y) * math.log(1 - p))
+            if r.get("up_mid") is not None:
+                d["n_mid"] += 1
+                d["brier_mid"] += (r["up_mid"] - y) ** 2
+                d["brier_model_same_rows"] += (p - y) ** 2
+    for k, d in fq.items():
+        n, nm = d["n"], d["n_mid"]
+        fq[k] = {"rows": n, "brier_model": _r(d["brier_model"] / n), "logloss_model": _r(d["logloss_model"] / n),
+                 "rows_with_mid": nm, "brier_mid": _r(d["brier_mid"] / nm) if nm else None,
+                 "brier_model_same_rows": _r(d["brier_model_same_rows"] / nm) if nm else None}
+    return {
+        "strategy": run.get("strategy") if run else None,
+        "params_hash": run.get("params_hash") if run else None,
+        "fills": len(fills), "maker_shares": round(maker_shares, 2), "taker_shares": round(taker_shares, 2),
+        "pnl": {"resolved_settlements": len(resolved), "pnl_resolved": round(pnl_resolved, 2),
+                "net_cost": round(cost, 2), "fees": round(fee, 4), "payouts": round(payout, 2),
+                "open_settlements": len(open_w), "open_cost": round(sum(v["cost"] for v in open_w.values()), 2),
+                "split_fills": split_n, "entry_edge_vs_model": round(edge_sum, 2),
+                "settlement_luck": round(luck_sum, 2)},
+        "markout_per_share": {f"{h}s": _r(sum(v) / len(v)) if v else None for h, v in marks.items()}
+        | {"settle": _r(sum(mark_settle) / len(mark_settle)) if mark_settle else None},
+        "risk": {"settlements": len(series), "win_rate": _r(sum(1 for x in series if x > 0) / len(series)) if series else None,
+                 "worst_window": _r(min(series), 2) if series else None,
+                 "best_window": _r(max(series), 2) if series else None, "max_drawdown": round(dd, 2)},
+        "forecast": dict(sorted(fq.items(), key=lambda kv: [lo for lo, hi in BUCKETS if f"{lo}-{hi}s" == kv[0]] or [9e9])),
+        "execution": {"decisions": dict(decisions.most_common(25)), "answers": dict(answers.most_common(15)),
+                      "races": dict(races), "answer_wait_ms_p50": _q(waits, 0.5), "answer_wait_ms_p90": _q(waits, 0.9),
+                      "maker_fill_ratio": _r(maker_shares / quoted) if quoted else None},
+        "price_to_beat": {"k_gap_official_minus_ours": _stats([r["gap"] for r in kcal]),
+                          "k_delay_s_live": _stats([r["delay_ms"] / 1000 for r in kcal if not r.get("backfill")]),
+                          "final_gap_official_minus_ours": _stats([r["gap"] for r in fcal]),
+                          "basis_last": _r(kcal[-1]["basis"], 2) if kcal else None,
+                          "twap_err_last": _r(kcal[-1]["twap_err"], 2) if kcal else None},
+    }
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="P&L, forecast and execution report of a bot run")
+    ap.add_argument("files", nargs="+")
+    ap.add_argument("--json", default=None, help="also write the report here")
+    args = ap.parse_args(argv)
+    rep = build(args.files)
+    text = json.dumps(rep, indent=2)
+    if args.json:
+        Path(args.json).write_text(text)
+    print(text)
+
+
+__all__ = ["build", "main"]

@@ -30,7 +30,7 @@ from pathlib import Path
 from .api import PaperClient
 from .config import SimSettings
 from .engine import SimExchange
-from .events import PriceTick
+from .events import PriceTick, WindowInfo
 from .feed import parse_raw
 from .latency import LatencyModel
 from .prices import SOURCES, PriceRecorder
@@ -98,7 +98,7 @@ class LivePaper(Recorder):
 
     def _on_events(self, evs) -> None:
         for ev in evs:
-            if not isinstance(ev, PriceTick):
+            if not isinstance(ev, (PriceTick, WindowInfo)):
                 self.ex.on_feed(ev)
             for bot, ctx in self.venue.bots.values():
                 ctx._received(ev)
@@ -151,6 +151,7 @@ class LivePaper(Recorder):
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Paper-trade bots on the live Polymarket feed")
     ap.add_argument("--bot", action="append", required=True, help="module:Class[=id]")
+    ap.add_argument("--param", action="append", default=[], help="bot parameter: id.key=value")
     ap.add_argument("--out", default="data/paper")
     ap.add_argument("--series", default="5m,15m")
     ap.add_argument("--deposit", default="1000")
@@ -161,7 +162,7 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     run_dir = Path(args.out) / time.strftime("%Y%m%d-%H%M%S", time.gmtime())
-    bots = dict(load_bot(s) for s in args.bot)
+    bots = dict(load_bot(s, args.param) for s in args.bot)
     lp = LivePaper(run_dir, [s.strip() for s in args.series.split(",") if s.strip()], bots,
                    Decimal(args.deposit), args.record,
                    settings=SimSettings(resolve_guard_ms=args.guard_ms, quiet_market_guard_ms=2000),

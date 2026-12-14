@@ -29,7 +29,12 @@ Rules last checked against docs.polymarket.com on 14 Dec 2026 (NEX)
 | `runner.py` | async bots on a virtual clock over recordings (`replay_bots`); answers at decision time plus the leg back; user-channel fills |
 | `replaycli.py` | `polysim-replay`: replay recorded hours with bots, print a summary, write telemetry |
 | `livepaper.py` | `polysim-paper`: the same bots on the live feed and the real clock, fills simulated |
-| `prices.py` | `polysim-record-prices`: public BTC/USD trades from Coinbase and Binance (no account), merged into replays as `PriceTick` |
+| `prices.py` | `polysim-record-prices`: public BTC/USD trades from Coinbase and Binance (no account), merged into replays as `PriceTick`; polls Gamma for each window's official price to beat and final price (`WindowInfo`) |
+| `official.py` | `polysim-official`: the official start/end prices of past windows from Gamma, for hours recorded before the poll |
+| `strategy/fair.py` | the TWAP fair-value model: reference tape, volatility, learned gap to Chainlink, P(Up) |
+| `strategy/base.py` | strategy bot base: windows, positions, order helpers, telemetry tables (features, decisions, order links, calibration, window results) |
+| `strategy/bots.py` | first strategy bots: A1 `TwapTaker`, B1 `FairMaker` (with B5 close-out), C3 `ChainArb` |
+| `strategy/report.py` | `polysim-report`: P&L split, mark-outs, forecast quality vs the market, execution, risk, price-to-beat calibration |
 | `bots/examples.py` | two probe bots (a taker and a maker) that exercise everything |
 | `replay.py` | older synchronous replay helper (tests) |
 | `latency.py`, `telemetry.py` | latency model, JSONL telemetry sinks |
@@ -59,6 +64,18 @@ class MyBot:
 polysim-replay data/raw/market-20261214-12.jsonl.gz --bot mybots:MyBot --feed-delay-ms 20 --out data/replays/run.jsonl
 ```
 
+Strategy bots (see [docs/strategies.md](docs/strategies.md)) need the price
+files and the official window prices next to the market files:
+
+```bash
+polysim-official --from 2026-12-14T08 --to 2026-12-14T15 --out data/official
+polysim-replay data/raw/market-20261214-15.jsonl.gz \
+    --prices data/prices/prices-20261214-15.jsonl.gz data/official/official-20261214.jsonl.gz \
+    --bot polysim.strategy.bots:TwapTaker=a1 --bot polysim.strategy.bots:FairMaker=b1 \
+    --bot polysim.strategy.bots:ChainArb=c3 --param a1.edge_min=0.04 --feed-delay-ms 20 --out data/replays/run.jsonl
+polysim-report data/replays/run.jsonl
+```
+
 Lower level:
 
 ```python
@@ -78,5 +95,7 @@ for ev in feed_events:            # live feed or polysim.feed.read_archive(...)
 - The live client wrapper around the SDK (a manual switch, off), for a server
   in a region where Polymarket allows trading.
 - The resolution price itself (Chainlink BTC/USD 60 s TWAP via Polymarket's
-  PolyBolt stream) needs CLOB API credentials and a Chainlink API key.
-- Latency calibration from the bot host; strategy bots.
+  PolyBolt stream) needs CLOB API credentials and a Chainlink API key; the
+  strategy bots use Coinbase/Binance plus the official start and end prices
+  Gamma publishes per window to learn the gap.
+- Latency calibration from the bot host; strategy bots beyond A1, B1, C3.

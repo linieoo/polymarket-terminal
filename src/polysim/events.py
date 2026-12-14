@@ -69,3 +69,16 @@ class PriceTick(FeedEvent):
     source: str = ""
     price: str = ""  # decimal string as sent
     size: str = ""
+
+
+@dataclass(slots=True)
+class WindowInfo(FeedEvent):
+    """Official numbers of one Up/Down window from Gamma (``asset`` is the
+    event slug, ``ts`` when we received them): the price to beat (Chainlink
+    60 s TWAP at the start) and, once the window has ended, the final price
+    (the TWAP at the end). Bots see these; the exchange does not."""
+
+    price_to_beat: str = ""
+    final_price: str = ""
+    closed: bool = False
+    backfill: bool = False  # fetched afterwards; ``ts`` is an assumed availability time

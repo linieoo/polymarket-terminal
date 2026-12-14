@@ -1,0 +1,75 @@
+# Strategy bots (phase 2)
+
+The first three bots of the plan's catalogue (build step 8), on one shared
+fair-value model. Each is a separate bot with its own demo balance and
+writes the telemetry tables of the plan's section 7, so runs can be compared
+and rebuilt from the numbers.
+
+## Fair value
+
+The markets resolve Up when the Chainlink BTC/USD 60 s TWAP at the end is at
+least the TWAP at the start (the price to beat). Gamma publishes both for
+every window in `eventMetadata`: `priceToBeat` about 20 s after the start,
+`finalPrice` with the resolution (checked 14 Dec 2026 on
+`/events?slug=btc-updown-5m-…`). Chainlink's own stream needs keys, so:
+
+- the model runs on Coinbase BTC-USD trades (Binance BTCUSDT moved by the
+  running gap when Coinbase is quiet), sampled once a second;
+- every official price to beat is compared with our own 60 s TWAP over the
+  same seconds; the smoothed difference is the **basis** and the spread of
+  single windows around it the **TWAP error**, which widens the model;
+- before the official number arrives a bot can use its own TWAP
+  (`need_official_k=1` makes it wait).
+
+P(Up) follows the plan: more than 60 s out, the final TWAP is normal around
+the current price with variance sigma^2 (r - 60 + 20); inside the final
+minute the elapsed part of the average is fixed and the rest has variance
+sigma^2 r^3 / (3 * 60^2). Sigma blends the 60 s and 300 s realised
+volatility of the one-second tape (floor 1.5e-5 per root-second). On
+simulated random walks the model is calibrated in every probability bucket.
+
+## Bots
+
+| Bot | Plan | What it does | Main parameters |
+|---|---|---|---|
+| `TwapTaker` | A1 | Buys the side whose ask is below the model probability by more than the fee plus `edge_min`; FAK market order with a price cap that keeps that edge; quarter Kelly, capped per order and per window | `edge_min` 0.03, `max_order_usd` 25, `max_window_usd` 60, `cooldown_ms` 1500 |
+| `FairMaker` | B1 + B5 | Post-only bids on Up and Down at the model price minus `half_spread`, skewed by net inventory, never at or through the ask; requotes when the target moves a tick; pulls everything `pull_before_end_s` before the close and when the reference moves `pull_move_usd` in 2 s | `half_spread` 0.02, `size` 10, `max_inventory` 60, `pull_before_end_s` 20 |
+| `ChainArb` | C3 | **Lock**: in the third 5m window of a 15m window, with official K5 >= K15 the pair 15m Up + 5m Down pays at least 1 in every outcome (5m Up + 15m Down when K5 < K15); buys it when the two asks plus fees are below 1 - `lock_edge_min` (first leg FOK, second FAK, a missed second leg is logged as `leg_risk`). **RV**: prices the 15m market from the 5m mid (implied position against K5, plus K5 - K15, plus the moves after the 5m end) and buys the cheap 15m side | `lock_edge_min` 0.01, `max_pair_usd` 50, `rv_edge_min` 0.04, `rv_max_spread` 0.04 |
+
+Parameters are set with `--param <bot id>.<name>=<value>` on
+`polysim-replay` and `polysim-paper`. Shared ones: `series` (5m, 15m),
+`eval_ms` (250), `features_ms` (1000), `bankroll` (1000), `kelly_frac`
+(0.25), `need_official_k` (0).
+
+## Telemetry
+
+Next to the exchange's own records (orders, answers, fills, races,
+settlements), each bot writes:
+
+| Row | When | Main fields |
+|---|---|---|
+| `bot_run` | start | strategy, params and hash, code version, mode |
+| `features` | 1/s per window | exchange/receive/decision clocks, seconds left, K (ours, official, source), basis, TWAP error, reference price and its age, sigma 10/60/300 s, P(Up), mean and sd of the final TWAP, top 5 levels of both books, mids, depth imbalance, positions, open orders |
+| `decision` | every action; holds once a second per reason | decision_id, action, reason code, edge before/after fee, Kelly fraction, size wanted and used, what clipped it |
+| `order_link` | every order and cancel | decision_id, order id, outcome, price/amount, send and answer times, status, error text |
+| `k_calib`, `final_calib` | official start / end price | our TWAP, official, gap, basis, delay of the official number |
+| `window_end` | resolution | winner, shares, cost, fees, payout, P&L, last P(Up) |
+
+`polysim-report` turns a run into: P&L split into entry edge against the
+model, fees and settlement luck; mark-outs at 1, 5, 30, 60 s and settlement;
+Brier score and log loss of the model and of the market mid on the same
+rows by seconds to close; decisions, answers, race outcomes, maker fill
+ratio; P&L per settlement time, worst, drawdown, win rate; and the
+price-to-beat calibration.
+
+## Known limits
+
+- Our reference is a proxy: the basis and TWAP error say how good it is.
+  Back-filled official prices (`polysim-official`) are placed at an assumed
+  time (start + 20 s, the final at the market's close time); the live poll
+  records when they really appeared.
+- Reference prices reach replayed bots when the Mac received them, also
+  with `--feed-delay-ms`.
+- The lock relies on Polymarket's start and end TWAP of the 15m window being
+  the same stream values as the 5m windows' (same Chainlink stream and
+  lookback; the bots log both so this can be checked).

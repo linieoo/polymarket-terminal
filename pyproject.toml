@@ -18,6 +18,8 @@ polysim-feed-report = "polysim.feedreport:main"
 polysim-replay = "polysim.replaycli:main"
 polysim-paper = "polysim.livepaper:main"
 polysim-record-prices = "polysim.prices:main"
+polysim-official = "polysim.official:main"
+polysim-report = "polysim.strategy.report:main"
 
 [build-system]
 requires = ["setuptools>=68"]

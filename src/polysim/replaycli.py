@@ -48,17 +48,27 @@ class _CountingSink:
                 c["race:" + str(rec.get("outcome"))] += 1
 
 
-def load_bot(spec: str):
+def load_bot(spec: str, params: list[str] | None = None):
+    """``module:Class[=id]``; ``params`` are ``id.key=value`` strings, passed
+    to the bot's constructor as keyword arguments."""
     target, _, bot_id = spec.partition("=")
     mod, _, cls = target.partition(":")
-    obj = getattr(importlib.import_module(mod), cls)()
-    return (bot_id or cls), obj
+    bot_id = bot_id or cls
+    kw = {}
+    for item in params or []:
+        key, _, value = item.partition("=")
+        who, _, name = key.partition(".")
+        if who == bot_id and name:
+            kw[name] = value
+    obj = getattr(importlib.import_module(mod), cls)(**kw)
+    return bot_id, obj
 
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Replay recorded Polymarket feed with bots")
     ap.add_argument("files", nargs="+")
     ap.add_argument("--bot", action="append", default=[], help="module:Class[=id]")
+    ap.add_argument("--param", action="append", default=[], help="bot parameter: id.key=value")
     ap.add_argument("--feed-delay-ms", type=int, default=None)
     ap.add_argument("--think-ms", type=int, default=0)
     ap.add_argument("--leg-ms", type=float, default=None, help="fixed one-way order latency (default: model)")
@@ -67,9 +77,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--prices", nargs="*", default=None, help="price files from polysim-record-prices")
     args = ap.parse_args(argv)
 
-    bots = dict(load_bot(s) for s in args.bot)
+    bots = dict(load_bot(s, args.param) for s in args.bot)
     sink = _CountingSink(JsonlSink(args.out) if args.out else None)
     ex = SimExchange(SimSettings(), LatencyModel(fixed_ms=args.leg_ms), sink, mode="replay")
+    sink.write({"type": "replay_run", "files": args.files, "prices": args.prices, "bots": args.bot,
+                "params": args.param, "feed_delay_ms": args.feed_delay_ms, "think_ms": args.think_ms,
+                "leg_ms": args.leg_ms, "deposit": args.deposit, "started": time.time()})
     t0 = time.monotonic()
     asyncio.run(replay_bots(args.files, bots, ex=ex, deposit=Decimal(args.deposit),
                             feed_delay_ms=args.feed_delay_ms, think_ms=args.think_ms, raise_errors=False,

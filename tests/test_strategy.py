@@ -1,0 +1,314 @@
+"""Strategy bots on synthetic hours: fair-value model, the three bots, the report.
+
+The 15-minute window starts at S (14:00 UTC); its third 5-minute window
+runs from S+600 to S+900. BTC trades at 46,850 from S+400 and jumps to
+46,950 at S+700 (ticks every 250 ms, wobbling by 50 cents so volatility is
+defined). The official price to beat of the 5m window equals our own TWAP
+(no Chainlink gap); the 15m one is 46,800.
+"""
+
+import asyncio
+import json
+from datetime import datetime, timezone
+
+import pytest
+
+from polysim.config import SimSettings
+from polysim.engine import SimExchange
+from polysim.events import PriceTick, WindowInfo
+from polysim.latency import LatencyModel
+from polysim.official import backfill_lines
+from polysim.prices import GammaPoller, gamma_compact, parse_price
+from polysim.runner import replay_bots
+from polysim.strategy import ChainArb, FairMaker, TwapTaker
+from polysim.strategy.base import kelly_fraction, max_buy_price, taker_fee
+from polysim.strategy.fair import SecondTape, TwapModel, norm_cdf, norm_ppf
+from polysim.strategy.report import build
+from polysim.telemetry import JsonlSink
+
+S = 1797256800
+W5 = S + 600
+
+
+def market(slug, cid, up, down):
+    return {"ctl": "market", "slug": slug, "market": {"slug": slug, "conditionId": cid,
+                                                      "clobTokenIds": json.dumps([up, down]),
+                                                      "outcomes": "[\"Up\", \"Down\"]"}}
+
+
+def frame(recv_ms, msg):
+    return {"recv_ns": recv_ms * 1_000_000, "conn": 1, "raw": json.dumps(msg)}
+
+
+def book(ts, asset, cid, bids=(), asks=()):
+    return {"event_type": "book", "asset_id": asset, "market": cid, "timestamp": str(ts),
+            "bids": [{"price": p, "size": s} for p, s in bids], "asks": [{"price": p, "size": s} for p, s in asks]}
+
+
+def change(ts, asset, cid, price, size, side):
+    return {"event_type": "price_change", "market": cid, "timestamp": str(ts),
+            "price_changes": [{"asset_id": asset, "price": price, "size": size, "side": side, "hash": "h"}]}
+
+
+def resolved(ts, cid, winner):
+    return {"event_type": "market_resolved", "market": cid, "winning_asset_id": winner, "timestamp": str(ts)}
+
+
+def iso(ms):
+    return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def price_lines(t0_s, t1_s, price=46850.0, jump_s=S + 700, jump=100.0):
+    out = []
+    for i, t in enumerate(range(t0_s * 1000, t1_s * 1000, 250)):
+        p = price + (0.5 if i % 2 else 0.0) + (jump if t >= jump_s * 1000 else 0.0)
+        out.append({"recv_ns": (t + 30) * 1_000_000, "src": "coinbase",
+                    "raw": json.dumps({"type": "ticker", "price": f"{p:.2f}", "time": iso(t), "last_size": "0.01"})})
+    return out
+
+
+def gamma_line(recv_s, slug, k=None, final=None):
+    return {"recv_ns": int(recv_s * 1e9), "src": "gamma",
+            "raw": json.dumps({"slug": slug, "priceToBeat": k, "finalPrice": final, "closed": final is not None})}
+
+
+def write(path, lines):
+    path.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+    return path
+
+
+def keepalive(t0_s, t1_s, assets):
+    """Far-away level changes every 100 ms on each market so orders get decided."""
+    out = []
+    for t in range(t0_s * 1000, t1_s * 1000, 100):
+        for a, cid in assets:
+            out.append(frame(t + 40, change(t, a, cid, "0.01", str(1000 + (t // 100) % 7), "BUY")))
+    return out
+
+
+def run(paths, prices, bots, **kw):
+    sink_path = kw.pop("sink_path", None)
+    sink = JsonlSink(sink_path) if sink_path else None
+    from polysim.telemetry import MemorySink
+    ex = SimExchange(SimSettings(), LatencyModel(fixed_ms=50), sink or MemorySink(), mode="replay")
+    asyncio.run(replay_bots(paths, bots, ex=ex, price_paths=prices, **kw))
+    if sink:
+        sink.close()
+    return ex
+
+
+def recs(ex_or_path, t):
+    if hasattr(ex_or_path, "sink") and hasattr(ex_or_path.sink, "of_type"):
+        return ex_or_path.sink.of_type(t)
+    return [r for r in map(json.loads, open(ex_or_path)) if r.get("type") == t]
+
+
+# ---------------------------------------------------------------- model
+def test_second_tape_carries_prices_forward_and_averages_closed_seconds():
+    tape = SecondTape()
+    tape.update(10_000, 100.0)
+    tape.update(10_600, 101.0)  # still second 10
+    tape.update(13_200, 104.0)  # seconds 11 and 12 were quiet
+    assert [tape.value(s) for s in (10, 11, 12, 13)] == [101.0, 101.0, 101.0, 104.0]
+    assert tape.twap(10, 13) == pytest.approx(101.0)
+    assert tape.twap(10, 14) is None  # second 13 is still open
+
+
+def test_normal_helpers():
+    assert norm_cdf(0) == pytest.approx(0.5)
+    for p in (0.001, 0.03, 0.3, 0.5, 0.8, 0.99):
+        assert norm_cdf(norm_ppf(p)) == pytest.approx(p, abs=1e-8)
+
+
+def test_final_minute_uses_the_part_of_the_average_already_fixed():
+    m = TwapModel(twap_err0=0.0, twap_err_floor=0.0)
+    end = 1000
+    # 100 until 970 s, then 110: 30 s of the final minute fixed at 100
+    for t in range(800_000, 970_000, 250):
+        m.on_tick(PriceTick(asset="btcusd", ts=t, source="coinbase", price="100" if t % 500 else "100.01"))
+    for t in range(970_000, 970_600, 250):
+        m.on_tick(PriceTick(asset="btcusd", ts=t, source="coinbase", price="110"))
+    f = m.fair(970_500, 700, end, k=104.0, k_src="official", spot=110.0)
+    assert f.mean == pytest.approx((30 * 100.005 + 30 * 110) / 60, abs=0.01)
+    assert f.p_up > 0.99  # mean 105 > 104 and only 30 s of a tiny volatility left
+    f2 = m.fair(970_500, 700, end, k=106.0, k_src="official", spot=110.0)
+    assert f2.p_up < 0.01  # spot is above K, but the average cannot get there
+
+
+def test_calibration_learns_the_gap_to_chainlink():
+    m = TwapModel()
+    for t in range(0, 200_000, 250):
+        m.on_tick(PriceTick(asset="btcusd", ts=t, source="coinbase", price="50000"))
+    c = m.calibrate(100, 50012.0)
+    assert c["gap"] == pytest.approx(12.0) and m.basis == pytest.approx(12.0)
+    k, src = m.k_for(100, 50012.0)
+    assert (k, src) == (pytest.approx(50000.0), "official")
+    m.calibrate(150, 50002.0)  # a noisy window: basis moves 20 % of the way, error grows
+    assert m.basis == pytest.approx(10.0) and m.twap_err > 8.0
+
+
+def test_binance_fills_in_with_the_learned_gap_when_coinbase_goes_quiet():
+    m = TwapModel()
+    for t in range(0, 10_000, 250):
+        m.on_tick(PriceTick(asset="btcusd", ts=t, source="coinbase", price="100.0"))
+        m.on_tick(PriceTick(asset="btcusd", ts=t, source="binance", price="99.0"))
+    for t in range(10_000, 20_000, 250):
+        m.on_tick(PriceTick(asset="btcusd", ts=t, source="binance", price="101.0"))
+    p, src = m.ref.price(19_900)
+    assert src == "binance" and p == pytest.approx(102.0, abs=0.01)
+    assert m.tape.value(19) == pytest.approx(102.0, abs=0.01)
+
+
+def test_sizing_helpers():
+    assert taker_fee(0.5) == pytest.approx(0.0125)
+    assert kelly_fraction(0.7, 0.6, taker_fee(0.6)) == pytest.approx((0.7 - 0.6 - 0.012) / 0.4)
+    assert kelly_fraction(0.5, 0.6, 0.0) == 0.0
+    p = max_buy_price(0.7, 0.03)
+    assert p == 0.65 and 0.7 - 0.66 - taker_fee(0.66) < 0.03 <= 0.7 - 0.65 - taker_fee(0.65)
+
+
+def test_gamma_poller_and_backfill_lines():
+    ev = {"slug": "btc-updown-5m-100", "closed": True, "startTime": "x", "endDate": "y",
+          "eventMetadata": {"priceToBeat": 46877.1, "finalPrice": 46820.6},
+          "markets": [{"outcomePrices": "[\"0\", \"1\"]", "closedTime": "2026-12-14 14:05:26.168949+00",
+                       "resolutionStatus": "resolved"}]}
+    c = gamma_compact(ev)
+    (w,) = parse_price("gamma", json.dumps(c), recv_ns=5_000_000_000)
+    assert isinstance(w, WindowInfo) and w.asset == "btc-updown-5m-100" and float(w.price_to_beat) == 46877.1
+    assert float(w.final_price) == 46820.6 and w.ts == 5000
+    lines = backfill_lines(c, 1797256800, 300, 20, 30)
+    assert [r["recv_ns"] // 10**9 for r in lines] == [1797256820, 1797257126]
+    first = json.loads(lines[0]["raw"])
+    assert first["finalPrice"] is None and first["backfill"]
+
+    calls = []
+
+    def fetch(slug):
+        calls.append(slug)
+        return {"slug": slug, "eventMetadata": {"priceToBeat": 1.0}, "markets": [{}]}
+
+    gp = GammaPoller(["5m"], fetch=fetch)
+    out = gp.poll_once(S + 30)
+    assert f"btc-updown-5m-{S}" in calls and out
+    calls.clear()
+    gp.poll_once(S + 32)  # the running window has its K now; ended ones still lack a final price
+    assert f"btc-updown-5m-{S}" not in calls and f"btc-updown-5m-{S - 300}" in calls
+
+
+# ----------------------------------------------------------------- bots
+@pytest.fixture
+def hour(tmp_path):
+    """The third 5m window (Up asks 0.60) and its 15m window (Up asks 0.40)."""
+    frames = [market(f"btc-updown-5m-{W5}", "0x05", "U5", "D5"),
+              market(f"btc-updown-15m-{S}", "0x15", "U15", "D15")]
+    t0 = W5 + 200
+    frames.append(frame(t0 * 1000, book(t0 * 1000 - 40, "U5", "0x05", bids=[("0.55", "200")],
+                                        asks=[("0.60", "200")])))
+    frames.append(frame(t0 * 1000, book(t0 * 1000 - 40, "D5", "0x05", bids=[("0.40", "200")],
+                                        asks=[("0.45", "200")])))
+    frames.append(frame(t0 * 1000, book(t0 * 1000 - 40, "U15", "0x15", bids=[("0.35", "200")],
+                                        asks=[("0.40", "200")])))
+    frames.append(frame(t0 * 1000, book(t0 * 1000 - 40, "D15", "0x15", bids=[("0.58", "200")],
+                                        asks=[("0.62", "200")])))
+    frames += keepalive(t0, S + 900, [("U5", "0x05"), ("U15", "0x15")])
+    frames.append(frame((S + 930) * 1000, resolved((S + 929) * 1000, "0x05", "U5")))
+    frames.append(frame((S + 930) * 1000, resolved((S + 929) * 1000, "0x15", "U15")))
+    frames.append(frame((S + 931) * 1000, change((S + 931) * 1000, "U5", "0x05", "0.01", "5", "BUY")))
+    mpath = write(tmp_path / "market-20261214-14.jsonl", sorted(frames, key=lambda r: r.get("recv_ns", 0)))
+    prices = price_lines(S + 400, S + 935)
+    ppath = write(tmp_path / "prices-20261214-14.jsonl", prices)
+    gam = sorted([gamma_line(S + 20, f"btc-updown-15m-{S}", k=46800.0),
+                  gamma_line(W5 + 20, f"btc-updown-5m-{W5}", k=46850.5),
+                  gamma_line(S + 926, f"btc-updown-5m-{W5}", k=46850.5, final=46899.0),
+                  gamma_line(S + 927, f"btc-updown-15m-{S}", k=46800.0, final=46899.0)],
+                 key=lambda r: r["recv_ns"])
+    gpath = write(tmp_path / "official-20261214.jsonl", gam)
+    return [mpath], [ppath, gpath]
+
+
+def test_twap_taker_buys_the_side_the_model_prices_above_the_ask(hour, tmp_path):
+    paths, prices = hour
+    out = tmp_path / "run.jsonl"
+    run(paths, prices, {"a1": TwapTaker(series="5m", max_order_usd=25, max_window_usd=60)}, sink_path=out)
+    rows = [json.loads(x) for x in open(out)]
+    buys = [r for r in rows if r["type"] == "decision" and r["action"] == "buy"]
+    assert buys and buys[0]["outcome"] == "Up" and buys[0]["k_src"] == "official"
+    assert buys[0]["q"] > 0.9 and buys[0]["edge_after_fee"] == pytest.approx(buys[0]["q"] - 0.6 - 0.012)
+    assert buys[0]["clipped_by"] == "max_order" and buys[0]["usd"] == 25.0
+    links = [r for r in rows if r["type"] == "order_link"]
+    assert links[0]["decision_id"] == buys[0]["decision_id"] and links[0]["status"] == "matched"
+    spent = sum(float(r["amount"]) for r in links if r["status"] == "matched")
+    assert spent <= 60.0 + 1e-9  # window cap
+    fills = [r for r in rows if r["type"] == "fill" and r["bot_id"] == "a1"]
+    assert fills and all(r["price_u"] == 600_000 for r in fills)
+    (end,) = [r for r in rows if r["type"] == "window_end"]
+    assert end["winner"] == "Up" and end["payout"] == pytest.approx(end["shares_up"])
+    assert end["pnl"] == pytest.approx(end["shares_up"] * 0.4 - end["fees"], abs=0.02)
+    feats = [r for r in rows if r["type"] == "features" and r["up_asks"]]
+    assert feats and feats[0]["up_asks"][0] == [0.6, 200.0] and feats[0]["k_official"] == 46850.5
+    (cal,) = [r for r in rows if r["type"] == "k_calib"]
+    assert cal["gap"] == pytest.approx(0.0, abs=0.01) and cal["delay_ms"] == pytest.approx(20_000, abs=50)
+    rep = build([str(out)])["bots"]["a1"]
+    assert rep["pnl"]["resolved_settlements"] == 1 and rep["pnl"]["pnl_resolved"] == pytest.approx(end["pnl"], abs=0.01)
+    assert rep["pnl"]["entry_edge_vs_model"] > 0 and rep["forecast"]
+    assert rep["price_to_beat"]["final_gap_official_minus_ours"]["n"] == 1
+
+
+def test_fair_maker_rests_post_only_bids_around_fair_and_pulls_them_before_the_close(hour, tmp_path):
+    paths, prices = hour
+    out = tmp_path / "run.jsonl"
+    # a 15m-only maker: K 46,800 official, spot 46,900 -> P(Up) high but not certain 200+ s out
+    run(paths, prices, {"b1": FairMaker(series="15m", half_spread=0.02)}, sink_path=out)
+    rows = [json.loads(x) for x in open(out)]
+    quotes = [r for r in rows if r["type"] == "decision" and r["action"] in ("quote", "requote")]
+    assert quotes
+    up = [q for q in quotes if q["outcome"] == "Up"]
+    assert up and all(q["price"] <= 0.39 + 1e-9 for q in up)  # never at or through the 0.40 ask
+    links = [r for r in rows if r["type"] == "order_link" and r["kind"] == "GTC-post"]
+    assert links and {r["status"] for r in links} <= {"live", "rejected", "canceled"}
+    pulls = [r for r in rows if r["type"] == "decision" and r["reason"] == "close_out" and r["action"] == "cancel"]
+    assert pulls and all(r["ts"] >= (S + 880) * 1000 for r in pulls)
+    live_at_end = [r for r in rows if r["type"] == "order_done" and r.get("bot_id") == "b1"
+                   and r.get("status") == "invalid"]
+    assert not live_at_end  # nothing left resting into the resolution
+
+
+def test_chain_arb_buys_the_locked_pair_in_the_last_5m_window(hour, tmp_path):
+    paths, prices = hour
+    out = tmp_path / "run.jsonl"
+    run(paths, prices, {"c3": ChainArb(rv=0)}, sink_path=out)
+    rows = [json.loads(x) for x in open(out)]
+    pairs = [r for r in rows if r["type"] == "decision" and r["action"] == "buy_pair"]
+    assert pairs
+    p = pairs[0]
+    # K5 46,850 > K15 46,800: 15m Up (0.40) + 5m Down (0.45) pays at least 1 whatever happens
+    assert p["leg_a"] == "15m Up" and p["leg_b"] == "5m Down" and p["dk"] == pytest.approx(50.5)
+    assert p["pair_cost"] == pytest.approx(0.85 + taker_fee(0.40) + taker_fee(0.45))
+    fills = [r for r in rows if r["type"] == "fill" and r["bot_id"] == "c3"]
+    assert {r["asset"] for r in fills} == {"U15", "D5"}
+    sh = {a: sum(r["size_u"] for r in fills if r["asset"] == a) / 1e6 for a in ("U15", "D5")}
+    assert sh["U15"] == pytest.approx(sh["D5"], abs=0.02)
+    # final 46,899 >= both K: 15m Up pays, 5m Down does not; still a profit
+    ends = {r["window"]: r for r in rows if r["type"] == "window_end"}
+    assert sum(e["pnl"] for e in ends.values()) > 0
+
+
+def test_chain_arb_prices_the_15m_market_from_the_5m_book(hour, tmp_path):
+    paths, prices = hour
+    out = tmp_path / "run.jsonl"
+    run(paths, prices, {"c3": ChainArb(lock=0, rv=1, rv_max_spread=0.06)}, sink_path=out)
+    rows = [json.loads(x) for x in open(out)]
+    rv = [r for r in rows if r["type"] == "decision" and r.get("p15_chain") is not None]
+    assert rv
+    r = rv[0]
+    # 5m mid 0.575 over K5 = 46,850.25 -> carried to K15 = 46,800 the 15m Up is worth far more than 0.40
+    assert r["p5_mid"] == pytest.approx(0.575) and r["p15_chain"] > 0.8
+    assert any(x["action"] == "buy" and x["outcome"] == "Up" for x in rv)
+
+
+def test_bot_params_from_the_command_line(tmp_path):
+    from polysim.replaycli import load_bot
+    bid, bot = load_bot("polysim.strategy.bots:TwapTaker=a1", ["a1.edge_min=0.05", "b.edge_min=0.9"])
+    assert bid == "a1" and bot.p["edge_min"] == 0.05
+    with pytest.raises(ValueError):
+        load_bot("polysim.strategy.bots:TwapTaker=a1", ["a1.nope=1"])

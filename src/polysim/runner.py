@@ -11,8 +11,10 @@ plain ``accepts(ev) -> bool`` to skip market events it does not need):
 ``ctx`` gives it ``ctx.client`` (the SDK order methods, see ``api.py``),
 ``ctx.now_ms()`` (exchange clock), ``await ctx.sleep(ms)``, ``ctx.book(asset)``
 (its own order book, built from the events it has received) and
-``ctx.markets`` (market id -> token ids, outcomes). The same bot code runs
-live, where these come from the real feed and the SDK client.
+``ctx.markets`` (market id -> token ids, outcomes), ``ctx.windows`` (slug ->
+the latest official ``WindowInfo``) and ``ctx.log(table, **fields)`` for the
+bot's own telemetry rows. The same bot code runs live, where these come from
+the real feed and the SDK client.
 
 Replays run on a virtual clock: a bot handler costs no time unless the bot
 says so (``think_ms``), and every wait (an order answer, a sleep) jumps the
@@ -39,7 +41,7 @@ from typing import Any, Callable
 from .api import (AcceptedOrder, CancelOrdersResponse, PaperClient, RejectedOrder, answer_from_reply,
                   open_order_view)
 from .engine import SimExchange
-from .events import BID, BookSnapshot, FeedEvent, LevelUpdate, PriceTick
+from .events import BID, BookSnapshot, FeedEvent, LevelUpdate, PriceTick, WindowInfo
 from .feed import parse_raw, read_records
 from .prices import parse_price
 from .orders import Order
@@ -106,6 +108,7 @@ class BotContext:
     seen_recv: int = 0  # when it was received (exchange clock)
     books: dict[str, LocalBook] = field(default_factory=dict)
     prices: dict[str, PriceTick] = field(default_factory=dict)  # latest reference price per source
+    windows: dict[str, WindowInfo] = field(default_factory=dict)  # slug -> latest official window numbers
     client: Any = None
 
     @property
@@ -121,9 +124,17 @@ class BotContext:
     def book(self, asset: str) -> LocalBook:
         return self.books.setdefault(asset, LocalBook())
 
+    def log(self, table: str, **fields) -> None:
+        """One telemetry row of the bot's own (features, decisions, ...),
+        written next to the exchange's records with bot_id, ts and mode."""
+        self.venue.ex._emit(table, bot_id=self.bot_id, ts=self.now_ms(), **fields)
+
     def _received(self, ev: FeedEvent) -> None:
         if isinstance(ev, PriceTick):  # another clock: not part of the exchange timeline
             self.prices[ev.source] = ev
+            return
+        if isinstance(ev, WindowInfo):
+            self.windows[ev.asset] = ev
             return
         self.book(ev.asset).apply(ev)
         if ev.ts >= self.seen_ts:
@@ -335,7 +346,8 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
         ex.account(bid).deposit(deposit)
 
     records = iter(read_records(paths)) if not price_paths else \
-        heapq.merge(read_records(paths), read_records(price_paths), key=lambda r: r.get("recv_ns", 0))
+        heapq.merge(read_records(paths), *(read_records(g) for g in _families(price_paths)),
+                    key=lambda r: r.get("recv_ns", 0))
     fed_until = None  # recv time (exchange clock) of the last record fed
     n = 0
     started = False
@@ -408,6 +420,16 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
         bot_id, err = venue.errors[0]
         raise RuntimeError(f"bot {bot_id!r} raised {err!r} ({len(venue.errors)} errors in total)") from err
     return ex
+
+
+def _families(paths) -> list[list[Path]]:
+    """Group files by name before the date (prices-..., official-...): each
+    group is in time order on its own and the groups are merged by time."""
+    groups: dict[str, list[Path]] = {}
+    for p in map(Path, paths):
+        stem = p.name.split("-2", 1)[0]
+        groups.setdefault(stem, []).append(p)
+    return list(groups.values())
 
 
 def _register(ex: SimExchange, venue: PaperVenue, rec: dict) -> None:

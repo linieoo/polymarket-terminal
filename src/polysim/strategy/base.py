@@ -1,0 +1,439 @@
+"""What every strategy bot shares: windows, the fair-value model, positions,
+order helpers and the telemetry tables of the plan (section 7).
+
+A strategy subclasses ``StrategyBot`` and writes ``act(ctx, w, fair, feats)``,
+called at most every ``eval_ms`` per window on book changes and price ticks.
+It talks to the exchange only through ``ctx.client`` (the SDK's order
+methods), so the same code runs on the paper exchange and live.
+
+Telemetry rows (``ctx.log``), joined by bot_id, window and decision_id:
+
+- ``bot_run``: once at start: strategy, params, their hash, code version.
+- ``features``: once a second per window: the three clocks, seconds left,
+  price to beat (ours and official), reference price, volatilities, model
+  P(Up), top five levels of both books, positions.
+- ``decision``: every evaluation that acts, and holds at most once a second
+  per window and reason: action, reason code, edges before and after fees,
+  Kelly size, size used and what clipped it.
+- ``order_link``: every order and cancel request with its decision_id,
+  send time, answer time, status and error text.
+- ``k_calib`` / ``final_calib``: our TWAP against the official start and end
+  prices of each window.
+- ``window_end``: at resolution: winner, our positions, cost, fees, payout.
+
+The exchange's own records (fills, races, settlements) complete the picture.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from ..api import RequestRejectedError, UserInputError
+from ..events import BookSnapshot, LevelUpdate, MarketResolved, PriceTick, WindowInfo
+from .fair import Fair, TwapModel
+
+TICK = 0.01
+MIN_SHARES = 5.0
+SERIES_LEN = {"5m": 300, "15m": 900}
+
+
+def taker_fee(p: float, rate: float = 0.05) -> float:
+    """Per share, in pUSD (plan: fee = C x 0.05 x p x (1 - p))."""
+    return rate * p * (1.0 - p)
+
+
+def kelly_fraction(q: float, p: float, fee: float) -> float:
+    """Full-Kelly share of bankroll for buying at p with win probability q."""
+    if p >= 1.0:
+        return 0.0
+    return max(0.0, (q - p - fee) / (1.0 - p))
+
+
+def max_buy_price(q: float, edge_min: float, rate: float = 0.05) -> float | None:
+    """The highest price on the 0.01 grid that still leaves ``edge_min`` after the fee."""
+    c = int(q * 100 + 1e-9)
+    while c >= 1:
+        p = c / 100.0
+        if q - p - taker_fee(p, rate) >= edge_min:
+            return p
+        c -= 1
+    return None
+
+
+def code_version() -> str:
+    v = os.environ.get("POLYSIM_GIT_SHA")
+    if v:
+        return v
+    try:
+        here = Path(__file__).resolve().parent
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=here, capture_output=True, text=True,
+                              timeout=5).stdout.strip() or "unknown"
+    except Exception:
+        return "unknown"
+
+
+@dataclass
+class Window:
+    slug: str
+    series: str
+    start_s: int
+    end_s: int
+    market_id: str
+    up: str
+    down: str
+    k_official: float | None = None
+    final_official: float | None = None
+    winner: str | None = None  # "Up" / "Down"
+    k_calibrated: bool = False
+    final_logged: bool = False
+    ended: bool = False
+    last_eval: int = -10**15
+    last_features: int = -10**15
+    spent_usd: float = 0.0
+    last_fair: Fair | None = None
+    holds: dict = field(default_factory=dict)  # reason -> last log time
+
+    def token(self, outcome: str) -> str:
+        return self.up if outcome == "Up" else self.down
+
+    def outcome(self, token: str) -> str:
+        return "Up" if token == self.up else "Down"
+
+
+def window_from_market(m: dict) -> Window | None:
+    slug = m.get("slug", "")
+    head, _, start = slug.rpartition("-")
+    series = head.rsplit("-", 1)[-1]
+    if series not in SERIES_LEN or not start.isdigit():
+        return None
+    toks, outs = m.get("tokens") or [], m.get("outcomes") or []
+    if len(toks) != 2:
+        return None
+    named = dict(zip(outs, toks)) if len(outs) == 2 else {}
+    up, down = named.get("Up", toks[0]), named.get("Down", toks[1])
+    st = int(start)
+    return Window(slug=slug, series=series, start_s=st, end_s=st + SERIES_LEN[series],
+                  market_id=m.get("market_id", ""), up=up, down=down)
+
+
+def top_levels(levels: dict[int, int], n: int, best_first_high: bool) -> list[list[float]]:
+    ps = sorted(levels, reverse=best_first_high)[:n]
+    return [[p / 1e6, round(levels[p] / 1e6, 6)] for p in ps]
+
+
+class StrategyBot:
+    strategy = "base"
+    defaults: dict = {
+        "series": "5m",  # comma list of 5m, 15m
+        "eval_ms": 250,  # at most one evaluation per window this often
+        "features_ms": 1000,  # features row cadence per window
+        "hold_log_ms": 1000,  # a hold with the same reason is logged at most this often
+        "bankroll": 1000.0,  # for Kelly sizing (the demo deposit)
+        "kelly_frac": 0.25,
+        "fee_rate": 0.05,
+        "need_official_k": 0,  # 1: never act on our own price-to-beat estimate
+        "sigma_floor": 1.5e-5,
+        "twap_err0": 8.0,
+    }
+
+    def __init__(self, **params) -> None:
+        p = dict(self.defaults)
+        for k, v in params.items():
+            if k not in p:
+                raise ValueError(f"{type(self).__name__}: unknown parameter {k!r} (known: {', '.join(p)})")
+            p[k] = type(p[k])(v) if not isinstance(p[k], str) else str(v)
+        self.p = p
+        self.series = tuple(s.strip() for s in str(p["series"]).split(",") if s.strip())
+        self.model = TwapModel(sigma_floor=p["sigma_floor"], twap_err0=p["twap_err0"])
+        self.windows: dict[str, Window] = {}  # slug -> window
+        self.by_asset: dict[str, Window] = {}
+        self._nmarkets = -1
+        self._active_assets: set[str] = set()
+        self._active_key = None
+        self.busy = False
+        self.n_dec = 0
+        self.pos: dict[str, float] = {}  # token -> shares (from our trades)
+        self.cost: dict[str, float] = {}  # token -> pUSD paid (net of sales)
+        self.fees: dict[str, float] = {}
+        self.inflight: dict[str, tuple[str, float]] = {}  # order id -> (token, shares) matched, trade not seen yet
+        self.orders: dict[str, dict] = {}  # resting order id -> {token, price, size, matched, window}
+        self.run_id = ""
+
+    # -------------------------------------------------------------- setup
+    def params_hash(self) -> str:
+        return hashlib.sha256(json.dumps(self.p, sort_keys=True).encode()).hexdigest()[:12]
+
+    async def on_start(self, ctx) -> None:
+        self.run_id = f"{ctx.bot_id}-{ctx.now_ms()}"
+        ctx.log("bot_run", run_id=self.run_id, strategy=self.strategy, params=self.p, params_hash=self.params_hash(),
+                code_version=code_version(), mode=getattr(ctx.venue.ex, "mode", "live"))
+
+    def accepts(self, ev) -> bool:
+        if isinstance(ev, (PriceTick, WindowInfo, MarketResolved)):
+            return True
+        if isinstance(ev, (BookSnapshot, LevelUpdate)):
+            return ev.asset in self._active_assets or self._active_key is None
+        return False
+
+    def _refresh(self, ctx) -> None:
+        if len(ctx.markets) != self._nmarkets:
+            self._nmarkets = len(ctx.markets)
+            for mid, m in ctx.markets.items():
+                if m.get("slug") in self.windows:
+                    continue
+                w = window_from_market({**m, "market_id": mid})
+                if w is None or w.series not in self.series:
+                    continue
+                self.windows[w.slug] = w
+                self.by_asset[w.up] = w
+                self.by_asset[w.down] = w
+                info = ctx.windows.get(w.slug)
+                if info is not None:
+                    self._apply_info(ctx, w, info)
+            self._active_key = None
+        key = ctx.now_ms() // 5000
+        if key != self._active_key:
+            self._active_key = key
+            now_s = ctx.now_ms() / 1000
+            self._active_assets = {a for w in self.windows.values() if w.start_s - 5 <= now_s < w.end_s + 5
+                                   for a in (w.up, w.down)}
+            for slug in [s for s, w in self.windows.items() if w.end_s < now_s - 3600]:
+                w = self.windows.pop(slug)
+                self.by_asset.pop(w.up, None)
+                self.by_asset.pop(w.down, None)
+
+    def active(self, now_ms: int) -> list[Window]:
+        now_s = now_ms / 1000
+        return [w for w in self.windows.values() if w.start_s <= now_s < w.end_s and not w.ended]
+
+    # ------------------------------------------------------------- events
+    async def on_market_event(self, ctx, ev) -> None:
+        self._refresh(ctx)
+        if isinstance(ev, PriceTick):
+            self.model.on_tick(ev)
+            for w in self.active(ctx.now_ms()):
+                await self._evaluate(ctx, w)
+        elif isinstance(ev, WindowInfo):
+            w = self.windows.get(ev.asset)
+            if w is not None:
+                self._apply_info(ctx, w, ev)
+        elif isinstance(ev, MarketResolved):
+            w = self.by_asset.get(ev.winning_asset) or self.by_asset.get(ev.asset)
+            if w is not None and not w.ended:
+                self._window_end(ctx, w, "Up" if ev.winning_asset == w.up else "Down")
+        else:
+            w = self.by_asset.get(ev.asset)
+            if w is not None and w.start_s * 1000 <= ctx.now_ms() < w.end_s * 1000 and not w.ended:
+                await self._evaluate(ctx, w)
+
+    def _apply_info(self, ctx, w: Window, info: WindowInfo) -> None:
+        if info.price_to_beat and w.k_official is None:
+            w.k_official = float(info.price_to_beat)
+        if w.k_official is not None and not w.k_calibrated:
+            cal = self.model.calibrate(w.start_s, w.k_official)
+            if cal is not None:
+                w.k_calibrated = True
+                ctx.log("k_calib", window=w.slug, backfill=info.backfill, delay_ms=ctx.now_ms() - w.start_s * 1000,
+                        **cal)
+        if info.final_price and w.final_official is None:
+            w.final_official = float(info.final_price)
+        if w.final_official is not None and not w.final_logged:
+            own = self.model.own_twap_at(w.end_s)
+            if own is not None:
+                w.final_logged = True
+                ctx.log("final_calib", window=w.slug, own_twap=own, official=w.final_official,
+                        gap=w.final_official - own, basis=self.model.basis, k_official=w.k_official,
+                        official_winner=("Up" if w.k_official is not None and w.final_official >= w.k_official
+                                         else "Down" if w.k_official is not None else None))
+
+    def _window_end(self, ctx, w: Window, winner: str) -> None:
+        w.ended = True
+        w.winner = winner
+        shares = {o: self.pos.get(w.token(o), 0.0) for o in ("Up", "Down")}
+        cost = sum(self.cost.get(w.token(o), 0.0) for o in ("Up", "Down"))
+        fees = sum(self.fees.get(w.token(o), 0.0) for o in ("Up", "Down"))
+        payout = shares[winner]
+        k_ours, k_src = self.model.k_for(w.start_s, w.k_official)
+        ctx.log("window_end", window=w.slug, series=w.series, winner=winner, k_official=w.k_official,
+                k_ours=k_ours, k_src=k_src, own_final_twap=self.model.own_twap_at(w.end_s), basis=self.model.basis,
+                last_p_up=w.last_fair.p_up if w.last_fair else None, shares_up=shares["Up"],
+                shares_down=shares["Down"], cost=cost, fees=fees, payout=payout, pnl=payout - cost - fees)
+
+    async def on_user_event(self, ctx, msg: dict) -> None:
+        if msg.get("event_type") == "trade":
+            tok = msg["asset_id"]
+            size, price, fee = float(msg["size"]), float(msg["price"]), float(msg.get("fee") or 0)
+            sign = 1.0 if msg["side"] == "BUY" else -1.0
+            self.pos[tok] = self.pos.get(tok, 0.0) + sign * size
+            self.cost[tok] = self.cost.get(tok, 0.0) + sign * size * price
+            self.fees[tok] = self.fees.get(tok, 0.0) + fee
+            self.inflight.pop(msg["order_id"], None)
+            o = self.orders.get(msg["order_id"])
+            if o is not None:
+                o["matched"] += size
+                if o["matched"] >= o["size"] - 1e-9:
+                    self.orders.pop(msg["order_id"], None)
+        elif msg.get("event_type") == "order" and msg.get("type") == "CANCELLATION":
+            self.orders.pop(msg["id"], None)
+
+    async def on_stop(self, ctx) -> None:
+        if self.orders:
+            try:
+                await ctx.client.cancel_all()
+            except Exception:
+                pass
+
+    # --------------------------------------------------------- evaluation
+    def inventory(self, token: str) -> float:
+        return self.pos.get(token, 0.0) + sum(s for t, s in self.inflight.values() if t == token)
+
+    def fair_for(self, ctx, w: Window) -> tuple[Fair | None, str]:
+        k, src = self.model.k_for(w.start_s, w.k_official)
+        if k is None:
+            return None, ""
+        return self.model.fair(ctx.now_ms(), w.start_s, w.end_s, k, src), src
+
+    def features(self, ctx, w: Window, f: Fair | None, k_src: str) -> dict:
+        now = ctx.now_ms()
+        spot, spot_src = self.model.ref.price(now)
+        sig = self.model.sigmas()
+        bu, bd = ctx.book(w.up), ctx.book(w.down)
+        up_bids, up_asks = top_levels(bu.bids, 5, True), top_levels(bu.asks, 5, False)
+        dn_bids, dn_asks = top_levels(bd.bids, 5, True), top_levels(bd.asks, 5, False)
+        bid_d, ask_d = sum(s for _, s in up_bids), sum(s for _, s in up_asks)
+        prim = self.model.ref.last.get(self.model.ref.primary)
+        return {
+            "window": w.slug, "series": w.series, "exch_ts": ctx.seen_ts, "recv_ts": ctx.seen_recv,
+            "secs_left": w.end_s - now / 1000, "k": f.k if f else None, "k_src": k_src, "k_official": w.k_official,
+            "own_k": self.model.own_twap_at(w.start_s), "basis": self.model.basis, "twap_err": self.model.twap_err,
+            "spot": spot, "spot_src": spot_src, "spot_age_ms": (now - prim[0]) if prim else None,
+            "s10": sig["s10"], "s60": sig["s60"], "s300": sig["s300"], "sigma": sig["model"],
+            "p_up": f.p_up if f else None, "mean": f.mean if f else None, "sd": f.sd if f else None,
+            "up_bids": up_bids, "up_asks": up_asks, "down_bids": dn_bids, "down_asks": dn_asks,
+            "up_mid": mid(up_bids, up_asks), "down_mid": mid(dn_bids, dn_asks),
+            "imbalance_up": (bid_d - ask_d) / (bid_d + ask_d) if bid_d + ask_d > 0 else None,
+            "pos_up": self.inventory(w.up), "pos_down": self.inventory(w.down),
+            "open_orders": sum(1 for o in self.orders.values() if o["window"] == w.slug),
+            "spent_usd": w.spent_usd,
+        }
+
+    async def _evaluate(self, ctx, w: Window) -> None:
+        now = ctx.now_ms()
+        if self.busy or now - w.last_eval < self.p["eval_ms"]:
+            return
+        w.last_eval = now
+        f, k_src = self.fair_for(ctx, w)
+        w.last_fair = f or w.last_fair
+        feats = None
+        if now - w.last_features >= self.p["features_ms"]:
+            w.last_features = now
+            feats = self.features(ctx, w, f, k_src)
+            ctx.log("features", **feats)
+        if f is None:
+            return
+        if self.p["need_official_k"] and k_src != "official":
+            self.hold(ctx, w, "no_official_k")
+            return
+        self.busy = True
+        try:
+            await self.act(ctx, w, f, k_src)
+        finally:
+            self.busy = False
+
+    async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:  # pragma: no cover - abstract
+        raise NotImplementedError
+
+    # ----------------------------------------------------------- logging
+    def hold(self, ctx, w: Window, reason: str, **fields) -> None:
+        now = ctx.now_ms()
+        if now - w.holds.get(reason, -10**15) < self.p["hold_log_ms"]:
+            return
+        w.holds[reason] = now
+        ctx.log("decision", decision_id=None, window=w.slug, action="hold", reason=reason,
+                p_up=w.last_fair.p_up if w.last_fair else None, **fields)
+
+    def decide(self, ctx, w: Window, action: str, reason: str, **fields) -> str:
+        self.n_dec += 1
+        did = f"{ctx.bot_id}-{self.n_dec}"
+        ctx.log("decision", decision_id=did, window=w.slug, action=action, reason=reason,
+                p_up=w.last_fair.p_up if w.last_fair else None, **fields)
+        return did
+
+    # ------------------------------------------------------------- orders
+    async def buy_now(self, ctx, w: Window, token: str, usd: float, max_price: float, did: str,
+                      order_type: str = "FAK"):
+        """Market BUY of ``usd`` pUSD at prices up to ``max_price``."""
+        t0 = ctx.now_ms()
+        amount = f"{usd:.2f}"
+        try:
+            resp = await ctx.client.place_market_order(token_id=token, side="BUY", amount=amount,
+                                                       max_price=f"{max_price:.2f}", order_type=order_type)
+        except (RequestRejectedError, UserInputError) as e:
+            ctx.log("order_link", decision_id=did, window=w.slug, kind=order_type, token=token, side="BUY",
+                    outcome=w.outcome(token), amount=amount, price=max_price, send_ts=t0, answer_ts=ctx.now_ms(),
+                    status="rejected", error=str(e)[:200])
+            return None
+        status = getattr(resp, "status", None) if resp.ok else "canceled"
+        ctx.log("order_link", decision_id=did, window=w.slug, kind=order_type, token=token, side="BUY",
+                outcome=w.outcome(token), amount=amount, price=max_price, send_ts=t0, answer_ts=ctx.now_ms(),
+                status=status,
+                order_id=getattr(resp, "order_id", None), error=None if resp.ok else resp.message,
+                shares=str(getattr(resp, "taking_amount", "")) if resp.ok else None)
+        if resp.ok and status == "matched" and resp.taking_amount:
+            self.inflight[resp.order_id] = (token, float(resp.taking_amount))
+            w.spent_usd += float(resp.making_amount or 0)
+        return resp
+
+    async def bid(self, ctx, w: Window, token: str, price: float, size: float, did: str):
+        """A post-only BUY limit order (GTC)."""
+        t0 = ctx.now_ms()
+        try:
+            resp = await ctx.client.place_limit_order(token_id=token, side="BUY", price=f"{price:.2f}",
+                                                      size=f"{size:.2f}", post_only=True)
+        except (RequestRejectedError, UserInputError) as e:
+            ctx.log("order_link", decision_id=did, window=w.slug, kind="GTC-post", token=token, side="BUY",
+                    outcome=w.outcome(token), price=price, size=size, send_ts=t0, answer_ts=ctx.now_ms(),
+                    status="rejected", error=str(e)[:200])
+            return None
+        status = getattr(resp, "status", None) if resp.ok else "canceled"
+        ctx.log("order_link", decision_id=did, window=w.slug, kind="GTC-post", token=token, side="BUY",
+                outcome=w.outcome(token), price=price, size=size, send_ts=t0, answer_ts=ctx.now_ms(), status=status,
+                order_id=getattr(resp, "order_id", None), error=None if resp.ok else resp.message)
+        if resp.ok and status == "live":
+            o = self.orders.setdefault(resp.order_id, {"token": token, "price": price, "size": size,
+                                                        "matched": 0.0, "window": w.slug})
+            if o["matched"] >= size - 1e-9:  # filled before the answer came back
+                self.orders.pop(resp.order_id, None)
+        return resp
+
+    async def cancel(self, ctx, w: Window, ids: list[str], did: str | None):
+        if not ids:
+            return None
+        t0 = ctx.now_ms()
+        try:
+            resp = await ctx.client.cancel_orders(order_ids=ids)
+        except (RequestRejectedError, UserInputError) as e:
+            ctx.log("order_link", decision_id=did, window=w.slug, kind="cancel", order_ids=ids, send_ts=t0,
+                    answer_ts=ctx.now_ms(), status="rejected", error=str(e)[:200])
+            return None
+        for oid in ids:  # canceled, or no longer cancelable (filled or gone)
+            self.orders.pop(oid, None)
+        ctx.log("order_link", decision_id=did, window=w.slug, kind="cancel", order_ids=ids, send_ts=t0,
+                answer_ts=ctx.now_ms(), status="done", canceled=list(resp.canceled),
+                not_canceled=dict(resp.not_canceled))
+        return resp
+
+
+def mid(bids: list, asks: list) -> float | None:
+    if not bids or not asks:
+        return None
+    return (bids[0][0] + asks[0][0]) / 2
+
+
+__all__ = ["MIN_SHARES", "StrategyBot", "TICK", "Window", "kelly_fraction", "max_buy_price", "taker_fee",
+           "window_from_market"]
