@@ -26,7 +26,16 @@ lower because it is priced in USDT), and the model uses 3 s.
 Chainlink's own BTC/USD stream (spot and the 60 s TWAP) comes through
 Gravia's data API when a key is set (`chainlink.py`): the reference price
 is then Chainlink itself and the price to beat is Chainlink's TWAP at the
-start, before the official number is out. Without it (and for hours
+start, before the official number is out. Measured live on 14 Dec
+(18:03-18:45 UTC, Mac): one spot and one TWAP price a second, each
+arriving 0.88 s after Chainlink's observation time (p90 1.15 s, p99 1.5 s;
+the TWAP about 65 ms after spot); Gravia relays at once. History rows
+only carry whole seconds, so `polysim-chainlink-history` lines are played
+at the later of `time` and `received_at` plus 1 s: against the live feed
+for the same seconds that is 1.05 s late at the median (p90 1.4 s, earlier
+in 3 of 3,274 seconds), with identical prices. Replays from history are
+therefore a little pessimistic, never ahead of what a live bot would see.
+Without it (and for hours
 recorded before 14 Dec 18:00 UTC unless `polysim-chainlink-history` filled
 them in):
 
