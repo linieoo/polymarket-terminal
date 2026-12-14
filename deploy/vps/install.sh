@@ -35,6 +35,12 @@ for f in polysim-record.service polysim-prices.service polysim-prune.service pol
     sed -e "s|__USER__|$USER_NAME|g" -e "s|__REPO__|$REPO|g" -e "s|__VENV__|$VENV|g" \
         "$REPO/deploy/vps/$f" | $SUDO tee "/etc/systemd/system/$f" >/dev/null
 done
+# Package updates must not restart the recorders at random moments (each
+# restart loses a second of feed); restart them by hand after an update.
+if [ -d /etc/needrestart ]; then
+    $SUDO mkdir -p /etc/needrestart/conf.d
+    echo '$nrconf{override_rc}{qr(^polysim-)} = 0;' | $SUDO tee /etc/needrestart/conf.d/polysim.conf >/dev/null
+fi
 $SUDO systemctl daemon-reload
 "$VENV/bin/python" -c "import polysim, sys; print('polysim installed, Python', sys.version.split()[0])"
 echo "Start:  sudo systemctl enable --now polysim-record polysim-prices polysim-prune.timer"

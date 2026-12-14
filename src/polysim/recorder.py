@@ -251,7 +251,11 @@ class Recorder:
         now = time.time()
         for name in self.series:
             prefix, step = SERIES[name]
-            for start in window_starts(now, step, ahead=1):
+            starts = window_starts(now, step, ahead=1)
+            # after a restart, also the windows that ended recently: their resolution is still to come
+            while starts[0] + KEEP_AFTER_END_S > now:  # the window before starts[0] ends at starts[0]
+                starts.insert(0, starts[0] - step)
+            for start in starts:
                 slug = f"{prefix}-{start}"
                 if slug in self.markets:
                     continue
