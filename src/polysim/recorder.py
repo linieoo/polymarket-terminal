@@ -80,8 +80,12 @@ def window_starts(now_s: float, step_s: int, ahead: int = 1) -> list[int]:
     return [cur + i * step_s for i in range(ahead + 1)]
 
 
-def fetch_market(slug: str, timeout: float = 10.0) -> dict | None:
-    req = urllib.request.Request(f"{GAMMA}/markets?slug={slug}", headers={"User-Agent": "polysim-recorder"})
+def fetch_market(slug: str, timeout: float = 10.0, closed: bool = False) -> dict | None:
+    """The Gamma market for ``slug``. Gamma leaves closed markets out unless
+    asked (``closed=true``, checked 14 Dec), which a window that just ended
+    already is."""
+    url = f"{GAMMA}/markets?slug={slug}" + ("&closed=true" if closed else "")
+    req = urllib.request.Request(url, headers={"User-Agent": "polysim-recorder"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         data = json.loads(r.read().decode())
     return data[0] if data else None
@@ -260,7 +264,7 @@ class Recorder:
                 if slug in self.markets:
                     continue
                 try:
-                    m = fetch_market(slug)
+                    m = fetch_market(slug, closed=start + step <= now)
                 except Exception as e:  # network errors are retried next round
                     log.warning("gamma %s: %s", slug, e)
                     continue
