@@ -317,14 +317,22 @@ class Recorder:
 
     def _on_frame(self, text: str, recv_ns: int) -> None:
         """Stats and sequence tracking, on the writer thread."""
+        data = self._frame_data(text)
+        if data is not None:
+            self._frame_stats(data, recv_ns)
+
+    def _frame_data(self, text: str):
+        """Count the frame; its parsed JSON, or None (PING/PONG, not JSON)."""
         self.total_frames += 1
         self.counts["frames"] += 1
         if text in ("PONG", "PING"):
-            return
+            return None
         try:
-            data = _loads(text)
+            return _loads(text)
         except ValueError:
-            return
+            return None
+
+    def _frame_stats(self, data, recv_ns: int) -> None:
         need: set[str] = set()
         now_ms = recv_ns / 1e6
         for m in data if isinstance(data, list) else [data]:

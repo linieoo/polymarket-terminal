@@ -152,5 +152,5 @@ def test_to_u_fast_path_matches_decimal():
 
     from polysim.units import D_MICRO, to_u
     for v in ("0", "0.5", "0.52", "100", "33343.4", "0.000001", "0.0000005", "1.1234567", "12.", "-0.5", "1e-3",
-              ".5", "5.00", "007.10", " 1.0", 3, 0.25, Decimal("0.33")):
+              ".5", "5.00", "007.10", " 1.0", 3, 0.25, Decimal("0.33")) * 2:  # twice: from the cache too
         assert to_u(v) == int((Decimal(str(v)) * D_MICRO).to_integral_value()), v

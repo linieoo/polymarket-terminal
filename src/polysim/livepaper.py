@@ -10,8 +10,9 @@ Nothing is sent to Polymarket except the market-channel subscription.
 The exchange only decides an order once its market's feed is past the match
 time (``--guard-ms``, 50 ms by default: a market's sequenced stream arrives in
 order), so on the live feed answers come about one feed delay later than they
-would live; first test, 14 Dec with the 250 ms guard: median ~0.5 s. Replays
-of the recording (``--record``) give the exact timing.
+would live; first test, 14 Dec with the 250 ms guard: median ~0.5 s. The
+exchange resolves at most every ``--process-ms`` (10 ms), not after every
+frame. Replays of the recording (``--record``) give the exact timing.
 
 Telemetry goes to ``<out>/<run>/telemetry.jsonl``; a status line per bot is
 logged every minute. Stop with Ctrl-C or ``pkill -TERM -f polysim-paper``.
@@ -32,7 +33,7 @@ from .api import PaperClient
 from .config import SimSettings
 from .engine import SimExchange
 from .events import PriceTick, WindowInfo
-from .feed import parse_raw
+from .feed import parse_data
 from .latency import LatencyModel
 from .prices import SOURCES, PriceRecorder, listen_relay
 from .recorder import Recorder
@@ -61,7 +62,8 @@ class RealClock:
 class LivePaper(Recorder):
     def __init__(self, out: Path, series: list[str], bots: dict, deposit: Decimal, record: bool,
                  settings: SimSettings | None = None, latency: LatencyModel | None = None,
-                 price_sources: list[str] | None = None, price_relay: str | None = None) -> None:
+                 price_sources: list[str] | None = None, price_relay: str | None = None,
+                 process_ms: int = 10) -> None:
         super().__init__(out / "raw", series, write_files=record)
         self.record = record
         self.price_sources = price_sources or []
@@ -75,6 +77,13 @@ class LivePaper(Recorder):
         self.relay = None  # the price relay's transport, when listening
         self._pending: collections.deque = collections.deque()  # parsed frames for the loop (thread-safe ends)
         self._drain_scheduled = False
+        # The exchange resolves orders at most every ``process_ms`` of host time, not after
+        # every frame: thousands of frames a second at the window rollovers, and each pass
+        # walks every resting level. Outcomes go by feed timestamps and do not change;
+        # answers can leave up to process_ms later.
+        self.process_ms = process_ms
+        self._processed_at = -(10 ** 15)
+        self._process_due = False
         for bid, bot in bots.items():
             ctx = BotContext(bid, self.venue)
             ctx.client = PaperClient(self.venue, ctx)
@@ -90,14 +99,14 @@ class LivePaper(Recorder):
 
     # writer thread -> loop
     def _on_frame(self, text: str, recv_ns: int) -> None:
-        super()._on_frame(text, recv_ns)
-        if self.loop is None or text in ("PING", "PONG"):
+        data = self._frame_data(text)  # parsed once, for the recorder's stats and for the bots
+        if data is None:
+            return
+        self._frame_stats(data, recv_ns)
+        if self.loop is None:
             return
         self.n += 1
-        try:
-            evs = parse_raw(text, recv_ns, self.n)
-        except ValueError:
-            return
+        evs = parse_data(data, recv_ns, self.n)
         if evs:
             # one wake-up of the loop drains every frame parsed meanwhile (a wake-up per frame
             # costs a syscall and a loop turn, thousands a second at the window rollovers)
@@ -113,7 +122,7 @@ class LivePaper(Recorder):
 
     def _on_events(self, evs) -> None:
         """One frame's events (or one price record): into the exchange, then
-        to the bots, then resolve what the exchange can (once per frame)."""
+        to the bots; the exchange resolves what it can soon after."""
         market = False
         for ev in evs:
             if not isinstance(ev, (PriceTick, WindowInfo)):
@@ -121,13 +130,26 @@ class LivePaper(Recorder):
                 market = True
             self.venue.deliver(ev)
         if market:
-            self.ex.process()
+            self._process_soon()
+
+    def _process_soon(self) -> None:
+        wait = self._processed_at + self.process_ms - self.clock.now
+        if wait <= 0:
+            self._process()
+        elif not self._process_due:
+            self._process_due = True
+            self.loop.call_later(wait / 1000, self._process)
+
+    def _process(self) -> None:
+        self._process_due = False
+        self._processed_at = self.clock.now
+        self.ex.process()
 
     async def _ticker(self) -> None:
         """Resolve orders on quiet markets too."""
         while True:
             await asyncio.sleep(0.1)
-            self.ex.process()
+            self._process()
 
     async def _bot_status(self) -> None:
         while True:
@@ -188,6 +210,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--vary", action="append", default=[], help="bot parameter values to sweep: id.key=v1,v2,...")
     ap.add_argument("--guard-ms", type=int, default=50,
                     help="decide an order once its market's feed is this far past it (in-order stream: small)")
+    ap.add_argument("--process-ms", type=int, default=10,
+                    help="resolve orders at most this often (host ms); outcomes don't change, answers can wait this long")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     run_dir = Path(args.out) / time.strftime("%Y%m%d-%H%M%S", time.gmtime())
@@ -197,7 +221,7 @@ def main(argv: list[str] | None = None) -> None:
                    settings=SimSettings(resolve_guard_ms=args.guard_ms, quiet_market_guard_ms=2000,
                                         isolated_bots=args.isolated),
                    price_sources=[s.strip() for s in args.prices.split(",") if s.strip() in SOURCES],
-                   price_relay=args.price_relay)
+                   price_relay=args.price_relay, process_ms=args.process_ms)
     (run_dir / "run.json").write_text(json.dumps({"bots": args.bot, "bot_ids": list(bots), "params": args.param,
                                                   "vary": args.vary, "isolated": args.isolated,
                                                   "series": args.series, "deposit": args.deposit,

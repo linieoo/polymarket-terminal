@@ -214,6 +214,8 @@ class PaperVenue:
         self.outcomes: dict[str, str] = {}
         self.slug_of: dict[str, str] = {}  # token -> market slug
         self.bots: dict[str, tuple[Any, BotContext]] = {}
+        self._targets_key: tuple | None = None
+        self._targets_list: list = []
         self.view = FeedView()  # what the bots have received (shared)
         self._ids = itertools.count(1)
         self._order_waiters: dict[str, asyncio.Future] = {}
@@ -249,14 +251,21 @@ class PaperVenue:
             self._active += 1
             fut.set_result(value)
 
+    def _targets(self) -> list:
+        """(bot, ctx, sync hook, async hook) per bot, looked up once."""
+        key = tuple(self.bots)
+        if self._targets_key != key:
+            self._targets_key = key
+            self._targets_list = [(bot, ctx, getattr(bot, "on_market_event_sync", None),
+                                   getattr(bot, "on_market_event", None)) for bot, ctx in self.bots.values()]
+        return self._targets_list
+
     def deliver(self, ev: FeedEvent) -> None:
         """A market event or reference price reaches the bots now."""
         self.view.received(ev, self.now_ms())
-        for bot, ctx in self.bots.values():
+        for bot, ctx, sync, h in self._targets():
             if ctx.view is not self.view:
                 ctx._received(ev)
-            h = getattr(bot, "on_market_event", None)
-            sync = getattr(bot, "on_market_event_sync", None)
             if sync is not None:
                 try:
                     due = sync(ctx, ev)

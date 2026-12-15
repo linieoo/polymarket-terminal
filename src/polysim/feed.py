@@ -65,7 +65,11 @@ def parse_raw(text: str, recv_ns: int = 0, ingest: int = 0) -> list[FeedEvent]:
     """One websocket frame. Frames can hold one message or a JSON array."""
     if not text or text in ("PONG", "PING"):
         return []
-    data = _loads(text)
+    return parse_data(_loads(text), recv_ns, ingest)
+
+
+def parse_data(data, recv_ns: int = 0, ingest: int = 0) -> list[FeedEvent]:
+    """One frame's parsed JSON (a message or an array of them)."""
     msgs = data if isinstance(data, list) else [data]
     out: list[FeedEvent] = []
     for m in msgs:
