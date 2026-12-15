@@ -197,10 +197,22 @@ def build(paths: list[str]) -> dict:
     # variants side by side, best clean P&L first (pick on some hours, confirm on others)
     out["ranking"] = sorted(
         ({"bot": b, "pnl_resolved_clean": r["pnl"]["pnl_resolved_clean"], "clean_settlements": r["pnl"]["clean_settlements"],
+          "clean_t": r["pnl"]["clean_per_window"]["t"],
           "entry_edge_vs_model": r["pnl"]["entry_edge_vs_model"], "settlement_luck": r["pnl"]["settlement_luck"],
           "fills": r["fills"]} for b, r in out["bots"].items()),
         key=lambda x: -x["pnl_resolved_clean"])
     return out
+
+
+def _per_window(xs: list[float]) -> dict:
+    """Mean, standard deviation, standard error and t of per-window P&L."""
+    n = len(xs)
+    if n < 2:
+        return {"n": n, "mean": _r(xs[0], 2) if xs else None, "sd": None, "se": None, "t": None}
+    mean = sum(xs) / n
+    sd = math.sqrt(sum((x - mean) ** 2 for x in xs) / (n - 1))
+    se = sd / math.sqrt(n)
+    return {"n": n, "mean": _r(mean, 2), "sd": _r(sd, 2), "se": _r(se, 2), "t": _r(mean / se, 2) if se else None}
 
 
 def _gap_ms_by_window(gaps: list[dict]) -> dict[tuple, int]:
@@ -449,7 +461,9 @@ def _bot_report(bot, run, feats, links, fills, settles, decisions, answers, race
                 "pnl_resolved_in_gap_windows": round(pnl_resolved - pnl_clean, 2),
                 "settled_on_official_result": by_official, "open_settlements": len(open_w), "open_cost": round(sum(v["cost"] for v in open_w.values()), 2),
                 "split_fills": split_n, "entry_edge_vs_model": round(edge_sum, 2),
-                "settlement_luck": round(luck_sum, 2)},
+                "settlement_luck": round(luck_sum, 2),
+                # is the clean P&L more than noise? windows are the independent units
+                "clean_per_window": _per_window([v["payout"] - v["cost"] - v["fees"] for v in clean.values()])},
         "pnl_by_secs_left": {k: {kk: (round(vv, 2) if isinstance(vv, float) else vv) for kk, vv in v.items()}
                              for k, v in sorted(by_left.items(), key=lambda kv: _bucket_order(kv[0]))},
         "pnl_by_book_age": {k: {kk: (round(vv, 2) if isinstance(vv, float) else vv) for kk, vv in v.items()}

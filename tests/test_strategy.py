@@ -369,6 +369,10 @@ def test_report_keeps_replay_files_apart_and_settles_on_the_official_result(tmp_
     rep = build([str(pa), str(pb)])["bots"]["a1"]["pnl"]
     assert rep["resolved_settlements"] == 2 and rep["settled_on_official_result"] == 1
     assert rep["pnl_resolved"] == pytest.approx(10 * 0.5 - 10 * 0.4)
+    cw = rep["clean_per_window"]
+    assert cw["n"] == rep["clean_settlements"]
+    if cw["n"] >= 2:
+        assert cw["se"] == pytest.approx(cw["sd"] / cw["n"] ** 0.5, abs=0.01)
 
 
 def test_late_taker_waits_for_the_final_seconds(hour, tmp_path):
