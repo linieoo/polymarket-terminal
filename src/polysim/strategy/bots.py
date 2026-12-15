@@ -395,7 +395,8 @@ class MomentumTaker(StrategyBot):
 
     def __init__(self, **params) -> None:
         super().__init__(**params)
-        self.hist: deque = deque()  # (ts, price) of the source, last ~6 min
+        self.hist: deque = deque()  # (ts, price) of the source, last ``keep_ms``
+        self.keep_ms = 400_000
         self.done: dict[tuple[str, str], list[int]] = {}  # (window, entry) -> accepted attempt times
 
     def on_market_event_sync(self, ctx, ev) -> bool:
@@ -406,7 +407,7 @@ class MomentumTaker(StrategyBot):
                 px = 0.0
             if px > 0:
                 self.hist.append((ev.ts, px))
-                while self.hist and self.hist[0][0] < ev.ts - 400_000:
+                while self.hist and self.hist[0][0] < ev.ts - self.keep_ms:
                     self.hist.popleft()
         return super().on_market_event_sync(ctx, ev)
 
@@ -504,6 +505,189 @@ class MomentumTaker(StrategyBot):
                                     move=mv)
                     return
         self.hold(ctx, w, "no_signal")
+
+
+class SpotMoveTaker(MomentumTaker):
+    """F: buys the side that BTC's move since the window opened (on
+    ``src``, Binance by default) points to, inside an entry slice of the
+    window, at most ``tries`` FAK attempts ``retry_ms`` apart, $``usd`` each,
+    held to settlement. Built from public write-ups of 5m/15m bots (15 Dec):
+
+    - late momentum (dev.to "176 trades"): 15m minutes 8-12, move > 0.20%,
+      ask at most 0.72; ``f1`` and its 5m analogue ``f1s``.
+    - late snipe: 15m minute 13+, move > 0.10%, buy at 0.93-0.97 (``f2``,
+      5m analogue ``f2s``).
+    - post-shakeout (crypticorn): 15m after minute 5, the direction has held
+      ``hold_ms``, the move is not chased past ``max_move_bp``, a tight book,
+      a mispriced ask (``f3``).
+    - last seconds (Archetapp gist): 5m T-15..T-5 s, small move, the
+      Polymarket favourite agrees (``need_leader``), ask up to 0.95 (``f4``).
+
+    ``max_range_bp`` > 0 skips windows where the source's high-low range over
+    the last ``range_ms`` exceeds it (the write-ups' choppy-market filter)."""
+    strategy = "F-spot-move-taker"
+    defaults = {**MomentumTaker.defaults,
+                "series": "15m",
+                "from_s_5m": 160.0, "to_s_5m": 240.0,  # entry slice, seconds since the window opened
+                "from_s_15m": 480.0, "to_s_15m": 720.0,
+                "min_move_bp": 20.0,  # move since the open, basis points
+                "max_move_bp": 0.0,  # > 0: skip moves already larger (don't chase)
+                "hold_ms": 0,  # > 0: the move had the same sign and min size this long ago too
+                "min_ask": 0.05, "max_ask": 0.72,
+                "max_spread": 0.0,  # > 0: skip books wider than this
+                "need_leader": 0,  # 1: the Polymarket favourite (mid > 0.5) is the same side
+                "max_range_bp": 0.0, "range_ms": 3_600_000,
+                "usd": 20.0, "tries": 3, "retry_ms": 3000,
+                "eval_ms": 100}
+
+    def __init__(self, **params) -> None:
+        super().__init__(**params)
+        self.keep_ms = max(1_000_000, int(self.p["range_ms"]) + 60_000 if self.p["max_range_bp"] else 0)
+        self.ranges: dict[str, float | None] = {}
+
+    def _move_bp(self, w: Window, t: int) -> float | None:
+        open_px = self._px_at(w.start_s * 1000)
+        px = self._px_at(t)
+        if open_px is None or px is None:
+            return None
+        return (px - open_px) / open_px * 1e4
+
+    def _range_bp(self, w: Window, now: int) -> float | None:
+        """High-low range of the source over ``range_ms``, worked out once per window (it scans the history)."""
+        if w.slug in self.ranges:
+            return self.ranges[w.slug]
+        t0 = now - int(self.p["range_ms"])
+        rng = None
+        if self.hist and self.hist[0][0] <= t0:
+            xs = [x for t, x in self.hist if t >= t0]
+            rng = (max(xs) - min(xs)) / xs[-1] * 1e4 if xs else None
+        self.ranges = {k: v for k, v in self.ranges.items() if k.rsplit("-", 1)[-1] >= str(w.start_s - 3600)}
+        self.ranges[w.slug] = rng
+        return rng
+
+    async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:
+        p = self.p
+        now = ctx.now_ms()
+        if not self.hist or now - self.hist[-1][0] > p["max_src_age_ms"]:
+            return self.hold(ctx, w, "source_stale")
+        sec = now / 1000 - w.start_s
+        lo, hi = (p["from_s_15m"], p["to_s_15m"]) if w.series == "15m" else (p["from_s_5m"], p["to_s_5m"])
+        if not lo <= sec <= hi:
+            return self.hold(ctx, w, "outside_entry_time")
+        tries = self._tried(w, "move")
+        if len(tries) >= p["tries"] or (self.inventory(w.up) + self.inventory(w.down)) > 0:
+            return self.hold(ctx, w, "already_in")
+        if tries and now - tries[-1] < p["retry_ms"]:
+            return self.hold(ctx, w, "retry_wait")
+        mv = self._move_bp(w, now)
+        if mv is None:
+            return self.hold(ctx, w, "no_history")
+        info = {"move_bp": round(mv, 2), "sec": round(sec, 1)}
+        if abs(mv) < p["min_move_bp"]:
+            return self.hold(ctx, w, "no_signal", **info)
+        if p["max_move_bp"] and abs(mv) > p["max_move_bp"]:
+            return self.hold(ctx, w, "move_too_big", **info)
+        side = 1 if mv > 0 else -1
+        if p["hold_ms"]:
+            for back in (p["hold_ms"] / 2, p["hold_ms"]):
+                old = self._move_bp(w, now - int(back))
+                if old is None or old * side < p["min_move_bp"]:
+                    return self.hold(ctx, w, "not_held", **info)
+        if p["max_range_bp"]:
+            rng = self._range_bp(w, now)
+            if rng is None or rng > p["max_range_bp"]:
+                return self.hold(ctx, w, "choppy", range_bp=rng, **info)
+        up = ctx.book(w.up)
+        if up.best_bid is None or up.best_ask is None:
+            return self.hold(ctx, w, "no_book", **info)
+        bid, ask = up.best_bid / 1e6, up.best_ask / 1e6
+        if p["max_spread"] and ask - bid > p["max_spread"] + 1e-9:
+            return self.hold(ctx, w, "wide_book", spread=round(ask - bid, 4), **info)
+        if p["need_leader"] and (bid + ask - 1.0) * side <= 0:
+            return self.hold(ctx, w, "leader_disagrees", up_mid=round((bid + ask) / 2, 4), **info)
+        await self._buy(ctx, w, f, "move", side, p["usd"], p["max_ask"], ask_range=(p["min_ask"], p["max_ask"]),
+                        **info)
+
+
+class DumpHedgeTaker(StrategyBot):
+    """G1: dump-and-hedge on 15m windows (public write-ups, 15 Dec). In the
+    first ``open_until_s`` seconds, when one side's ask falls by at least
+    ``drop_frac`` of its value within ``drop_ms``, buy that side ($``leg_usd``,
+    FAK at the ask). Then buy as many shares of the other side once the first
+    leg's average cost plus the other ask plus its fee is at most
+    ``sum_target`` (a locked profit per pair), until ``hedge_until_left_s``
+    before the end; an unhedged first leg is held to settlement."""
+    strategy = "G1-dump-hedge"
+    defaults = {**StrategyBot.defaults,
+                "series": "15m",
+                "open_until_s": 480.0,
+                "drop_frac": 0.15, "drop_ms": 20_000,
+                "min_ask": 0.10, "max_ask": 0.60,
+                "leg_usd": 20.0,
+                "sum_target": 0.95,
+                "hedge_until_left_s": 30.0,
+                "cooldown_ms": 1500,
+                "eval_ms": 250}
+
+    def __init__(self, **params) -> None:
+        super().__init__(**params)
+        self.asks: dict[str, deque] = {}  # token -> (ts, ask) of recent evaluations
+        self.next_ms = 0
+
+    def _drop(self, tok: str, now: int, ask: float) -> float:
+        h = self.asks.setdefault(tok, deque())
+        h.append((now, ask))
+        while h and h[0][0] < now - self.p["drop_ms"]:
+            h.popleft()
+        top = max(a for _, a in h)
+        return (top - ask) / top if top > 0 else 0.0
+
+    async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:
+        p = self.p
+        now = ctx.now_ms()
+        ask = {}
+        for o in ("Up", "Down"):
+            a = ctx.book(w.token(o)).best_ask
+            ask[o] = a / 1e6 if a is not None else None
+        drops = {o: self._drop(w.token(o), now, ask[o]) for o in ("Up", "Down") if ask[o] is not None}
+        if now < self.next_ms:
+            return self.hold(ctx, w, "cooldown")
+        held = {o: self.inventory(w.token(o)) for o in ("Up", "Down")}
+        info = {"ask_up": ask["Up"], "ask_down": ask["Down"], "held_up": held["Up"], "held_down": held["Down"]}
+        heavy = "Up" if held["Up"] >= held["Down"] else "Down"
+        light = "Down" if heavy == "Up" else "Up"
+        unpaired = held[heavy] - held[light]
+        if unpaired >= MIN_SHARES:
+            if f.secs_left < p["hedge_until_left_s"]:
+                return self.hold(ctx, w, "too_late_to_hedge", **info)
+            a, avg = ask[light], _avg_cost(self, w.token(heavy))
+            if a is None or avg is None:
+                return self.hold(ctx, w, "no_ask", **info)
+            pair = avg + a + taker_fee(a, p["fee_rate"])
+            info |= {"outcome": light, "avg_other": avg, "pair_cost": pair}
+            if pair > p["sum_target"]:
+                return self.hold(ctx, w, "pair_too_dear", **info)
+            limit = max_buy_price(p["sum_target"] - avg, 0.0, p["fee_rate"])
+            usd = math.floor(unpaired * a * 100) / 100
+            if limit is None or usd < MIN_SHARES * a:
+                return self.hold(ctx, w, "hedge_too_small", **info)
+            did = self.decide(ctx, w, "buy", "hedge", usd=usd, limit=limit, **info)
+            self.next_ms = now + p["cooldown_ms"]
+            return await self.buy_now(ctx, w, w.token(light), usd, limit, did)
+        if held["Up"] > 0 or held["Down"] > 0:
+            return self.hold(ctx, w, "hedged", **info)
+        if now / 1000 - w.start_s > p["open_until_s"]:
+            return self.hold(ctx, w, "outside_entry_time", **info)
+        cands = [(drops[o], o) for o in drops if drops[o] >= p["drop_frac"]
+                 and p["min_ask"] <= ask[o] <= p["max_ask"]]
+        if not cands:
+            return self.hold(ctx, w, "no_dump", **info)
+        d, o = max(cands)
+        info |= {"outcome": o, "drop": round(d, 3)}
+        usd = math.ceil(max(p["leg_usd"], MIN_SHARES * ask[o]) * 100) / 100
+        did = self.decide(ctx, w, "buy", "dump", usd=usd, limit=round(ask[o], 2), **info)
+        self.next_ms = now + p["cooldown_ms"]
+        await self.buy_now(ctx, w, w.token(o), usd, round(ask[o], 2), did)
 
 
 class ChainArb(StrategyBot):

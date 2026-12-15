@@ -693,3 +693,86 @@ def test_underdog_taker_buys_the_cheaper_side_in_its_entry_time_once():
     assert len(buys) == 1 and logs[-1][1]["reason"] == "retry_wait"
     asyncio.run(b.act(ctx, w, SimpleNamespace(secs_left=100.0, p_up=0.6), "official"))
     assert logs[-1][1]["reason"] == "outside_entry_time"
+
+
+def _fake_ctx(now, up, down, logs, bot_id="f"):
+    from types import SimpleNamespace
+    return SimpleNamespace(bot_id=bot_id, now_ms=lambda: now[0], book=lambda tok: up if tok == "U" else down,
+                           log=lambda table, **f: logs.append((table, f)))
+
+
+def test_spot_move_taker_follows_the_move_since_the_open_in_its_slice():
+    from types import SimpleNamespace
+
+    from polysim.events import PriceTick
+    from polysim.runner import LocalBook
+    from polysim.strategy import SpotMoveTaker
+    from polysim.strategy.base import Window
+    b = SpotMoveTaker(series="15m", need_leader=1)
+    st = W5 - W5 % 900
+    w = Window(slug=f"btc-updown-15m-{st}", series="15m", start_s=st, end_s=st + 900, market_id="0x15", up="U", down="D")
+    up, down = LocalBook(), LocalBook()
+    up.bids, up.asks = {640_000: 100_000_000}, {650_000: 100_000_000}
+    down.bids, down.asks = {350_000: 100_000_000}, {360_000: 100_000_000}
+    now = [(st + 500) * 1000]
+    logs, buys = [], []
+    ctx = _fake_ctx(now, up, down, logs)
+
+    async def buy_now(ctx, w, token, usd, max_price, did, order_type="FAK"):
+        buys.append((token, usd, max_price))
+    b.buy_now = buy_now
+    tick = lambda t, px: b.hist.append((t, px))
+    tick(st * 1000 - 500, 100_000.0)
+    tick(now[0] - 100, 100_150.0)  # +15 bp: below the 20 bp bar
+    f = SimpleNamespace(secs_left=400.0, p_up=0.6)
+    asyncio.run(b.act(ctx, w, f, "official"))
+    assert buys == [] and logs[-1][1]["reason"] == "no_signal"
+    tick(now[0] - 50, 100_250.0)  # +25 bp, Up is the favourite: buy Up up to 0.72
+    asyncio.run(b.act(ctx, w, f, "official"))
+    assert buys == [("U", 20.0, 0.72)]
+    b2 = SpotMoveTaker(series="15m", need_leader=1)
+    b2.buy_now = buy_now
+    b2.hist.extend([(st * 1000 - 500, 100_000.0), (now[0] - 50, 99_700.0)])  # down 30 bp, but Up leads
+    asyncio.run(b2.act(ctx, w, f, "official"))
+    assert len(buys) == 1 and logs[-1][1]["reason"] == "leader_disagrees"
+    now[0] = (st + 800) * 1000
+    b2.hist.append((now[0] - 10, 99_700.0))
+    asyncio.run(b2.act(ctx, w, f, "official"))
+    assert logs[-1][1]["reason"] == "outside_entry_time"
+
+
+def test_dump_hedge_buys_the_dumped_side_then_hedges_under_the_target():
+    from types import SimpleNamespace
+
+    from polysim.runner import LocalBook
+    from polysim.strategy import DumpHedgeTaker
+    from polysim.strategy.base import Window
+    b = DumpHedgeTaker()
+    st = W5 - W5 % 900
+    w = Window(slug=f"btc-updown-15m-{st}", series="15m", start_s=st, end_s=st + 900, market_id="0x15", up="U", down="D")
+    up, down = LocalBook(), LocalBook()
+    up.bids, up.asks = {490_000: 100_000_000}, {500_000: 100_000_000}
+    down.bids, down.asks = {500_000: 100_000_000}, {510_000: 100_000_000}
+    now = [(st + 60) * 1000]
+    logs, buys = [], []
+    ctx = _fake_ctx(now, up, down, logs)
+
+    async def buy_now(ctx, w, token, usd, max_price, did, order_type="FAK"):
+        buys.append((token, usd, max_price))
+    b.buy_now = buy_now
+    f = SimpleNamespace(secs_left=840.0, p_up=0.5)
+    asyncio.run(b.act(ctx, w, f, "official"))
+    assert buys == [] and logs[-1][1]["reason"] == "no_dump"
+    now[0] += 10_000  # Up dumps 0.50 -> 0.35 in 10 s
+    up.bids, up.asks = {340_000: 100_000_000}, {350_000: 100_000_000}
+    down.bids, down.asks = {650_000: 100_000_000}, {660_000: 100_000_000}
+    asyncio.run(b.act(ctx, w, f, "official"))
+    assert buys == [("U", 20.0, 0.35)]
+    b.pos["U"], b.cost["U"], b.fees["U"] = 57.0, 19.95, 0.0  # filled 57 @ 0.35
+    now[0] += 2000
+    asyncio.run(b.act(ctx, w, f, "official"))  # 0.35 + 0.66 + fee > 0.95
+    assert len(buys) == 1 and logs[-1][1]["reason"] == "pair_too_dear"
+    down.bids, down.asks = {570_000: 100_000_000}, {580_000: 100_000_000}
+    now[0] += 2000
+    asyncio.run(b.act(ctx, w, f, "official"))
+    assert buys[-1][0] == "D" and abs(buys[-1][1] - 33.06) < 0.02
