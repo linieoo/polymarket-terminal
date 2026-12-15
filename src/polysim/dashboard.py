@@ -13,6 +13,7 @@ tunnel (``ssh -L 8787:127.0.0.1:8787 server``).
 from __future__ import annotations
 
 import argparse
+import calendar
 import json
 import threading
 import time
@@ -112,54 +113,103 @@ class Tracker:
         return {"bots": table, "series": series, "trades": trades}
 
 
-class Follower(threading.Thread):
-    """Reads the newest run's telemetry.jsonl as it grows."""
+def merged(trackers: list[Tracker]) -> Tracker:
+    """One view of several runs in run order: each bot id continues its line
+    through restarts. Unsettled fills and open cost count from the newest run
+    only (a restart drops the old run's open positions)."""
+    m = Tracker()
+    for t in trackers:
+        t.flush_single()
+        for b, ws in t.windows.items():
+            m.windows[b].extend(ws)
+        for b, tr in t.trades.items():
+            m.trades[b].extend(tr)
+        for b, n in t.fills.items():
+            m.fills[b] += n
+        for b, x in t.fees.items():
+            m.fees[b] += x
+        m.known |= t.known
+    if trackers:
+        m.open_fills, m.cost = trackers[-1].open_fills, trackers[-1].cost
+    return m
 
-    def __init__(self, paper_dir: Path, run: str | None) -> None:
+
+def run_start_ms(name: str) -> int | None:
+    try:
+        return int(calendar.timegm(time.strptime(name[:15], "%Y%m%d-%H%M%S")) * 1000)
+    except ValueError:
+        return None
+
+
+class Follower(threading.Thread):
+    """Reads every run since ``since`` (finished runs once, the newest as it grows)."""
+
+    CHUNK = 64 << 20
+
+    def __init__(self, paper_dir: Path, run: str | None, since: str = "") -> None:
         super().__init__(daemon=True)
-        self.paper_dir, self.run_name = paper_dir, run
+        self.paper_dir, self.run_name, self.since = paper_dir, run, since
         self.lock = threading.Lock()
-        self.tracker = Tracker()
-        self.path: Path | None = None
-        self.pos = 0
+        self.trackers: dict[str, Tracker] = {}  # run name -> tracker, in run order
+        self.pos: dict[str, int] = {}
         self.updated = 0.0
 
-    def _newest(self) -> Path | None:
+    def _runs(self) -> list[str]:
         if self.run_name:
-            return self.paper_dir / self.run_name / "telemetry.jsonl"
-        runs = sorted(p for p in self.paper_dir.iterdir() if (p / "telemetry.jsonl").exists())
-        return runs[-1] / "telemetry.jsonl" if runs else None
+            return [self.run_name]
+        return sorted(p.name for p in self.paper_dir.iterdir()
+                      if p.name >= self.since and (p / "telemetry.jsonl").exists())
+
+    def _read(self, run: str) -> None:
+        path = self.paper_dir / run / "telemetry.jsonl"
+        with open(path, "rb") as fh:
+            fh.seek(self.pos.get(run, 0))
+            while True:
+                chunk = fh.read(self.CHUNK)
+                end = chunk.rfind(b"\n") + 1  # whole lines only
+                if end == 0:
+                    break
+                with self.lock:
+                    t = self.trackers.setdefault(run, Tracker())
+                    for line in chunk[:end].splitlines():
+                        if b'"fill"' not in line and b'"settlement"' not in line and b'"bot_run"' not in line:
+                            continue
+                        try:
+                            t.row(loads(line))
+                        except (ValueError, KeyError, TypeError):
+                            continue
+                    self.pos[run] = self.pos.get(run, 0) + end
+                fh.seek(self.pos[run])
+                if len(chunk) < self.CHUNK:
+                    break
 
     def run(self) -> None:
+        done: set[str] = set()
         while True:
             try:
-                path = self._newest()
-                if path != self.path:  # a new run: start over
-                    with self.lock:
-                        self.path, self.pos, self.tracker = path, 0, Tracker()
-                if path is not None and path.exists():
-                    with open(path, "rb") as fh:
-                        fh.seek(self.pos)
-                        chunk = fh.read()
-                    end = chunk.rfind(b"\n") + 1  # whole lines only
-                    with self.lock:
-                        for line in chunk[:end].splitlines():
-                            if b'"fill"' not in line and b'"settlement"' not in line and b'"bot_run"' not in line:
-                                continue
-                            try:
-                                self.tracker.row(loads(line))
-                            except (ValueError, KeyError, TypeError):
-                                continue
-                        self.pos += end
-                        self.updated = time.time()
+                runs = self._runs()
+                for i, run in enumerate(runs):
+                    if run in done:
+                        continue
+                    self._read(run)
+                    if i < len(runs) - 1:  # a newer run exists: this one is finished
+                        done.add(run)
+                with self.lock:
+                    self.trackers = {r: self.trackers.setdefault(r, Tracker()) for r in runs}
+                    self.updated = time.time()
             except OSError:
                 pass
             time.sleep(5)
 
     def data(self) -> dict:
         with self.lock:
-            snap = self.tracker.snapshot()
-            snap["run"] = str(self.path.parent.name) if self.path else None
+            runs = list(self.trackers)
+            ts = list(self.trackers.values())
+            snap = merged(ts).snapshot()
+            newest = ts[-1].known if ts else set()
+            snap["running"] = sorted(newest)
+            snap["runs"] = [[r, run_start_ms(r)] for r in runs]
+            snap["run"] = runs[-1] if runs else None
             snap["updated"] = self.updated
             return snap
 
@@ -176,13 +226,13 @@ td,th{padding:5px 10px;border-bottom:1px solid #2a2f3a;text-align:right} th{colo
 td:first-child,th:first-child{text-align:left} .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
 .pos{color:#3fb950}.neg{color:#f85149} label{cursor:pointer}
 #tip{position:fixed;pointer-events:none;background:#0b0d11;border:1px solid #3a4150;border-radius:5px;padding:6px 8px;font-size:12px;line-height:1.45;display:none;white-space:nowrap;z-index:9}
-.mode{margin-bottom:10px}.mode button{background:#171a21;color:#ccc;border:1px solid #2a2f3a;padding:4px 10px;border-radius:4px;cursor:pointer}.mode button.on{background:#2a3140;color:#fff}
+.stop{font-size:11px;color:#d29922;border:1px solid #d2992255;border-radius:3px;padding:0 4px;margin-left:6px}.mode{margin-bottom:10px}.mode button{background:#171a21;color:#ccc;border:1px solid #2a2f3a;padding:4px 10px;border-radius:4px;cursor:pointer}.mode button.on{background:#2a3140;color:#fff}
 </style></head><body>
-<h1>Paper trading: settled P&amp;L per bot</h1><div class="sub" id="sub"></div>
-<div class="mode"><button data-m="trade" class="on">per trade</button> <button data-m="window">per window</button></div><div id="grid"></div><table id="t"></table><div id="tip"></div>
+<h1>Paper trading: settled P&amp;L per bot (all runs today)</h1><div class="sub" id="sub"></div>
+<div class="mode"><button data-m="trade" class="on">per trade</button> <button data-m="window">per window</button> &nbsp; <label><input type="checkbox" id="showstop" checked> show stopped bots</label></div><div id="grid"></div><table id="t"></table><div id="tip"></div>
 <script>
 const COLORS=["#2563eb","#dc2626","#16a34a","#9333ea","#ea580c","#0891b2","#ca8a04","#db2777","#4b5563","#65a30d","#7c3aed","#0d9488","#b91c1c","#1d4ed8"];
-let hidden=new Set(), last=null, mode="trade";
+let hidden=new Set(), last=null, mode="trade", RUNS=[];
 function fmt(x){return x==null?"":(x>0?"+":"")+x.toFixed(2)}
 function hhmm(t){return new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}
 function panel(c,s,t0,t1,hi){
@@ -199,9 +249,10 @@ function panel(c,s,t0,t1,hi){
     g.fillStyle="#9aa0aa";const lab=hhmm(t),w=g.measureText(lab).width;g.fillText(lab,Math.max(L,Math.min(x-w/2,W-R-w)),H-B+14)}
   g.fillStyle="#777";g.fillText("time",(W-L)/2+L-10,H-4);
   g.save();g.translate(10,T+(H-T-B)/2);g.rotate(-Math.PI/2);g.fillText("profit",-14,0);g.restore();
+  RUNS.slice(1).forEach(([n,t])=>{if(t==null||t<t0||t>t1)return;const x=X(t);g.strokeStyle="#4a5263";g.setLineDash([2,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([])});
   g.strokeStyle="#555";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();
   c._X=X;c._Y=Y;if(!s.length){g.fillStyle="#777";g.fillText(mode=="trade"?"no trades yet":"no settled windows yet",L+10,Y(0)-6);return}
-  const pts=[[t0,0],...s],z=Y(0);
+  const pts=[[s[0][0],0],...s],z=Y(0);
   for(const [col,fill,top,h] of [["#3fb950","rgba(63,185,80,.15)",T,z-T],["#f85149","rgba(248,81,73,.15)",z,H-B-z]]){
     g.save();g.beginPath();g.rect(L,top,W-L-R,h);g.clip();
     g.beginPath();g.moveTo(X(pts[0][0]),z);pts.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(pts[pts.length-1][0]),z);g.closePath();g.fillStyle=fill;g.fill();
@@ -225,8 +276,10 @@ function pts(d,b){if(mode=="trade")return d.trades[b]||[];let prev=0;return (d.s
 function draw(d){
   let t0=Infinity,t1=-Infinity;d.bots.forEach(b=>pts(d,b.bot).forEach(([t])=>{t0=Math.min(t0,t);t1=Math.max(t1,t)}));
   if(!isFinite(t0)){t0=Date.now()-3600e3;t1=Date.now()} if(t1==t0)t1=t0+60000;
+  RUNS=d.runs||[];const run=new Set(d.running||[]),show=document.getElementById("showstop").checked;
+  const order=[...d.bots].sort((a,b)=>(run.has(b.bot)-run.has(a.bot))||a.bot.localeCompare(b.bot));
   const grid=document.getElementById("grid");
-  grid.innerHTML=d.bots.filter(b=>!hidden.has(b.bot)).map(b=>`<div class="card"><h2>${b.bot}<span class="${b.pnl>=0?"pos":"neg"}">${fmt(b.pnl)}</span>`+
+  grid.innerHTML=order.filter(b=>!hidden.has(b.bot)&&(show||run.has(b.bot))).map(b=>`<div class="card"><h2>${b.bot}${run.has(b.bot)?"":'<span class="stop">stopped</span>'}<span class="${b.pnl>=0?"pos":"neg"}">${fmt(b.pnl)}</span>`+
     `<span>${b.fills} trades · ${b.windows} windows${b.win_rate==null?"":" · "+(b.win_rate*100).toFixed(0)+"% won"}</span></h2><canvas data-b="${b.bot}"></canvas></div>`).join("");
   grid.querySelectorAll("canvas").forEach(c=>{const s=pts(d,c.dataset.b);panel(c,s,t0,t1);hover(c,s,t0,t1)});
 }
@@ -239,9 +292,10 @@ function table(d){
   t.querySelectorAll("input").forEach(e=>e.onchange=()=>{e.checked?hidden.delete(e.dataset.b):hidden.add(e.dataset.b);draw(last)});
 }
 async function tick(){try{const d=await (await fetch("data")).json();last=d;
-  document.getElementById("sub").textContent=`run ${d.run} · updated ${new Date(d.updated*1000).toLocaleTimeString()} · refreshes every 5 s`;
+  document.getElementById("sub").textContent=`${(d.runs||[]).length} runs, newest ${d.run} · updated ${new Date(d.updated*1000).toLocaleTimeString()} · refreshes every 5 s`;
   draw(d);table(d)}catch(e){document.getElementById("sub").textContent="no data: "+e}}
 document.querySelectorAll(".mode button").forEach(bt=>bt.onclick=()=>{mode=bt.dataset.m;document.querySelectorAll(".mode button").forEach(x=>x.classList.toggle("on",x==bt));last&&draw(last)});
+document.getElementById("showstop").onchange=()=>last&&draw(last);
 tick();setInterval(tick,5000);window.onresize=()=>last&&draw(last);
 </script></body></html>"""
 
@@ -268,9 +322,11 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Live P&L dashboard of a paper run")
     ap.add_argument("--paper-dir", default="data/paper")
     ap.add_argument("--run", default=None, help="run folder name (default: the newest)")
+    ap.add_argument("--since", default=time.strftime("%Y%m%d", time.gmtime()),
+                    help="show runs whose folder name sorts at or after this (default: today, UTC)")
     ap.add_argument("--port", type=int, default=8787)
     args = ap.parse_args(argv)
-    f = Follower(Path(args.paper_dir), args.run)
+    f = Follower(Path(args.paper_dir), args.run, args.since)
     f.start()
     ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(f)).serve_forever()
 
