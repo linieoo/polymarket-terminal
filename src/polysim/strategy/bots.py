@@ -296,6 +296,67 @@ class WideMaker(FairMaker):
     defaults = {**FairMaker.defaults, "min_book_spread": 0.04, "half_spread": 0.015}
 
 
+class UnderdogTaker(StrategyBot):
+    """D1: buys the underdog side, a few minutes before the close, when its
+    ask is in ``min_price``-``max_price`` and the book is tight. No model: the
+    bet is that the crowd's price leans too far towards the favourite there
+    (polysim-marketcal, 13-15 Dec, 465 windows: favourites at 0.5-0.9 lost
+    2-7c per share at 4 min (5m) and 1.5-10 min (15m) before the end; about
+    1.5-2 standard errors, so this bot exists to test it out of sample)."""
+    strategy = "D1-underdog-taker"
+    defaults = {**StrategyBot.defaults,
+                "min_price": 0.25,
+                "max_price": 0.48,
+                "max_spread": 0.02,
+                "from_left_s_5m": 270.0,  # entry time: this many seconds before the end ...
+                "until_left_s_5m": 150.0,  # ... down to this many
+                "from_left_s_15m": 600.0,
+                "until_left_s_15m": 120.0,
+                "usd": 10.0,  # one buy per window
+                "tries": 3,  # FAK attempts per window (an unfilled one leaves nothing)
+                "retry_ms": 2000,
+                "mkt_w": 0.0}
+
+    def __init__(self, **params) -> None:
+        super().__init__(**params)
+        self.tried: dict[str, tuple[int, int]] = {}  # window -> (attempts, next allowed ms)
+
+    async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:
+        p = self.p
+        secs = f.secs_left
+        lo, hi = (p["until_left_s_15m"], p["from_left_s_15m"]) if w.series == "15m" else \
+            (p["until_left_s_5m"], p["from_left_s_5m"])
+        if not lo <= secs <= hi:
+            return self.hold(ctx, w, "outside_entry_time")
+        if w.spent_usd > 0 or self.inventory(w.up) or self.inventory(w.down):
+            return self.hold(ctx, w, "already_in")
+        up = ctx.book(w.up)
+        if up.best_bid is None or up.best_ask is None:
+            return self.hold(ctx, w, "no_book")
+        bid, ask = up.best_bid / 1e6, up.best_ask / 1e6
+        if ask - bid > p["max_spread"] + 1e-9:
+            return self.hold(ctx, w, "wide_book", spread=round(ask - bid, 4))
+        outcome = "Up" if bid + ask < 1.0 else "Down"
+        tok = w.token(outcome)
+        dask_u = ctx.book(tok).best_ask
+        if dask_u is None:
+            return self.hold(ctx, w, "no_ask")
+        price = dask_u / 1e6
+        info = {"outcome": outcome, "ask": price, "up_mid": round((bid + ask) / 2, 4), "p_model": f.p_up}
+        if not p["min_price"] <= price <= p["max_price"]:
+            return self.hold(ctx, w, "price_out_of_range", **info)
+        n, next_ms = self.tried.get(w.slug, (0, 0))
+        if n >= p["tries"]:
+            return self.hold(ctx, w, "tries_used", **info)
+        if ctx.now_ms() < next_ms:
+            return self.hold(ctx, w, "retry_wait", **info)
+        self.tried[w.slug] = (n + 1, ctx.now_ms() + int(p["retry_ms"]))
+        usd = max(p["usd"], MIN_SHARES * price)
+        usd = math.ceil(usd * 100) / 100
+        did = self.decide(ctx, w, "buy", "underdog", usd=usd, limit=price, attempt=n + 1, **info)
+        await self.buy_now(ctx, w, tok, usd, price, did)
+
+
 class ChainArb(StrategyBot):
     strategy = "C3-chain-arb"
     defaults = {**StrategyBot.defaults,

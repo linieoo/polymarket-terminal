@@ -117,27 +117,36 @@ def table(rows: list[dict], max_spread: float = 0.05) -> dict:
     """Per series and seconds-left group, per price bin: trades, mean price,
     win rate (+- 1 s.e.), P&L per share after fee, and windows."""
     groups = {"5-15s": (5, 15), "30-60s": (30, 60), "90-180s": (90, 180), "240-600s": (240, 600)}
-    out: dict = {"samples": len(rows), "wide_skipped": 0}
+    out: dict = {"samples": 0, "duplicates": 0, "wide_skipped": 0}
     acc: dict = defaultdict(lambda: {"n": 0, "p": 0.0, "won": 0, "pnl": 0.0, "windows": set()})
+    ranges: dict = defaultdict(list)  # (series, group, range, side) -> [pnl per share]
     seen = set()
     for r in rows:
         key = (r["series"], r["start"], r["secs_left"])
         if key in seen:  # the same window from two recordings (merged rows)
+            out["duplicates"] += 1
             continue
         seen.add(key)
+        out["samples"] += 1
         if r["up_ask"] - r["up_bid"] > max_spread + 1e-9:
             out["wide_skipped"] += 1
             continue
         g = next((k for k, (lo, hi) in groups.items() if lo <= r["secs_left"] <= hi), None)
         if g is None:
             continue
-        for p, won in ((r["up_ask"], r["winner"] == "Up"), (round(1.0 - r["up_bid"], 6), r["winner"] == "Down")):
+        for side, p, won in (("Up", r["up_ask"], r["winner"] == "Up"),
+                             ("Down", round(1.0 - r["up_bid"], 6), r["winner"] == "Down")):
+            pnl = (1.0 if won else 0.0) - p - FEE_RATE * p * (1 - p)
             a = acc[(r["series"], g, _bin(p))]
             a["n"] += 1
             a["p"] += p
             a["won"] += won
-            a["pnl"] += (1.0 if won else 0.0) - p - FEE_RATE * p * (1 - p)
+            a["pnl"] += pnl
             a["windows"].add(r["start"])
+            rng = "favourite 0.50-0.90" if 0.5 <= p < 0.9 else "underdog 0.10-0.50" if 0.1 <= p < 0.5 else None
+            if rng:
+                ranges[(r["series"], g, rng, side)].append(pnl)
+                ranges[(r["series"], g, rng, "both")].append(pnl)
     res: dict = defaultdict(dict)
     for (series, g, b), a in sorted(acc.items()):
         n = a["n"]
@@ -146,11 +155,23 @@ def table(rows: list[dict], max_spread: float = 0.05) -> dict:
                                     "win_rate": round(wr, 3), "se": round(math.sqrt(max(wr * (1 - wr), 1e-9) / n), 3),
                                     "pnl_per_share": round(a["pnl"] / n, 4)}
     out["bins"] = res
+    summ: dict = defaultdict(dict)
+    for (series, g, rng, side), xs in sorted(ranges.items()):
+        n = len(xs)
+        mean = sum(xs) / n
+        sd = math.sqrt(sum((x - mean) ** 2 for x in xs) / max(1, n - 1))
+        summ[f"{series} {g}"][f"{rng} {side}"] = {"n": n, "pnl_per_share": round(mean, 4),
+                                                   "se": round(sd / math.sqrt(n), 4)}
+    out["ranges"] = summ  # Up and Down apart: a drift of BTC over the sample would show as a difference
     return out
 
 
 def text(t: dict) -> str:
-    lines = [f"samples {t['samples']}, wide books left out {t['wide_skipped']}"]
+    lines = [f"samples {t['samples']} (duplicates dropped {t['duplicates']}), wide books left out {t['wide_skipped']}"]
+    for grp, rs in t.get("ranges", {}).items():
+        lines.append(f"\n{grp} pooled (pnl/share +- se, n)")
+        for k, v in rs.items():
+            lines.append(f"  {k:<28} {v['pnl_per_share']:+.4f} +- {v['se']:.4f}  n {v['n']}")
     for grp, bins in t["bins"].items():
         lines.append(f"\n{grp}\n  price bin     n  windows  price   won   +-se   pnl/share")
         for b, v in bins.items():
