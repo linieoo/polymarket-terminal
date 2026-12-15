@@ -28,6 +28,7 @@ polysim-pull = "polysim.pull:main"
 polysim-lagprobe = "polysim.lagprobe:main"
 polysim-leadlag = "polysim.leadlag:main"
 polysim-marketcal = "polysim.marketcal:main"
+polysim-dashboard = "polysim.dashboard:main"
 
 [build-system]
 requires = ["setuptools>=68"]

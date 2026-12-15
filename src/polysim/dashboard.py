@@ -1,0 +1,224 @@
+"""Live P&L dashboard of a paper run, in the browser.
+
+    polysim-dashboard --paper-dir data/paper --port 8787
+
+Follows the newest run in ``--paper-dir`` (or ``--run``), reads its
+telemetry as it grows and serves a page with each bot's settled P&L over
+time (cumulative, one point per settled window) and a table: P&L, windows,
+win rate, worst window, max drawdown, fills, fees, open cost. The page
+refreshes every 5 s. Listens on 127.0.0.1 only: open it through an SSH
+tunnel (``ssh -L 8787:127.0.0.1:8787 server``).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import threading
+import time
+from collections import defaultdict
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from .fastjson import loads
+
+
+class Tracker:
+    """Settled P&L per bot from telemetry rows (fills and settlements)."""
+
+    def __init__(self) -> None:
+        self.cost: dict[tuple[str, str], float] = defaultdict(float)  # (bot, asset) -> money in (fees included)
+        self.fees: dict[str, float] = defaultdict(float)
+        self.fills: dict[str, int] = defaultdict(int)
+        self.pending: dict[tuple[str, str], float] = {}  # (bot, market) -> P&L of its settled assets so far
+        self.seen_asset: set[tuple[str, str]] = set()
+        self.points: dict[str, list[tuple[int, float]]] = defaultdict(list)
+        self.windows: dict[str, list[float]] = defaultdict(list)
+        self.cum: dict[str, float] = defaultdict(float)
+        self._last_market: dict[tuple[str, str], int] = {}
+
+    def row(self, r: dict) -> None:
+        t = r.get("type")
+        if t == "fill":
+            bot, asset = r["bot_id"], r["asset"]
+            notional = r["price_u"] * r["size_u"] / 1e12
+            fee = float(r.get("fee") or 0)
+            self.cost[(bot, asset)] += (notional if r["side"] == "BUY" else -notional) + fee
+            self.fees[bot] += fee
+            self.fills[bot] += 1
+        elif t == "settlement":
+            bot, asset, market = r["bot_id"], r["asset"], r.get("market", "")
+            if (bot, asset) in self.seen_asset:
+                return
+            self.seen_asset.add((bot, asset))
+            pnl = float(r.get("payout") or 0) - self.cost.pop((bot, asset), 0.0)
+            key = (bot, market)
+            self.pending[key] = self.pending.get(key, 0.0) + pnl
+            # a market settles both assets at the same ts: book the window once both are in
+            if self._last_market.get(key) == r.get("ts"):
+                self._close(bot, key, r["ts"])
+            else:
+                self._last_market[key] = r.get("ts")
+
+    def _close(self, bot: str, key, ts: int) -> None:
+        pnl = self.pending.pop(key, 0.0)
+        self.windows[bot].append(pnl)
+        self.cum[bot] += pnl
+        self.points[bot].append((ts, round(self.cum[bot], 2)))
+
+    def flush_single(self) -> None:
+        """Windows where the bot held only one asset (one settlement row)."""
+        for key in list(self.pending):
+            bot = key[0]
+            self._close(bot, key, self._last_market.get(key) or 0)
+
+    def snapshot(self) -> dict:
+        self.flush_single()
+        bots = sorted(set(self.points) | set(self.fills))
+        table = []
+        for b in bots:
+            ws = self.windows.get(b, [])
+            peak = dd = cum = 0.0
+            for x in ws:
+                cum += x
+                peak = max(peak, cum)
+                dd = max(dd, peak - cum)
+            open_cost = sum(v for (bb, _), v in self.cost.items() if bb == b and v > 0)
+            table.append({"bot": b, "pnl": round(self.cum.get(b, 0.0), 2), "windows": len(ws),
+                          "win_rate": round(sum(1 for x in ws if x > 0) / len(ws), 3) if ws else None,
+                          "worst": round(min(ws), 2) if ws else None, "max_drawdown": round(dd, 2),
+                          "fills": self.fills.get(b, 0), "fees": round(self.fees.get(b, 0.0), 2),
+                          "open_cost": round(open_cost, 2)})
+        return {"bots": table, "series": {b: self.points.get(b, []) for b in bots}}
+
+
+class Follower(threading.Thread):
+    """Reads the newest run's telemetry.jsonl as it grows."""
+
+    def __init__(self, paper_dir: Path, run: str | None) -> None:
+        super().__init__(daemon=True)
+        self.paper_dir, self.run_name = paper_dir, run
+        self.lock = threading.Lock()
+        self.tracker = Tracker()
+        self.path: Path | None = None
+        self.pos = 0
+        self.updated = 0.0
+
+    def _newest(self) -> Path | None:
+        if self.run_name:
+            return self.paper_dir / self.run_name / "telemetry.jsonl"
+        runs = sorted(p for p in self.paper_dir.iterdir() if (p / "telemetry.jsonl").exists())
+        return runs[-1] / "telemetry.jsonl" if runs else None
+
+    def run(self) -> None:
+        while True:
+            try:
+                path = self._newest()
+                if path != self.path:  # a new run: start over
+                    with self.lock:
+                        self.path, self.pos, self.tracker = path, 0, Tracker()
+                if path is not None and path.exists():
+                    with open(path, "rb") as fh:
+                        fh.seek(self.pos)
+                        chunk = fh.read()
+                    end = chunk.rfind(b"\n") + 1  # whole lines only
+                    with self.lock:
+                        for line in chunk[:end].splitlines():
+                            if b'"fill"' not in line and b'"settlement"' not in line:
+                                continue
+                            try:
+                                self.tracker.row(loads(line))
+                            except (ValueError, KeyError, TypeError):
+                                continue
+                        self.pos += end
+                        self.updated = time.time()
+            except OSError:
+                pass
+            time.sleep(5)
+
+    def data(self) -> dict:
+        with self.lock:
+            snap = self.tracker.snapshot()
+            snap["run"] = str(self.path.parent.name) if self.path else None
+            snap["updated"] = self.updated
+            return snap
+
+
+PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Paper P&amp;L</title>
+<style>
+body{font:14px system-ui,sans-serif;margin:20px;background:#fafafa;color:#222}
+h1{font-size:18px;margin:0 0 4px} .sub{color:#666;margin-bottom:12px}
+canvas{background:#fff;border:1px solid #ddd;border-radius:6px;width:100%;height:420px}
+table{border-collapse:collapse;margin-top:14px;background:#fff}
+td,th{padding:5px 10px;border-bottom:1px solid #eee;text-align:right} th{color:#555;font-weight:600}
+td:first-child,th:first-child{text-align:left} .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.pos{color:#1a7f37}.neg{color:#c62828} label{cursor:pointer}
+</style></head><body>
+<h1>Paper trading: settled P&amp;L per bot</h1><div class="sub" id="sub"></div>
+<canvas id="c"></canvas><table id="t"></table>
+<script>
+const COLORS=["#2563eb","#dc2626","#16a34a","#9333ea","#ea580c","#0891b2","#ca8a04","#db2777","#4b5563","#65a30d","#7c3aed","#0d9488","#b91c1c","#1d4ed8"];
+let hidden=new Set(), last=null;
+function fmt(x){return x==null?"":(x>0?"+":"")+x.toFixed(2)}
+function draw(d){
+  const c=document.getElementById("c"),r=window.devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
+  c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);
+  const L=60,R=12,T=12,B=28;let t0=Infinity,t1=-Infinity,y0=0,y1=0;
+  d.bots.forEach(b=>{if(hidden.has(b.bot))return;(d.series[b.bot]||[]).forEach(([t,v])=>{t0=Math.min(t0,t);t1=Math.max(t1,t);y0=Math.min(y0,v);y1=Math.max(y1,v)})});
+  if(!isFinite(t0)){g.fillStyle="#888";g.fillText("No settled windows yet",L,H/2);return}
+  if(t1==t0)t1=t0+60000; if(y1==y0)y1=y0+1; const pad=(y1-y0)*0.08;y0-=pad;y1+=pad;
+  const X=t=>L+(t-t0)/(t1-t0)*(W-L-R),Y=v=>T+(y1-v)/(y1-y0)*(H-T-B);
+  g.strokeStyle="#eee";g.fillStyle="#666";g.font="11px system-ui";
+  for(let i=0;i<=5;i++){const v=y0+(y1-y0)*i/5,y=Y(v);g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();g.fillText("$"+v.toFixed(0),4,y+4)}
+  for(let i=0;i<=6;i++){const t=t0+(t1-t0)*i/6;g.fillText(new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),X(t)-16,H-8)}
+  g.strokeStyle="#999";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();
+  d.bots.forEach((b,i)=>{if(hidden.has(b.bot))return;const s=d.series[b.bot]||[];if(!s.length)return;
+    g.strokeStyle=COLORS[i%COLORS.length];g.lineWidth=2;g.beginPath();g.moveTo(X(s[0][0]),Y(0));
+    s.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.stroke()});
+}
+function table(d){
+  let h="<tr><th>bot</th><th>P&amp;L</th><th>windows</th><th>win rate</th><th>worst window</th><th>max drawdown</th><th>fills</th><th>fees</th><th>open cost</th></tr>";
+  d.bots.forEach((b,i)=>{h+=`<tr><td><label><input type="checkbox" data-b="${b.bot}" ${hidden.has(b.bot)?"":"checked"}> <span class="sw" style="background:${COLORS[i%COLORS.length]}"></span>${b.bot}</label></td>`+
+   `<td class="${b.pnl>=0?"pos":"neg"}">${fmt(b.pnl)}</td><td>${b.windows}</td><td>${b.win_rate==null?"":(b.win_rate*100).toFixed(0)+"%"}</td>`+
+   `<td>${fmt(b.worst)}</td><td>${b.max_drawdown.toFixed(2)}</td><td>${b.fills}</td><td>${b.fees.toFixed(2)}</td><td>${b.open_cost.toFixed(2)}</td></tr>`});
+  const t=document.getElementById("t");t.innerHTML=h;
+  t.querySelectorAll("input").forEach(e=>e.onchange=()=>{e.checked?hidden.delete(e.dataset.b):hidden.add(e.dataset.b);draw(last)});
+}
+async function tick(){try{const d=await (await fetch("data")).json();last=d;
+  document.getElementById("sub").textContent=`run ${d.run} · updated ${new Date(d.updated*1000).toLocaleTimeString()} · refreshes every 5 s`;
+  draw(d);table(d)}catch(e){document.getElementById("sub").textContent="no data: "+e}}
+tick();setInterval(tick,5000);window.onresize=()=>last&&draw(last);
+</script></body></html>"""
+
+
+def make_handler(follower: Follower):
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.startswith("/data"):
+                body, ctype = json.dumps(follower.data()).encode(), "application/json"
+            else:
+                body, ctype = PAGE.encode(), "text/html; charset=utf-8"
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+    return H
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Live P&L dashboard of a paper run")
+    ap.add_argument("--paper-dir", default="data/paper")
+    ap.add_argument("--run", default=None, help="run folder name (default: the newest)")
+    ap.add_argument("--port", type=int, default=8787)
+    args = ap.parse_args(argv)
+    f = Follower(Path(args.paper_dir), args.run)
+    f.start()
+    ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(f)).serve_forever()
+
+
+if __name__ == "__main__":
+    main()
