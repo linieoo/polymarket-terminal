@@ -632,3 +632,31 @@ def test_wide_maker_measures_the_spread_without_its_own_quotes():
     assert m._spread_without_us(ctx, w, "U") == pytest.approx(0.05)
     up.bids[480_000] = 15_000_000  # someone joined our level: that is a real bid (our ask at 0.49 still isn't)
     assert m._spread_without_us(ctx, w, "U") == pytest.approx(0.02)
+
+
+def test_fair_maker_pulls_its_quotes_when_the_whole_feed_is_late_not_when_one_market_is_quiet():
+    from types import SimpleNamespace
+
+    from polysim.runner import LocalBook
+    from polysim.strategy import FairMaker
+    from polysim.strategy.base import Window
+    m = FairMaker()
+    w = Window(slug=f"btc-updown-5m-{W5}", series="5m", start_s=W5, end_s=W5 + 300, market_id="0x05", up="U", down="D")
+    logs, cancels = [], []
+
+    async def cancel_orders(order_ids):
+        cancels.append(list(order_ids))
+        return SimpleNamespace(canceled=list(order_ids), not_canceled={})
+
+    book = LocalBook()
+    book.ts = 100_000
+    ctx = SimpleNamespace(bot_id="b1", now_ms=lambda: 104_000, seen_ts=103_900, book=lambda tok: book,
+                          log=lambda row_type, **f: logs.append((row_type, f)),
+                          client=SimpleNamespace(cancel_orders=cancel_orders))
+    m.orders = {"o1": {"token": "U", "price": 0.48, "size": 10.0, "matched": 0.0, "window": w.slug}}
+    asyncio.run(m.on_stale_book(ctx, w, 4000))  # only this market is quiet: the quote stays
+    assert cancels == [] and logs[-1][1]["reason"] == "stale_book"
+    ctx.seen_ts = 100_000  # nothing newer from any market: the feed is 4 s late
+    asyncio.run(m.on_stale_book(ctx, w, 4000))
+    assert cancels == [["o1"]] and m.orders == {}
+    assert any(f.get("reason") == "feed_late" and f.get("feed_age_ms") == 4000 for _, f in logs)

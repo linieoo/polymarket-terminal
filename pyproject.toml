@@ -25,6 +25,7 @@ polysim-calib = "polysim.strategy.calib:main"
 polysim-twap-check = "polysim.twapcheck:main"
 polysim-chainlink-history = "polysim.chainlink:main"
 polysim-pull = "polysim.pull:main"
+polysim-lagprobe = "polysim.lagprobe:main"
 
 [build-system]
 requires = ["setuptools>=68"]

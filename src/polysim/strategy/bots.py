@@ -202,13 +202,24 @@ class FairMaker(StrategyBot):
             return 1.0
         return (min(asks) - max(bids)) / 1e6
 
-    async def _pull(self, ctx, w: Window, reason: str) -> None:
+    async def _pull(self, ctx, w: Window, reason: str, **fields) -> None:
         ids = [oid for oid, _ in self._quotes(w).values()]
         if ids:
-            did = self.decide(ctx, w, "cancel", reason, order_ids=ids)
+            did = self.decide(ctx, w, "cancel", reason, order_ids=ids, **fields)
             await self.cancel(ctx, w, ids, did)
         else:
-            self.hold(ctx, w, reason)
+            self.hold(ctx, w, reason, **fields)
+
+    async def on_stale_book(self, ctx, w: Window, age: int) -> None:
+        """Quotes resting on a book we no longer see are free options for
+        whoever does (the feed ran ~4 s late for minutes on 15 Dec): pull
+        them when the whole feed is late. A market that is only quiet while
+        the others keep coming has not changed: those quotes stay."""
+        feed_age = ctx.now_ms() - ctx.seen_ts if ctx.seen_ts else None
+        if feed_age is not None and feed_age > self.p["max_book_age_ms"]:
+            await self._pull(ctx, w, "feed_late", feed_age_ms=feed_age)  # decide() logs book_age_ms
+        else:
+            self.hold(ctx, w, "stale_book", book_age_ms=age)
 
     async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:
         p = self.p

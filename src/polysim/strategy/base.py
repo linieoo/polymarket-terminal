@@ -414,13 +414,22 @@ class StrategyBot:
         age = self.book_age_ms(ctx, w)
         if self.p["max_book_age_ms"] > 0 and age is not None and age > self.p["max_book_age_ms"]:
             # the feed is late or missing: prices have moved on, the book may not have
-            self.hold(ctx, w, "stale_book", book_age_ms=age)
+            self.busy = True
+            try:
+                await self.on_stale_book(ctx, w, age)
+            finally:
+                self.busy = False
             return
         self.busy = True
         try:
             await self.act(ctx, w, f, k_src)
         finally:
             self.busy = False
+
+    async def on_stale_book(self, ctx, w: Window, age: int) -> None:
+        """No new orders while the book is older than ``max_book_age_ms``
+        (makers also pull what rests: see FairMaker)."""
+        self.hold(ctx, w, "stale_book", book_age_ms=age)
 
     async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:  # pragma: no cover - abstract
         raise NotImplementedError
