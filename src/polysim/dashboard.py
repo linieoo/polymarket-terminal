@@ -147,36 +147,54 @@ PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Paper P&amp;L<
 <style>
 body{font:14px system-ui,sans-serif;margin:20px;background:#fafafa;color:#222}
 h1{font-size:18px;margin:0 0 4px} .sub{color:#666;margin-bottom:12px}
-canvas{background:#fff;border:1px solid #ddd;border-radius:6px;width:100%;height:420px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}
+.card{background:#fff;border:1px solid #ddd;border-radius:6px;padding:8px}.card h2{font-size:14px;margin:0 0 4px;font-weight:600}
+.card h2 span{font-weight:400;color:#666;margin-left:8px}.card canvas{width:100%;height:220px;display:block}
 table{border-collapse:collapse;margin-top:14px;background:#fff}
 td,th{padding:5px 10px;border-bottom:1px solid #eee;text-align:right} th{color:#555;font-weight:600}
 td:first-child,th:first-child{text-align:left} .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
 .pos{color:#1a7f37}.neg{color:#c62828} label{cursor:pointer}
 </style></head><body>
 <h1>Paper trading: settled P&amp;L per bot</h1><div class="sub" id="sub"></div>
-<canvas id="c"></canvas><table id="t"></table>
+<div id="grid"></div><table id="t"></table>
 <script>
 const COLORS=["#2563eb","#dc2626","#16a34a","#9333ea","#ea580c","#0891b2","#ca8a04","#db2777","#4b5563","#65a30d","#7c3aed","#0d9488","#b91c1c","#1d4ed8"];
 let hidden=new Set(), last=null;
 function fmt(x){return x==null?"":(x>0?"+":"")+x.toFixed(2)}
-function draw(d){
-  const c=document.getElementById("c"),r=window.devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
+function hhmm(t){return new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}
+function panel(c,s,t0,t1){
+  const r=window.devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
   c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);
-  const L=60,R=12,T=12,B=28;let t0=Infinity,t1=-Infinity,y0=0,y1=0;
-  d.bots.forEach(b=>{if(hidden.has(b.bot))return;(d.series[b.bot]||[]).forEach(([t,v])=>{t0=Math.min(t0,t);t1=Math.max(t1,t);y0=Math.min(y0,v);y1=Math.max(y1,v)})});
-  if(!isFinite(t0)){g.fillStyle="#888";g.fillText("No settled windows yet",L,H/2);return}
-  if(t1==t0)t1=t0+60000; if(y1==y0)y1=y0+1; const pad=(y1-y0)*0.08;y0-=pad;y1+=pad;
+  const L=62,R=10,T=8,B=34;let y0=0,y1=0;s.forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
+  if(y1==y0)y1=y0+1;const pad=(y1-y0)*0.1;y0-=pad;y1+=pad;
   const X=t=>L+(t-t0)/(t1-t0)*(W-L-R),Y=v=>T+(y1-v)/(y1-y0)*(H-T-B);
-  g.strokeStyle="#eee";g.fillStyle="#666";g.font="11px system-ui";
-  for(let i=0;i<=5;i++){const v=y0+(y1-y0)*i/5,y=Y(v);g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();g.fillText("$"+v.toFixed(0),4,y+4)}
-  for(let i=0;i<=6;i++){const t=t0+(t1-t0)*i/6;g.fillText(new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),X(t)-16,H-8)}
+  g.font="11px system-ui";g.lineWidth=1;
+  const raw=(y1-y0)/4,m=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,5,10].map(k=>k*m).find(k=>k>=raw);
+  for(let v=Math.ceil(y0/st)*st;v<=y1;v+=st){const y=Y(v);g.strokeStyle="#eee";g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();
+    g.fillStyle="#666";const lab="$"+Math.round(v);g.fillText(lab,L-4-g.measureText(lab).width,y+4)}
+  for(let i=0;i<=5;i++){const t=t0+(t1-t0)*i/5,x=X(t);g.strokeStyle="#eee";g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();
+    g.fillStyle="#666";const lab=hhmm(t),w=g.measureText(lab).width;g.fillText(lab,Math.max(L,Math.min(x-w/2,W-R-w)),H-B+14)}
+  g.fillStyle="#999";g.fillText("time",(W-L)/2+L-10,H-4);
+  g.save();g.translate(10,T+(H-T-B)/2);g.rotate(-Math.PI/2);g.fillText("profit",-14,0);g.restore();
   g.strokeStyle="#999";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();
-  d.bots.forEach((b,i)=>{if(hidden.has(b.bot))return;const s=d.series[b.bot]||[];if(!s.length)return;
-    g.strokeStyle=COLORS[i%COLORS.length];g.lineWidth=2;g.beginPath();g.moveTo(X(s[0][0]),Y(0));
-    s.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.stroke()});
+  if(!s.length){g.fillStyle="#888";g.fillText("no settled windows yet",L+10,Y(0)-6);return}
+  const pts=[[t0,0],...s],z=Y(0);
+  for(const [col,fill,top,h] of [["#16a34a","rgba(22,163,74,.15)",T,z-T],["#dc2626","rgba(220,38,38,.15)",z,H-B-z]]){
+    g.save();g.beginPath();g.rect(L,top,W-L-R,h);g.clip();
+    g.beginPath();g.moveTo(X(pts[0][0]),z);pts.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(pts[pts.length-1][0]),z);g.closePath();g.fillStyle=fill;g.fill();
+    g.beginPath();pts.forEach(([t,v],i)=>i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v)));g.strokeStyle=col;g.lineWidth=2;g.stroke();
+    s.forEach(([t,v])=>{g.beginPath();g.arc(X(t),Y(v),2.5,0,7);g.fillStyle=col;g.fill()});g.restore()}
+}
+function draw(d){
+  let t0=Infinity,t1=-Infinity;Object.values(d.series).forEach(s=>s.forEach(([t])=>{t0=Math.min(t0,t);t1=Math.max(t1,t)}));
+  if(!isFinite(t0)){t0=Date.now()-3600e3;t1=Date.now()} if(t1==t0)t1=t0+60000;
+  const grid=document.getElementById("grid");
+  grid.innerHTML=d.bots.filter(b=>!hidden.has(b.bot)).map(b=>`<div class="card"><h2>${b.bot}<span class="${b.pnl>=0?"pos":"neg"}">${fmt(b.pnl)}</span>`+
+    `<span>${b.fills} trades · ${b.windows} windows${b.win_rate==null?"":" · "+(b.win_rate*100).toFixed(0)+"% won"}</span></h2><canvas data-b="${b.bot}"></canvas></div>`).join("");
+  grid.querySelectorAll("canvas").forEach(c=>panel(c,d.series[c.dataset.b]||[],t0,t1));
 }
 function table(d){
-  let h="<tr><th>bot</th><th>P&amp;L</th><th>windows</th><th>win rate</th><th>worst window</th><th>max drawdown</th><th>fills</th><th>fees</th><th>open cost</th></tr>";
+  let h="<tr><th>bot</th><th>P&amp;L</th><th>windows</th><th>win rate</th><th>worst window</th><th>max drawdown</th><th>trades (fills)</th><th>fees</th><th>open cost</th></tr>";
   d.bots.forEach((b,i)=>{h+=`<tr><td><label><input type="checkbox" data-b="${b.bot}" ${hidden.has(b.bot)?"":"checked"}> <span class="sw" style="background:${COLORS[i%COLORS.length]}"></span>${b.bot}</label></td>`+
    `<td class="${b.pnl>=0?"pos":"neg"}">${fmt(b.pnl)}</td><td>${b.windows}</td><td>${b.win_rate==null?"":(b.win_rate*100).toFixed(0)+"%"}</td>`+
    `<td>${fmt(b.worst)}</td><td>${b.max_drawdown.toFixed(2)}</td><td>${b.fills}</td><td>${b.fees.toFixed(2)}</td><td>${b.open_cost.toFixed(2)}</td></tr>`});
