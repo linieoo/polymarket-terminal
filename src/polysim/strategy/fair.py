@@ -277,9 +277,15 @@ class TwapModel:
         self.calibrations = 0
         self._lag = lag_s  # None: by source, see ``lag_s``
         self._sig_cache: tuple[int | None, dict] = (None, {})
+        self._last_tick = None  # (source, ts, price) of the last tick taken: a shared model gets each tick once per bot
+        self._calibrated: dict[int, dict] = {}  # window start -> calibration (a shared model learns each start once)
 
     # ----------------------------------------------------------- inputs
     def on_tick(self, t: PriceTick) -> None:
+        key = (t.source, t.ts, t.price)
+        if key == self._last_tick:
+            return
+        self._last_tick = key
         if t.source == "chainlink_twap60":
             try:
                 self.cl_twap.update(t.ts, float(t.price))
@@ -313,6 +319,8 @@ class TwapModel:
 
     def calibrate(self, start_s: int, official_k: float) -> dict | None:
         """Learn the Chainlink gap from one official price to beat."""
+        if start_s in self._calibrated:
+            return self._calibrated[start_s]
         own = self.own_twap_at(start_s)
         if own is None:
             return None
@@ -326,8 +334,11 @@ class TwapModel:
             self.twap_err = max(self.twap_err_floor,
                                 math.sqrt((1 - self.basis_alpha) * self.twap_err ** 2 + self.basis_alpha * dev * dev))
         self.calibrations += 1
-        return {"own_twap": own, "official": official_k, "gap": gap, "basis_before": before[0],
+        if len(self._calibrated) > 500:
+            self._calibrated.clear()
+        out = self._calibrated[start_s] = {"own_twap": own, "official": official_k, "gap": gap, "basis_before": before[0],
                 "twap_err_before": before[1], "basis": self.basis, "twap_err": self.twap_err}
+        return out
 
     # ---------------------------------------------------------- outputs
     def sigmas(self) -> dict[str, float | None]:

@@ -126,6 +126,17 @@ def top_levels(levels: dict[int, int], n: int, best_first_high: bool) -> list[li
     return [[p / 1e6, round(levels[p] / 1e6, 6)] for p in ps]
 
 
+_SHARED_MODELS: dict | None = None
+
+
+def share_models(on: bool = True) -> None:
+    """Bots built after this with the same model settings use one TwapModel
+    (live paper: every bot sees each price tick at the same moment, so N
+    copies only cost CPU). Not for replays with per-bot clocks."""
+    global _SHARED_MODELS
+    _SHARED_MODELS = {} if on else None
+
+
 class StrategyBot:
     strategy = "base"
     defaults: dict = {
@@ -157,8 +168,16 @@ class StrategyBot:
             p[k] = type(p[k])(v) if not isinstance(p[k], str) else str(v)
         self.p = p
         self.series = tuple(s.strip() for s in str(p["series"]).split(",") if s.strip())
-        self.model = TwapModel(sigma_floor=p["sigma_floor"], twap_err0=p["twap_err0"], lag_s=None if p["twap_lag_s"] < 0 else p["twap_lag_s"],
-                               lead=bool(p["spot_lead"]))
+        margs = dict(sigma_floor=p["sigma_floor"], twap_err0=p["twap_err0"],
+                     lag_s=None if p["twap_lag_s"] < 0 else p["twap_lag_s"], lead=bool(p["spot_lead"]))
+        if _SHARED_MODELS is not None:
+            key = tuple(sorted(margs.items()))
+            if key not in _SHARED_MODELS:
+                _SHARED_MODELS[key] = TwapModel(**margs)
+            self.model = _SHARED_MODELS[key]
+        else:
+            self.model = TwapModel(**margs)
+        self._active_cache: tuple[int | None, list] = (None, [])
         self.windows: dict[str, Window] = {}  # slug -> window
         self.by_asset: dict[str, Window] = {}
         self._nmarkets = -1
@@ -245,8 +264,11 @@ class StrategyBot:
                 self.by_asset.pop(w.down, None)
 
     def active(self, now_ms: int) -> list[Window]:
-        now_s = now_ms / 1000
-        return [w for w in self.windows.values() if w.start_s <= now_s < w.end_s and not w.ended]
+        sec = now_ms // 1000  # windows start and end on whole seconds: one scan per second
+        if self._active_cache[0] != (sec, len(self.windows)):
+            self._active_cache = ((sec, len(self.windows)),
+                                  [w for w in self.windows.values() if w.start_s <= sec < w.end_s])
+        return [w for w in self._active_cache[1] if not w.ended]
 
     # ------------------------------------------------------------- events
     async def on_market_event(self, ctx, ev) -> None:

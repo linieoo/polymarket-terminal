@@ -776,3 +776,20 @@ def test_dump_hedge_buys_the_dumped_side_then_hedges_under_the_target():
     now[0] += 2000
     asyncio.run(b.act(ctx, w, f, "official"))
     assert buys[-1][0] == "D" and abs(buys[-1][1] - 33.06) < 0.02
+
+
+def test_shared_models_take_each_tick_and_window_start_once():
+    from polysim.events import PriceTick
+    from polysim.strategy import TwapTaker
+    from polysim.strategy.base import share_models
+    share_models()
+    try:
+        a, b, c = TwapTaker(), TwapTaker(edge_min=0.05), TwapTaker(spot_lead=1)
+    finally:
+        share_models(False)
+    assert a.model is b.model and a.model is not c.model
+    t = PriceTick(asset="btcusd", source="binance", ts=W5 * 1000, price="100000.0")
+    a.model.on_tick(t)
+    a.model.on_tick(PriceTick(asset="btcusd", source="binance", ts=W5 * 1000, price="100000.0"))  # the same tick via another bot
+    assert len(a.model.ref.recent.get("binance") or [None]) <= 1
+    assert TwapTaker().model is not a.model

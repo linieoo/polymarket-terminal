@@ -212,7 +212,12 @@ def main(argv: list[str] | None = None) -> None:
                     help="decide an order once its market's feed is this far past it (in-order stream: small)")
     ap.add_argument("--process-ms", type=int, default=10,
                     help="resolve orders at most this often (host ms); outcomes don't change, answers can wait this long")
+    ap.add_argument("--own-models", action="store_true",
+                    help="one price model per bot (default: bots with the same model settings share one)")
     args = ap.parse_args(argv)
+    if not args.own_models:
+        from .strategy.base import share_models
+        share_models()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     run_dir = Path(args.out) / time.strftime("%Y%m%d-%H%M%S", time.gmtime())
     bots = {bid: make_bot(target, kw) for target, bid, kw in expand_variants(args.bot, args.param, args.vary)}
@@ -225,7 +230,8 @@ def main(argv: list[str] | None = None) -> None:
     (run_dir / "run.json").write_text(json.dumps({"bots": args.bot, "bot_ids": list(bots), "params": args.param,
                                                   "vary": args.vary, "isolated": args.isolated,
                                                   "series": args.series, "deposit": args.deposit,
-                                                  "record": args.record, "price_relay": args.price_relay}))
+                                                  "record": args.record, "price_relay": args.price_relay,
+                                                  "shared_models": not args.own_models}))
     log.info("paper run in %s with bots %s", run_dir, ", ".join(bots))
     asyncio.run(lp.run())
 
