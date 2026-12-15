@@ -538,12 +538,28 @@ class SpotMoveTaker(MomentumTaker):
                 "need_leader": 0,  # 1: the Polymarket favourite (mid > 0.5) is the same side
                 "max_range_bp": 0.0, "range_ms": 3_600_000,
                 "usd": 20.0, "tries": 3, "retry_ms": 3000,
-                "eval_ms": 100}
+                "eval_ms": 250}
 
     def __init__(self, **params) -> None:
         super().__init__(**params)
         self.keep_ms = max(1_000_000, int(self.p["range_ms"]) + 60_000 if self.p["max_range_bp"] else 0)
         self.ranges: dict[str, float | None] = {}
+
+    def _slice(self, w: Window) -> tuple[float, float]:
+        p = self.p
+        return (p["from_s_15m"], p["to_s_15m"]) if w.series == "15m" else (p["from_s_5m"], p["to_s_5m"])
+
+    def on_market_event_sync(self, ctx, ev) -> bool:
+        """As the base, but a window is evaluated only inside its entry slice
+        (the bot does nothing elsewhere): keeps 12+ paper bots light at rollovers."""
+        if not super().on_market_event_sync(ctx, ev):
+            return False
+        now_s = ctx.now_ms() / 1000
+        for w in self.active(ctx.now_ms()):
+            lo, hi = self._slice(w)
+            if lo <= now_s - w.start_s <= hi:
+                return True
+        return False
 
     def _move_bp(self, w: Window, t: int) -> float | None:
         open_px = self._px_at(w.start_s * 1000)
@@ -571,7 +587,7 @@ class SpotMoveTaker(MomentumTaker):
         if not self.hist or now - self.hist[-1][0] > p["max_src_age_ms"]:
             return self.hold(ctx, w, "source_stale")
         sec = now / 1000 - w.start_s
-        lo, hi = (p["from_s_15m"], p["to_s_15m"]) if w.series == "15m" else (p["from_s_5m"], p["to_s_5m"])
+        lo, hi = self._slice(w)
         if not lo <= sec <= hi:
             return self.hold(ctx, w, "outside_entry_time")
         tries = self._tried(w, "move")
@@ -633,6 +649,20 @@ class DumpHedgeTaker(StrategyBot):
         super().__init__(**params)
         self.asks: dict[str, deque] = {}  # token -> (ts, ask) of recent evaluations
         self.next_ms = 0
+
+    def on_market_event_sync(self, ctx, ev) -> bool:
+        """As the base, but only while a dump can open (the first
+        ``open_until_s``) or a first leg waits for its hedge."""
+        if not super().on_market_event_sync(ctx, ev):
+            return False
+        now_s = ctx.now_ms() / 1000
+        for w in self.active(ctx.now_ms()):
+            if now_s - w.start_s <= self.p["open_until_s"] + 1:
+                return True
+            if abs(self.inventory(w.up) - self.inventory(w.down)) >= MIN_SHARES \
+                    and w.end_s - now_s >= self.p["hedge_until_left_s"]:
+                return True
+        return False
 
     def _drop(self, tok: str, now: int, ask: float) -> float:
         h = self.asks.setdefault(tok, deque())
