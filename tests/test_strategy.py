@@ -609,3 +609,26 @@ def test_calib_lead_check_scores_the_nowcast_against_the_next_chainlink_price():
     out = lead_check({"w": rs})
     assert out["1s"] == {"rows": 9, "mae_chainlink_now": 1.0, "mae_lead_now": 0.0}
     assert out["2s"]["mae_chainlink_now"] == 2.0 and out["2s"]["mae_lead_now"] == 1.0
+
+
+def test_wide_maker_measures_the_spread_without_its_own_quotes():
+    from types import SimpleNamespace
+
+    from polysim.runner import LocalBook
+    from polysim.strategy import WideMaker
+    from polysim.strategy.base import Window
+    m = WideMaker()
+    w = Window(slug=f"btc-updown-5m-{W5}", series="5m", start_s=W5, end_s=W5 + 300, market_id="0x05", up="U", down="D")
+    up = LocalBook()
+    up.bids = {450_000: 200_000_000}
+    up.asks = {500_000: 50_000_000}
+    ctx = SimpleNamespace(book=lambda tok: up)
+    assert m._spread_without_us(ctx, w, "U") == pytest.approx(0.05)
+    # live: our 10 Up at 0.48 and our 10 Down at 0.51 (an Up ask at 0.49) show in the Up book
+    up.bids[480_000] = 10_000_000
+    up.asks[490_000] = 10_000_000
+    m.orders = {"o1": {"token": "U", "price": 0.48, "size": 10.0, "matched": 0.0, "window": w.slug},
+                "o2": {"token": "D", "price": 0.51, "size": 10.0, "matched": 0.0, "window": w.slug}}
+    assert m._spread_without_us(ctx, w, "U") == pytest.approx(0.05)
+    up.bids[480_000] = 15_000_000  # someone joined our level: that is a real bid (our ask at 0.49 still isn't)
+    assert m._spread_without_us(ctx, w, "U") == pytest.approx(0.02)

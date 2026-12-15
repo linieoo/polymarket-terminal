@@ -162,6 +162,7 @@ class FairMaker(StrategyBot):
                 "pull_pause_ms": 3000,
                 "max_window_usd": 250.0,  # stop bidding in a window once fills cost this much
                 "mkt_w": 0.5,  # quote around the model pooled with the book (see TwapTaker)
+                "min_book_spread": 0.0,  # quote only while the book's spread is at least this wide (B2)
                 "min_price": 0.03,
                 "max_price": 0.97}
 
@@ -176,6 +177,30 @@ class FairMaker(StrategyBot):
     def adjust_targets(self, w: Window, target: dict[str, float]) -> dict[str, float]:
         """Last say on the bid prices (subclasses)."""
         return target
+
+    def _spread_without_us(self, ctx, w: Window, tok: str) -> float:
+        """The token's spread without our own quotes (live, our bid on this
+        token is in its bids and our bid on the other token, mirrored, in its
+        asks; on paper neither is, and this is the plain spread)."""
+        book = ctx.book(tok)
+        other = w.down if tok == w.up else w.up
+        mine_bid = {}
+        mine_ask = {}
+        for o in self.orders.values():
+            if o["window"] != w.slug:
+                continue
+            left_u = int(round((o["size"] - o.get("matched", 0.0)) * 1e6))
+            if o["token"] == tok:
+                pu = int(round(o["price"] * 1e6))
+                mine_bid[pu] = mine_bid.get(pu, 0) + left_u
+            elif o["token"] == other:
+                pu = 1_000_000 - int(round(o["price"] * 1e6))
+                mine_ask[pu] = mine_ask.get(pu, 0) + left_u
+        bids = [pu for pu, su in book.bids.items() if su > mine_bid.get(pu, 0)]
+        asks = [pu for pu, su in book.asks.items() if su > mine_ask.get(pu, 0)]
+        if not bids or not asks:
+            return 1.0
+        return (min(asks) - max(bids)) / 1e6
 
     async def _pull(self, ctx, w: Window, reason: str) -> None:
         ids = [oid for oid, _ in self._quotes(w).values()]
@@ -213,8 +238,11 @@ class FairMaker(StrategyBot):
                 px = min(px, round(ask_u / 1e6 - TICK, 2))
             px = round(px, 2)
             why = None
-            if ask_u is None or ctx.book(tok).best_bid is None:
+            bid_u = ctx.book(tok).best_bid
+            if ask_u is None or bid_u is None:
                 why = "no_book"
+            elif p["min_book_spread"] > 0 and self._spread_without_us(ctx, w, tok) < p["min_book_spread"] - 1e-9:
+                why = "book_tight"
             elif (outcome == "Up" and inv >= p["max_inventory"]) or (outcome == "Down" and inv <= -p["max_inventory"]):
                 why = "max_inventory"
             elif not p["min_price"] <= px <= p["max_price"]:
@@ -245,6 +273,16 @@ class FairMaker(StrategyBot):
             else:
                 did = self.decide(ctx, w, "quote", "new_quote", **info)
             await self.bid(ctx, w, tok, px, p["size"], did)
+
+
+class WideMaker(FairMaker):
+    """B2: ``FairMaker`` that quotes only while the book is wide (spread of at
+    least ``min_book_spread``). In tight books the makers ahead of us are
+    faster and better informed (B1 was picked off on 14 Dec, 1 s mark-out
+    -0.017); a wide book is where a quote near fair value adds liquidity that
+    is missing, and fills there may be less adversely selected."""
+    strategy = "B2-wide-maker"
+    defaults = {**FairMaker.defaults, "min_book_spread": 0.04, "half_spread": 0.015}
 
 
 class ChainArb(StrategyBot):
