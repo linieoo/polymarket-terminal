@@ -174,7 +174,7 @@ function panel(c,s,t0,t1){
   g.font="11px system-ui";g.lineWidth=1;
   const raw=(y1-y0)/4,m=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,5,10].map(k=>k*m).find(k=>k>=raw);
   for(let v=Math.ceil(y0/st)*st;v<=y1;v+=st){const y=Y(v);g.strokeStyle="#262b35";g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();
-    g.fillStyle="#9aa0aa";const lab="$"+Math.round(v);g.fillText(lab,L-4-g.measureText(lab).width,y+4)}
+    g.fillStyle="#9aa0aa";const lab="$"+(st<1?v.toFixed(st<0.1?2:1):Math.round(v));g.fillText(lab,L-4-g.measureText(lab).width,y+4)}
   const nx=Math.max(2,Math.floor((W-L-R)/80));for(let i=0;i<=nx;i++){const t=t0+(t1-t0)*i/nx,x=X(t);g.strokeStyle="#262b35";g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();
     g.fillStyle="#9aa0aa";const lab=hhmm(t),w=g.measureText(lab).width;g.fillText(lab,Math.max(L,Math.min(x-w/2,W-R-w)),H-B+14)}
   g.fillStyle="#777";g.fillText("time",(W-L)/2+L-10,H-4);
