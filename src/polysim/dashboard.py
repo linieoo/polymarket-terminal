@@ -35,6 +35,8 @@ class Tracker:
         self.windows: dict[str, list[tuple[int, float]]] = defaultdict(list)  # bot -> [(settle ts, P&L)]
         self._last_market: dict[tuple[str, str], int] = {}
         self.known: set[str] = set()  # every bot of the run, also before its first fill
+        self.open_fills: dict[tuple[str, str], list] = defaultdict(list)  # (bot, asset) -> [ts, side, price, shares, fee]
+        self.trades: dict[str, list] = defaultdict(list)  # bot -> [ts, pnl, side, price, shares, won]
 
     def row(self, r: dict) -> None:
         t = r.get("type")
@@ -47,11 +49,18 @@ class Tracker:
             self.cost[(bot, asset)] += (notional if r["side"] == "BUY" else -notional) + fee
             self.fees[bot] += fee
             self.fills[bot] += 1
+            self.open_fills[(bot, asset)].append([r["ts"], r["side"], r["price_u"] / 1e6, r["size_u"] / 1e6, fee])
         elif t == "settlement":
             bot, asset, market = r["bot_id"], r["asset"], r.get("market", "")
             if (bot, asset) in self.seen_asset:
                 return
             self.seen_asset.add((bot, asset))
+            fills = self.open_fills.pop((bot, asset), [])
+            held = sum(sh if sd == "BUY" else -sh for _, sd, _, sh, _ in fills)
+            per_share = float(r.get("payout") or 0) / held if held > 1e-9 else 0.0
+            for ts, sd, px, sh, fee in fills:  # each trade's own settled P&L
+                sign = 1.0 if sd == "BUY" else -1.0
+                self.trades[bot].append([ts, sign * sh * (per_share - px) - fee, sd, px, sh, bool(r.get("winner"))])
             pnl = float(r.get("payout") or 0) - self.cost.pop((bot, asset), 0.0)
             key = (bot, market)
             self.pending[key] = self.pending.get(key, 0.0) + pnl
@@ -91,7 +100,16 @@ class Tracker:
                           "worst": round(min(ws), 2) if ws else None, "max_drawdown": round(dd, 2),
                           "fills": self.fills.get(b, 0), "fees": round(self.fees.get(b, 0.0), 2),
                           "open_cost": round(open_cost, 2)})
-        return {"bots": table, "series": series}
+        trades = {}
+        for b in bots:
+            pend = [[f[0], None, f[1], f[2], f[3], None] for (bb, _), fs in self.open_fills.items() if bb == b for f in fs]
+            cum, pts = 0.0, []
+            for ts, pnl, sd, px, sh, won in sorted(self.trades.get(b, []) + pend, key=lambda x: x[0]):
+                if pnl is not None:
+                    cum += pnl
+                pts.append([ts, round(cum, 2), None if pnl is None else round(pnl, 2), sd, px, round(sh, 2), won])
+            trades[b] = pts
+        return {"bots": table, "series": series, "trades": trades}
 
 
 class Follower(threading.Thread):
@@ -157,15 +175,17 @@ table{border-collapse:collapse;margin-top:14px;background:#171a21}
 td,th{padding:5px 10px;border-bottom:1px solid #2a2f3a;text-align:right} th{color:#999;font-weight:600}
 td:first-child,th:first-child{text-align:left} .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
 .pos{color:#3fb950}.neg{color:#f85149} label{cursor:pointer}
+#tip{position:fixed;pointer-events:none;background:#0b0d11;border:1px solid #3a4150;border-radius:5px;padding:6px 8px;font-size:12px;line-height:1.45;display:none;white-space:nowrap;z-index:9}
+.mode{margin-bottom:10px}.mode button{background:#171a21;color:#ccc;border:1px solid #2a2f3a;padding:4px 10px;border-radius:4px;cursor:pointer}.mode button.on{background:#2a3140;color:#fff}
 </style></head><body>
 <h1>Paper trading: settled P&amp;L per bot</h1><div class="sub" id="sub"></div>
-<div id="grid"></div><table id="t"></table>
+<div class="mode"><button data-m="trade" class="on">per trade</button> <button data-m="window">per window</button></div><div id="grid"></div><table id="t"></table><div id="tip"></div>
 <script>
 const COLORS=["#2563eb","#dc2626","#16a34a","#9333ea","#ea580c","#0891b2","#ca8a04","#db2777","#4b5563","#65a30d","#7c3aed","#0d9488","#b91c1c","#1d4ed8"];
-let hidden=new Set(), last=null;
+let hidden=new Set(), last=null, mode="trade";
 function fmt(x){return x==null?"":(x>0?"+":"")+x.toFixed(2)}
 function hhmm(t){return new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}
-function panel(c,s,t0,t1){
+function panel(c,s,t0,t1,hi){
   const r=window.devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
   c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);
   const L=62,R=10,T=8,B=34;let y0=0,y1=0;s.forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
@@ -180,21 +200,35 @@ function panel(c,s,t0,t1){
   g.fillStyle="#777";g.fillText("time",(W-L)/2+L-10,H-4);
   g.save();g.translate(10,T+(H-T-B)/2);g.rotate(-Math.PI/2);g.fillText("profit",-14,0);g.restore();
   g.strokeStyle="#555";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();
-  if(!s.length){g.fillStyle="#777";g.fillText("no settled windows yet",L+10,Y(0)-6);return}
+  c._X=X;c._Y=Y;if(!s.length){g.fillStyle="#777";g.fillText(mode=="trade"?"no trades yet":"no settled windows yet",L+10,Y(0)-6);return}
   const pts=[[t0,0],...s],z=Y(0);
   for(const [col,fill,top,h] of [["#3fb950","rgba(63,185,80,.15)",T,z-T],["#f85149","rgba(248,81,73,.15)",z,H-B-z]]){
     g.save();g.beginPath();g.rect(L,top,W-L-R,h);g.clip();
     g.beginPath();g.moveTo(X(pts[0][0]),z);pts.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(pts[pts.length-1][0]),z);g.closePath();g.fillStyle=fill;g.fill();
     g.beginPath();pts.forEach(([t,v],i)=>i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v)));g.strokeStyle=col;g.lineWidth=2;g.stroke();
-    s.forEach(([t,v])=>{g.beginPath();g.arc(X(t),Y(v),2.5,0,7);g.fillStyle=col;g.fill()});g.restore()}
+    s.forEach(p=>{g.beginPath();g.arc(X(p[0]),Y(p[1]),2.5,0,7);if(mode=="trade"&&p[2]==null){g.strokeStyle=col;g.lineWidth=1;g.stroke()}else{g.fillStyle=col;g.fill()}});g.restore()}
+  if(hi!=null){const p=s[hi],x=X(p[0]);g.strokeStyle="#8b93a3";g.setLineDash([3,3]);g.lineWidth=1;g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);
+    g.beginPath();g.arc(x,Y(p[1]),4.5,0,7);g.strokeStyle="#fff";g.stroke()}
 }
+function tipHtml(b,p){const t=new Date(p[0]).toLocaleTimeString();
+  if(mode=="window")return `<b>${b}</b> · ${t}<br>window P&L <span class="${p[2]>=0?"pos":"neg"}">${fmt(p[2])}</span><br>total <span class="${p[1]>=0?"pos":"neg"}">${fmt(p[1])}</span>`;
+  return `<b>${b}</b> · ${t}<br>${p[3]} ${p[5]} shares @ ${(p[4]*100).toFixed(0)}c`+
+   (p[2]==null?`<br><span style="color:#999">not settled yet</span>`:`<br>trade P&L <span class="${p[2]>=0?"pos":"neg"}">${fmt(p[2])}</span> (${p[6]?"won":"lost"})`)+
+   `<br>total <span class="${p[1]>=0?"pos":"neg"}">${fmt(p[1])}</span>`}
+function hover(c,s,t0,t1){const tip=document.getElementById("tip");
+  c.onmousemove=e=>{if(!s.length)return;const rc=c.getBoundingClientRect(),x=e.clientX-rc.left;let bi=0,bd=1e9;
+    s.forEach((p,i)=>{const d=Math.abs(c._X(p[0])-x);if(d<bd){bd=d;bi=i}});panel(c,s,t0,t1,bi);
+    tip.innerHTML=tipHtml(c.dataset.b,s[bi]);tip.style.display="block";
+    tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=(e.clientY+14)+"px"};
+  c.onmouseleave=()=>{tip.style.display="none";panel(c,s,t0,t1)}}
+function pts(d,b){if(mode=="trade")return d.trades[b]||[];let prev=0;return (d.series[b]||[]).map(([t,v])=>{const r=[t,v,+(v-prev).toFixed(2)];prev=v;return r})}
 function draw(d){
-  let t0=Infinity,t1=-Infinity;Object.values(d.series).forEach(s=>s.forEach(([t])=>{t0=Math.min(t0,t);t1=Math.max(t1,t)}));
+  let t0=Infinity,t1=-Infinity;d.bots.forEach(b=>pts(d,b.bot).forEach(([t])=>{t0=Math.min(t0,t);t1=Math.max(t1,t)}));
   if(!isFinite(t0)){t0=Date.now()-3600e3;t1=Date.now()} if(t1==t0)t1=t0+60000;
   const grid=document.getElementById("grid");
   grid.innerHTML=d.bots.filter(b=>!hidden.has(b.bot)).map(b=>`<div class="card"><h2>${b.bot}<span class="${b.pnl>=0?"pos":"neg"}">${fmt(b.pnl)}</span>`+
     `<span>${b.fills} trades · ${b.windows} windows${b.win_rate==null?"":" · "+(b.win_rate*100).toFixed(0)+"% won"}</span></h2><canvas data-b="${b.bot}"></canvas></div>`).join("");
-  grid.querySelectorAll("canvas").forEach(c=>panel(c,d.series[c.dataset.b]||[],t0,t1));
+  grid.querySelectorAll("canvas").forEach(c=>{const s=pts(d,c.dataset.b);panel(c,s,t0,t1);hover(c,s,t0,t1)});
 }
 function table(d){
   let h="<tr><th>bot</th><th>P&amp;L</th><th>windows</th><th>win rate</th><th>worst window</th><th>max drawdown</th><th>trades (fills)</th><th>fees</th><th>open cost</th></tr>";
@@ -207,6 +241,7 @@ function table(d){
 async function tick(){try{const d=await (await fetch("data")).json();last=d;
   document.getElementById("sub").textContent=`run ${d.run} · updated ${new Date(d.updated*1000).toLocaleTimeString()} · refreshes every 5 s`;
   draw(d);table(d)}catch(e){document.getElementById("sub").textContent="no data: "+e}}
+document.querySelectorAll(".mode button").forEach(bt=>bt.onclick=()=>{mode=bt.dataset.m;document.querySelectorAll(".mode button").forEach(x=>x.classList.toggle("on",x==bt));last&&draw(last)});
 tick();setInterval(tick,5000);window.onresize=()=>last&&draw(last);
 </script></body></html>"""
 
