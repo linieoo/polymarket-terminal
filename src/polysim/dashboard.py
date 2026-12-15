@@ -153,6 +153,7 @@ class Follower(threading.Thread):
         self.trackers: dict[str, Tracker] = {}  # run name -> tracker, in run order
         self.pos: dict[str, int] = {}
         self.updated = 0.0
+        self.loading = True  # until every run has been read to its end once
 
     def _runs(self) -> list[str]:
         if self.run_name:
@@ -196,6 +197,7 @@ class Follower(threading.Thread):
                         done.add(run)
                 with self.lock:
                     self.trackers = {r: self.trackers.setdefault(r, Tracker()) for r in runs}
+                    self.loading = False
                     self.updated = time.time()
             except OSError:
                 pass
@@ -211,6 +213,7 @@ class Follower(threading.Thread):
             snap["runs"] = [[r, run_start_ms(r)] for r in runs]
             snap["run"] = runs[-1] if runs else None
             snap["updated"] = self.updated
+            snap["loading"] = self.loading
             return snap
 
 
@@ -292,7 +295,7 @@ function table(d){
   t.querySelectorAll("input").forEach(e=>e.onchange=()=>{e.checked?hidden.delete(e.dataset.b):hidden.add(e.dataset.b);draw(last)});
 }
 async function tick(){try{const d=await (await fetch("data")).json();last=d;
-  document.getElementById("sub").textContent=`${(d.runs||[]).length} runs, newest ${d.run} · updated ${new Date(d.updated*1000).toLocaleTimeString()} · refreshes every 5 s`;
+  document.getElementById("sub").textContent=`${d.loading?"loading older runs… ":""}${(d.runs||[]).length} runs, newest ${d.run} · updated ${new Date(d.updated*1000).toLocaleTimeString()} · refreshes every 5 s`;
   draw(d);table(d)}catch(e){document.getElementById("sub").textContent="no data: "+e}}
 document.querySelectorAll(".mode button").forEach(bt=>bt.onclick=()=>{mode=bt.dataset.m;document.querySelectorAll(".mode button").forEach(x=>x.classList.toggle("on",x==bt));last&&draw(last)});
 document.getElementById("showstop").onchange=()=>last&&draw(last);
