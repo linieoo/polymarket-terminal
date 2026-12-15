@@ -34,10 +34,13 @@ class Tracker:
         self.seen_asset: set[tuple[str, str]] = set()
         self.windows: dict[str, list[tuple[int, float]]] = defaultdict(list)  # bot -> [(settle ts, P&L)]
         self._last_market: dict[tuple[str, str], int] = {}
+        self.known: set[str] = set()  # every bot of the run, also before its first fill
 
     def row(self, r: dict) -> None:
         t = r.get("type")
-        if t == "fill":
+        if t == "bot_run":
+            self.known.add(r["bot_id"])
+        elif t == "fill":
             bot, asset = r["bot_id"], r["asset"]
             notional = r["price_u"] * r["size_u"] / 1e12
             fee = float(r.get("fee") or 0)
@@ -69,7 +72,7 @@ class Tracker:
 
     def snapshot(self) -> dict:
         self.flush_single()
-        bots = sorted(set(self.windows) | set(self.fills))
+        bots = sorted(set(self.windows) | set(self.fills) | self.known)
         table, series = [], {}
         for b in bots:
             done = sorted(self.windows.get(b, []))  # by settlement time: rows can come out of order
@@ -123,7 +126,7 @@ class Follower(threading.Thread):
                     end = chunk.rfind(b"\n") + 1  # whole lines only
                     with self.lock:
                         for line in chunk[:end].splitlines():
-                            if b'"fill"' not in line and b'"settlement"' not in line:
+                            if b'"fill"' not in line and b'"settlement"' not in line and b'"bot_run"' not in line:
                                 continue
                             try:
                                 self.tracker.row(loads(line))
@@ -145,15 +148,15 @@ class Follower(threading.Thread):
 
 PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Paper P&amp;L</title>
 <style>
-body{font:14px system-ui,sans-serif;margin:20px;background:#fafafa;color:#222}
-h1{font-size:18px;margin:0 0 4px} .sub{color:#666;margin-bottom:12px}
+body{font:14px system-ui,sans-serif;margin:20px;background:#0f1115;color:#ddd}
+h1{font-size:18px;margin:0 0 4px} .sub{color:#888;margin-bottom:12px}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}
-.card{background:#fff;border:1px solid #ddd;border-radius:6px;padding:8px}.card h2{font-size:14px;margin:0 0 4px;font-weight:600}
-.card h2 span{font-weight:400;color:#666;margin-left:8px}.card canvas{width:100%;height:220px;display:block}
-table{border-collapse:collapse;margin-top:14px;background:#fff}
-td,th{padding:5px 10px;border-bottom:1px solid #eee;text-align:right} th{color:#555;font-weight:600}
+.card{background:#171a21;border:1px solid #2a2f3a;border-radius:6px;padding:8px}.card h2{font-size:14px;margin:0 0 4px;font-weight:600}
+.card h2 span{font-weight:400;color:#999;margin-left:8px}.card canvas{width:100%;height:220px;display:block}
+table{border-collapse:collapse;margin-top:14px;background:#171a21}
+td,th{padding:5px 10px;border-bottom:1px solid #2a2f3a;text-align:right} th{color:#999;font-weight:600}
 td:first-child,th:first-child{text-align:left} .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
-.pos{color:#1a7f37}.neg{color:#c62828} label{cursor:pointer}
+.pos{color:#3fb950}.neg{color:#f85149} label{cursor:pointer}
 </style></head><body>
 <h1>Paper trading: settled P&amp;L per bot</h1><div class="sub" id="sub"></div>
 <div id="grid"></div><table id="t"></table>
@@ -170,16 +173,16 @@ function panel(c,s,t0,t1){
   const X=t=>L+(t-t0)/(t1-t0)*(W-L-R),Y=v=>T+(y1-v)/(y1-y0)*(H-T-B);
   g.font="11px system-ui";g.lineWidth=1;
   const raw=(y1-y0)/4,m=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,5,10].map(k=>k*m).find(k=>k>=raw);
-  for(let v=Math.ceil(y0/st)*st;v<=y1;v+=st){const y=Y(v);g.strokeStyle="#eee";g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();
-    g.fillStyle="#666";const lab="$"+Math.round(v);g.fillText(lab,L-4-g.measureText(lab).width,y+4)}
-  const nx=Math.max(2,Math.floor((W-L-R)/80));for(let i=0;i<=nx;i++){const t=t0+(t1-t0)*i/nx,x=X(t);g.strokeStyle="#eee";g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();
-    g.fillStyle="#666";const lab=hhmm(t),w=g.measureText(lab).width;g.fillText(lab,Math.max(L,Math.min(x-w/2,W-R-w)),H-B+14)}
-  g.fillStyle="#999";g.fillText("time",(W-L)/2+L-10,H-4);
+  for(let v=Math.ceil(y0/st)*st;v<=y1;v+=st){const y=Y(v);g.strokeStyle="#262b35";g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();
+    g.fillStyle="#9aa0aa";const lab="$"+Math.round(v);g.fillText(lab,L-4-g.measureText(lab).width,y+4)}
+  const nx=Math.max(2,Math.floor((W-L-R)/80));for(let i=0;i<=nx;i++){const t=t0+(t1-t0)*i/nx,x=X(t);g.strokeStyle="#262b35";g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();
+    g.fillStyle="#9aa0aa";const lab=hhmm(t),w=g.measureText(lab).width;g.fillText(lab,Math.max(L,Math.min(x-w/2,W-R-w)),H-B+14)}
+  g.fillStyle="#777";g.fillText("time",(W-L)/2+L-10,H-4);
   g.save();g.translate(10,T+(H-T-B)/2);g.rotate(-Math.PI/2);g.fillText("profit",-14,0);g.restore();
-  g.strokeStyle="#999";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();
-  if(!s.length){g.fillStyle="#888";g.fillText("no settled windows yet",L+10,Y(0)-6);return}
+  g.strokeStyle="#555";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();
+  if(!s.length){g.fillStyle="#777";g.fillText("no settled windows yet",L+10,Y(0)-6);return}
   const pts=[[t0,0],...s],z=Y(0);
-  for(const [col,fill,top,h] of [["#16a34a","rgba(22,163,74,.15)",T,z-T],["#dc2626","rgba(220,38,38,.15)",z,H-B-z]]){
+  for(const [col,fill,top,h] of [["#3fb950","rgba(63,185,80,.15)",T,z-T],["#f85149","rgba(248,81,73,.15)",z,H-B-z]]){
     g.save();g.beginPath();g.rect(L,top,W-L-R,h);g.clip();
     g.beginPath();g.moveTo(X(pts[0][0]),z);pts.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(pts[pts.length-1][0]),z);g.closePath();g.fillStyle=fill;g.fill();
     g.beginPath();pts.forEach(([t,v],i)=>i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v)));g.strokeStyle=col;g.lineWidth=2;g.stroke();
