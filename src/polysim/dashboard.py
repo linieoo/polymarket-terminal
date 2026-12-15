@@ -32,9 +32,7 @@ class Tracker:
         self.fills: dict[str, int] = defaultdict(int)
         self.pending: dict[tuple[str, str], float] = {}  # (bot, market) -> P&L of its settled assets so far
         self.seen_asset: set[tuple[str, str]] = set()
-        self.points: dict[str, list[tuple[int, float]]] = defaultdict(list)
-        self.windows: dict[str, list[float]] = defaultdict(list)
-        self.cum: dict[str, float] = defaultdict(float)
+        self.windows: dict[str, list[tuple[int, float]]] = defaultdict(list)  # bot -> [(settle ts, P&L)]
         self._last_market: dict[tuple[str, str], int] = {}
 
     def row(self, r: dict) -> None:
@@ -61,10 +59,7 @@ class Tracker:
                 self._last_market[key] = r.get("ts")
 
     def _close(self, bot: str, key, ts: int) -> None:
-        pnl = self.pending.pop(key, 0.0)
-        self.windows[bot].append(pnl)
-        self.cum[bot] += pnl
-        self.points[bot].append((ts, round(self.cum[bot], 2)))
+        self.windows[bot].append((ts, self.pending.pop(key, 0.0)))
 
     def flush_single(self) -> None:
         """Windows where the bot held only one asset (one settlement row)."""
@@ -74,22 +69,26 @@ class Tracker:
 
     def snapshot(self) -> dict:
         self.flush_single()
-        bots = sorted(set(self.points) | set(self.fills))
-        table = []
+        bots = sorted(set(self.windows) | set(self.fills))
+        table, series = [], {}
         for b in bots:
-            ws = self.windows.get(b, [])
+            done = sorted(self.windows.get(b, []))  # by settlement time: rows can come out of order
+            ws = [x for _, x in done]
             peak = dd = cum = 0.0
-            for x in ws:
+            pts = []
+            for ts, x in done:
                 cum += x
                 peak = max(peak, cum)
                 dd = max(dd, peak - cum)
+                pts.append((ts, round(cum, 2)))
+            series[b] = pts
             open_cost = sum(v for (bb, _), v in self.cost.items() if bb == b and v > 0)
-            table.append({"bot": b, "pnl": round(self.cum.get(b, 0.0), 2), "windows": len(ws),
+            table.append({"bot": b, "pnl": round(cum, 2), "windows": len(ws),
                           "win_rate": round(sum(1 for x in ws if x > 0) / len(ws), 3) if ws else None,
                           "worst": round(min(ws), 2) if ws else None, "max_drawdown": round(dd, 2),
                           "fills": self.fills.get(b, 0), "fees": round(self.fees.get(b, 0.0), 2),
                           "open_cost": round(open_cost, 2)})
-        return {"bots": table, "series": {b: self.points.get(b, []) for b in bots}}
+        return {"bots": table, "series": series}
 
 
 class Follower(threading.Thread):

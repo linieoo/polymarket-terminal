@@ -16,3 +16,13 @@ def test_tracker_books_one_point_per_settled_window():
     (b,) = snap["bots"]
     assert snap["series"]["e1"] == [(100, 5.88), (300, 0.88)]
     assert b["windows"] == 2 and b["pnl"] == 0.88 and b["max_drawdown"] == 5.0 and b["fills"] == 2
+
+
+def test_tracker_series_follow_settlement_time_whatever_the_row_order():
+    t = Tracker()
+    for ts, pay in ((300, "0"), (100, "10")):
+        t.row({"type": "fill", "bot_id": "a", "asset": f"U{ts}", "side": "BUY", "price_u": 500_000,
+               "size_u": 10_000_000, "fee": "0", "ts": ts - 50})
+        t.row({"type": "settlement", "bot_id": "a", "market": f"m{ts}", "asset": f"U{ts}", "payout": pay, "ts": ts})
+        t.snapshot()  # a refresh between the two
+    assert t.snapshot()["series"]["a"] == [(100, 5.0), (300, 0.0)]
