@@ -28,10 +28,13 @@ the command line: ``polysim-replay ... --bot polysim.strategy.bots:TwapTaker=a1
 
 from __future__ import annotations
 
+import bisect
 import math
+from collections import deque
 
 from .base import MIN_SHARES, TICK, StrategyBot, Window, kelly_fraction, max_buy_price, taker_fee
 from .fair import Fair, norm_cdf, norm_ppf
+from ..events import PriceTick
 
 
 def _floor_tick(p: float) -> float:
@@ -355,6 +358,152 @@ class UnderdogTaker(StrategyBot):
         usd = math.ceil(usd * 100) / 100
         did = self.decide(ctx, w, "buy", "underdog", usd=usd, limit=price, attempt=n + 1, **info)
         await self.buy_now(ctx, w, tok, usd, price, did)
+
+
+class MomentumTaker(StrategyBot):
+    """E1: follows a fast BTC move on Binance into the 5m book before it is
+    priced (rules shared by linie's friend, 15 Dec: "Replica" and "V3").
+
+    ``mode`` "replica": big entry (window second ``big_from_s``-``big_to_s``,
+    a move of ``big_move_usd`` over ``big_lookback_ms``): up to ``big_shares``
+    at most ``big_max_price``, once per window; small entry (``small_from_s``-
+    ``small_to_s``, ``small_move_usd`` over ``small_lookback_ms``): $``small_usd``
+    up to ``small_max_price``, at most ``small_tries`` per window,
+    ``small_pause_ms`` apart. ``mode`` "v3": the move is ``v3_move_bp`` basis
+    points over ``v3_lookback_ms``; early entry (15-150 s) like the big one,
+    late entry (155-255 s) $5 when the ask is 0.23-0.75, limit min(0.75, ask +
+    0.02), two tries 20 s apart. ``late`` 1 adds the last-minute buy (from
+    240 s: $30 move in 5 s, BTC within $20 of the window's start price on the
+    wrong side, ask 0.01-0.05, $``late_usd`` with limit 0.05). ``filter`` 1
+    takes an entry only if the model's probability of that side (Chainlink
+    TWAP, no book blending) beats the price plus fee by ``filter_edge``.
+    Execution is ours: FAK at the limit after the order latency."""
+    strategy = "E1-momentum-taker"
+    defaults = {**StrategyBot.defaults,
+                "mode": "replica",
+                "src": "binance",
+                "big_from_s": 10.0, "big_to_s": 271.0, "big_move_usd": 12.0, "big_lookback_ms": 6000,
+                "big_shares": 50.0, "big_max_price": 0.46,
+                "small_from_s": 150.0, "small_to_s": 285.0, "small_move_usd": 20.0, "small_lookback_ms": 1000,
+                "small_usd": 5.0, "small_max_price": 0.90, "small_tries": 9, "small_pause_ms": 12000,
+                "v3_move_bp": 2.0, "v3_lookback_ms": 3000,
+                "late": 0, "late_from_s": 240.0, "late_move_usd": 30.0, "late_lookback_ms": 5000,
+                "late_start_slack_usd": 20.0, "late_usd": 5.0, "late_max_price": 0.05,
+                "filter": 0, "filter_edge": 0.03,
+                "max_src_age_ms": 500,
+                "eval_ms": 50, "max_book_age_ms": 500, "mkt_w": 0.0}
+
+    def __init__(self, **params) -> None:
+        super().__init__(**params)
+        self.hist: deque = deque()  # (ts, price) of the source, last ~6 min
+        self.done: dict[tuple[str, str], list[int]] = {}  # (window, entry) -> accepted attempt times
+
+    def on_market_event_sync(self, ctx, ev) -> bool:
+        if type(ev) is PriceTick and ev.source == self.p["src"]:
+            try:
+                px = float(ev.price)
+            except ValueError:
+                px = 0.0
+            if px > 0:
+                self.hist.append((ev.ts, px))
+                while self.hist and self.hist[0][0] < ev.ts - 400_000:
+                    self.hist.popleft()
+        return super().on_market_event_sync(ctx, ev)
+
+    def _px_at(self, t: int) -> float | None:
+        """Last source price at or before ``t``."""
+        h = self.hist
+        if not h or h[0][0] > t:
+            return None
+        i = bisect.bisect_right(h, (t, float("inf"))) - 1
+        return h[i][1] if i >= 0 else None
+
+    def _tried(self, w: Window, entry: str) -> list[int]:
+        return self.done.setdefault((w.slug, entry), [])
+
+    async def _buy(self, ctx, w: Window, f: Fair, entry: str, side: int, usd: float, limit: float,
+                   ask_range: tuple[float, float] | None = None, **info) -> bool:
+        outcome = "Up" if side > 0 else "Down"
+        tok = w.token(outcome)
+        ask_u = ctx.book(tok).best_ask
+        if ask_u is None:
+            self.hold(ctx, w, "no_ask", entry=entry)
+            return False
+        ask = ask_u / 1e6
+        if ask_range and not ask_range[0] <= ask <= ask_range[1]:
+            self.hold(ctx, w, "ask_out_of_range", entry=entry, ask=ask)
+            return False
+        if ask > limit + 1e-9:
+            self.hold(ctx, w, "ask_above_limit", entry=entry, ask=ask, limit=limit)
+            return False
+        if self.p["filter"]:
+            q = f.p_up if side > 0 else 1.0 - f.p_up
+            if q - ask - taker_fee(ask, self.p["fee_rate"]) < self.p["filter_edge"]:
+                self.hold(ctx, w, "filter", entry=entry, ask=ask, q=q)
+                return False
+        usd = math.ceil(max(usd, MIN_SHARES * ask) * 100) / 100
+        self._tried(w, entry).append(ctx.now_ms())
+        did = self.decide(ctx, w, "buy", entry, outcome=outcome, ask=ask, limit=limit, usd=usd,
+                          p_model=f.p_up, **info)
+        await self.buy_now(ctx, w, tok, usd, limit, did)
+        return True
+
+    async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:
+        p = self.p
+        now = ctx.now_ms()
+        if not self.hist or now - self.hist[-1][0] > p["max_src_age_ms"]:
+            return self.hold(ctx, w, "source_stale")
+        sec = now / 1000 - w.start_s
+        last = self.hist[-1][1]
+
+        def move(lookback_ms):
+            old = self._px_at(now - int(lookback_ms))
+            return None if old is None else last - old
+
+        if p["late"] and sec >= p["late_from_s"] and not self._tried(w, "late"):
+            mv = move(p["late_lookback_ms"])
+            start = self._px_at(w.start_s * 1000)
+            if mv is not None and start is not None and abs(mv) >= p["late_move_usd"]:
+                side = 1 if mv > 0 else -1
+                if (last - start) * side >= -p["late_start_slack_usd"]:
+                    if await self._buy(ctx, w, f, "late", side, p["late_usd"], p["late_max_price"],
+                                       ask_range=(0.01, p["late_max_price"]), move=mv):
+                        return
+        if p["mode"] == "v3":
+            old = self._px_at(now - int(p["v3_lookback_ms"]))
+            if old is None:
+                return self.hold(ctx, w, "no_history")
+            bp = (last - old) / old * 1e4
+            if abs(bp) < p["v3_move_bp"]:
+                return self.hold(ctx, w, "no_signal")
+            side = 1 if bp > 0 else -1
+            if 15 <= sec < 150 and not self._tried(w, "early"):
+                await self._buy(ctx, w, f, "early", side, p["big_shares"] * p["big_max_price"], p["big_max_price"],
+                                move_bp=bp)
+            elif 155 <= sec <= 255:
+                tries = self._tried(w, "v3late")
+                if len(tries) < 2 and (not tries or now - tries[-1] >= 20_000):
+                    ask_u = ctx.book(w.token("Up" if side > 0 else "Down")).best_ask
+                    if ask_u is not None:
+                        await self._buy(ctx, w, f, "v3late", side, 5.0, min(0.75, ask_u / 1e6 + 0.02),
+                                        ask_range=(0.23, 0.75), move_bp=bp)
+            return
+        # replica
+        if p["big_from_s"] <= sec <= p["big_to_s"] and not self._tried(w, "big"):
+            mv = move(p["big_lookback_ms"])
+            if mv is not None and abs(mv) >= p["big_move_usd"]:
+                if await self._buy(ctx, w, f, "big", 1 if mv > 0 else -1, p["big_shares"] * p["big_max_price"],
+                                   p["big_max_price"], move=mv):
+                    return
+        if p["small_from_s"] <= sec <= p["small_to_s"]:
+            tries = self._tried(w, "small")
+            if len(tries) < p["small_tries"] and (not tries or now - tries[-1] >= p["small_pause_ms"]):
+                mv = move(p["small_lookback_ms"])
+                if mv is not None and abs(mv) >= p["small_move_usd"]:
+                    await self._buy(ctx, w, f, "small", 1 if mv > 0 else -1, p["small_usd"], p["small_max_price"],
+                                    move=mv)
+                    return
+        self.hold(ctx, w, "no_signal")
 
 
 class ChainArb(StrategyBot):
