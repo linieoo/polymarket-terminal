@@ -164,16 +164,19 @@ price-to-beat calibration.
   Fills on resting orders inside a hole cannot be known and are not
   simulated, so maker results in gap windows are doubtful; use the clean
   P&L.
-- **Late feed upstream (15 Dec).** From about 00:25 UTC 15 Dec both of the
-  server's connections (recorder and paper) ran a steady ~4 s behind the
-  exchange timestamps, also in quiet minutes, with a correct clock (chrony)
-  and the recorder at ~40% CPU; the exchange also closed connections with
-  1013 "slow consumer" and "server delivery lag" ~3 times an hour, with or
-  without paper running. Takers hold on such books (`stale_book`); since then
-  makers also pull their quotes when the whole feed is late (`feed_late`), a
-  market that is merely quiet keeps them. `polysim-lagprobe` opens a fresh
-  connection and prints its lag, to tell a queue on our connection (a
-  reconnect clears it) from a late exchange.
+- **Late feed at the exchange (15 Dec).** At 00:25-00:33, 00:54-00:59 and
+  01:06-01:09 UTC every frame on the server's connections (recorder and
+  paper) came ~4.1-4.3 s after its exchange timestamp, at normal volume and
+  also in quiet minutes, with a correct clock (chrony), and each episode
+  ended without a reconnect. A fresh connection opened during the third one
+  (`polysim-lagprobe`) was just as late (p50 4.2 s), so the delay is the
+  exchange's, not a queue on our connections, and reconnecting does not help.
+  The exchange also closes connections with 1013 "slow consumer" / "server
+  delivery lag" ~3 times an hour, with or without paper running. Takers hold
+  on such books (`stale_book`, book older than 2 s); makers also pull their
+  quotes when the whole feed is late (`feed_late`), a market that is merely
+  quiet keeps them. Live, orders still execute in real time during such an
+  episode while our view is 4 s old: the bots must sit out.
 - The lock relies on Polymarket's start and end TWAP of the 15m window being
   the same stream values as the 5m windows' (same Chainlink stream and
   lookback; the bots log both so this can be checked).
