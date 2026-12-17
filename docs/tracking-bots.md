@@ -106,3 +106,16 @@ Questions to answer with it: which wallets make money on BTC 5m/15m
 consistently (PnL per window, not total); when in the window they enter;
 at what prices; taker or maker; and whether their entries follow Binance moves
 (the lead we measured: books reprice 44-227 ms after Binance).
+
+## Built (17 Dec): `polysim-wallets`
+
+- `polysim-wallets leaderboard` saves the boards in `--boards`
+  (`category:time_period:sort_by`, default crypto week/month/day by PnL and
+  crypto week by volume).
+- `polysim-wallets history --since 2026-11-17` takes the top `--top` wallets of
+  each board and saves `user-stats`, `trades`, `activity` and `positions` per
+  wallet to `data/wallets/wallets/<wallet>.jsonl.gz` (resumes; rows kept whole).
+- `polysim-wallets live` (VPS unit `polysim-wallets`) polls `v2/trades?condition=`
+  for every BTC 5m/15m window from 15 min before it opens to 2 min after it
+  closes, every 3 s, and writes each trade once with our receive time to
+  `data/wallets/live/trades-YYYYMMDD-HH.jsonl.gz`, beside the market recordings.

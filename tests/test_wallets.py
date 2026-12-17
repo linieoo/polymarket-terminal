@@ -1,0 +1,73 @@
+import gzip
+import json
+
+from polysim.wallets import Api, LiveTrades, history, wallet_of
+
+W1, W2 = "0x" + "a" * 40, "0x" + "B" * 40
+
+
+class Fake:
+    def __init__(self):
+        self.calls = []
+        self.trades = []
+
+    def __call__(self, url, params=None):
+        self.calls.append((url, dict(params or {})))
+        path = url.split("/v2", 1)[1]
+        if path == "/leaderboard":
+            return {"data": [{"rank": 1, "proxyWallet": W1, "pnl": 5}, {"rank": 2, "proxyWallet": W2}],
+                    "pagination": {"has_more": False}}
+        if path == "/user-stats":
+            return {"data": {"trades": 3}}
+        if path == "/trades" and "user" in params:
+            if params.get("cursor") == "c2":
+                return {"data": [{"id": 3}], "pagination": {"has_more": False}}
+            return {"data": [{"id": 1}, {"id": 2}], "pagination": {"has_more": True, "next_cursor": "c2"}}
+        if path == "/trades":
+            return {"data": list(self.trades), "pagination": {"has_more": False}}
+        return {"data": [], "pagination": {"has_more": False}}
+
+
+def read(p):
+    with gzip.open(p, "rt") as fh:
+        return [json.loads(x) for x in fh]
+
+
+def test_wallet_of():
+    assert wallet_of({"proxyWallet": W2}) == W2.lower() and wallet_of({"user": "x"}) is None
+
+
+def test_history_pages_and_resumes(tmp_path):
+    f = Fake()
+    r = history(Api(1000, f), tmp_path, "2026-12-01", boards=["crypto:week:pnl"], top=10)
+    assert r["wallets"] == 2 and r["fetched"] == 2
+    lines = read(tmp_path / "wallets" / f"{W1}.jsonl.gz")
+    trades = [x for x in lines if x["src"] == "trades"]
+    assert [row["id"] for x in trades for row in x["data"]] == [1, 2, 3]
+    cur = [p for u, p in f.calls if p.get("cursor") == "c2"][0]
+    assert cur["user"] == W1 and cur["start"] == 1796083200  # other params repeated with the cursor
+    r2 = history(Api(1000, f), tmp_path, "2026-12-01", boards=["crypto:week:pnl"], top=10)
+    assert r2["fetched"] == 0
+
+
+def test_live_writes_each_trade_once(tmp_path):
+    f = Fake()
+    now = 1797250100.0  # inside the 5m window starting 1797250000... aligned below
+    start = int(now // 300) * 300
+
+    def fm(slug, closed=False):
+        return {"conditionId": "0xc-" + slug, "slug": slug, "clobTokenIds": "[]", "outcomes": "[]"}
+
+    lt = LiveTrades(Api(1000, f), tmp_path, series=("5m",), fetch_market=fm)
+    lt.refresh(now)
+    assert f"btc-updown-5m-{start}" in lt.markets and f"btc-updown-5m-{start + 300}" in lt.markets
+    assert f"btc-updown-5m-{start + 1200}" not in lt.markets  # opens more than 15 min ahead
+    f.trades = [{"proxyWallet": W1, "timestamp": start + 50, "price": 0.6}]
+    n1 = lt.poll()
+    f.trades.append({"proxyWallet": W2, "timestamp": start + 60, "price": 0.61})
+    n2 = lt.poll()
+    assert n1 == len(lt.markets) and n2 == len(lt.markets)
+    lt._fh.close()
+    lines = [x for p in tmp_path.glob("trades-*.jsonl.gz") for x in read(p)]
+    rows = [r for x in lines if x["src"] == "trades" and x["slug"] == f"btc-updown-5m-{start}" for r in x["data"]]
+    assert [r["proxyWallet"] for r in rows] == [W1, W2]

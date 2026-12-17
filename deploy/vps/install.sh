@@ -34,7 +34,8 @@ mkdir -p "$REPO/data/raw" "$REPO/data/prices"
 [ -e "$REPO/data/paper.env" ] || cp "$REPO/deploy/vps/paper.env.example" "$REPO/data/paper.env"
 [ -e "$REPO/data/replay.env" ] || cp "$REPO/deploy/vps/replay.env.example" "$REPO/data/replay.env"
 for f in polysim-record.service polysim-prices.service polysim-prune.service polysim-prune.timer polysim-paper.service \
-         polysim-replays.service polysim-replays.timer polysim-side.service polysim-pack.service polysim-pack.timer; do
+         polysim-replays.service polysim-replays.timer polysim-side.service polysim-pack.service polysim-pack.timer \
+         polysim-wallets.service; do
     sed -e "s|__USER__|$USER_NAME|g" -e "s|__REPO__|$REPO|g" -e "s|__VENV__|$VENV|g" \
         "$REPO/deploy/vps/$f" | $SUDO tee "/etc/systemd/system/$f" >/dev/null
 done
