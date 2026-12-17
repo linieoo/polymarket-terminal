@@ -94,4 +94,5 @@ def test_report(tmp_path):
             fh.write(json.dumps({"src": src, "data": r}) + "\n")
     (r,) = report(tmp_path)
     assert r["5m"]["n"] == 2 and r["5m"]["sum"] == 1.0 and r["5m"]["win"] == 0.5 and r["all_time_pnl"] == 5
+    assert r["5m"]["cost"] == 16 and r["5m"]["roi"] == round(1 / 16, 4)
     assert r["trades"]["n"] == 2 and r["trades"]["taker_share"] == 0.5 and r["trades"]["s_left_p10_p50_p90"][1] == 20

@@ -345,7 +345,10 @@ def wallet_report(path: Path, since_s: int = 0) -> dict:
         if pnl is None:
             pnl = (r.get("realized_pnl") or 0) + (r.get("unrealized_pnl") or 0)
         win[slug] = win.get(slug, 0.0) + float(pnl or 0)
-        cost[slug] = cost.get(slug, 0.0) + float(r.get("total_cost_usdc") or 0)
+    # cost = USD spent on buys (CLOSED positions carry 0 in their cost fields)
+    for r in acts:
+        if (r.get("type") or "").upper() == "TRADE" and (r.get("side") or "").upper() == "BUY" and r["slug"] in win:
+            cost[r["slug"]] = cost.get(r["slug"], 0.0) + float(r.get("usdc_size") or 0)
     for series in ("5m", "15m"):
         xs = [v for k, v in win.items() if BTC_RE.match(k)[1] == series]
         c = sum(v for k, v in cost.items() if BTC_RE.match(k)[1] == series)
