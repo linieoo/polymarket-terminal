@@ -32,7 +32,7 @@ Every record is one JSON line ``{"src", "ts", "data"}`` in
 format changes; parsing happens at analysis time.
 
 Backfill: closed events of both kinds since ``--since`` with their buckets
-and results, each bucket's price history (CLOB ``prices-history``), the
+and results, each bucket's price history (data-api ``v2/prices-history``), the
 stations' hourly observations from the Iowa Environmental Mesonet ASOS
 archive, Open-Meteo's archived forecasts for those days (``previous_day``
 leads 0-3), and every xtracker tracking with its daily counts.
@@ -53,7 +53,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 GAMMA = "https://gamma-api.polymarket.com"
-CLOB = "https://clob.polymarket.com"
+PRICES = "https://data-api.polymarket.com/v2/prices-history"  # CLOB prices-history is 410 since NEX
 XTRACKER = "https://xtracker.polymarket.com/api"
 AWC = "https://aviationweather.gov/api/data"
 OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
@@ -310,6 +310,35 @@ class Collector:
             time.sleep(1.0)
 
 
+def _ts(iso: str | None) -> int | None:
+    return int(datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()) if iso else None
+
+
+def price_history(token: str, ev: dict) -> dict:
+    """The token's price from the event's start to an hour past its end, in
+    the finest buckets data-api still keeps for that age (1 min for at least
+    7 days, 5 min 60 days, 30 min 90 days; older: 3 h), as
+    ``{"bucket_s", "points": [[ts, price], ...]}``. Ranges are at most 15 days."""
+    now = int(time.time())
+    end = min(now, (_ts(ev.get("endDate")) or now) + 3600)
+    start = _ts(ev.get("startDate")) or end - 15 * 86400
+    age = now - start
+    bucket = 60 if age < 6 * 86400 else 300 if age < 58 * 86400 else 1800 if age < 88 * 86400 else 10800
+    pts: list = []
+    for a in range(start, end, 15 * 86400):
+        params = {"token_id": token, "start": a, "end": min(end, a + 15 * 86400), "bucket_seconds": bucket}
+        while True:  # pages of up to 10,000 points; a cursor needs the other params again
+            r = get(PRICES, params)
+            pts += [[p["timestamp"], p["price"]] for p in r.get("data") or []]
+            page = r.get("pagination") or {}
+            if not page.get("has_more") or not page.get("next_cursor"):
+                break
+            params = {**params, "cursor": page["next_cursor"]}
+            time.sleep(0.1)
+        time.sleep(0.1)
+    return {"bucket_s": bucket, "points": pts}
+
+
 def backfill(out: Path, since: str) -> None:
     out.mkdir(parents=True, exist_ok=True)
     evs = find_events(closed=True, limit_pages=40, since=since)
@@ -331,11 +360,9 @@ def backfill(out: Path, since: str) -> None:
             if not toks:
                 continue
             try:
-                series[m.get("groupItemTitle") or m.get("slug")] = get(
-                    f"{CLOB}/prices-history", {"market": toks[0], "interval": "max", "fidelity": 10})
+                series[m.get("groupItemTitle") or m.get("slug")] = price_history(toks[0], ev)
             except Exception as e:  # noqa: BLE001
                 series[m.get("groupItemTitle") or m.get("slug")] = {"error": str(e)[:200]}
-            time.sleep(0.15)
         with gzip.open(dest, "wt") as fh:
             json.dump(series, fh)
     # stations: observations and archived forecasts
