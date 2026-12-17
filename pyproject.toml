@@ -30,6 +30,7 @@ polysim-leadlag = "polysim.leadlag:main"
 polysim-marketcal = "polysim.marketcal:main"
 polysim-dashboard = "polysim.dashboard:main"
 polysim-extract = "polysim.strategy.extract:main"
+polysim-side = "polysim.side:main"
 
 [build-system]
 requires = ["setuptools>=68"]

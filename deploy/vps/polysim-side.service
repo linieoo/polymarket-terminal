@@ -1,0 +1,19 @@
+[Unit]
+Description=Data for Elon Musk post-count and temperature markets (polysim-side collect)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+ExecStart=__VENV__/bin/polysim-side collect --out data/side
+Restart=on-failure
+RestartSec=60
+# light: HTTP polls once a minute or slower; the recorders come first
+Nice=15
+CPUQuota=10%
+StandardOutput=append:__REPO__/data/side.log
+StandardError=append:__REPO__/data/side.log
+
+[Install]
+WantedBy=multi-user.target
