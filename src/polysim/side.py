@@ -46,6 +46,7 @@ import json
 import logging
 import re
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -63,20 +64,39 @@ PATTERNS = {
     "elon": re.compile(r"^elon-musk-of-tweets"),
     "weather": re.compile(r"^(highest|lowest)-temperature-in-"),
 }
-TAGS = ("weather", "elon-musk", "elon-tweets", "tweet-markets", "climate-science")
+TAGS = ("daily-temperature", "tweets-markets", "weather", "elon-musk")  # slugs as on Gamma, 17 Dec
 MODELS = "best_match,gfs_seamless,ecmwf_ifs025,icon_seamless,gem_seamless,jma_seamless"
-STATION_RE = re.compile(r"/([A-Z]{4})(?:[/?#\s\"']|$)")
-UA = {"User-Agent": "polysim-side/1"}
+# "/KORD", "ids=EGLC", "(EGLC)": station links and names in the rules
+STATION_RE = re.compile(r"(?:/|ids=|\()([A-Z]{4})(?=[/?#&)\s\"',.]|$)")
+UA = {"User-Agent": "polysim-side/1", "Accept-Encoding": "gzip"}  # Gamma: pages over 50 are gzip-only
 
 log = logging.getLogger("polysim.side")
 
 
-def get(url: str, params: dict | None = None, timeout: float = 20.0, raw: bool = False):
+def get(url: str, params: dict | None = None, timeout: float = 20.0, raw: bool = False, tries: int = 3):
+    """GET, retried on 5xx, 429 and network errors (aviationweather.gov
+    answers 502 now and then)."""
     if params:
         url = f"{url}?{urllib.parse.urlencode(params, doseq=True)}"
+    for i in range(tries):
+        try:
+            return _get(url, timeout, raw)
+        except urllib.error.HTTPError as e:
+            if e.code < 500 and e.code != 429 or i == tries - 1:
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if i == tries - 1:
+                raise
+        time.sleep(2 * (i + 1))
+
+
+def _get(url: str, timeout: float, raw: bool):
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        body = r.read().decode("utf-8", "replace")
+        body = r.read()
+        if r.headers.get("Content-Encoding") == "gzip":
+            body = gzip.decompress(body)
+        body = body.decode("utf-8", "replace")
     return body if raw else json.loads(body)
 
 
@@ -254,9 +274,9 @@ class Collector:
 
     def metar(self) -> None:
         st = self.stations()
-        for i in range(0, len(st), 40):
+        for i in range(0, len(st), 20):
             try:
-                obs = get(f"{AWC}/metar", {"ids": ",".join(st[i:i + 40]), "format": "json", "hours": 3})
+                obs = get(f"{AWC}/metar", {"ids": ",".join(st[i:i + 20]), "format": "json", "hours": 3})
                 self.w.write("metar", obs)
             except Exception as e:  # noqa: BLE001
                 log.warning("metar: %s", e)
