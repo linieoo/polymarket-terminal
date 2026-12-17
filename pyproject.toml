@@ -34,6 +34,7 @@ polysim-extract = "polysim.strategy.extract:main"
 polysim-side = "polysim.side:main"
 polysim-pack = "polysim.pack:main"
 polysim-wallets = "polysim.wallets:main"
+polysim-fillalign = "polysim.fillalign:main"
 
 [build-system]
 requires = ["setuptools>=68"]
