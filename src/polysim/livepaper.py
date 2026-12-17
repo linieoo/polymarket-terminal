@@ -63,7 +63,8 @@ class LivePaper(Recorder):
     def __init__(self, out: Path, series: list[str], bots: dict, deposit: Decimal, record: bool,
                  settings: SimSettings | None = None, latency: LatencyModel | None = None,
                  price_sources: list[str] | None = None, price_relay: str | None = None,
-                 process_ms: int = 10, book_coalesce_ms: int = 20) -> None:
+                 process_ms: int = 10, book_coalesce_ms: int = 20,
+                 align_prices: bool = True) -> None:
         super().__init__(out / "raw", series, write_files=record)
         self.record = record
         self.price_sources = price_sources or []
@@ -84,6 +85,16 @@ class LivePaper(Recorder):
         # answers can leave up to process_ms later.
         self.process_ms = process_ms
         self._processed_at = -(10 ** 15)
+        # Price ticks wait for the market feed: when that runs late (the paper process or the
+        # exchange's delivery, 1-4 s on 17 Dec), a tick that reached us now would show the bots a
+        # BTC move the books they see (and the paper exchange fills against) have not had time to
+        # follow: a head start nobody has live. A tick goes out once the market feed has reached the
+        # moment the tick arrived, less the feed's usual delay (or after hold_max_ms at most).
+        self.align_prices = align_prices
+        self.mkt_ts = 0  # newest exchange time of the market feed taken in
+        self._held: collections.deque = collections.deque()  # (release at market ts, held since, events)
+        self.feed_delay_ms = 50
+        self.hold_max_ms = 15_000
         self._process_due = False
         for bid, bot in bots.items():
             ctx = BotContext(bid, self.venue)
@@ -121,6 +132,28 @@ class LivePaper(Recorder):
         while self._pending:
             self._on_events(self._pending.popleft())
 
+    def _on_price(self, evs) -> None:
+        """A price record from the relay or a source: held until the market feed catches up."""
+        if not self.align_prices:
+            return self._on_events(evs)
+        now = self.clock.now
+        if self._held or self.mkt_ts < now - self.feed_delay_ms:
+            self._held.append((now - self.feed_delay_ms, now, evs))
+            self._release()
+        else:
+            self._on_events(evs)
+
+    def _release(self) -> None:
+        now = None
+        while self._held:
+            at, since, evs = self._held[0]
+            if self.mkt_ts < at:
+                now = self.clock.now if now is None else now
+                if now - since < self.hold_max_ms:
+                    break
+            self._held.popleft()
+            self._on_events(evs)
+
     def _on_events(self, evs) -> None:
         """One frame's events (or one price record): into the exchange, then
         to the bots; the exchange resolves what it can soon after."""
@@ -129,9 +162,13 @@ class LivePaper(Recorder):
             if not isinstance(ev, (PriceTick, WindowInfo)):
                 self.ex.on_feed(ev, process=False)
                 market = True
+                if ev.ts > self.mkt_ts:
+                    self.mkt_ts = ev.ts
             self.venue.deliver(ev)
         if market:
             self._process_soon()
+            if self._held:
+                self._release()
 
     def _process_soon(self) -> None:
         wait = self._processed_at + self.process_ms - self.clock.now
@@ -178,9 +215,9 @@ class LivePaper(Recorder):
         extra = [asyncio.create_task(self._ticker()), asyncio.create_task(self._bot_status())]
         if self.price_sources:
             pr = PriceRecorder(self.archive.out.parent / "prices", self.price_sources, write_files=self.record,
-                               on_tick=lambda ev: self._on_events([ev]))
+                               on_tick=lambda ev: self._on_price([ev]))
             extra += [asyncio.create_task(pr._source(s)) for s in self.price_sources]
-        self.relay = await listen_relay(self.price_relay, lambda ev: self._on_events([ev])) if self.price_relay else None
+        self.relay = await listen_relay(self.price_relay, lambda ev: self._on_price([ev])) if self.price_relay else None
         try:
             await super().run()
         finally:
@@ -215,6 +252,8 @@ def main(argv: list[str] | None = None) -> None:
                     help="resolve orders at most this often (host ms); outcomes don't change, answers can wait this long")
     ap.add_argument("--book-coalesce-ms", type=int, default=20,
                     help="a token's level updates reach the bots' handlers at most this often (0: every one)")
+    ap.add_argument("--no-align-prices", action="store_true",
+                    help="give price ticks to the bots at once, even while the market feed runs late")
     ap.add_argument("--own-models", action="store_true",
                     help="one price model per bot (default: bots with the same model settings share one)")
     args = ap.parse_args(argv)
@@ -230,7 +269,7 @@ def main(argv: list[str] | None = None) -> None:
                                         isolated_bots=args.isolated),
                    price_sources=[s.strip() for s in args.prices.split(",") if s.strip() in SOURCES],
                    price_relay=args.price_relay, process_ms=args.process_ms,
-                   book_coalesce_ms=args.book_coalesce_ms)
+                   book_coalesce_ms=args.book_coalesce_ms, align_prices=not args.no_align_prices)
     (run_dir / "run.json").write_text(json.dumps({"bots": args.bot, "bot_ids": list(bots), "params": args.param,
                                                   "vary": args.vary, "isolated": args.isolated,
                                                   "series": args.series, "deposit": args.deposit,

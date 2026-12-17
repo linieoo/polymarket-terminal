@@ -79,3 +79,35 @@ def test_frames_from_the_writer_thread_reach_the_bots_in_order(tmp_path):
     asyncio.run(main())
     lp.archive.close()
     assert seen == [to_u(str(i + 1)) for i in range(200)]
+
+
+def test_price_ticks_wait_for_a_late_market_feed(tmp_path):
+    from polysim.events import LevelUpdate, PriceTick
+    from polysim.livepaper import LivePaper
+    lp = LivePaper(tmp_path, ["5m"], {}, Decimal("100"), record=False)
+    now = [10_000]
+    lp.clock = type("C", (), {"now": property(lambda self: now[0])})()
+    got = []
+    real = lp._on_events
+
+    def spy(evs):
+        got.extend(type(e).__name__ for e in evs)
+        real(evs)
+    lp._on_events = spy
+    lp.venue.deliver = lambda ev: None
+    lp.ex.on_feed = lambda ev, process=False: None
+    lp._process_soon = lambda: None
+    lp.mkt_ts = 9_980  # feed on time
+    lp._on_price([PriceTick(asset="btcusd", ts=9_900, source="binance", price="1")])
+    assert got == ["PriceTick"]
+    lp.mkt_ts = 7_000  # feed 3 s late: the tick waits
+    lp._on_price([PriceTick(asset="btcusd", ts=9_950, source="binance", price="2")])
+    assert got == ["PriceTick"]
+    lp._on_events([LevelUpdate(asset="A", ts=9_000, price_u=1, size_u=1, side=0)])
+    assert got == ["PriceTick", "LevelUpdate"]  # 9.0 s: not yet
+    lp._on_events([LevelUpdate(asset="A", ts=9_960, price_u=1, size_u=1, side=0)])
+    assert got == ["PriceTick", "LevelUpdate", "LevelUpdate", "PriceTick"]
+    lp._on_price([PriceTick(asset="btcusd", ts=9_990, source="binance", price="3")])
+    now[0] = 30_000  # never caught up: released after hold_max_ms
+    lp._release()
+    assert got[-1] == "PriceTick"
