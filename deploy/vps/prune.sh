@@ -14,7 +14,8 @@ MIN_FREE_GB=${MIN_FREE_GB:-15}
 free_gb() { df -P -BG "$DATA" | awk 'NR==2 {gsub("G", "", $4); print $4}'; }
 
 copied_oldest_first() {
-    find "$DATA/raw" "$DATA/prices" -maxdepth 1 -name '*.jsonl.gz.copied' -printf '%T@ %p\n' 2>/dev/null \
+    find "$DATA/raw" "$DATA/prices" -maxdepth 1 \( -name '*.jsonl.gz.copied' -o -name '*.pack.zst.copied' \) \
+        -printf '%T@ %p\n' 2>/dev/null \
         | sort -n | cut -d' ' -f2-
 }
 

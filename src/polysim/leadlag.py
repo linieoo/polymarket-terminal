@@ -31,8 +31,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from .events import BID, BookSnapshot, LevelUpdate
-from .fastjson import loads
-from .feed import parse_data, read_records
+from .feed import frame_data, parse_data, read_records
 from .prices import parse_price
 
 TICK_U = 10_000  # 0.01
@@ -100,12 +99,8 @@ def load_mids(paths) -> tuple[dict[str, list], dict[str, tuple[int, int]]]:
                 if name == "Up":
                     up_of[tok] = (int(start), int(start) + 300)
             continue
-        raw = rec.get("raw")
-        if not raw or raw in ("PING", "PONG"):
-            continue
-        try:
-            data = loads(raw)
-        except ValueError:
+        data = frame_data(rec) if "src" not in rec else None
+        if data is None:
             continue
         touched: dict[str, int] = {}
         for ev in parse_data(data):

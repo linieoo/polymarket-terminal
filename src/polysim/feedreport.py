@@ -20,7 +20,7 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from .feed import parse_raw, read_records
+from .feed import frame_data, is_frame, parse_data, read_records
 from .events import BookSnapshot, LevelUpdate, TradePrint
 from .units import MICRO, from_u
 
@@ -109,19 +109,17 @@ def feed_report(paths: list[str] | list[Path], pair_window_ms: int = 5) -> dict:
                 for a in ids:
                     markets[a] = rec.get("slug", "")
             continue
-        raw = rec.get("raw")
-        if raw is None:
+        if not is_frame(rec):
             continue
         n += 1
         recv_ns = rec.get("recv_ns", 0)
-        try:
-            data = json.loads(raw) if raw not in ("PONG", "PING") else []
-        except ValueError:
+        data = frame_data(rec)
+        if data is None:
             continue
         for m in data if isinstance(data, list) else [data]:
             if isinstance(m, dict):
                 types[m.get("event_type", "?")] += 1
-        evs = parse_raw(raw, recv_ns, n)
+        evs = parse_data(data, recv_ns, n)
         # NEX: is one (epoch, seq) shared by the Up and Down entries of a change?
         in_frame = {(e.asset, e.epoch, e.seq) for e in evs if isinstance(e, LevelUpdate) and e.epoch}
         for a, ep, sq in in_frame:

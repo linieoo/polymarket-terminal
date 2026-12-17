@@ -1,0 +1,16 @@
+[Unit]
+Description=Pack finished market hours into .pack.zst (polysim-pack), deleting each .gz once verified
+
+[Service]
+Type=oneshot
+User=__USER__
+WorkingDirectory=__REPO__
+# Hour 12 UTC of every day stays as raw .jsonl.gz, to audit the packer against.
+ExecStart=__VENV__/bin/polysim-pack --dir __REPO__/data/raw --auto --replace --keep-hour 12
+# after the recorders, live paper and replays
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+MemoryMax=1G
+StandardOutput=append:__REPO__/data/pack.log
+StandardError=append:__REPO__/data/pack.log

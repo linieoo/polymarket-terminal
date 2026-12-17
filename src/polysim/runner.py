@@ -55,7 +55,7 @@ from .api import (AcceptedOrder, CancelOrdersResponse, PaperClient, RejectedOrde
                   open_order_view)
 from .engine import SimExchange
 from .events import BID, BookSnapshot, FeedEvent, LevelUpdate, PriceTick, WindowInfo
-from .feed import parse_raw, read_records
+from .feed import frame_data, parse_data, read_records
 from .prices import parse_price
 from .orders import Order
 
@@ -502,20 +502,19 @@ async def _replay(paths, bots, ex, deposit, feed_delay_ms, think_ms, lookahead_m
             if ctl in ("disconnected", "stopped") and "_price" not in rec:  # the market recorder's link dropped
                 ex.hist.disconnect(live=market_live)
                 continue
-            raw = rec.get("raw")
-            if raw is None:
+            if "raw" not in rec and "data" not in rec:
                 continue
             n += 1
             recv_ms = ex.latency.local_ns_to_exch_ms(rec.get("recv_ns", 0))
             if "src" in rec:  # a reference price: to the bots only, when it was received
-                evs = parse_price(rec["src"], raw, rec.get("recv_ns", 0), n)
+                evs = parse_price(rec["src"], rec["raw"], rec.get("recv_ns", 0), n)
                 if evs:
                     clock.call_at(recv_ms, deliver(evs))
                 fed_until = recv_ms
                 continue
             batch: list[FeedEvent] = []  # the frame's events that reach the bots at the same time
             batch_at = None
-            for ev in parse_raw(raw, rec.get("recv_ns", 0), n):
+            for ev in parse_data(frame_data(rec) or [], rec.get("recv_ns", 0), n):
                 ex.on_feed(ev, process=False)
                 at = recv_ms if feed_delay_ms is None else ev.ts + feed_delay_ms
                 if at != batch_at and batch:

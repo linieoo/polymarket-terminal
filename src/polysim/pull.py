@@ -51,9 +51,9 @@ class Puller:
         """Finished files on the server (relative path -> size) and those marked copied."""
         d = shlex.quote(self.remote_dir)
         dirs = " ".join(shlex.quote(k) for k in self.kinds)
-        out = self._ssh(f"cd {d} && find {dirs} -maxdepth 1 -name '*.jsonl.gz' -mmin +{int(self.settle_min)} "
-                        f"-printf 'F %p %s\\n' 2>/dev/null; find {dirs} -maxdepth 1 -name '*.jsonl.gz.copied' "
-                        f"-printf 'C %p\\n' 2>/dev/null; true")
+        out = self._ssh(f"cd {d} && find {dirs} -maxdepth 1 \\( -name '*.jsonl.gz' -o -name '*.pack.zst' \\) "
+                        f"-mmin +{int(self.settle_min)} -printf 'F %p %s\\n' 2>/dev/null; find {dirs} -maxdepth 1 "
+                        f"\\( -name '*.jsonl.gz.copied' -o -name '*.pack.zst.copied' \\) -printf 'C %p\\n' 2>/dev/null; true")
         files, copied = {}, set()
         for line in out.splitlines():
             parts = line.split()

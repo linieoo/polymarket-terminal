@@ -24,7 +24,7 @@ from pathlib import Path
 
 from .engine import SimExchange, make_order
 from .events import FeedEvent
-from .feed import parse_raw, read_records
+from .feed import frame_data, is_frame, parse_data, read_records
 from .orders import Order
 
 
@@ -85,11 +85,10 @@ def replay(paths: list[str] | list[Path], bots: dict[str, object] | None = None,
             if ids and cid not in ex.markets:
                 ex.register_market(cid, tuple(ids))
             continue
-        raw = rec.get("raw")
-        if raw is None:
+        if not is_frame(rec):
             continue
         n += 1
-        for ev in parse_raw(raw, rec.get("recv_ns", 0), n):
+        for ev in parse_data(frame_data(rec) or [], rec.get("recv_ns", 0), n):
             ex.on_feed(ev)
             _dispatch(bots, ctxs, ev)
     if finish:

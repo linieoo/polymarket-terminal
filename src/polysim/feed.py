@@ -79,13 +79,20 @@ def parse_data(data, recv_ns: int = 0, ingest: int = 0) -> list[FeedEvent]:
 
 
 def read_records(paths: list[Path] | list[str]) -> Iterator[dict]:
-    """Every line of recorder archives (JSONL, optionally .gz), in file order:
-    frames (``raw``) and control lines (``ctl``). A file cut off by a crash
-    (truncated gzip, half-written last line) is read up to the damage."""
+    """Every line of recorder archives (JSONL, optionally .gz, or packed
+    ``.pack.zst``), in file order: frames and control lines (``ctl``). Frames
+    from JSONL carry the text (``raw``), packed ones the parsed frame
+    (``data``): use ``frame_data``. A file cut off by a crash (truncated
+    gzip, half-written last line) is read up to the damage."""
     import gzip
     import zlib
 
     for p in sorted(Path(x) for x in paths):
+        if p.name.endswith(".pack.zst"):
+            from .pack import read_pack
+
+            yield from read_pack(p)
+            continue
         opener = gzip.open if str(p).endswith(".gz") else open
         with opener(p, "rt", encoding="utf-8") as fh:
             try:
@@ -98,16 +105,36 @@ def read_records(paths: list[Path] | list[str]) -> Iterator[dict]:
                 continue
 
 
+def is_frame(rec: dict) -> bool:
+    """A websocket frame of the market feed (not a control line or a price)."""
+    return ("raw" in rec or "data" in rec) and "src" not in rec
+
+
+def frame_data(rec: dict):
+    """The parsed frame of an archive record: a message dict or a list of
+    them. None for control lines, PING/PONG and text that is not JSON."""
+    if "data" in rec:
+        return rec["data"]
+    raw = rec.get("raw")
+    if not raw or raw in ("PING", "PONG"):
+        return None
+    try:
+        return _loads(raw)
+    except ValueError:
+        return None
+
+
 def read_archive(paths: list[Path] | list[str]) -> Iterator[FeedEvent]:
     """Feed events from recorder archives. ``ingest`` is renumbered in read
     order (the recorded counter restarts with every recorder run)."""
     n = 0
     for rec in read_records(paths):
-        raw = rec.get("raw")
-        if raw is None:
+        if not is_frame(rec):
             continue  # control line
         n += 1
-        yield from parse_raw(raw, rec.get("recv_ns", 0), n)
+        data = frame_data(rec)
+        if data is not None:
+            yield from parse_data(data, rec.get("recv_ns", 0), n)
 
 
 class SeqCursor:

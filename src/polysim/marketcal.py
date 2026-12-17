@@ -23,8 +23,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from .events import BID, BookSnapshot, LevelUpdate, MarketResolved
-from .fastjson import loads
-from .feed import parse_data, read_records
+from .feed import frame_data, parse_data, read_records
 from .leadlag import _Top
 
 CHECKPOINTS = (600, 300, 240, 180, 120, 90, 60, 30, 15, 5)  # seconds before the end
@@ -71,12 +70,8 @@ def collect(paths) -> list[dict]:
             down_of[down] = up
             due[up] = sorted((end - c) * 1000 for c in CHECKPOINTS if c <= SERIES_S[series] - 10)
             continue
-        raw = rec.get("raw")
-        if not raw or raw in ("PING", "PONG"):
-            continue
-        try:
-            data = loads(raw)
-        except ValueError:
+        data = frame_data(rec) if "src" not in rec else None
+        if data is None:
             continue
         for ev in parse_data(data):
             if isinstance(ev, MarketResolved):

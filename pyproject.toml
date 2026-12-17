@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "websockets>=13",
     "orjson>=3.10",  # hot-path JSON (optional at runtime: polysim.fastjson falls back to json)
+    "zstandard>=0.22",  # packed market hours (.pack.zst)
 ]
 
 [project.optional-dependencies]
@@ -31,6 +32,7 @@ polysim-marketcal = "polysim.marketcal:main"
 polysim-dashboard = "polysim.dashboard:main"
 polysim-extract = "polysim.strategy.extract:main"
 polysim-side = "polysim.side:main"
+polysim-pack = "polysim.pack:main"
 
 [build-system]
 requires = ["setuptools>=68"]

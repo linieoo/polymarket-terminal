@@ -29,10 +29,9 @@ base="data/replays/vps-$REPLAY_TAG"
 mkdir -p "$base"
 n=0
 now=$(date -u +%s)
-for f in data/raw/market-*.jsonl.gz; do
-    [ -e "$f" ] || break
-    h=$(basename "$f" .jsonl.gz)
-    h=${h#market-}
+# Hours recorded as .jsonl.gz or already packed (.pack.zst, polysim-pack)
+hours=$(ls data/raw/ 2>/dev/null | sed -nE 's/^market-([0-9]{8}-[0-9]{2})\.(jsonl\.gz|pack\.zst)$/\1/p' | sort -u)
+for h in $hours; do
     [[ "$h" < "$REPLAY_FROM" ]] && continue
     t=$(date -u -d "${h:0:4}-${h:4:2}-${h:6:2} ${h:9:2}:00" +%s)
     (( now >= t + 7200 )) || continue
@@ -44,6 +43,9 @@ for f in data/raw/market-*.jsonl.gz; do
         p="data/prices/prices-$(date -u -d "@$((t + dt))" +%Y%m%d-%H).jsonl.gz"
         [ -e "$p" ] && prices+=("$p")
     done
+    f="data/raw/market-$h.pack.zst"
+    [ -e "$f" ] || f="data/raw/market-$h.jsonl.gz"
+    [ -e "$f" ] || continue  # packed in the meantime and the listing is stale
     mkdir -p "$out"
     rm -f "$out/run.jsonl" "$out/run.jsonl.gz"
     start=$(date +%s)
