@@ -129,11 +129,12 @@ def wallet_history(api: Api, wallet: str, since_s: int, max_pages: int, fh) -> d
                               ("activity", "/activity", {"user": wallet, "start": since_s, "limit": 500}),
                               ("positions", "/positions", {"user": wallet, "limit": 500}),
                               # redeemed/sold ones only come with status=CLOSED (the default is OPEN+REDEEMABLE)
+                              # pages of 100: busy wallets' CLOSED pages of 500 time out (503 request_timeout)
                               ("positions", "/positions", {"user": wallet, "status": "CLOSED", "start": since_s,
-                                                           "limit": 500})):
+                                                           "limit": 100})):
         n.setdefault(src, 0)
         try:
-            for rows in api.pages(path, params, max_pages):
+            for rows in api.pages(path, params, max_pages * (5 if params.get("limit") == 100 else 1)):
                 if rows:
                     fh.write(_line(src, rows, wallet=wallet))
                     n[src] += len(rows)
