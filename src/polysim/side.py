@@ -168,12 +168,19 @@ def find_events(closed: bool, limit_pages: int = 20, since: str | None = None) -
     found: dict[str, dict] = {}
     # the slug scan over all events is for open ones only (closed: far too many)
     queries = [{"tag_slug": t} for t in TAGS] + ([] if closed else [{}])
+    if closed and since:
+        # Gamma stops at offset ~2,000 (422), ~40 weather events end each day: ask 2 days at a time
+        d, end = datetime.fromisoformat(since[:10]), datetime.now(timezone.utc).replace(tzinfo=None)
+        spans = []
+        while d < end:
+            spans.append({"end_date_min": d.strftime("%Y-%m-%d"),
+                          "end_date_max": (d + timedelta(days=2)).strftime("%Y-%m-%d")})
+            d += timedelta(days=2)
+        queries = [q | sp for q in queries for sp in spans]
     n = 100  # Gamma serves at most 100 events a page (17 Dec)
     for q in queries:
         for page in range(limit_pages if q else 3 * limit_pages):
             params = {"closed": str(closed).lower(), "limit": n, "offset": n * page, **q}
-            if since and closed:
-                params["end_date_min"] = since
             if not q:
                 params.update({"order": "endDate", "ascending": "false"})
             try:
