@@ -124,3 +124,13 @@ at what prices; taker or maker; and whether their entries follow Binance moves
   how it trades from `activity` TRADE rows (seconds left at entry, prices,
   buy share, taker share = its tx also in `trades?user=`, which lists taker
   fills only). Maker-only wallets show `trades: 0` with full activity.
+- `polysim-wallets scan --since 2026-12-14T22:00` saves every taker trade in
+  every BTC 5m/15m window of the span (`data/wallets/scan/`) and a per-wallet
+  summary `scan-wallets.csv` (trades, windows, active hours, trades per active
+  hour, USD). `history --top 0 --quiet-from data/wallets/scan/scan-wallets.csv`
+  then fetches the regular but not high-frequency ones (>= 15 windows,
+  <= 20 trades per active hour, >= $300), the pool linie prefers to copy from
+  (17 Dec: HFT wallets likely win on infrastructure and latency we lack).
+- The report ranks by cash flow per window from activity (`cash_5m`/`cash_15m`),
+  which also counts merged legs and redemptions; the positions-based columns
+  miss pair traders' merged legs.

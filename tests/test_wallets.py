@@ -1,4 +1,5 @@
 import gzip
+import time
 import json
 
 from polysim.wallets import Api, LiveTrades, history, wallet_of
@@ -117,3 +118,22 @@ def test_report_cash_flow_counts_merges_and_redemptions(tmp_path):
     r = wallet_report(p)
     assert r["cash_5m"]["n"] == 1 and r["cash_5m"]["sum"] == 0.2 and r["cash_5m"]["spent"] == 9.8
     assert r["activity"]["trades"] == 4 and r["activity"]["types"]["MERGE"] == 1
+
+
+def test_scan_and_pick_quiet(tmp_path):
+    from polysim.wallets import pick_quiet, scan
+
+    f = Fake()
+    t0 = 1797250200
+    f.trades = [{"proxy_wallet": W1, "timestamp": t0 + 10, "price": 0.5, "size": 100, "side": "BUY"}] + \
+        [{"proxy_wallet": W2, "timestamp": t0 + i, "price": 0.5, "size": 10, "side": "BUY"} for i in range(60)]
+
+    def fm(slug, closed=False):
+        return {"conditionId": "c-" + slug}
+
+    since = time.strftime("%Y-%m-%dT%H:%M", time.gmtime(t0))
+    until = time.strftime("%Y-%m-%dT%H:%M", time.gmtime(t0 + 3600))
+    r = scan(Api(1000, f), tmp_path, since, until, series=("5m",), fetch_market=fm)
+    assert r["windows"] == 11 and r["wallets"] == 2
+    quiet = pick_quiet(tmp_path / "scan" / "scan-wallets.csv", min_windows=5, max_per_hour=100, min_usd=100)
+    assert quiet == [W1.lower()]  # W2: 660 trades in one hour

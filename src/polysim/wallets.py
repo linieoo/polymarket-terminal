@@ -294,6 +294,84 @@ class LiveTrades:
             time.sleep(max(0.0, every - (time.time() - t0)))
 
 
+# ------------------------------------------------------------------ scan
+def scan(api: Api, out: Path, since: str, until: str | None = None, series=("5m", "15m"),
+         fetch_market: Callable | None = None) -> dict:
+    """Every taker trade in every BTC window between ``since`` and ``until``
+    (``trades?condition=``), saved per day, and a per-wallet summary
+    (``scan-wallets.csv``): trades, windows, USD, trades per active hour.
+    The pool to pick quieter wallets from; makers are not in it."""
+    import csv
+
+    from .recorder import fetch_market as fm
+
+    fetch_market = fetch_market or fm
+    t0 = int(datetime.fromisoformat(since).replace(tzinfo=timezone.utc).timestamp())
+    t1 = int(datetime.fromisoformat(until).replace(tzinfo=timezone.utc).timestamp()) if until else int(time.time()) - 1200
+    d = out / "scan"
+    d.mkdir(parents=True, exist_ok=True)
+    per: dict[str, dict] = {}
+    n_win = 0
+    for s in series:
+        step = SERIES_S[s]
+        for start in range(t0 // step * step, t1 - step, step):
+            slug = f"btc-updown-{s}-{start}"
+            day = time.strftime("%Y%m%d", time.gmtime(start))
+            dest = d / f"trades-{day}.jsonl.gz"
+            try:
+                m = fetch_market(slug, closed=True)
+            except Exception as e:
+                log.warning("gamma %s: %s", slug, e)
+                continue
+            if not m or not m.get("conditionId"):
+                continue
+            rows = []
+            try:
+                for page in api.pages("/trades", {"condition": m["conditionId"], "limit": 1000}, max_pages=20):
+                    rows += page
+            except Exception as e:
+                log.warning("trades %s: %s", slug, e)
+                continue
+            with gzip.open(dest, "at") as fh:
+                fh.write(_line("trades", rows, slug=slug, condition=m["conditionId"]))
+            n_win += 1
+            for r in rows:
+                w = wallet_of(r)
+                if not w:
+                    continue
+                x = per.setdefault(w, {"wallet": w, "trades": 0, "usd": 0.0, "windows": set(), "hours": set(),
+                                       "buys": 0, "name": r.get("pseudonym") or r.get("name") or ""})
+                x["trades"] += 1
+                x["usd"] += float(r.get("size") or 0) * float(r.get("price") or 0)
+                x["windows"].add(slug)
+                x["hours"].add(int(r.get("timestamp") or 0) // 3600)
+                x["buys"] += (r.get("side") or "").upper() == "BUY"
+            if n_win % 50 == 0:
+                log.info("scan: %d windows, %d wallets, %d calls", n_win, len(per), api.calls)
+    with open(d / "scan-wallets.csv", "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["wallet", "name", "trades", "windows", "active_hours", "trades_per_active_hour", "usd", "buy_share"])
+        for x in sorted(per.values(), key=lambda x: -x["trades"]):
+            h = max(1, len(x["hours"]))
+            w.writerow([x["wallet"], x["name"], x["trades"], len(x["windows"]), h, round(x["trades"] / h, 1),
+                        round(x["usd"]), round(x["buys"] / x["trades"], 3)])
+    return {"windows": n_win, "wallets": len(per), "calls": api.calls}
+
+
+def pick_quiet(csv_path: Path, min_windows: int = 15, max_per_hour: float = 20.0, min_usd: float = 300.0,
+               limit: int = 300) -> list[str]:
+    """Wallets from a scan that trade BTC regularly but not like HFT bots."""
+    import csv
+
+    out = []
+    with open(csv_path) as fh:
+        for r in csv.DictReader(fh):
+            if (int(r["windows"]) >= min_windows and float(r["trades_per_active_hour"]) <= max_per_hour
+                    and float(r["usd"]) >= min_usd):
+                out.append(r["wallet"])
+    return out[:limit]
+
+
 # ---------------------------------------------------------------- report
 BTC_RE = __import__("re").compile(r"^btc-updown-(5m|15m)-(\d+)$")
 
@@ -473,6 +551,12 @@ def main(argv: list[str] | None = None) -> None:
     h.add_argument("--top", type=int, default=50, help="wallets taken from each board")
     h.add_argument("--wallet", action="append", default=[], help="extra wallet address; repeatable")
     h.add_argument("--max-pages", type=int, default=50)
+    h.add_argument("--quiet-from", type=Path, default=None,
+                   help="scan-wallets.csv: add its regular but not high-frequency BTC wallets (see pick_quiet)")
+    sc = sub.add_parser("scan", help="every taker trade in past BTC windows, and a per-wallet summary")
+    sc.add_argument("--out", type=Path, default=Path("data/wallets"))
+    sc.add_argument("--since", required=True)
+    sc.add_argument("--until", default=None)
     lv = sub.add_parser("live")
     lv.add_argument("--out", type=Path, default=Path("data/wallets/live"))
     lv.add_argument("--series", default="5m,15m")
@@ -481,7 +565,7 @@ def main(argv: list[str] | None = None) -> None:
     rp.add_argument("--out", type=Path, default=Path("data/wallets"))
     rp.add_argument("--since", default=None, help="only windows starting at or after (YYYY-MM-DD)")
     rp.add_argument("--json", type=Path, default=None)
-    for p in (lb, h, lv, rp):
+    for p in (lb, h, lv, rp, sc):
         p.add_argument("--rate", type=float, default=15.0, help="requests per second at most")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -493,8 +577,11 @@ def main(argv: list[str] | None = None) -> None:
             r = leaderboard(api, args.boards.split(","), args.limit, fh)
         print(json.dumps({b: len(w) for b, w in r.items()}))
     elif args.cmd == "history":
-        print(json.dumps(history(api, args.out, args.since, args.boards.split(","), args.top, args.wallet,
-                                 args.max_pages)))
+        extra = list(args.wallet) + (pick_quiet(args.quiet_from) if args.quiet_from else [])
+        boards = [b for b in args.boards.split(",") if b] if args.top > 0 else []
+        print(json.dumps(history(api, args.out, args.since, boards, args.top, extra, args.max_pages)))
+    elif args.cmd == "scan":
+        print(json.dumps(scan(api, args.out, args.since, args.until)))
     elif args.cmd == "report":
         rows = report(args.out, args.since)
         if args.json:
