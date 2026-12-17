@@ -166,10 +166,12 @@ class Writer:
 def find_events(closed: bool, limit_pages: int = 20, since: str | None = None) -> dict[str, dict]:
     """Events of the tracked kinds, by tag and by a slug-ordered scan."""
     found: dict[str, dict] = {}
-    queries = [{"tag_slug": t} for t in TAGS] + [{}]
+    # the slug scan over all events is for open ones only (closed: far too many)
+    queries = [{"tag_slug": t} for t in TAGS] + ([] if closed else [{}])
+    n = 100  # Gamma serves at most 100 events a page (17 Dec)
     for q in queries:
         for page in range(limit_pages if q else 3 * limit_pages):
-            params = {"closed": str(closed).lower(), "limit": 500, "offset": 500 * page, **q}
+            params = {"closed": str(closed).lower(), "limit": n, "offset": n * page, **q}
             if since and closed:
                 params["end_date_min"] = since
             if not q:
@@ -184,7 +186,7 @@ def find_events(closed: bool, limit_pages: int = 20, since: str | None = None) -
             for ev in evs:
                 if kind_of(ev.get("slug", "")) and ev["slug"] not in found:
                     found[ev["slug"]] = ev
-            if len(evs) < 500:
+            if len(evs) < n:
                 break
             time.sleep(0.3)
     return found
@@ -210,7 +212,7 @@ class Collector:
         return out
 
     def discover(self) -> None:
-        found = find_events(closed=False, limit_pages=4)
+        found = find_events(closed=False, limit_pages=10)
         new = [s for s in found if s not in self.events]
         for slug, ev in found.items():
             self.events[slug] = compact_event(ev, with_rules=True) | {"kind": kind_of(slug)}
@@ -341,7 +343,7 @@ def price_history(token: str, ev: dict) -> dict:
 
 def backfill(out: Path, since: str) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    evs = find_events(closed=True, limit_pages=40, since=since)
+    evs = find_events(closed=True, limit_pages=200, since=since)
     log.info("backfill: %d closed events since %s", len(evs), since)
     with gzip.open(out / "events.jsonl.gz", "wt") as fh:
         for ev in evs.values():
