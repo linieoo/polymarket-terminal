@@ -538,6 +538,9 @@ class SpotMoveTaker(MomentumTaker):
                 "need_leader": 0,  # 1: the Polymarket favourite (mid > 0.5) is the same side
                 "max_range_bp": 0.0, "range_ms": 3_600_000,
                 "usd": 20.0, "tries": 3, "retry_ms": 3000,
+                # "open": the source's move since the window opened (as the write-ups do); "k": the model's
+                # Chainlink-scale spot against the official price to beat, which is what settles the window
+                "ref": "open",
                 "eval_ms": 250}
 
     def __init__(self, **params) -> None:
@@ -562,6 +565,17 @@ class SpotMoveTaker(MomentumTaker):
         return False
 
     def _move_bp(self, w: Window, t: int) -> float | None:
+        if self.p["ref"] == "k":
+            k, _ = self.model.k_for(w.start_s, w.k_official)
+            spot, _ = self.model.ref.price(t)
+            if k is None or spot is None or w.k_official is None:
+                return None
+            if self.hist and t < self.hist[-1][0]:  # an earlier moment: take back the source's move since
+                then = self._px_at(t)
+                if then is None:
+                    return None
+                spot -= self.hist[-1][1] - then
+            return (spot - k) / k * 1e4
         open_px = self._px_at(w.start_s * 1000)
         px = self._px_at(t)
         if open_px is None or px is None:
@@ -613,14 +627,20 @@ class SpotMoveTaker(MomentumTaker):
             rng = self._range_bp(w, now)
             if rng is None or rng > p["max_range_bp"]:
                 return self.hold(ctx, w, "choppy", range_bp=rng, **info)
-        up = ctx.book(w.up)
-        if up.best_bid is None or up.best_ask is None:
+        # The Up book's mid, or the Down book's mirrored: near the close one of them is often one-sided
+        up_mid = spread = None
+        for tok, flip in ((w.up, False), (w.down, True)):
+            b = ctx.book(tok)
+            if b.best_bid is not None and b.best_ask is not None:
+                m = (b.best_bid + b.best_ask) / 2e6
+                up_mid, spread = (1.0 - m if flip else m), (b.best_ask - b.best_bid) / 1e6
+                break
+        if up_mid is None and (p["need_leader"] or p["max_spread"]):
             return self.hold(ctx, w, "no_book", **info)
-        bid, ask = up.best_bid / 1e6, up.best_ask / 1e6
-        if p["max_spread"] and ask - bid > p["max_spread"] + 1e-9:
-            return self.hold(ctx, w, "wide_book", spread=round(ask - bid, 4), **info)
-        if p["need_leader"] and (bid + ask - 1.0) * side <= 0:
-            return self.hold(ctx, w, "leader_disagrees", up_mid=round((bid + ask) / 2, 4), **info)
+        if p["max_spread"] and spread > p["max_spread"] + 1e-9:
+            return self.hold(ctx, w, "wide_book", spread=round(spread, 4), **info)
+        if p["need_leader"] and (up_mid - 0.5) * side <= 0:
+            return self.hold(ctx, w, "leader_disagrees", up_mid=round(up_mid, 4), **info)
         await self._buy(ctx, w, f, "move", side, p["usd"], p["max_ask"], ask_range=(p["min_ask"], p["max_ask"]),
                         **info)
 
