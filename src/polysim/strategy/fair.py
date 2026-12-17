@@ -276,7 +276,7 @@ class TwapModel:
         self.twap_err_floor = twap_err_floor
         self.calibrations = 0
         self._lag = lag_s  # None: by source, see ``lag_s``
-        self._sig_cache: tuple[int | None, dict] = (None, {})
+        self._sig_cache: tuple[object, dict] = (object(), {})  # not None: cur_sec is None before the first tick
         self._last_tick = None  # (source, ts, price) of the last tick taken: a shared model gets each tick once per bot
         self._calibrated: dict[int, dict] = {}  # window start -> calibration (a shared model learns each start once)
 
