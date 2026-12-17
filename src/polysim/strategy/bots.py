@@ -34,7 +34,7 @@ from collections import deque
 
 from .base import MIN_SHARES, TICK, StrategyBot, Window, kelly_fraction, max_buy_price, taker_fee
 from .fair import Fair, norm_cdf, norm_ppf
-from ..events import PriceTick
+from ..events import BookSnapshot, LevelUpdate, PriceTick
 
 
 def _floor_tick(p: float) -> float:
@@ -555,6 +555,15 @@ class SpotMoveTaker(MomentumTaker):
     def on_market_event_sync(self, ctx, ev) -> bool:
         """As the base, but a window is evaluated only inside its entry slice
         (the bot does nothing elsewhere): keeps 12+ paper bots light at rollovers."""
+        t = type(ev)
+        if (t is LevelUpdate or t is BookSnapshot) and self.windows:
+            now_s = ctx.now_ms() / 1000
+            w = self.by_asset.get(ev.asset)
+            if w is None:
+                return False
+            lo, hi = self._slice(w)
+            if not lo <= now_s - w.start_s <= hi:
+                return False
         if not super().on_market_event_sync(ctx, ev):
             return False
         now_s = ctx.now_ms() / 1000

@@ -63,7 +63,7 @@ class LivePaper(Recorder):
     def __init__(self, out: Path, series: list[str], bots: dict, deposit: Decimal, record: bool,
                  settings: SimSettings | None = None, latency: LatencyModel | None = None,
                  price_sources: list[str] | None = None, price_relay: str | None = None,
-                 process_ms: int = 10) -> None:
+                 process_ms: int = 10, book_coalesce_ms: int = 20) -> None:
         super().__init__(out / "raw", series, write_files=record)
         self.record = record
         self.price_sources = price_sources or []
@@ -73,6 +73,7 @@ class LivePaper(Recorder):
         self.ex = SimExchange(settings or SimSettings(), self.latency, self.sink, mode="paper-live")
         self.clock = RealClock(self.latency)
         self.venue = PaperVenue(self.ex, self.clock)
+        self.venue.book_coalesce_ms = book_coalesce_ms
         self.n = 0
         self.relay = None  # the price relay's transport, when listening
         self._pending: collections.deque = collections.deque()  # parsed frames for the loop (thread-safe ends)
@@ -212,6 +213,8 @@ def main(argv: list[str] | None = None) -> None:
                     help="decide an order once its market's feed is this far past it (in-order stream: small)")
     ap.add_argument("--process-ms", type=int, default=10,
                     help="resolve orders at most this often (host ms); outcomes don't change, answers can wait this long")
+    ap.add_argument("--book-coalesce-ms", type=int, default=20,
+                    help="a token's level updates reach the bots' handlers at most this often (0: every one)")
     ap.add_argument("--own-models", action="store_true",
                     help="one price model per bot (default: bots with the same model settings share one)")
     args = ap.parse_args(argv)
@@ -226,7 +229,8 @@ def main(argv: list[str] | None = None) -> None:
                    settings=SimSettings(resolve_guard_ms=args.guard_ms, quiet_market_guard_ms=2000,
                                         isolated_bots=args.isolated),
                    price_sources=[s.strip() for s in args.prices.split(",") if s.strip() in SOURCES],
-                   price_relay=args.price_relay, process_ms=args.process_ms)
+                   price_relay=args.price_relay, process_ms=args.process_ms,
+                   book_coalesce_ms=args.book_coalesce_ms)
     (run_dir / "run.json").write_text(json.dumps({"bots": args.bot, "bot_ids": list(bots), "params": args.param,
                                                   "vary": args.vary, "isolated": args.isolated,
                                                   "series": args.series, "deposit": args.deposit,

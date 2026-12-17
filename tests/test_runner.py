@@ -397,3 +397,35 @@ def test_vary_expands_a_bot_into_one_per_combination():
                    "a3[edge_min=0.03,only_last_s=60]", "a3[edge_min=0.03,only_last_s=90]", "c3"]
     assert out[3][2] == {"max_order_usd": "20", "edge_min": "0.03", "only_last_s": "90"}
     assert out[4][2] == {"lock_edge_min": "0.02"}
+
+
+def test_venue_coalesces_level_updates_to_bot_handlers_but_not_the_view():
+    from polysim.events import LevelUpdate
+    from polysim.runner import PaperVenue
+    calls = []
+
+    class Bot:
+        def on_market_event_sync(self, ctx, ev):
+            calls.append(ev.price_u)
+            return False
+
+    class Clock:
+        now = 1_000
+
+    venue = PaperVenue.__new__(PaperVenue)
+    venue.book_coalesce_ms = 20
+    venue._book_sent = {}
+    venue.now_ms = lambda: Clock.now
+
+    class View:
+        n = 0
+
+        def received(self, ev, now):
+            View.n += 1
+    venue.view = View()
+    ctx = type("C", (), {"view": venue.view})()
+    venue._targets = lambda: [(None, ctx, Bot().on_market_event_sync, None)]
+    for i in range(5):
+        Clock.now = 1_000 + 7 * i
+        venue.deliver(LevelUpdate(asset="A", ts=Clock.now, price_u=i, size_u=1, side=0))
+    assert View.n == 5 and calls == [0, 3]

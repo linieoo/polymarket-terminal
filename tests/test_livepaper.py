@@ -57,7 +57,7 @@ def test_frames_from_the_writer_thread_reach_the_bots_in_order(tmp_path):
         async def on_market_event(self, ctx, ev):
             seen.append(ev.size_u)
 
-    lp = LivePaper(tmp_path, ["5m"], {"b": Bot()}, Decimal("100"), record=False)
+    lp = LivePaper(tmp_path, ["5m"], {"b": Bot()}, Decimal("100"), record=False, book_coalesce_ms=0)
     lp.ex.register_market("0xc", ("A", "B"))
 
     def frames():

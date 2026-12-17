@@ -224,6 +224,11 @@ class PaperVenue:
         self._active = 0
         self.settle_timeout_s = 5.0
         self.errors: list[tuple[str, BaseException]] = []
+        # Live paper: a token's level updates reach the bots' handlers at most once per this many ms
+        # (their book view, and the exchange's, still take every update). The current 5m book changes
+        # ~5k levels/s (17 Dec), each bot evaluates at most every 250 ms: the rest only costs CPU.
+        self.book_coalesce_ms = 0
+        self._book_sent: dict[str, int] = {}
         ex.listen(self._on_record)
 
     # ---------------------------------------------------------- clock
@@ -262,10 +267,19 @@ class PaperVenue:
 
     def deliver(self, ev: FeedEvent) -> None:
         """A market event or reference price reaches the bots now."""
-        self.view.received(ev, self.now_ms())
+        now = self.now_ms()
+        self.view.received(ev, now)
+        quiet = False
+        if self.book_coalesce_ms and type(ev) is LevelUpdate:
+            if now - self._book_sent.get(ev.asset, -10**15) < self.book_coalesce_ms:
+                quiet = True
+            else:
+                self._book_sent[ev.asset] = now
         for bot, ctx, sync, h in self._targets():
             if ctx.view is not self.view:
                 ctx._received(ev)
+            elif quiet:
+                continue
             if sync is not None:
                 try:
                     due = sync(ctx, ev)
