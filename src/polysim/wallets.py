@@ -36,7 +36,7 @@ from .side import get as http_get
 
 DATA = "https://data-api.polymarket.com/v2"
 BOARDS = ("crypto:week:pnl", "crypto:month:pnl", "crypto:day:pnl", "crypto:week:volume")
-WALLET_KEYS = ("proxyWallet", "proxy_wallet", "wallet", "user", "address", "userAddress")
+WALLET_KEYS = ("proxy_wallet", "user_id", "proxyWallet", "wallet", "user", "address", "userAddress")  # v2 leaderboard: user_id
 SERIES_S = {"5m": 300, "15m": 900}
 
 log = logging.getLogger("polysim.wallets")
