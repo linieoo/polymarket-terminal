@@ -793,3 +793,32 @@ def test_shared_models_take_each_tick_and_window_start_once():
     a.model.on_tick(PriceTick(asset="btcusd", source="binance", ts=W5 * 1000, price="100000.0"))  # the same tick via another bot
     assert len(a.model.ref.recent.get("binance") or [None]) <= 1
     assert TwapTaker().model is not a.model
+
+
+def test_spot_move_taker_k_reference_and_one_sided_books():
+    from types import SimpleNamespace
+
+    from polysim.runner import LocalBook
+    from polysim.strategy import SpotMoveTaker
+    from polysim.strategy.base import Window
+    b = SpotMoveTaker(series="5m", ref="k", min_move_bp=10, from_s_5m=200, to_s_5m=290, need_leader=1,
+                      min_ask=0.35, max_ask=0.95)
+    w = Window(slug=f"btc-updown-5m-{W5}", series="5m", start_s=W5, end_s=W5 + 300, market_id="0x05", up="U", down="D")
+    w.k_official = 100_000.0
+    up, down = LocalBook(), LocalBook()
+    up.asks = {900_000: 100_000_000}  # Up one-sided near the close
+    down.bids, down.asks = {90_000: 100_000_000}, {110_000: 100_000_000}
+    now = [(W5 + 250) * 1000]
+    logs, buys = [], []
+    ctx = _fake_ctx(now, up, down, logs)
+
+    async def buy_now(ctx, w, token, usd, max_price, did, order_type="FAK"):
+        buys.append((token, usd, max_price))
+    b.buy_now = buy_now
+    b.model.basis = 0.0
+    b.model.ref.price = lambda t: (100_200.0, "binance")  # +20 bp over the price to beat
+    b.hist.extend([(W5 * 1000 - 500, 99_000.0), (now[0] - 50, 100_200.0)])  # Binance "open" would say +121 bp
+    f = SimpleNamespace(secs_left=50.0, p_up=0.9)
+    asyncio.run(b.act(ctx, w, f, "official"))
+    assert buys == [("U", 20.0, 0.95)]
+    assert any(r.get("move_bp") == 20.0 for _, r in logs)
