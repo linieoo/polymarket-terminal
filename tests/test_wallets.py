@@ -137,3 +137,16 @@ def test_scan_and_pick_quiet(tmp_path):
     assert r["windows"] == 11 and r["wallets"] == 2
     quiet = pick_quiet(tmp_path / "scan" / "scan-wallets.csv", min_windows=5, max_per_hour=100, min_usd=100)
     assert quiet == [W1.lower()]  # W2: 660 trades in one hour
+
+
+def test_report_flags_sell_only_minters(tmp_path):
+    from polysim.wallets import wallet_report
+
+    s = 1797250200
+    act = [{"type": "TRADE", "slug": f"btc-updown-5m-{s + 300 * i}", "timestamp": s + 300 * i, "side": "SELL",
+            "usdc_size": 5, "transaction_hash": str(i)} for i in range(40)]
+    p = tmp_path / f"{W1}.jsonl.gz"
+    with gzip.open(p, "wt") as fh:
+        fh.write(json.dumps({"src": "activity", "data": act}) + "\n")
+    r = wallet_report(p)
+    assert r["mints"] and "cash_5m" not in r

@@ -471,7 +471,11 @@ def wallet_report(path: Path, since_s: int = 0) -> dict:
     # cash flow per window from activity (what positions miss for pair/merge traders):
     # buys and splits out, sells, merges and redemptions in. Only windows that
     # started after the first saved row and ended an hour before the last one.
-    if all_ts:
+    # Wallets that only sell (mint pairs by SPLIT, which /activity does not list) have no
+    # cost in their activity: no cash-flow numbers for them, positions only.
+    sides = {(r.get("side") or "").upper() for r in acts if (r.get("type") or "").upper() == "TRADE"}
+    out["mints"] = "SELL" in sides and "BUY" not in sides and not types.get("SPLIT")
+    if all_ts and not out["mints"]:
         lo, hi = min(all_ts), max(all_ts)
         out["activity"] = {"trades": len(all_ts), "days": round((hi - lo) / 86400, 2),
                            "trades_per_hour": round(len(all_ts) / max(1.0, (hi - lo) / 3600), 1), "types": types}
@@ -586,11 +590,15 @@ def main(argv: list[str] | None = None) -> None:
         rows = report(args.out, args.since)
         if args.json:
             args.json.write_text(json.dumps(rows, indent=1))
+        print("(mints = sells minted pairs; SPLITs are not in /activity, so only position P&L)")
         print(f"{'wallet':12} {'name':16} {'5m n':>5} {'5m cash':>9} {'t':>5} {'win':>5} {'roi':>7} "
               f"{'15m n':>5} {'15m cash':>9} {'trades':>6} {'taker':>5} {'s_left p50':>10} {'price p50':>9} {'tr/h':>6} "
               f"{'days':>5}")
         for r in rows:
             a, b, t = r.get("cash_5m", {}), r.get("cash_15m", {}), r.get("trades", {})
+            if r.get("mints"):
+                a, b = r.get("5m", {}), r.get("15m", {})
+                r = {**r, "name": "(mints) " + str(r.get("name") or "")}
             act = r.get("activity", {})
             print(f"{r['wallet'][:12]:12} {str(r.get('name') or '')[:16]:16} {a.get('n', 0):5} {a.get('sum', 0):9.0f} "
                   f"{a.get('t') or 0:5.1f} {a.get('win', 0):5.2f} {a.get('roi') or 0:7.3f} {b.get('n', 0):5} "
