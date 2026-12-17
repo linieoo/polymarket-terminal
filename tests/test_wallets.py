@@ -71,3 +71,27 @@ def test_live_writes_each_trade_once(tmp_path):
     lines = [x for p in tmp_path.glob("trades-*.jsonl.gz") for x in read(p)]
     rows = [r for x in lines if x["src"] == "trades" and x["slug"] == f"btc-updown-5m-{start}" for r in x["data"]]
     assert [r["proxyWallet"] for r in rows] == [W1, W2]
+
+
+def test_report(tmp_path):
+    from polysim.wallets import report
+
+    d = tmp_path / "wallets"
+    d.mkdir()
+    s = 1797250200  # a 5m start
+    rows = {"positions": [{"slug": f"btc-updown-5m-{s}", "outcome": "Up", "total_pnl": 8.0, "total_cost_usdc": 12},
+                          {"slug": f"btc-updown-5m-{s}", "outcome": "Down", "total_pnl": -2.0, "total_cost_usdc": 2},
+                          {"slug": f"btc-updown-5m-{s + 300}", "outcome": "Up", "total_pnl": -5.0, "total_cost_usdc": 5},
+                          {"slug": "will-x-happen", "outcome": "Yes", "total_pnl": 999}],
+            "activity": [{"type": "TRADE", "slug": f"btc-updown-5m-{s}", "timestamp": s + 240, "price": 0.7,
+                          "side": "BUY", "usdc_size": 7, "transaction_hash": "t1"},
+                         {"type": "TRADE", "slug": f"btc-updown-5m-{s}", "timestamp": s + 280, "price": 0.9,
+                          "side": "BUY", "usdc_size": 9, "transaction_hash": "t2"}],
+            "trades": [{"slug": f"btc-updown-5m-{s}", "transaction_hash": "t1"}]}
+    with gzip.open(d / f"{W1}.jsonl.gz", "wt") as fh:
+        fh.write(json.dumps({"src": "user-stats", "data": {"data": {"all_time_pnl": {"realized_pnl": 5}}}}) + "\n")
+        for src, r in rows.items():
+            fh.write(json.dumps({"src": src, "data": r}) + "\n")
+    (r,) = report(tmp_path)
+    assert r["5m"]["n"] == 2 and r["5m"]["sum"] == 1.0 and r["5m"]["win"] == 0.5 and r["all_time_pnl"] == 5
+    assert r["trades"]["n"] == 2 and r["trades"]["taker_share"] == 0.5 and r["trades"]["s_left_p10_p50_p90"][1] == 20

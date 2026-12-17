@@ -271,6 +271,121 @@ class LiveTrades:
             time.sleep(max(0.0, every - (time.time() - t0)))
 
 
+# ---------------------------------------------------------------- report
+BTC_RE = __import__("re").compile(r"^btc-updown-(5m|15m)-(\d+)$")
+
+
+def read_lines(path: Path) -> Iterator[dict]:
+    """JSON lines of a gzip file, up to the end of what is written (the
+    current hour's live file is open, so its gzip has no end yet)."""
+    import zlib
+
+    try:
+        with gzip.open(path, "rt") as fh:
+            for line in fh:
+                try:
+                    yield json.loads(line)
+                except ValueError:
+                    return
+    except (EOFError, zlib.error, gzip.BadGzipFile):
+        return
+
+
+def _stats(xs: list[float]) -> dict:
+    n = len(xs)
+    if not n:
+        return {"n": 0}
+    m = sum(xs) / n
+    sd = (sum((x - m) ** 2 for x in xs) / (n - 1)) ** 0.5 if n > 1 else 0.0
+    return {"n": n, "sum": round(sum(xs), 2), "mean": round(m, 3), "sd": round(sd, 2),
+            "t": round(m / (sd / n ** 0.5), 2) if sd > 0 else None,
+            "win": round(sum(1 for x in xs if x > 0) / n, 3)}
+
+
+def wallet_report(path: Path, since_s: int = 0) -> dict:
+    """One wallet's BTC Up/Down record from its history file: P&L per window
+    (positions), and how it trades (activity TRADE rows): when in the window,
+    at what prices, and how often as taker (its tx in ``trades?user=``)."""
+    pos: dict[str, dict] = {}
+    acts: list[dict] = []
+    taker_tx: set[str] = set()
+    stats = None
+    for x in read_lines(path):
+        src, rows = x.get("src"), x.get("data")
+        if src == "user-stats":
+            stats = rows.get("data") if isinstance(rows, dict) else rows
+            continue
+        for r in rows if isinstance(rows, list) else []:
+            slug = r.get("slug") or ""
+            if not BTC_RE.match(slug):
+                continue
+            if src == "positions":
+                pos[(slug, r.get("outcome"))] = r
+            elif src == "activity":
+                acts.append(r)
+            elif src == "trades" and r.get("transaction_hash"):
+                taker_tx.add(r["transaction_hash"])
+    out: dict = {"wallet": path.name.split(".")[0]}
+    if isinstance(stats, dict):
+        a = stats.get("all_time_pnl") or {}
+        out["all_time_pnl"] = a.get("realized_pnl") if isinstance(a, dict) else None
+        out["maker_rebate"] = a.get("maker_rebate") if isinstance(a, dict) else None
+        out["name"] = stats.get("name") or stats.get("pseudonym")
+    # P&L per window: both outcomes of a window together
+    win: dict[str, float] = {}
+    cost: dict[str, float] = {}
+    for (slug, _), r in pos.items():
+        start = int(BTC_RE.match(slug)[2])
+        if start < since_s:
+            continue
+        pnl = r.get("total_pnl")
+        if pnl is None:
+            pnl = (r.get("realized_pnl") or 0) + (r.get("unrealized_pnl") or 0)
+        win[slug] = win.get(slug, 0.0) + float(pnl or 0)
+        cost[slug] = cost.get(slug, 0.0) + float(r.get("total_cost_usdc") or 0)
+    for series in ("5m", "15m"):
+        xs = [v for k, v in win.items() if BTC_RE.match(k)[1] == series]
+        c = sum(v for k, v in cost.items() if BTC_RE.match(k)[1] == series)
+        st = _stats(xs)
+        if st["n"]:
+            st["cost"] = round(c, 2)
+            st["roi"] = round(st["sum"] / c, 4) if c else None
+        out[series] = st
+    # how it trades
+    trades = [r for r in acts if (r.get("type") or "").upper() == "TRADE" and int(r.get("timestamp") or 0) >= since_s]
+    if trades:
+        lefts, prices, buys, taker, usd = [], [], 0, 0, 0.0
+        for r in trades:
+            m = BTC_RE.match(r["slug"])
+            end = int(m[2]) + (300 if m[1] == "5m" else 900)
+            lefts.append(end - int(r.get("timestamp") or 0))
+            prices.append(float(r.get("price") or 0))
+            buys += (r.get("side") or "").upper() == "BUY"
+            taker += r.get("transaction_hash") in taker_tx
+            usd += float(r.get("usdc_size") or 0)
+        lefts.sort()
+        prices.sort()
+        q = lambda xs, f: xs[int(f * (len(xs) - 1))]  # noqa: E731
+        bins = [0, 0, 0, 0, 0]
+        for p in prices:
+            bins[min(4, int(p * 5))] += 1
+        out["trades"] = {"n": len(trades), "usd": round(usd), "buy_share": round(buys / len(trades), 3),
+                         "taker_share": round(taker / len(trades), 3) if taker_tx else None,
+                         "s_left_p10_p50_p90": [q(lefts, .1), q(lefts, .5), q(lefts, .9)],
+                         "price_p10_p50_p90": [q(prices, .1), q(prices, .5), q(prices, .9)],
+                         "price_bins_0_20_40_60_80": [round(b / len(prices), 3) for b in bins],
+                         "capped": len(acts) >= 24_000}
+    return out
+
+
+def report(out: Path, since: str | None = None) -> list[dict]:
+    since_s = int(datetime.fromisoformat(since).replace(tzinfo=timezone.utc).timestamp()) if since else 0
+    rows = [wallet_report(p, since_s) for p in sorted((out / "wallets").glob("*.jsonl.gz"))]
+    rows = [r for r in rows if r.get("5m", {}).get("n") or r.get("15m", {}).get("n")]
+    rows.sort(key=lambda r: -(r.get("5m", {}).get("sum", 0) + r.get("15m", {}).get("sum", 0)))
+    return rows
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -289,7 +404,11 @@ def main(argv: list[str] | None = None) -> None:
     lv.add_argument("--out", type=Path, default=Path("data/wallets/live"))
     lv.add_argument("--series", default="5m,15m")
     lv.add_argument("--every", type=float, default=3.0)
-    for p in (lb, h, lv):
+    rp = sub.add_parser("report", help="BTC Up/Down record of every saved wallet")
+    rp.add_argument("--out", type=Path, default=Path("data/wallets"))
+    rp.add_argument("--since", default=None, help="only windows starting at or after (YYYY-MM-DD)")
+    rp.add_argument("--json", type=Path, default=None)
+    for p in (lb, h, lv, rp):
         p.add_argument("--rate", type=float, default=15.0, help="requests per second at most")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -303,6 +422,18 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "history":
         print(json.dumps(history(api, args.out, args.since, args.boards.split(","), args.top, args.wallet,
                                  args.max_pages)))
+    elif args.cmd == "report":
+        rows = report(args.out, args.since)
+        if args.json:
+            args.json.write_text(json.dumps(rows, indent=1))
+        print(f"{'wallet':12} {'name':16} {'5m n':>5} {'5m pnl':>9} {'t':>5} {'win':>5} {'roi':>7} "
+              f"{'15m n':>5} {'15m pnl':>9} {'trades':>6} {'taker':>5} {'s_left p50':>10} {'price p50':>9}")
+        for r in rows:
+            a, b, t = r.get("5m", {}), r.get("15m", {}), r.get("trades", {})
+            print(f"{r['wallet'][:12]:12} {str(r.get('name') or '')[:16]:16} {a.get('n', 0):5} {a.get('sum', 0):9.0f} "
+                  f"{a.get('t') or 0:5.1f} {a.get('win', 0):5.2f} {a.get('roi') or 0:7.3f} {b.get('n', 0):5} "
+                  f"{b.get('sum', 0):9.0f} {t.get('n', 0):6} {t.get('taker_share') or 0:5.2f} "
+                  f"{(t.get('s_left_p10_p50_p90') or [0, 0, 0])[1]:10} {(t.get('price_p10_p50_p90') or [0, 0, 0])[1]:9.2f}")
     else:
         LiveTrades(api, args.out, tuple(args.series.split(","))).run(args.every)
 

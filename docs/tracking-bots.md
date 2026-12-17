@@ -119,3 +119,8 @@ at what prices; taker or maker; and whether their entries follow Binance moves
   for every BTC 5m/15m window from 15 min before it opens to 2 min after it
   closes, every 3 s, and writes each trade once with our receive time to
   `data/wallets/live/trades-YYYYMMDD-HH.jsonl.gz`, beside the market recordings.
+- `polysim-wallets report [--since D] [--json f]`: per saved wallet, BTC 5m/15m
+  P&L per window from `positions` (sum, mean, t, win rate, ROI on cost) and
+  how it trades from `activity` TRADE rows (seconds left at entry, prices,
+  buy share, taker share = its tx also in `trades?user=`, which lists taker
+  fills only). Maker-only wallets show `trades: 0` with full activity.
