@@ -194,15 +194,22 @@ class LiveTrades:
         out.mkdir(parents=True, exist_ok=True)
         self._fh = None
         self._day = None
+        # Each process writes its own files: a killed writer leaves an unfinished
+        # gzip member, and anything appended after it would be unreadable.
+        self.tag = time.strftime("%H%M%S", time.gmtime())
 
     def _write(self, line: str) -> None:
         day = time.strftime("%Y%m%d-%H", time.gmtime())
         if day != self._day:
-            if self._fh:
-                self._fh.close()
-            self._fh = gzip.open(self.out / f"trades-{day}.jsonl.gz", "at")
+            self.close()
+            self._fh = gzip.open(self.out / f"trades-{day}-{self.tag}.jsonl.gz", "at")
             self._day = day
         self._fh.write(line)
+
+    def close(self) -> None:
+        if self._fh:
+            self._fh.close()
+            self._fh = None
 
     def wanted(self, now: float) -> list[tuple[str, int, int]]:
         out = []
@@ -263,6 +270,18 @@ class LiveTrades:
         return new
 
     def run(self, every: float = 3.0) -> None:
+        import signal
+
+        def stop(*_):
+            raise SystemExit(0)
+
+        signal.signal(signal.SIGTERM, stop)  # systemd stop: finish the gzip file
+        try:
+            self._loop(every)
+        finally:
+            self.close()
+
+    def _loop(self, every: float) -> None:
         last_log = 0.0
         total = 0
         while True:
