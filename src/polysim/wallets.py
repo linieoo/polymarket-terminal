@@ -127,8 +127,11 @@ def wallet_history(api: Api, wallet: str, since_s: int, max_pages: int, fh) -> d
         log.warning("%s user-stats: %s", wallet, e)
     for src, path, params in (("trades", "/trades", {"user": wallet, "start": since_s, "limit": 1000}),
                               ("activity", "/activity", {"user": wallet, "start": since_s, "limit": 500}),
-                              ("positions", "/positions", {"user": wallet, "limit": 500})):
-        n[src] = 0
+                              ("positions", "/positions", {"user": wallet, "limit": 500}),
+                              # redeemed/sold ones only come with status=CLOSED (the default is OPEN+REDEEMABLE)
+                              ("positions", "/positions", {"user": wallet, "status": "CLOSED", "start": since_s,
+                                                           "limit": 500})):
+        n.setdefault(src, 0)
         try:
             for rows in api.pages(path, params, max_pages):
                 if rows:
