@@ -333,6 +333,9 @@ def wallet_report(path: Path, since_s: int = 0) -> dict:
     acts: list[dict] = []
     taker_tx: set[str] = set()
     stats = None
+    seen: set[tuple] = set()
+    all_ts: list[int] = []  # every activity row, any market: how busy the wallet is
+    types: dict[str, int] = {}
     for x in read_lines(path):
         src, rows = x.get("src"), x.get("data")
         if src == "user-stats":
@@ -340,6 +343,16 @@ def wallet_report(path: Path, since_s: int = 0) -> dict:
             continue
         for r in rows if isinstance(rows, list) else []:
             slug = r.get("slug") or ""
+            if src == "activity":
+                key = (r.get("transaction_hash"), r.get("type"), slug, r.get("outcome"), r.get("side"),
+                       r.get("size"), r.get("price"), r.get("timestamp"))
+                if key in seen:
+                    continue  # pages fetched twice (reruns, appended members)
+                seen.add(key)
+                t = (r.get("type") or "").upper()
+                types[t] = types.get(t, 0) + 1
+                if t == "TRADE" and r.get("timestamp"):
+                    all_ts.append(int(r["timestamp"]))
             if not BTC_RE.match(slug):
                 continue
             if src == "positions":
@@ -377,6 +390,39 @@ def wallet_report(path: Path, since_s: int = 0) -> dict:
             st["cost"] = round(c, 2)
             st["roi"] = round(st["sum"] / c, 4) if c else None
         out[series] = st
+    # cash flow per window from activity (what positions miss for pair/merge traders):
+    # buys and splits out, sells, merges and redemptions in. Only windows that
+    # started after the first saved row and ended an hour before the last one.
+    if all_ts:
+        lo, hi = min(all_ts), max(all_ts)
+        out["activity"] = {"trades": len(all_ts), "days": round((hi - lo) / 86400, 2),
+                           "trades_per_hour": round(len(all_ts) / max(1.0, (hi - lo) / 3600), 1), "types": types}
+        flow: dict[str, float] = {}
+        spent: dict[str, float] = {}
+        for r in acts:
+            t = (r.get("type") or "").upper()
+            u = float(r.get("usdc_size") or 0)
+            sign = {"TRADE": -1 if (r.get("side") or "").upper() == "BUY" else 1, "SPLIT": -1, "MERGE": 1,
+                    "REDEEM": 1, "CONVERSION": 1}.get(t)
+            if sign is None:
+                continue
+            flow[r["slug"]] = flow.get(r["slug"], 0.0) + sign * u
+            if sign < 0:
+                spent[r["slug"]] = spent.get(r["slug"], 0.0) + u
+        for series in ("5m", "15m"):
+            xs, c = [], 0.0
+            for slug, v in flow.items():
+                m = BTC_RE.match(slug)
+                start = int(m[2])
+                if m[1] != series or start < max(since_s, lo + 900) or start + 900 > hi - 3600:
+                    continue
+                xs.append(v)
+                c += spent.get(slug, 0.0)
+            st = _stats(xs)
+            if st["n"]:
+                st["spent"] = round(c, 2)
+                st["roi"] = round(st["sum"] / c, 4) if c else None
+            out[f"cash_{series}"] = st
     # how it trades
     trades = [r for r in acts if (r.get("type") or "").upper() == "TRADE" and int(r.get("timestamp") or 0) >= since_s]
     if trades:
@@ -407,8 +453,9 @@ def wallet_report(path: Path, since_s: int = 0) -> dict:
 def report(out: Path, since: str | None = None) -> list[dict]:
     since_s = int(datetime.fromisoformat(since).replace(tzinfo=timezone.utc).timestamp()) if since else 0
     rows = [wallet_report(p, since_s) for p in sorted((out / "wallets").glob("*.jsonl.gz"))]
-    rows = [r for r in rows if r.get("5m", {}).get("n") or r.get("15m", {}).get("n")]
-    rows.sort(key=lambda r: -(r.get("5m", {}).get("sum", 0) + r.get("15m", {}).get("sum", 0)))
+    rows = [r for r in rows if r.get("cash_5m", {}).get("n") or r.get("cash_15m", {}).get("n")
+            or r.get("5m", {}).get("n") or r.get("15m", {}).get("n")]
+    rows.sort(key=lambda r: -(r.get("cash_5m", {}).get("sum", 0) + r.get("cash_15m", {}).get("sum", 0)))
     return rows
 
 
@@ -452,14 +499,17 @@ def main(argv: list[str] | None = None) -> None:
         rows = report(args.out, args.since)
         if args.json:
             args.json.write_text(json.dumps(rows, indent=1))
-        print(f"{'wallet':12} {'name':16} {'5m n':>5} {'5m pnl':>9} {'t':>5} {'win':>5} {'roi':>7} "
-              f"{'15m n':>5} {'15m pnl':>9} {'trades':>6} {'taker':>5} {'s_left p50':>10} {'price p50':>9}")
+        print(f"{'wallet':12} {'name':16} {'5m n':>5} {'5m cash':>9} {'t':>5} {'win':>5} {'roi':>7} "
+              f"{'15m n':>5} {'15m cash':>9} {'trades':>6} {'taker':>5} {'s_left p50':>10} {'price p50':>9} {'tr/h':>6} "
+              f"{'days':>5}")
         for r in rows:
-            a, b, t = r.get("5m", {}), r.get("15m", {}), r.get("trades", {})
+            a, b, t = r.get("cash_5m", {}), r.get("cash_15m", {}), r.get("trades", {})
+            act = r.get("activity", {})
             print(f"{r['wallet'][:12]:12} {str(r.get('name') or '')[:16]:16} {a.get('n', 0):5} {a.get('sum', 0):9.0f} "
                   f"{a.get('t') or 0:5.1f} {a.get('win', 0):5.2f} {a.get('roi') or 0:7.3f} {b.get('n', 0):5} "
                   f"{b.get('sum', 0):9.0f} {t.get('n', 0):6} {t.get('taker_share') or 0:5.2f} "
-                  f"{(t.get('s_left_p10_p50_p90') or [0, 0, 0])[1]:10} {(t.get('price_p10_p50_p90') or [0, 0, 0])[1]:9.2f}")
+                  f"{(t.get('s_left_p10_p50_p90') or [0, 0, 0])[1]:10} {(t.get('price_p10_p50_p90') or [0, 0, 0])[1]:9.2f} "
+                  f"{act.get('trades_per_hour', 0):6} {act.get('days', 0):5}")
     else:
         LiveTrades(api, args.out, tuple(args.series.split(","))).run(args.every)
 

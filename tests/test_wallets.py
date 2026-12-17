@@ -96,3 +96,24 @@ def test_report(tmp_path):
     assert r["5m"]["n"] == 2 and r["5m"]["sum"] == 1.0 and r["5m"]["win"] == 0.5 and r["all_time_pnl"] == 5
     assert r["5m"]["cost"] == 16 and r["5m"]["roi"] == round(1 / 16, 4)
     assert r["trades"]["n"] == 2 and r["trades"]["taker_share"] == 0.5 and r["trades"]["s_left_p10_p50_p90"][1] == 20
+
+
+def test_report_cash_flow_counts_merges_and_redemptions(tmp_path):
+    from polysim.wallets import wallet_report
+
+    s = 1797250200
+    sl = f"btc-updown-5m-{s}"
+    act = [{"type": "TRADE", "slug": "other", "timestamp": s - 2000, "side": "BUY", "usdc_size": 1},
+           {"type": "TRADE", "slug": sl, "timestamp": s + 10, "side": "BUY", "outcome": "Up", "price": .6,
+            "size": 10, "usdc_size": 6, "transaction_hash": "a"},
+           {"type": "TRADE", "slug": sl, "timestamp": s + 20, "side": "BUY", "outcome": "Down", "price": .38,
+            "size": 10, "usdc_size": 3.8, "transaction_hash": "b"},
+           {"type": "MERGE", "slug": sl, "timestamp": s + 30, "usdc_size": 10, "transaction_hash": "c"},
+           {"type": "TRADE", "slug": "other", "timestamp": s + 9000, "side": "BUY", "usdc_size": 1}]
+    p = tmp_path / f"{W1}.jsonl.gz"
+    with gzip.open(p, "wt") as fh:
+        fh.write(json.dumps({"src": "activity", "data": act}) + "\n")
+        fh.write(json.dumps({"src": "activity", "data": act[1:2]}) + "\n")  # a page fetched twice
+    r = wallet_report(p)
+    assert r["cash_5m"]["n"] == 1 and r["cash_5m"]["sum"] == 0.2 and r["cash_5m"]["spent"] == 9.8
+    assert r["activity"]["trades"] == 4 and r["activity"]["types"]["MERGE"] == 1
