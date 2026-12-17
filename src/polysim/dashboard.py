@@ -232,12 +232,15 @@ td:first-child,th:first-child{text-align:left} .sw{display:inline-block;width:10
 .stop{font-size:11px;color:#d29922;border:1px solid #d2992255;border-radius:3px;padding:0 4px;margin-left:6px}.mode{margin-bottom:10px}.mode button{background:#171a21;color:#ccc;border:1px solid #2a2f3a;padding:4px 10px;border-radius:4px;cursor:pointer}.mode button.on{background:#2a3140;color:#fff}
 </style></head><body>
 <h1>Paper trading: settled P&amp;L per bot (all runs today)</h1><div class="sub" id="sub"></div>
-<div class="mode"><button data-m="trade" class="on">per trade</button> <button data-m="window">per window</button> &nbsp; <label><input type="checkbox" id="showstop" checked> show stopped bots</label></div><div id="grid"></div><table id="t"></table><div id="tip"></div>
+<div class="mode"><button data-m="trade" class="on">per trade</button> <button data-m="window">per window</button> &nbsp; <label><input type="checkbox" id="showstop" checked> show stopped bots</label> &nbsp; <label><input type="checkbox" id="sameaxis"> same time axis for all bots</label></div><div id="grid"></div><table id="t"></table><div id="tip"></div>
 <script>
 const COLORS=["#2563eb","#dc2626","#16a34a","#9333ea","#ea580c","#0891b2","#ca8a04","#db2777","#4b5563","#65a30d","#7c3aed","#0d9488","#b91c1c","#1d4ed8"];
 let hidden=new Set(), last=null, mode="trade", RUNS=[];
 function fmt(x){return x==null?"":(x>0?"+":"")+x.toFixed(2)}
-function hhmm(t){return new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}
+function hhmm(t,span){const d=new Date(t),hm=d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+  return span>20*3600e3?d.toLocaleDateString([], {month:"short",day:"numeric"})+" "+hm:hm}
+function range(s,t0,t1){if(document.getElementById("sameaxis").checked||!s.length)return [t0,t1];
+  let a=s[0][0],b=s[s.length-1][0];if(b-a<600e3){const m=(a+b)/2;a=m-300e3;b=m+300e3}const p=(b-a)*0.03;return [a-p,b+p]}
 function panel(c,s,t0,t1,hi){
   const r=window.devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
   c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);
@@ -248,8 +251,8 @@ function panel(c,s,t0,t1,hi){
   const raw=(y1-y0)/4,m=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,5,10].map(k=>k*m).find(k=>k>=raw);
   for(let v=Math.ceil(y0/st)*st;v<=y1;v+=st){const y=Y(v);g.strokeStyle="#262b35";g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();
     g.fillStyle="#9aa0aa";const lab="$"+(st<1?v.toFixed(st<0.1?2:1):Math.round(v));g.fillText(lab,L-4-g.measureText(lab).width,y+4)}
-  const nx=Math.max(2,Math.floor((W-L-R)/80));for(let i=0;i<=nx;i++){const t=t0+(t1-t0)*i/nx,x=X(t);g.strokeStyle="#262b35";g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();
-    g.fillStyle="#9aa0aa";const lab=hhmm(t),w=g.measureText(lab).width;g.fillText(lab,Math.max(L,Math.min(x-w/2,W-R-w)),H-B+14)}
+  const nx=Math.max(2,Math.floor((W-L-R)/(t1-t0>20*3600e3?150:80)));for(let i=0;i<=nx;i++){const t=t0+(t1-t0)*i/nx,x=X(t);g.strokeStyle="#262b35";g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();
+    g.fillStyle="#9aa0aa";const lab=hhmm(t,t1-t0),w=g.measureText(lab).width;g.fillText(lab,Math.max(L,Math.min(x-w/2,W-R-w)),H-B+14)}
   g.fillStyle="#777";g.fillText("time",(W-L)/2+L-10,H-4);
   g.save();g.translate(10,T+(H-T-B)/2);g.rotate(-Math.PI/2);g.fillText("profit",-14,0);g.restore();
   RUNS.slice(1).forEach(([n,t])=>{if(t==null||t<t0||t>t1)return;const x=X(t);g.strokeStyle="#4a5263";g.setLineDash([2,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([])});
@@ -284,7 +287,7 @@ function draw(d){
   const grid=document.getElementById("grid");
   grid.innerHTML=order.filter(b=>!hidden.has(b.bot)&&(show||run.has(b.bot))).map(b=>`<div class="card"><h2>${b.bot}${run.has(b.bot)?"":'<span class="stop">stopped</span>'}<span class="${b.pnl>=0?"pos":"neg"}">${fmt(b.pnl)}</span>`+
     `<span>${b.fills} trades · ${b.windows} windows${b.win_rate==null?"":" · "+(b.win_rate*100).toFixed(0)+"% won"}</span></h2><canvas data-b="${b.bot}"></canvas></div>`).join("");
-  grid.querySelectorAll("canvas").forEach(c=>{const s=pts(d,c.dataset.b);panel(c,s,t0,t1);hover(c,s,t0,t1)});
+  grid.querySelectorAll("canvas").forEach(c=>{const s=pts(d,c.dataset.b),[a,b]=range(s,t0,t1);panel(c,s,a,b);hover(c,s,a,b)});
 }
 function table(d){
   let h="<tr><th>bot</th><th>P&amp;L</th><th>windows</th><th>win rate</th><th>worst window</th><th>max drawdown</th><th>trades (fills)</th><th>fees</th><th>open cost</th></tr>";
@@ -299,6 +302,7 @@ async function tick(){try{const d=await (await fetch("data")).json();last=d;
   draw(d);table(d)}catch(e){document.getElementById("sub").textContent="no data: "+e}}
 document.querySelectorAll(".mode button").forEach(bt=>bt.onclick=()=>{mode=bt.dataset.m;document.querySelectorAll(".mode button").forEach(x=>x.classList.toggle("on",x==bt));last&&draw(last)});
 document.getElementById("showstop").onchange=()=>last&&draw(last);
+document.getElementById("sameaxis").onchange=()=>last&&draw(last);
 tick();setInterval(tick,5000);window.onresize=()=>last&&draw(last);
 </script></body></html>"""
 
