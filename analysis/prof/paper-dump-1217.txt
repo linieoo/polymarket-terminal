@@ -1,0 +1,27 @@
+Process 232630: /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-paper --price-relay 127.0.0.1:47100 --out data/paper --isolated --bot polysim.strategy.bots:TwapTaker=a1 --bot polysim.strategy.bots:TwapTaker=a1fav --param a1fav.min_price=0.5 --param a1fav.max_price=0.8 --bot polysim.strategy.bots:SpotMoveTaker=f1s --param f1s.series=5m --param f1s.min_move_bp=10 --bot polysim.strategy.bots:SpotMoveTaker=f1sx --param f1sx.series=5m --param f1sx.min_move_bp=10 --param f1sx.ref=k --param f1sx.min_ask=0.35 --param f1sx.max_ask=0.72 --param f1sx.max_src_age_ms=2000 --param f1sx.max_book_age_ms=3000 --bot polysim.strategy.bots:SpotMoveTaker=f3 --param f3.from_s_15m=300 --param f3.to_s_15m=600 --param f3.min_move_bp=10 --param f3.max_move_bp=50 --param f3.hold_ms=60000 --param f3.max_spread=0.02 --param f3.min_ask=0.3 --param f3.max_ask=0.65 --bot polysim.strategy.bots:SpotMoveTaker=f3x --param f3x.from_s_15m=300 --param f3x.to_s_15m=600 --param f3x.min_move_bp=10 --param f3x.max_move_bp=50 --param f3x.hold_ms=60000 --param f3x.max_spread=0.02 --param f3x.min_ask=0.3 --param f3x.max_ask=0.65 --param f3x.max_src_age_ms=2000 --param f3x.max_book_age_ms=3000 --bot polysim.strategy.bots:SpotMoveTaker=f3k --param f3k.from_s_15m=300 --param f3k.to_s_15m=600 --param f3k.min_move_bp=10 --param f3k.max_move_bp=50 --param f3k.hold_ms=60000 --param f3k.max_spread=0.02 --param f3k.min_ask=0.3 --param f3k.max_ask=0.65 --param f3k.max_src_age_ms=2000 --param f3k.max_book_age_ms=3000 --param f3k.ref=k --bot polysim.strategy.bots:SpotMoveTaker=f3s --param f3s.series=5m --param f3s.from_s_5m=120 --param f3s.to_s_5m=220 --param f3s.min_move_bp=8 --param f3s.max_move_bp=40 --param f3s.hold_ms=30000 --param f3s.max_spread=0.02 --param f3s.min_ask=0.35 --param f3s.max_ask=0.65 --param f3s.max_src_age_ms=2000 --param f3s.max_book_age_ms=3000 --bot polysim.strategy.bots:SpotMoveTaker=f4 --param f4.series=5m --param f4.from_s_5m=285 --param f4.to_s_5m=295 --param f4.min_move_bp=2 --param f4.need_leader=1 --param f4.min_ask=0.5 --param f4.max_ask=0.95 --bot polysim.strategy.bots:SpotMoveTaker=f4x --param f4x.series=5m --param f4x.from_s_5m=285 --param f4x.to_s_5m=295 --param f4x.min_move_bp=2 --param f4x.need_leader=1 --param f4x.min_ask=0.5 --param f4x.max_ask=0.95 --param f4x.max_src_age_ms=2000 --param f4x.max_book_age_ms=3000 --bot polysim.strategy.bots:FairMaker=m1 --param m1.half_spread=0.03 --param m1.min_price=0.5 --param m1.max_price=0.8 --param m1.size=20 --param m1.max_inventory=60 --param m1.max_window_usd=60 --param m1.mkt_w=0.5 --bot polysim.strategy.bots:FairMaker=m1w --param m1w.half_spread=0.05 --param m1w.min_price=0.5 --param m1w.max_price=0.8 --param m1w.size=20 --param m1w.max_inventory=60 --param m1w.max_window_usd=60 --param m1w.mkt_w=0.5
+Python v3.12.3 (/usr/bin/python3.12)
+
+Thread 232630 (active+gil): "MainThread"
+    MomentumTaker.on_market_event_sync (polysim/strategy/bots.py:412)
+    SpotMoveTaker.on_market_event_sync (polysim/strategy/bots.py:558)
+    PaperVenue.deliver (polysim/runner.py:271)
+    LivePaper._on_events (polysim/livepaper.py:131)
+    LivePaper._drain (polysim/livepaper.py:121)
+    Handle._run (asyncio/events.py:88)
+    BaseEventLoop._run_once (asyncio/base_events.py:1987)
+    BaseEventLoop.run_forever (asyncio/base_events.py:641)
+    BaseEventLoop.run_until_complete (asyncio/base_events.py:674)
+    Runner.run (asyncio/runners.py:118)
+    run (asyncio/runners.py:194)
+    main (polysim/livepaper.py:236)
+    <module> (polysim-paper:6)
+Thread 232633 (idle): "archive-writer"
+    Archive._loop (polysim/recorder.py:185)
+    Thread.run (threading.py:1010)
+    Thread._bootstrap_inner (threading.py:1073)
+    Thread._bootstrap (threading.py:1030)
+Thread 232646 (idle): "asyncio_0"
+    _worker (concurrent/futures/thread.py:89)
+    Thread.run (threading.py:1010)
+    Thread._bootstrap_inner (threading.py:1073)
+    Thread._bootstrap (threading.py:1030)

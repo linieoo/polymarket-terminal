@@ -1,0 +1,20 @@
+stretch 1797521250..1797521550 UTC s (300 s), file market-20261217-15.jsonl.gz
+frames 876707 (2922/s), messages 876710 (2922/s), msgs/frame 1.00, avg frame 744 B, 2174 kB/s
+
+by event type (msg/s):
+  price_change               2885.9
+  book                         13.8
+  best_bid_ask                 11.9
+  last_trade_price             10.7
+  new_market                    0.1
+  tick_size_change              0.0
+  market_resolved               0.0
+
+by market role (msg/s, level changes/s):
+  current 5m     2481.0   5060.0  price_change 2449.8, book 12.4, last_trade_price 9.6, best_bid_ask 9.2
+  current 15m     330.8    674.6  price_change 328.5, best_bid_ask 1.3, book 0.6, last_trade_price 0.5
+  next 5m         100.3    201.2  price_change 98.8, book 0.6, last_trade_price 0.5, best_bid_ask 0.4
+  next 15m          8.7     17.6  price_change 7.5, best_bid_ask 1.0, last_trade_price 0.2, book 0.1
+  ended 5m          1.0      3.5  price_change 1.0, book 0.0, best_bid_ask 0.0, tick_size_change 0.0, last_trade_price 0.0, market_resolved 0.0
+  ended 15m         0.4      1.1  price_change 0.3, book 0.0, last_trade_price 0.0, best_bid_ask 0.0, market_resolved 0.0
+  unknown           0.1      0.0  new_market 0.1
