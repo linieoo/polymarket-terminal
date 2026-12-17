@@ -9,6 +9,7 @@
 - ``FairMaker`` (B1 with B5 close-out): rests post-only bids on Up and Down
   around the model price, skewed by inventory; pulls them before the close
   and when the reference price jumps.
+- ``BidJoiner`` (P1): ``PairMaker`` joining the best bid on both sides.
 - ``PairTaker`` (C1) and ``PairMaker`` (C2): build Up + Down pairs for
   less than 1 over a window (see their docstrings).
 - ``ChainArb`` (C3): the 15-minute window ends on the same TWAP as its
@@ -1019,3 +1020,37 @@ class PairMaker(FairMaker):
                     t[light] = min(t[light], 1.0 - m - avg)
         return t
 
+
+
+class BidJoiner(PairMaker):
+    """P1, modelled on a top BTC maker wallet (0xf1f2b3c6..., 17 Dec): rest
+    bids on both Up and Down at the book's best bid from the window's open,
+    so a taker lifting one side fills our bid on the other (the exchange
+    mints the pair). Joined at the best bid the pair costs 1 - spread; the
+    ``PairMaker`` limits keep the pair at most 1 - ``pair_margin`` and the
+    light side below 1 - margin - the heavy side's average cost, and
+    ``max_inventory`` stops the heavy side. The model is only used for the
+    pulls (spot jumps, close)."""
+
+    strategy = "P1-bid-joiner"
+    defaults = {**PairMaker.defaults,
+                "pair_margin": 0.01,
+                "max_inventory": 30.0,
+                "size": 10.0,
+                "improve": 0.0,  # bid this much above the best bid (0 = join), never at or over the ask
+                "pull_before_end_s": 60.0,
+                "max_window_usd": 120.0,
+                "skew_per_share": 0.0,
+                "half_spread": 0.0}
+
+    async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:
+        self._ctx = ctx
+        await super().act(ctx, w, f, k_src)
+
+    def adjust_targets(self, w: Window, target: dict[str, float]) -> dict[str, float]:
+        t = dict(target)
+        for o in ("Up", "Down"):
+            b = self._ctx.book(w.token(o)).best_bid
+            if b is not None:
+                t[o] = b / 1e6 + self.p["improve"]
+        return super().adjust_targets(w, t)

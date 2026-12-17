@@ -139,6 +139,9 @@ def align(fills: list[dict], paths: list[Path]) -> tuple[list[dict], dict]:
     if first is None:
         return [], {}
     lo, hi = first // 1000 + 5, last // 1000 - 60
+    tokens_of: dict[str, set[str]] = defaultdict(set)
+    for f in fills:
+        tokens_of[f["slug"]].add(f["token"])
     rows = []
     for f in fills:
         if not lo <= f["ts"] <= hi or f["token"] not in tops.secs:
@@ -149,9 +152,11 @@ def align(fills: list[dict], paths: list[Path]) -> tuple[list[dict], dict]:
             r[f"mid_{d}s"] = _mid(tops.at(f["token"], f["ts"] + d))
         if f["token"] in tops.winner:
             r["payout"] = 1.0
-        else:
-            last_mid = _mid(tops.at(f["token"], f["end"] + 30))
-            r["payout"] = None if last_mid is None else (1.0 if last_mid > 0.5 else 0.0)
+        elif any(t in tops.winner for t in tokens_of[f["slug"]]):
+            r["payout"] = 0.0  # the other outcome won
+        else:  # no resolution seen: the mid shortly before the close (a loser's book empties after it)
+            last_mid = _mid(tops.at(f["token"], f["end"] - 3))
+            r["payout"] = None if last_mid is None or 0.1 < last_mid < 0.9 else (1.0 if last_mid > 0.5 else 0.0)
         p = f["price"]
         if b is None or k is None:
             r["where"] = "one-sided"

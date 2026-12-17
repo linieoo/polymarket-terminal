@@ -606,6 +606,25 @@ def test_pair_maker_keeps_both_bids_under_one_and_prices_the_other_side_off_its_
     assert t["Down"] == pytest.approx(0.38) and t["Up"] == pytest.approx(0.48)
 
 
+def test_bid_joiner_joins_the_best_bid_on_both_sides_within_the_pair_limits():
+    from types import SimpleNamespace
+
+    from polysim.strategy import BidJoiner
+    from polysim.strategy.base import Window
+    m = BidJoiner()
+    w = Window(slug=f"btc-updown-5m-{W5}", series="5m", start_s=W5, end_s=W5 + 300, market_id="0x05", up="U", down="D")
+    books = {"U": SimpleNamespace(best_bid=540_000), "D": SimpleNamespace(best_bid=440_000)}
+    m._ctx = SimpleNamespace(book=lambda tok: books[tok])
+    t = m.adjust_targets(w, {"Up": 0.2, "Down": 0.2})  # the model's targets are ignored
+    assert t == {"Up": pytest.approx(0.54), "Down": pytest.approx(0.44)}
+    books["D"] = SimpleNamespace(best_bid=460_000)  # a 0-spread pair: kept under 1 - margin
+    t = m.adjust_targets(w, {"Up": 0.2, "Down": 0.2})
+    assert t["Up"] + t["Down"] == pytest.approx(0.99)
+    m.pos["U"], m.cost["U"], m.fees["U"] = 10.0, 5.8, 0.0  # 10 Up at 0.58
+    t = m.adjust_targets(w, {"Up": 0.2, "Down": 0.2})
+    assert t["Down"] == pytest.approx(0.41)
+
+
 def test_calib_lead_check_scores_the_nowcast_against_the_next_chainlink_price():
     from polysim.strategy.calib import lead_check
     # Chainlink trails the exchanges by one row: the nowcast is the next Chainlink price
