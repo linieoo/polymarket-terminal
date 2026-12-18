@@ -164,6 +164,32 @@ class BookHistory:
             if j:
                 del lst[:j]
                 del tsl[:j]
+        # dedup memory of prints: only the last few ms matter
+        for key in list(self._applied_prints):
+            lst = [x for x in self._applied_prints[key] if x[0] >= before]
+            if lst:
+                self._applied_prints[key] = lst
+            else:
+                del self._applied_prints[key]
+        return removed
+
+    def forget_assets(self, assets) -> int:
+        """Drop everything kept about these tokens (a market that ended long
+        ago: nobody can trade or ask about it any more). Returns changes removed."""
+        assets = set(assets)
+        removed = 0
+        for key in [k for k in self.levels if k[0] in assets]:
+            removed += len(self.levels.pop(key).changes)
+        for d in (self._prices, self._side):
+            for key in [k for k in d if k[0] in assets]:
+                del d[key]
+        for d in (self.trades, self._trade_ts):
+            for a in assets:
+                d.pop(a, None)
+        for key in [k for k in self._pending_trades if k[0] in assets]:
+            del self._pending_trades[key]
+        for key in [k for k in self._applied_prints if k[0] in assets]:
+            del self._applied_prints[key]
         return removed
 
     def best(self, asset: str, side: str, t: int) -> int | None:

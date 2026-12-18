@@ -176,3 +176,18 @@ def test_maker_queue_moves_on_trades_printed_on_the_other_token():
     for ev in (trade(1300, "0.51", "130", "BUY", asset=DOWN), tick(2000)):
         ex.on_feed(ev)
     assert o.filled_u == to_u("30")
+
+
+def test_book_history_of_a_long_resolved_market_is_forgotten():
+    ex = exchange()
+    ex.on_feed(snapshot(1000, bids=[("0.49", "100")], asks=[("0.51", "100")]))
+    ex.on_feed(trade(1200, "0.51", "10"))
+    ex.on_feed(resolved(5000, UP))
+    ex.on_feed(tick(300_000))
+    assert any(k[0] in (UP, DOWN) for k in ex.hist.levels)
+    m = ex.asset_market[UP]
+    assert m.resolved and not m.forgotten
+    ex.on_feed(tick(700_000))  # over ten minutes after the resolution
+    assert m.forgotten
+    assert not any(k[0] in (UP, DOWN) for k in ex.hist.levels)
+    assert not ex.hist._applied_prints and UP not in ex.hist.trades

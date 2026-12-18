@@ -90,6 +90,8 @@ class _Market:
     assets: tuple[str, ...]
     rules: MarketRules
     resolved: bool = False
+    resolved_ts: int | None = None  # exchange ms of the resolution
+    forgotten: bool = False  # its book history was dropped (long after resolution)
     close_ts: int | None = None  # exchange ms after which no orders are accepted
     tick_changes: list = field(default_factory=list)  # [(ts, tick_u)] from tick_size_change
 
@@ -332,6 +334,16 @@ class SimExchange:
                     if o.status in ("matched", "cancelled", "rejected", "expired", "invalid")
                     and max(o.seen_ts, o.arrival_ts) < done_before and id(o) not in reported]:
             del self.orders[oid]
+        # Markets resolved over ten minutes ago: their book history goes too
+        # (a 5m/15m run adds ~16 markets an hour).
+        for m in self.markets.values():
+            if m.resolved and not m.forgotten and m.resolved_ts is not None and m.resolved_ts < done_before:
+                if any(o.status in ("pending", "held", "live") and o.asset in m.assets for o in self.orders.values()):
+                    continue
+                self.hist.forget_assets(m.assets)
+                for key in [k for k, lst in self.resting.items() if k[0] in m.assets and not lst]:
+                    del self.resting[key]
+                m.forgotten = True
 
     def _process_market(self, mkey: str, ready: int) -> None:
         q = self._queues.get(mkey, [])
@@ -639,6 +651,7 @@ class SimExchange:
         if m is None or m.resolved:
             return
         m.resolved = True
+        m.resolved_ts = ev.ts
         # The exchange removes the market's open orders (status INVALID).
         for key, lst in self.resting.items():
             if self._mkey(key[0]) != m.market_id:

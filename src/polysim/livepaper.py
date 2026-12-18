@@ -234,9 +234,19 @@ class LivePaper(Recorder):
             out["types"] = dict(sorted(counts.items(), key=lambda kv: -kv[1])[:25])
         return out
 
+    def _forget_books(self) -> int:
+        """Drop the bots' books of markets whose history the exchange already
+        forgot (resolved over ten minutes ago). Bots look books up with .get."""
+        books = self.venue.view.books
+        gone = [a for a in books if getattr(self.ex.asset_market.get(a), "forgotten", False)]
+        for a in gone:
+            del books[a]
+        return len(gone)
+
     async def _mem_status(self) -> None:
         while True:
             await asyncio.sleep(600)
+            self._forget_books()
             log.info("memory | %s", json.dumps(self.mem_stats()))
 
     async def run(self) -> None:
