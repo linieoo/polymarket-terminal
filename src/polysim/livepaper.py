@@ -204,15 +204,58 @@ class LivePaper(Recorder):
                          acc.fees_paid, sum(1 for b, _ in self.venue.errors if b == bid))
             self.sink.flush()
 
+    def mem_stats(self, types: bool = False) -> dict:
+        """Sizes of what a long paper run keeps (logged every 10 minutes; with
+        ``types`` also the most common object types, on SIGUSR1)."""
+        ex, h = self.ex, self.ex.hist
+        out = {"orders": len(ex.orders), "fills": len(ex.fills), "markets": len(ex.markets),
+               "resting": len(ex.resting), "open_reports": len(ex._open_reports),
+               "hist_levels": len(h.levels), "hist_changes": sum(len(lv.changes) for lv in h.levels.values()),
+               "hist_trades": sum(len(x) for x in h.trades.values()), "hist_gaps": len(h.gaps),
+               "applied_prints": sum(len(x) for x in h._applied_prints.values()),
+               "race_takes": sum(len(x) for x in ex.depletion.takes.values()) if hasattr(ex.depletion, "takes") else None,
+               "view_books": len(self.venue.view.books), "held_prices": len(self._held)}
+        for bid, (bot, _) in self.venue.bots.items():
+            out[f"bot {bid}"] = {k: len(v) for k, v in vars(bot).items()
+                                 if isinstance(v, (dict, list, set, collections.deque)) and len(v) > 50}
+        try:
+            import resource
+
+            out["maxrss_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+        except ImportError:  # pragma: no cover
+            pass
+        if types:
+            import gc
+
+            counts: dict[str, int] = {}
+            for o in gc.get_objects():
+                t = type(o).__name__
+                counts[t] = counts.get(t, 0) + 1
+            out["types"] = dict(sorted(counts.items(), key=lambda kv: -kv[1])[:25])
+        return out
+
+    async def _mem_status(self) -> None:
+        while True:
+            await asyncio.sleep(600)
+            log.info("memory | %s", json.dumps(self.mem_stats()))
+
     async def run(self) -> None:
         loop = asyncio.get_running_loop()
+        try:
+            import signal
+
+            loop.add_signal_handler(signal.SIGUSR1,
+                                    lambda: log.info("memory+types | %s", json.dumps(self.mem_stats(types=True))))
+        except (NotImplementedError, RuntimeError, ValueError):  # pragma: no cover - not on the main thread
+            pass
         loop.set_task_factory(asyncio.eager_task_factory)  # most bot handlers finish at once: no task each
         self.loop = loop
         self.clock.loop = loop
         for _, (bot, ctx) in self.venue.bots.items():
             if hasattr(bot, "on_start"):
                 self.venue.spawn(bot.on_start(ctx), ctx.bot_id)
-        extra = [asyncio.create_task(self._ticker()), asyncio.create_task(self._bot_status())]
+        extra = [asyncio.create_task(self._ticker()), asyncio.create_task(self._bot_status()),
+                 asyncio.create_task(self._mem_status())]
         if self.price_sources:
             pr = PriceRecorder(self.archive.out.parent / "prices", self.price_sources, write_files=self.record,
                                on_tick=lambda ev: self._on_price([ev]))

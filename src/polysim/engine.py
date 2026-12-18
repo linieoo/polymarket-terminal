@@ -324,6 +324,14 @@ class SimExchange:
             before = min(before, rep.seen_ts - 1000, rep.match_ts - 1000)
         self.depletion.prune(self.hist, before)
         self.hist.prune(before)
+        # Finished orders stay findable for ten minutes, then go (a market maker
+        # posts thousands an hour; live paper runs for days).
+        done_before = now - max(keep, 600_000)
+        reported = {id(o) for o, _ in self._open_reports}
+        for oid in [oid for oid, o in self.orders.items()
+                    if o.status in ("matched", "cancelled", "rejected", "expired", "invalid")
+                    and max(o.seen_ts, o.arrival_ts) < done_before and id(o) not in reported]:
+            del self.orders[oid]
 
     def _process_market(self, mkey: str, ready: int) -> None:
         q = self._queues.get(mkey, [])
