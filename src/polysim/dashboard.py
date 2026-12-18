@@ -378,7 +378,7 @@ td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#161a23}
 .stop{font-size:10px;color:#d29922;border:1px solid #d2992255;border-radius:4px;padding:0 5px;margin-left:6px}
 .sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:12px}
-#grid .card{margin:0}#grid canvas{width:100%;height:200px;display:block}.meta{font-weight:400;color:var(--mute);font-size:12px}
+#grid .card{margin:0}#grid .card.wide{grid-column:1/-1}#grid canvas{width:100%;height:200px;display:block}.meta{font-weight:400;color:var(--mute);font-size:12px}
 .tr{margin-top:8px;max-height:320px;overflow:auto;border-top:1px solid var(--line)}.tr table td,.tr table th{padding:4px 6px;font-size:12px}
 .tag{font-size:10px;border-radius:4px;padding:0 5px;border:1px solid}.mk{color:#58a6ff;border-color:#58a6ff55}.tk{color:#d2a8ff;border-color:#d2a8ff55}
 #tip{position:fixed;pointer-events:none;background:#0a0c10f2;border:1px solid #343b4c;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.5;display:none;z-index:20;max-width:420px;box-shadow:0 6px 24px #0008}
@@ -473,7 +473,7 @@ function infoTips(root){root.querySelectorAll(".info").forEach(e=>{e.onmousemove
 function grid(d){const g=$("grid");if(!$("showgrid").checked){g.innerHTML="";return}
   let t0=Infinity,t1=-Infinity;d.bots.forEach(b=>pts(d,b.bot).forEach(([t])=>{t0=Math.min(t0,t);t1=Math.max(t1,t)}));if(!isFinite(t0)){t0=Date.now()-3600e3;t1=Date.now()}if(t1==t0)t1=t0+60e3;
   const run=new Set(d.running||[]),bs=shown(d).filter(b=>sel.has(b.bot)).sort((a,b)=>(run.has(b.bot)-run.has(a.bot))||b.pnl-a.pnl);
-  g.innerHTML=bs.map(b=>`<div class="card"><h2><span class="sw" style="background:${col(b.bot)}"></span>${esc(b.bot)}<span class="info" data-d="${esc(b.desc||b.strategy||"")}">i</span>${run.has(b.bot)?"":'<span class="stop">stopped</span>'}<span class="${cls(b.pnl)}">${sgn(b.pnl)}</span>`+
+  g.innerHTML=bs.map(b=>`<div class="card${openTr.has(b.bot)?" wide":""}"><h2><span class="sw" style="background:${col(b.bot)}"></span>${esc(b.bot)}<span class="info" data-d="${esc(b.desc||b.strategy||"")}">i</span>${run.has(b.bot)?"":'<span class="stop">stopped</span>'}<span class="${cls(b.pnl)}">${sgn(b.pnl)}</span>`+
    `<span class="meta">${b.fills} trades (${b.maker} maker / ${b.taker} taker) · ${b.windows} windows${b.win_rate==null?"":" · "+(b.win_rate*100).toFixed(0)+"% won"}</span><span class="sp"></span><button data-tr="${esc(b.bot)}" class="${openTr.has(b.bot)?"on":""}">trades</button></h2>`+
    `<canvas data-b="${esc(b.bot)}"></canvas><div class="tr" data-trb="${esc(b.bot)}" style="display:${openTr.has(b.bot)?"block":"none"}"></div></div>`).join("");
   g.querySelectorAll("canvas").forEach(c=>{const s=pts(d,c.dataset.b);let a=t0,b=t1;if(!$("sameaxis").checked&&s.length){a=s[0][0];b=s[s.length-1][0];if(b-a<600e3){const m=(a+b)/2;a=m-300e3;b=m+300e3}const p=(b-a)*.03;a-=p;b+=p}
