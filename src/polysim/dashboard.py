@@ -31,6 +31,9 @@ DESC = {
     "a1fav": "a1 limited to favourites priced 50-80c. The main candidate; never changed.",
     "a1ff": "a1fav with a flat $20 per buy (sizing test).",
     "a1fe": "a1fav sized by edge: $10 at the minimum edge, up to $30 at 5c more edge.",
+    "a1fr": "a1fav that sits out choppy stretches: trades only while the leader 60 s into a window went on to win "
+            "in at least 2/3 of the last 12 windows.",
+    "a1fr6": "a1fr looking at the last 6 windows instead of 12.",
     "m1": "Maker version of a1fav. Post-only bids 3c under the model price on both sides, 20 shares, 50-80c, no fees.",
     "m1w": "m1 with bids 5c under the model price.",
     "m1one": "m1, but once filled on one side of a window it stops bidding the other side (both-sided windows lost).",

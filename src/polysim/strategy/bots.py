@@ -57,6 +57,11 @@ class TwapTaker(StrategyBot):
                 # sizing: "kelly" (kelly_frac of bankroll on the model's q), "flat" (max_order_usd
                 # every time) or "edge" (size_lo at edge_min rising to max_order_usd at
                 # edge_min + size_edge_span: bigger where the edge after fees is bigger)
+                # regime filter: trade only while the leader 60 s into a window went on to win in at
+                # least regime_min of the last regime_n windows (17-18 Dec: a1fav made +$1,060 when
+                # 12-window continuation >= 0.67, lost $740 below it); 0 = off
+                "regime_n": 0,
+                "regime_min": 0.67,
                 "size_mode": "kelly",
                 "size_lo": 10.0,
                 "size_edge_span": 0.05,
@@ -67,10 +72,37 @@ class TwapTaker(StrategyBot):
     def __init__(self, **params) -> None:
         super().__init__(**params)
         self.next_ms = 0
+        self.early: dict[str, str] = {}  # window -> leader 60 s in
+        self.cont: deque = deque(maxlen=max(1, int(self.p["regime_n"]) or 1))  # 1: that leader won
+
+    def _window_end(self, ctx, w: Window, winner: str) -> None:
+        super()._window_end(ctx, w, winner)
+        lead = self.early.pop(w.slug, None)
+        if lead is not None:
+            self.cont.append(1 if lead == winner else 0)
+
+    def _regime_ok(self, ctx, w: Window, f: Fair, now: int) -> bool:
+        p = self.p
+        if w.slug not in self.early and now / 1000 - w.start_s >= 60:
+            spot = self.model.ref.price(now)[0]
+            if spot is not None:
+                self.early[w.slug] = "Up" if spot > f.k else "Down"
+        if p["regime_n"] <= 0:
+            return True
+        if len(self.cont) < p["regime_n"]:
+            self.hold(ctx, w, "regime_warmup", seen=len(self.cont))
+            return False
+        rate = sum(self.cont) / len(self.cont)
+        if rate < p["regime_min"]:
+            self.hold(ctx, w, "choppy_regime", continuation=rate)
+            return False
+        return True
 
     async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:
         p = self.p
         now = ctx.now_ms()
+        if not self._regime_ok(ctx, w, f, now):
+            return
         if f.secs_left < p["stop_before_end_s"]:
             return self.hold(ctx, w, "too_close_to_end")
         if p["only_last_s"] > 0 and f.secs_left > p["only_last_s"]:

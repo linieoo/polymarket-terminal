@@ -945,3 +945,30 @@ def test_chain_arb_band_counts_the_chance_both_legs_win_and_caps_the_loss(hour, 
     held = [r for r in rows if r["type"] == "decision" and r["bot_id"] == "c3x"]
     assert not [r for r in held if r["action"] == "buy_pair"]
     assert any(r.get("reason") == "lock_loss_too_big" for r in held)
+
+
+def test_twap_taker_regime_filter_sits_out_choppy_stretches():
+    from types import SimpleNamespace
+
+    from polysim.strategy.base import Window
+    from polysim.strategy.fair import Fair
+    b = TwapTaker(regime_n=4, regime_min=0.75)
+    spot = [101.0]
+    b.model = SimpleNamespace(ref=SimpleNamespace(price=lambda now: (spot[0], "x")), own_twap_at=lambda t: None,
+                              k_for=lambda s, k: (100.0, "official"), basis=0.0)
+    logs = []
+    ctx = SimpleNamespace(log=lambda row_type, **f: logs.append((row_type, f)), now_ms=lambda: 0)
+    f = Fair(p_up=0.6, mean=101.0, sd=1.0, k=100.0, secs_left=200)
+
+    def window(i, winner):
+        w = Window(slug=f"w{i}", series="5m", start_s=i * 300, end_s=i * 300 + 300, market_id="m", up="U", down="D")
+        ok = b._regime_ok(ctx, w, f, (i * 300 + 61) * 1000)  # leader 60 s in: Up
+        b._window_end(ctx, w, winner)
+        return ok
+
+    assert [window(i, "Up") for i in range(4)] == [False] * 4  # warming up
+    assert window(4, "Up") is True  # 4 of 4 leaders held
+    assert window(5, "Down") is True  # the decision uses the windows before it: 4/4
+    assert window(6, "Down") is True  # 3 of the last 4 held
+    assert window(7, "Up") is False  # 2 of the last 4 held
+    assert any(r[1].get("reason") == "choppy_regime" for r in logs)
