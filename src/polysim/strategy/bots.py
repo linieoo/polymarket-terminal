@@ -179,6 +179,9 @@ class FairMaker(StrategyBot):
                 "max_window_usd": 250.0,  # stop bidding in a window once fills cost this much
                 "mkt_w": 0.5,  # quote around the model pooled with the book (see TwapTaker)
                 "min_book_spread": 0.0,  # quote only while the book's spread is at least this wide (B2)
+                # 1: once filled on one side of a window, stop bidding the other (m1 live 17-18 Dec:
+                # windows with both sides filled lost $900, one-sided ones made $950)
+                "one_side": 0,
                 "min_price": 0.03,
                 "max_price": 0.97}
 
@@ -272,6 +275,8 @@ class FairMaker(StrategyBot):
                 why = "book_tight"
             elif (outcome == "Up" and inv >= p["max_inventory"]) or (outcome == "Down" and inv <= -p["max_inventory"]):
                 why = "max_inventory"
+            elif p["one_side"] and self.inventory(w.down if outcome == "Up" else w.up) > 0:
+                why = "one_side"
             elif not p["min_price"] <= px <= p["max_price"]:
                 why = "price_out_of_range"
             cur = quotes.get(tok)

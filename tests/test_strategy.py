@@ -855,3 +855,28 @@ def test_twap_taker_sizes_flat_or_by_edge(hour, tmp_path):
     assert buys["ff"][0]["want_usd"] == 20 and buys["ff"][0]["usd"] == 20.0
     e = buys["fe"][0]["edge_after_fee"]  # far above edge_min + span here -> the top size
     assert e > 0.08 and buys["fe"][0]["want_usd"] == pytest.approx(30.0)
+
+
+def test_one_side_maker_stops_bidding_the_other_side_once_filled():
+    from types import SimpleNamespace
+
+    from polysim.runner import LocalBook
+    from polysim.strategy import FairMaker
+    from polysim.strategy.base import Window
+    from polysim.strategy.fair import Fair
+    m = FairMaker(one_side=1, pull_move_usd=1e9)
+    m.model = SimpleNamespace(ref=SimpleNamespace(price=lambda now: (None, None)),
+                              tape=SimpleNamespace(value=lambda s: None))
+    w = Window(slug=f"btc-updown-5m-{W5}", series="5m", start_s=W5, end_s=W5 + 300, market_id="0x05", up="U", down="D")
+    up, down = LocalBook(), LocalBook()
+    up.bids, up.asks = {540_000: 100_000_000}, {560_000: 100_000_000}
+    down.bids, down.asks = {440_000: 100_000_000}, {460_000: 100_000_000}
+    now = (W5 + 60) * 1000
+    logs = []
+    ctx = SimpleNamespace(bot_id="m", now_ms=lambda: now, seen_ts=now, book=lambda tok: up if tok == "U" else down,
+                          log=lambda row_type, **f: logs.append((row_type, f)))
+    m.inventory = lambda tok: 20.0 if tok == "U" else 0.0  # holds Up
+    m.last_quote_ms = {"U": now, "D": now}  # nothing would be sent this tick anyway
+    asyncio.run(m.act(ctx, w, Fair(p_up=0.55, mean=0, sd=1, k=0, secs_left=240), "official"))
+    reasons = {f.get("outcome"): f.get("reason") for _, f in logs}
+    assert reasons["Down"] == "one_side" and reasons["Up"] == "requote_wait"
