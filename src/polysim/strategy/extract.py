@@ -16,6 +16,9 @@ bulky rows (features, books) by their type prefix, and writes:
   roughly the seconds the bot spent in that state: this is what says why a
   bot does not trade.
 - ``gaps.csv``: feed gaps (stretches the feed missed).
+- ``features.csv`` (only with ``--features-bots``): the once-a-second model
+  and top-of-book rows of those bots (model mean/sd/p, price to beat,
+  Chainlink TWAP so far, volatility, best asks/bids of both tokens).
 - ``runs.json``: each run's bots with their strategy and parameters.
 """
 
@@ -44,8 +47,26 @@ def _files(paths: list[str]) -> list[tuple[str, Path]]:
     return sorted(out)
 
 
-def extract(paths: list[str], out: Path) -> dict:
+FEAT_COLS = ("secs_left", "k", "k_src", "k_official", "spot", "spot_src", "spot_age_ms", "spot_lead", "cl_twap",
+             "s10", "s60", "s300", "sigma", "p_up", "p_model", "mean", "sd", "up_mid", "book_age_ms")
+
+
+def _feature_row(run: str, r: dict) -> dict:
+    row = {"run": run, "bot": r.get("bot_id"), "window": r.get("window"), "series": r.get("series"),
+           "ts": r.get("ts"), "exch_ts": r.get("exch_ts")}
+    row.update({k: r.get(k) for k in FEAT_COLS})
+    for side in ("up_asks", "up_bids", "down_asks", "down_bids"):
+        lv = r.get(side) or []
+        row[f"{side[:-1]}_px"] = lv[0][0] if lv else None
+        row[f"{side[:-1]}_sz"] = lv[0][1] if lv else None
+        row[f"{side}_n"] = sum(s for _, s in lv) if lv else 0  # shares in the top 5 levels
+    return row
+
+
+def extract(paths: list[str], out: Path, features_bots: tuple[str, ...] = ()) -> dict:
     out.mkdir(parents=True, exist_ok=True)
+    feats: list[dict] = []
+    keep = KEEP + ((b'"features"',) if features_bots else ())
     runs: dict[str, dict] = {}
     holds: Counter = Counter()
     links: dict[str, dict] = {}
@@ -54,7 +75,7 @@ def extract(paths: list[str], out: Path) -> dict:
         with open(path, "rb") as fh:
             for line in fh:
                 head = line[:40]
-                if not any(k in head for k in KEEP):
+                if not any(k in head for k in keep):
                     continue
                 try:
                     r = loads(line)
@@ -62,6 +83,10 @@ def extract(paths: list[str], out: Path) -> dict:
                     continue
                 t = r.get("type")
                 bot = r.get("bot_id")
+                if t == "features":
+                    if bot in features_bots:
+                        feats.append(_feature_row(run, r))
+                    continue
                 if t == "decision":
                     if r.get("action") == "hold":
                         hour = (r.get("ts") or 0) // 3_600_000 * 3600
@@ -119,17 +144,21 @@ def extract(paths: list[str], out: Path) -> dict:
     write("gaps.csv", gaps)
     write("holds.csv", [{"run": k[0], "bot": k[1], "hour": k[2], "reason": k[3], "n": n} for k, n in sorted(
         holds.items(), key=lambda kv: (kv[0][0], str(kv[0][1]), kv[0][2], str(kv[0][3])))])
+    if features_bots:
+        write("features.csv", feats)
     (out / "runs.json").write_text(json.dumps(runs, indent=1, default=str))
     return {"runs": len(runs), "windows": len(wins), "decisions": len(decs), "fills": len(fills),
-            "hold_rows": sum(holds.values()), "gaps": len(gaps)}
+            "hold_rows": sum(holds.values()), "gaps": len(gaps), "features": len(feats)}
 
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("paths", nargs="+", help="run directories (with telemetry.jsonl) or telemetry files")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--features-bots", default="", help="comma-separated bot ids whose features rows to keep")
     args = ap.parse_args(argv)
-    print(json.dumps(extract(args.paths, Path(args.out))))
+    bots = tuple(b for b in args.features_bots.split(",") if b)
+    print(json.dumps(extract(args.paths, Path(args.out), bots)))
 
 
 if __name__ == "__main__":
