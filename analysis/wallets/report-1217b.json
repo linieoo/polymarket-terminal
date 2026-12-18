@@ -1,0 +1,3106 @@
+[
+ {
+  "wallet": "0x7d211801a13f12357505c90b88f2b46e61598e39",
+  "all_time_pnl": 33217.230597,
+  "maker_rebate": 0.0,
+  "name": null,
+  "5m": {
+   "n": 1643,
+   "sum": 58671.95,
+   "mean": 35.71,
+   "sd": 1182.8,
+   "t": 1.22,
+   "win": 0.453,
+   "cost": 850183.73,
+   "roi": 0.069
+  },
+  "15m": {
+   "n": 105,
+   "sum": -990.59,
+   "mean": -9.434,
+   "sd": 94.72,
+   "t": -1.02,
+   "win": 0.476,
+   "cost": 1650.69,
+   "roi": -0.6001
+  },
+  "mints": false,
+  "activity": {
+   "trades": 15214,
+   "days": 30.53,
+   "trades_per_hour": 20.8,
+   "types": {
+    "REDEEM": 2566,
+    "TRADE": 15214,
+    "TAKER_REBATE": 20
+   }
+  },
+  "cash_5m": {
+   "n": 1625,
+   "sum": 48027.14,
+   "mean": 29.555,
+   "sd": 1167.54,
+   "t": 1.02,
+   "win": 0.452,
+   "spent": 824710.06,
+   "roi": 0.0582
+  },
+  "cash_15m": {
+   "n": 105,
+   "sum": -990.6,
+   "mean": -9.434,
+   "sd": 94.72,
+   "t": -1.02,
+   "win": 0.476,
+   "spent": 1650.69,
+   "roi": -0.6001
+  },
+  "trades": {
+   "n": 6274,
+   "usd": 853394,
+   "buy_share": 0.886,
+   "taker_share": 0.282,
+   "s_left_p10_p50_p90": [
+    114,
+    240,
+    292
+   ],
+   "price_p10_p50_p90": [
+    0.25,
+    0.4400000149,
+    0.6627553826
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.006,
+    0.372,
+    0.444,
+    0.134,
+    0.044
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xe9076a87c5ed90ef16e6fe6529c943baeca0cff6",
+  "all_time_pnl": -11978643.085152,
+  "maker_rebate": 37460.9981,
+  "name": null,
+  "5m": {
+   "n": 4530,
+   "sum": -16497.19,
+   "mean": -3.642,
+   "sd": 911.72,
+   "t": -0.27,
+   "win": 0.494,
+   "cost": 302702.68,
+   "roi": -0.0545
+  },
+  "15m": {
+   "n": 553,
+   "sum": -287.38,
+   "mean": -0.52,
+   "sd": 117.8,
+   "t": -0.1,
+   "win": 0.474,
+   "cost": 15139.41,
+   "roi": -0.019
+  },
+  "mints": false,
+  "activity": {
+   "trades": 118398,
+   "days": 23.43,
+   "trades_per_hour": 210.6,
+   "types": {
+    "TRADE": 118398,
+    "REDEEM": 31560,
+    "YIELD": 23,
+    "REWARD": 9
+   }
+  },
+  "cash_5m": {
+   "n": 3266,
+   "sum": 15969.9,
+   "mean": 4.89,
+   "sd": 445.75,
+   "t": 0.63,
+   "win": 0.521,
+   "spent": 302224.37,
+   "roi": 0.0528
+  },
+  "cash_15m": {
+   "n": 393,
+   "sum": 232.21,
+   "mean": 0.591,
+   "sd": 136.93,
+   "t": 0.09,
+   "win": 0.463,
+   "spent": 15133.46,
+   "roi": 0.0153
+  },
+  "trades": {
+   "n": 11233,
+   "usd": 418549,
+   "buy_share": 0.796,
+   "taker_share": 0.918,
+   "s_left_p10_p50_p90": [
+    50,
+    178,
+    354
+   ],
+   "price_p10_p50_p90": [
+    0.1299999986,
+    0.5,
+    0.9599998383
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.152,
+    0.217,
+    0.265,
+    0.138,
+    0.227
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x5272a5ab85ee65b62cc57471df45e87847f5b5dd",
+  "all_time_pnl": 7955.298502,
+  "maker_rebate": 0.0,
+  "name": null,
+  "5m": {
+   "n": 503,
+   "sum": 2378.09,
+   "mean": 4.728,
+   "sd": 81.1,
+   "t": 1.31,
+   "win": 0.6,
+   "cost": 71506.65,
+   "roi": 0.0333
+  },
+  "15m": {
+   "n": 616,
+   "sum": 5997.92,
+   "mean": 9.737,
+   "sd": 163.97,
+   "t": 1.47,
+   "win": 0.627,
+   "cost": 197510.66,
+   "roi": 0.0304
+  },
+  "mints": false,
+  "activity": {
+   "trades": 25214,
+   "days": 7.41,
+   "trades_per_hour": 141.7,
+   "types": {
+    "TRADE": 25214,
+    "REDEEM": 3561
+   }
+  },
+  "cash_5m": {
+   "n": 498,
+   "sum": 2638.24,
+   "mean": 5.298,
+   "sd": 80.39,
+   "t": 1.47,
+   "win": 0.596,
+   "spent": 69724.31,
+   "roi": 0.0378
+  },
+  "cash_15m": {
+   "n": 612,
+   "sum": 5706.87,
+   "mean": 9.325,
+   "sd": 164.24,
+   "t": 1.4,
+   "win": 0.624,
+   "spent": 194606.05,
+   "roi": 0.0293
+  },
+  "trades": {
+   "n": 5367,
+   "usd": 277262,
+   "buy_share": 0.917,
+   "taker_share": 0.598,
+   "s_left_p10_p50_p90": [
+    168,
+    544,
+    893
+   ],
+   "price_p10_p50_p90": [
+    0.18,
+    0.58,
+    0.97
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.112,
+    0.116,
+    0.293,
+    0.154,
+    0.326
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x7608c326f2c73124c1d0fc2caba0dafc141e45dc",
+  "all_time_pnl": 792.355485,
+  "maker_rebate": 0.0,
+  "name": null,
+  "5m": {
+   "n": 68,
+   "sum": -87.38,
+   "mean": -1.285,
+   "sd": 62.7,
+   "t": -0.17,
+   "win": 0.971,
+   "cost": 189990.37,
+   "roi": -0.0005
+  },
+  "15m": {
+   "n": 74,
+   "sum": 192.6,
+   "mean": 2.603,
+   "sd": 1.98,
+   "t": 11.28,
+   "win": 1.0,
+   "cost": 169289.16,
+   "roi": 0.0011
+  },
+  "mints": false,
+  "activity": {
+   "trades": 1402,
+   "days": 30.44,
+   "trades_per_hour": 1.9,
+   "types": {
+    "REDEEM": 590,
+    "TRADE": 1402
+   }
+  },
+  "cash_5m": {
+   "n": 68,
+   "sum": -87.53,
+   "mean": -1.287,
+   "sd": 62.7,
+   "t": -0.17,
+   "win": 0.971,
+   "spent": 189990.37,
+   "roi": -0.0005
+  },
+  "cash_15m": {
+   "n": 74,
+   "sum": 4288.29,
+   "mean": 57.95,
+   "sd": 234.34,
+   "t": 2.13,
+   "win": 1.0,
+   "spent": 169289.16,
+   "roi": 0.0253
+  },
+  "trades": {
+   "n": 600,
+   "usd": 367306,
+   "buy_share": 0.97,
+   "taker_share": 0.153,
+   "s_left_p10_p50_p90": [
+    10,
+    82,
+    183
+   ],
+   "price_p10_p50_p90": [
+    0.99,
+    0.999,
+    0.999
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xb1d30490fa2ec8dc55591e8c71d3d64b6e0fc279",
+  "all_time_pnl": 31823.560649,
+  "maker_rebate": 2599.2792,
+  "name": null,
+  "5m": {
+   "n": 2453,
+   "sum": 1545.01,
+   "mean": 0.63,
+   "sd": 12.8,
+   "t": 2.44,
+   "win": 0.986,
+   "cost": 288325.91,
+   "roi": 0.0054
+  },
+  "15m": {
+   "n": 1250,
+   "sum": 8.27,
+   "mean": 0.007,
+   "sd": 20.33,
+   "t": 0.01,
+   "win": 0.978,
+   "cost": 169447.78,
+   "roi": 0.0
+  },
+  "mints": false,
+  "activity": {
+   "trades": 32603,
+   "days": 16.95,
+   "trades_per_hour": 80.2,
+   "types": {
+    "REDEEM": 11414,
+    "TRADE": 32603
+   }
+  },
+  "cash_5m": {
+   "n": 2447,
+   "sum": 3426.68,
+   "mean": 1.4,
+   "sd": 12.74,
+   "t": 5.44,
+   "win": 0.986,
+   "spent": 288059.68,
+   "roi": 0.0119
+  },
+  "cash_15m": {
+   "n": 1245,
+   "sum": 359.05,
+   "mean": 0.288,
+   "sd": 20.51,
+   "t": 0.5,
+   "win": 0.979,
+   "spent": 169243.05,
+   "roi": 0.0021
+  },
+  "trades": {
+   "n": 15026,
+   "usd": 457774,
+   "buy_share": 1.0,
+   "taker_share": 0.404,
+   "s_left_p10_p50_p90": [
+    13,
+    60,
+    169
+   ],
+   "price_p10_p50_p90": [
+    0.98,
+    0.99,
+    0.99
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.0,
+    0.001,
+    0.001,
+    0.001,
+    0.997
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xf1f2b3c6c5bea42a6664fe3a8395addc1ab28c8d",
+  "all_time_pnl": -9815.665215,
+  "maker_rebate": 187701.9676,
+  "name": null,
+  "5m": {
+   "n": 999,
+   "sum": 78950.53,
+   "mean": 79.03,
+   "sd": 99.37,
+   "t": 25.14,
+   "win": 0.817,
+   "cost": 216320.9,
+   "roi": 0.365
+  },
+  "15m": {
+   "n": 300,
+   "sum": 32286.39,
+   "mean": 107.621,
+   "sd": 114.45,
+   "t": 16.29,
+   "win": 0.867,
+   "cost": 114573.78,
+   "roi": 0.2818
+  },
+  "mints": false,
+  "activity": {
+   "trades": 130661,
+   "days": 2.34,
+   "trades_per_hour": 2330.6,
+   "types": {
+    "TRADE": 130661,
+    "REDEEM": 8108,
+    "MERGE": 10637,
+    "CONVERSION": 96,
+    "MAKER_REBATE": 2,
+    "REWARD": 4,
+    "YIELD": 2
+   }
+  },
+  "cash_5m": {
+   "n": 648,
+   "sum": 1449.24,
+   "mean": 2.236,
+   "sd": 28.57,
+   "t": 1.99,
+   "win": 0.548,
+   "spent": 211302.37,
+   "roi": 0.0069
+  },
+  "cash_15m": {
+   "n": 216,
+   "sum": 1373.67,
+   "mean": 6.36,
+   "sd": 61.06,
+   "t": 1.53,
+   "win": 0.532,
+   "spent": 112276.51,
+   "roi": 0.0122
+  },
+  "trades": {
+   "n": 25029,
+   "usd": 331020,
+   "buy_share": 1.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    44,
+    185,
+    591
+   ],
+   "price_p10_p50_p90": [
+    0.03,
+    0.39,
+    0.95
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.365,
+    0.142,
+    0.17,
+    0.121,
+    0.202
+   ],
+   "capped": true
+  }
+ },
+ {
+  "wallet": "0x0100f1a36f952615e6e36e13ebe92d2b9929a303",
+  "all_time_pnl": -67185.026754,
+  "maker_rebate": 2275.9788,
+  "name": null,
+  "5m": {
+   "n": 61,
+   "sum": 2571.11,
+   "mean": 42.149,
+   "sd": 286.08,
+   "t": 1.15,
+   "win": 0.869,
+   "cost": 170590.06,
+   "roi": 0.0151
+  },
+  "15m": {
+   "n": 88,
+   "sum": -272.87,
+   "mean": -3.101,
+   "sd": 35.02,
+   "t": -0.83,
+   "win": 0.08,
+   "cost": 15461.38,
+   "roi": -0.0176
+  },
+  "mints": false,
+  "activity": {
+   "trades": 2790,
+   "days": 30.61,
+   "trades_per_hour": 3.8,
+   "types": {
+    "TRADE": 2790,
+    "REDEEM": 115,
+    "TAKER_REBATE": 2,
+    "MAKER_REBATE": 2
+   }
+  },
+  "cash_5m": {
+   "n": 61,
+   "sum": 2564.73,
+   "mean": 42.045,
+   "sd": 285.89,
+   "t": 1.15,
+   "win": 0.869,
+   "spent": 170590.06,
+   "roi": 0.015
+  },
+  "cash_15m": {
+   "n": 88,
+   "sum": -273.66,
+   "mean": -3.11,
+   "sd": 35.02,
+   "t": -0.83,
+   "win": 0.08,
+   "spent": 15461.38,
+   "roi": -0.0177
+  },
+  "trades": {
+   "n": 1748,
+   "usd": 191343,
+   "buy_share": 0.988,
+   "taker_share": 0.125,
+   "s_left_p10_p50_p90": [
+    81,
+    160,
+    268
+   ],
+   "price_p10_p50_p90": [
+    0.001,
+    0.65,
+    0.99
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.447,
+    0.004,
+    0.047,
+    0.044,
+    0.457
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x60062ecbce1b143ed4955129377d2ff3632ac7e4",
+  "all_time_pnl": 4147.856688,
+  "maker_rebate": 0.0,
+  "name": null,
+  "5m": {
+   "n": 1047,
+   "sum": -68.8,
+   "mean": -0.066,
+   "sd": 11.07,
+   "t": -0.19,
+   "win": 0.676,
+   "cost": 19783.41,
+   "roi": -0.0035
+  },
+  "15m": {
+   "n": 1114,
+   "sum": 879.47,
+   "mean": 0.789,
+   "sd": 31.28,
+   "t": 0.84,
+   "win": 0.597,
+   "cost": 56381.38,
+   "roi": 0.0156
+  },
+  "mints": false,
+  "activity": {
+   "trades": 34210,
+   "days": 16.95,
+   "trades_per_hour": 84.1,
+   "types": {
+    "MERGE": 2978,
+    "TRADE": 34210,
+    "REDEEM": 3853
+   }
+  },
+  "cash_5m": {
+   "n": 1044,
+   "sum": -33.88,
+   "mean": -0.032,
+   "sd": 11.04,
+   "t": -0.09,
+   "win": 0.676,
+   "spent": 19710.16,
+   "roi": -0.0017
+  },
+  "cash_15m": {
+   "n": 1109,
+   "sum": 935.44,
+   "mean": 0.844,
+   "sd": 31.32,
+   "t": 0.9,
+   "win": 0.598,
+   "spent": 56328.62,
+   "roi": 0.0166
+  },
+  "trades": {
+   "n": 7235,
+   "usd": 81401,
+   "buy_share": 0.888,
+   "taker_share": 1.0,
+   "s_left_p10_p50_p90": [
+    109,
+    341,
+    733
+   ],
+   "price_p10_p50_p90": [
+    0.22,
+    0.69,
+    0.93
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.082,
+    0.146,
+    0.153,
+    0.262,
+    0.357
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x751a2b86cab503496efd325c8344e10159349ea1",
+  "all_time_pnl": 1011142.413162,
+  "maker_rebate": 28053.1328,
+  "name": null,
+  "5m": {
+   "n": 121,
+   "sum": 832.06,
+   "mean": 6.876,
+   "sd": 54.14,
+   "t": 1.4,
+   "win": 1.0,
+   "cost": 229660.73,
+   "roi": 0.0036
+  },
+  "15m": {
+   "n": 3,
+   "sum": 0.6,
+   "mean": 0.201,
+   "sd": 0.26,
+   "t": 1.36,
+   "win": 1.0,
+   "cost": 603.59,
+   "roi": 0.001
+  },
+  "mints": false,
+  "activity": {
+   "trades": 8351,
+   "days": 30.71,
+   "trades_per_hour": 11.3,
+   "types": {
+    "REDEEM": 989,
+    "TRADE": 8351,
+    "MERGE": 25,
+    "MAKER_REBATE": 14,
+    "YIELD": 31,
+    "SPLIT": 8,
+    "REWARD": 3
+   }
+  },
+  "cash_5m": {
+   "n": 120,
+   "sum": 831.98,
+   "mean": 6.933,
+   "sd": 54.36,
+   "t": 1.4,
+   "win": 1.0,
+   "spent": 229602.87,
+   "roi": 0.0036
+  },
+  "cash_15m": {
+   "n": 3,
+   "sum": 0.6,
+   "mean": 0.201,
+   "sd": 0.26,
+   "t": 1.36,
+   "win": 1.0,
+   "spent": 603.59,
+   "roi": 0.001
+  },
+  "trades": {
+   "n": 295,
+   "usd": 230264,
+   "buy_share": 1.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    -63,
+    -17,
+    -9
+   ],
+   "price_p10_p50_p90": [
+    0.999,
+    0.999,
+    0.999
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.0,
+    0.003,
+    0.007,
+    0.007,
+    0.983
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x41c980363a6ed5e075bae450d81013e400f2eb99",
+  "all_time_pnl": 1975.481273,
+  "maker_rebate": 0.0,
+  "name": null,
+  "5m": {
+   "n": 150,
+   "sum": 7.64,
+   "mean": 0.051,
+   "sd": 8.68,
+   "t": 0.07,
+   "win": 0.64,
+   "cost": 2548.57,
+   "roi": 0.003
+  },
+  "15m": {
+   "n": 775,
+   "sum": 723.58,
+   "mean": 0.934,
+   "sd": 53.77,
+   "t": 0.48,
+   "win": 0.468,
+   "cost": 35487.76,
+   "roi": 0.0204
+  },
+  "mints": false,
+  "activity": {
+   "trades": 5857,
+   "days": 15.49,
+   "trades_per_hour": 15.8,
+   "types": {
+    "TRADE": 5857,
+    "REDEEM": 1072,
+    "MERGE": 24
+   }
+  },
+  "cash_5m": {
+   "n": 146,
+   "sum": -22.48,
+   "mean": -0.154,
+   "sd": 8.6,
+   "t": -0.22,
+   "win": 0.637,
+   "spent": 2475.78,
+   "roi": -0.0091
+  },
+  "cash_15m": {
+   "n": 771,
+   "sum": 663.29,
+   "mean": 0.86,
+   "sd": 53.75,
+   "t": 0.44,
+   "win": 0.47,
+   "spent": 35337.81,
+   "roi": 0.0188
+  },
+  "trades": {
+   "n": 3514,
+   "usd": 52265,
+   "buy_share": 0.799,
+   "taker_share": 0.917,
+   "s_left_p10_p50_p90": [
+    70,
+    248,
+    809
+   ],
+   "price_p10_p50_p90": [
+    0.13,
+    0.599999996,
+    0.95
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.149,
+    0.141,
+    0.21,
+    0.214,
+    0.286
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x84b6a6d5d76178b5c5b9eb8077369094380a0bbc",
+  "all_time_pnl": 322.238343,
+  "maker_rebate": 0.0,
+  "name": null,
+  "5m": {
+   "n": 3839,
+   "sum": 62.04,
+   "mean": 0.016,
+   "sd": 4.54,
+   "t": 0.22,
+   "win": 0.503,
+   "cost": 37502.68,
+   "roi": 0.0017
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": false,
+  "activity": {
+   "trades": 7055,
+   "days": 16.94,
+   "trades_per_hour": 17.4,
+   "types": {
+    "REDEEM": 2766,
+    "TRADE": 7055
+   }
+  },
+  "cash_5m": {
+   "n": 3748,
+   "sum": 329.75,
+   "mean": 0.088,
+   "sd": 4.55,
+   "t": 1.18,
+   "win": 0.513,
+   "spent": 37361.12,
+   "roi": 0.0088
+  },
+  "cash_15m": {
+   "n": 0
+  },
+  "trades": {
+   "n": 7055,
+   "usd": 37503,
+   "buy_share": 1.0,
+   "taker_share": 1.0,
+   "s_left_p10_p50_p90": [
+    47,
+    164,
+    287
+   ],
+   "price_p10_p50_p90": [
+    0.2,
+    0.539999946,
+    0.7899999982
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.093,
+    0.23,
+    0.282,
+    0.298,
+    0.096
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xbeb4400ab92eb72bb54086569c2dbc0ad22dda45",
+  "all_time_pnl": 4222.902757,
+  "maker_rebate": 119.0531,
+  "name": null,
+  "5m": {
+   "n": 1758,
+   "sum": 201.14,
+   "mean": 0.114,
+   "sd": 3.92,
+   "t": 1.22,
+   "win": 0.953,
+   "cost": 36104.87,
+   "roi": 0.0056
+  },
+  "15m": {
+   "n": 367,
+   "sum": 19.39,
+   "mean": 0.053,
+   "sd": 4.85,
+   "t": 0.21,
+   "win": 0.946,
+   "cost": 8885.38,
+   "roi": 0.0022
+  },
+  "mints": false,
+  "activity": {
+   "trades": 7800,
+   "days": 16.3,
+   "trades_per_hour": 19.9,
+   "types": {
+    "REDEEM": 2666,
+    "TRADE": 7800,
+    "YIELD": 6,
+    "SPLIT": 2,
+    "REWARD": 1
+   }
+  },
+  "cash_5m": {
+   "n": 1753,
+   "sum": 222.97,
+   "mean": 0.127,
+   "sd": 3.9,
+   "t": 1.36,
+   "win": 0.953,
+   "spent": 36060.04,
+   "roi": 0.0062
+  },
+  "cash_15m": {
+   "n": 367,
+   "sum": 19.4,
+   "mean": 0.053,
+   "sd": 4.85,
+   "t": 0.21,
+   "win": 0.946,
+   "spent": 8885.38,
+   "roi": 0.0022
+  },
+  "trades": {
+   "n": 7180,
+   "usd": 44990,
+   "buy_share": 1.0,
+   "taker_share": 0.712,
+   "s_left_p10_p50_p90": [
+    20,
+    46,
+    61
+   ],
+   "price_p10_p50_p90": [
+    0.9,
+    0.97,
+    0.99
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.0,
+    0.0,
+    0.0,
+    0.004,
+    0.996
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x2c335066fe58fe9237c3d3dc7b275c2a034a0563",
+  "all_time_pnl": 8468495.316969,
+  "maker_rebate": 1182672.0756,
+  "name": null,
+  "5m": {
+   "n": 1,
+   "sum": 236.3,
+   "mean": 236.303,
+   "sd": 0.0,
+   "t": null,
+   "win": 1.0,
+   "cost": 2135.65,
+   "roi": 0.1106
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": false,
+  "activity": {
+   "trades": 32914,
+   "days": 30.74,
+   "trades_per_hour": 44.6,
+   "types": {
+    "REDEEM": 2223,
+    "TRADE": 32914,
+    "SPLIT": 2,
+    "MERGE": 129,
+    "MAKER_REBATE": 31,
+    "REWARD": 35,
+    "YIELD": 31,
+    "TAKER_REBATE": 31
+   }
+  },
+  "cash_5m": {
+   "n": 1,
+   "sum": 236.3,
+   "mean": 236.3,
+   "sd": 0.0,
+   "t": null,
+   "win": 1.0,
+   "spent": 2135.65,
+   "roi": 0.1106
+  },
+  "cash_15m": {
+   "n": 0
+  },
+  "trades": {
+   "n": 2,
+   "usd": 2136,
+   "buy_share": 1.0,
+   "taker_share": 1.0,
+   "s_left_p10_p50_p90": [
+    188,
+    188,
+    188
+   ],
+   "price_p10_p50_p90": [
+    0.8912403321,
+    0.8912403321,
+    0.8912403321
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xe38d53174f59ec9f97736ea0d21756de4d8914bd",
+  "all_time_pnl": 436.682353,
+  "maker_rebate": 30.2626,
+  "name": null,
+  "5m": {
+   "n": 1676,
+   "sum": 42.41,
+   "mean": 0.025,
+   "sd": 10.14,
+   "t": 0.1,
+   "win": 0.536,
+   "cost": 7022.8,
+   "roi": 0.006
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": false,
+  "activity": {
+   "trades": 2109,
+   "days": 8.63,
+   "trades_per_hour": 10.2,
+   "types": {
+    "TRADE": 2109,
+    "REDEEM": 898
+   }
+  },
+  "cash_5m": {
+   "n": 1660,
+   "sum": 187.97,
+   "mean": 0.113,
+   "sd": 9.94,
+   "t": 0.46,
+   "win": 0.537,
+   "spent": 6830.2,
+   "roi": 0.0275
+  },
+  "cash_15m": {
+   "n": 0
+  },
+  "trades": {
+   "n": 2109,
+   "usd": 7173,
+   "buy_share": 0.997,
+   "taker_share": 0.986,
+   "s_left_p10_p50_p90": [
+    308,
+    358,
+    359
+   ],
+   "price_p10_p50_p90": [
+    0.4599999828,
+    0.5099999516,
+    0.5699999886
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.001,
+    0.031,
+    0.904,
+    0.063,
+    0.001
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xe419ed7a60b7cd0faac6bd55c59084f3b81e8aed",
+  "all_time_pnl": -17647.297114,
+  "maker_rebate": 1937.1458,
+  "name": null,
+  "5m": {
+   "n": 4337,
+   "sum": -156.23,
+   "mean": -0.036,
+   "sd": 167.55,
+   "t": -0.01,
+   "win": 0.512,
+   "cost": 397607.72,
+   "roi": -0.0004
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": false,
+  "activity": {
+   "trades": 42622,
+   "days": 30.78,
+   "trades_per_hour": 57.7,
+   "types": {
+    "TRADE": 42622,
+    "REDEEM": 5750,
+    "MAKER_REBATE": 29,
+    "TAKER_REBATE": 29,
+    "REWARD": 5
+   }
+  },
+  "cash_5m": {
+   "n": 4325,
+   "sum": 65.71,
+   "mean": 0.015,
+   "sd": 167.71,
+   "t": 0.01,
+   "win": 0.511,
+   "spent": 397152.55,
+   "roi": 0.0002
+  },
+  "cash_15m": {
+   "n": 0
+  },
+  "trades": {
+   "n": 17073,
+   "usd": 397608,
+   "buy_share": 1.0,
+   "taker_share": 0.057,
+   "s_left_p10_p50_p90": [
+    376,
+    455,
+    1050
+   ],
+   "price_p10_p50_p90": [
+    0.49,
+    0.4900000484,
+    0.5
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x60b736b6f7923e364b2350437655a4cf67bf71e2",
+  "all_time_pnl": -130.413047,
+  "maker_rebate": 0.0,
+  "name": null,
+  "5m": {
+   "n": 2968,
+   "sum": -1000.89,
+   "mean": -0.337,
+   "sd": 3.84,
+   "t": -4.78,
+   "win": 0.632,
+   "cost": 10747.12,
+   "roi": -0.0931
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": false,
+  "activity": {
+   "trades": 5106,
+   "days": 16.94,
+   "trades_per_hour": 12.6,
+   "types": {
+    "TRADE": 5106,
+    "REDEEM": 2029
+   }
+  },
+  "cash_5m": {
+   "n": 2805,
+   "sum": 24.86,
+   "mean": 0.009,
+   "sd": 3.19,
+   "t": 0.15,
+   "win": 0.663,
+   "spent": 10514.05,
+   "roi": 0.0024
+  },
+  "cash_15m": {
+   "n": 0
+  },
+  "trades": {
+   "n": 5106,
+   "usd": 11257,
+   "buy_share": 0.916,
+   "taker_share": 0.983,
+   "s_left_p10_p50_p90": [
+    118,
+    233,
+    304
+   ],
+   "price_p10_p50_p90": [
+    0.54,
+    0.7199999424,
+    0.8699999913
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.004,
+    0.022,
+    0.248,
+    0.335,
+    0.391
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x8e9f34ed76e99557b6a291af6bdd197ac1297a31",
+  "all_time_pnl": -2151.655618,
+  "maker_rebate": 38.4685,
+  "name": null,
+  "5m": {
+   "n": 697,
+   "sum": 57.39,
+   "mean": 0.082,
+   "sd": 5.13,
+   "t": 0.42,
+   "win": 0.834,
+   "cost": 5476.86,
+   "roi": 0.0105
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": false,
+  "activity": {
+   "trades": 1337,
+   "days": 3.29,
+   "trades_per_hour": 16.9,
+   "types": {
+    "TRADE": 1337,
+    "REDEEM": 580
+   }
+  },
+  "cash_5m": {
+   "n": 682,
+   "sum": 2.2,
+   "mean": 0.003,
+   "sd": 5.14,
+   "t": 0.02,
+   "win": 0.831,
+   "spent": 5120.17,
+   "roi": 0.0004
+  },
+  "cash_15m": {
+   "n": 0
+  },
+  "trades": {
+   "n": 1337,
+   "usd": 5813,
+   "buy_share": 0.755,
+   "taker_share": 1.0,
+   "s_left_p10_p50_p90": [
+    80,
+    204,
+    268
+   ],
+   "price_p10_p50_p90": [
+    0.22,
+    0.65,
+    0.79
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.067,
+    0.204,
+    0.162,
+    0.469,
+    0.098
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x0524ed6ba7277dd7a68eb337ddfa2c2ff449a697",
+  "all_time_pnl": 1750.563692,
+  "maker_rebate": 1400.4637,
+  "name": null,
+  "5m": {
+   "n": 4295,
+   "sum": -858.2,
+   "mean": -0.2,
+   "sd": 18.9,
+   "t": -0.69,
+   "win": 0.161,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 10389,
+   "usd": 146012,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    70,
+    185,
+    291
+   ],
+   "price_p10_p50_p90": [
+    0.23,
+    0.56,
+    0.9
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.076,
+    0.176,
+    0.297,
+    0.218,
+    0.234
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x1f4ce554d7343db49c35e450df2643ca10bfacc4",
+  "all_time_pnl": -5108.749235,
+  "maker_rebate": 1521.5117,
+  "name": null,
+  "5m": {
+   "n": 4303,
+   "sum": -1419.05,
+   "mean": -0.33,
+   "sd": 20.86,
+   "t": -1.04,
+   "win": 0.172,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 10937,
+   "usd": 157544,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    70,
+    188,
+    288
+   ],
+   "price_p10_p50_p90": [
+    0.22,
+    0.57,
+    0.91
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.084,
+    0.17,
+    0.286,
+    0.218,
+    0.242
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x217d1e586fc68b4543753caf4cb84008a47f1851",
+  "all_time_pnl": 1390.173098,
+  "maker_rebate": 1488.047,
+  "name": null,
+  "5m": {
+   "n": 4316,
+   "sum": -389.77,
+   "mean": -0.09,
+   "sd": 21.41,
+   "t": -0.28,
+   "win": 0.181,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 11875,
+   "usd": 181952,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    71,
+    193,
+    288
+   ],
+   "price_p10_p50_p90": [
+    0.24,
+    0.58,
+    0.9199999974
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.073,
+    0.154,
+    0.294,
+    0.225,
+    0.254
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x2dda38b63bb9a3d005f77e3aa241737a94f23b34",
+  "all_time_pnl": 1710.308539,
+  "maker_rebate": 1316.8342,
+  "name": null,
+  "5m": {
+   "n": 4287,
+   "sum": 324.79,
+   "mean": 0.076,
+   "sd": 17.94,
+   "t": 0.28,
+   "win": 0.145,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 9132,
+   "usd": 132097,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    65,
+    171,
+    279
+   ],
+   "price_p10_p50_p90": [
+    0.2299999965,
+    0.57,
+    0.8999999548
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.078,
+    0.186,
+    0.265,
+    0.235,
+    0.236
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x3798bde457978af9aaf95a52de99853fafef9fb1",
+  "all_time_pnl": 5838.331992,
+  "maker_rebate": 1402.7637,
+  "name": null,
+  "5m": {
+   "n": 4306,
+   "sum": 3006.71,
+   "mean": 0.698,
+   "sd": 21.23,
+   "t": 2.16,
+   "win": 0.193,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 11026,
+   "usd": 168461,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    73,
+    191,
+    287
+   ],
+   "price_p10_p50_p90": [
+    0.23,
+    0.5699999886,
+    0.9099995598
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.078,
+    0.168,
+    0.297,
+    0.225,
+    0.232
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x4a742a5858aee9ad5bf704066fe8314c36ca0e24",
+  "all_time_pnl": -316.247325,
+  "maker_rebate": 1430.7877,
+  "name": null,
+  "5m": {
+   "n": 4306,
+   "sum": 1226.45,
+   "mean": 0.285,
+   "sd": 19.8,
+   "t": 0.94,
+   "win": 0.17,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 10880,
+   "usd": 149260,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    70,
+    193,
+    294
+   ],
+   "price_p10_p50_p90": [
+    0.24,
+    0.5499999955,
+    0.8999999419
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.074,
+    0.175,
+    0.323,
+    0.227,
+    0.201
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x5bf678580f15f3bc9c8cbbf6b1bfd271965526a5",
+  "all_time_pnl": 8789.889387,
+  "maker_rebate": 1282.7301,
+  "name": null,
+  "5m": {
+   "n": 4340,
+   "sum": 1707.1,
+   "mean": 0.393,
+   "sd": 23.12,
+   "t": 1.12,
+   "win": 0.206,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 12154,
+   "usd": 191571,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    74,
+    202,
+    289
+   ],
+   "price_p10_p50_p90": [
+    0.24,
+    0.57,
+    0.91
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.07,
+    0.168,
+    0.292,
+    0.242,
+    0.227
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x61d77b3ccfae96843d8463501267a6d038955e00",
+  "all_time_pnl": 4289.200002,
+  "maker_rebate": 1469.5949,
+  "name": null,
+  "5m": {
+   "n": 4317,
+   "sum": 2427.71,
+   "mean": 0.562,
+   "sd": 19.6,
+   "t": 1.89,
+   "win": 0.178,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 11037,
+   "usd": 160816,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    69,
+    184,
+    292
+   ],
+   "price_p10_p50_p90": [
+    0.23,
+    0.57,
+    0.9099999715
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.078,
+    0.171,
+    0.291,
+    0.23,
+    0.23
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x797ad2392ba98534582866b38338f17019710ca0",
+  "all_time_pnl": 897.010664,
+  "maker_rebate": 1508.4528,
+  "name": null,
+  "5m": {
+   "n": 4301,
+   "sum": 1403.65,
+   "mean": 0.326,
+   "sd": 21.0,
+   "t": 1.02,
+   "win": 0.181,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 11006,
+   "usd": 159819,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    71,
+    190,
+    289
+   ],
+   "price_p10_p50_p90": [
+    0.25,
+    0.579999304,
+    0.9099998299
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.074,
+    0.164,
+    0.29,
+    0.235,
+    0.236
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x976dcfd80d80e2e8359af7d01cc9250867af8b63",
+  "all_time_pnl": -438.946229,
+  "maker_rebate": 1511.7826,
+  "name": null,
+  "5m": {
+   "n": 4384,
+   "sum": 1737.11,
+   "mean": 0.396,
+   "sd": 25.0,
+   "t": 1.05,
+   "win": 0.214,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 14010,
+   "usd": 221262,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    83,
+    233,
+    295
+   ],
+   "price_p10_p50_p90": [
+    0.28,
+    0.5499999828,
+    0.91
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.055,
+    0.163,
+    0.374,
+    0.214,
+    0.195
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xb8c5238d8126123267b80b448d68ce983b389b58",
+  "all_time_pnl": 3152.643326,
+  "maker_rebate": 1359.0125,
+  "name": null,
+  "5m": {
+   "n": 4288,
+   "sum": -1453.83,
+   "mean": -0.339,
+   "sd": 19.9,
+   "t": -1.12,
+   "win": 0.159,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 9931,
+   "usd": 138894,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    70,
+    185,
+    287
+   ],
+   "price_p10_p50_p90": [
+    0.23,
+    0.56,
+    0.8999999976
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.079,
+    0.173,
+    0.299,
+    0.224,
+    0.224
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xcc39a528488e411b39dee53befcecc7a94768a77",
+  "all_time_pnl": 9190.933805,
+  "maker_rebate": 1571.6191,
+  "name": null,
+  "5m": {
+   "n": 4355,
+   "sum": 848.78,
+   "mean": 0.195,
+   "sd": 24.01,
+   "t": 0.54,
+   "win": 0.217,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 13069,
+   "usd": 209244,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    79,
+    211,
+    292
+   ],
+   "price_p10_p50_p90": [
+    0.25,
+    0.56,
+    0.91
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.067,
+    0.168,
+    0.328,
+    0.221,
+    0.215
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xda4ef96fbd1fccbd0d1f6b658011a3e6ff1d01e2",
+  "all_time_pnl": 503.252806,
+  "maker_rebate": 1268.0004,
+  "name": null,
+  "5m": {
+   "n": 4330,
+   "sum": 1003.62,
+   "mean": 0.232,
+   "sd": 22.36,
+   "t": 0.68,
+   "win": 0.197,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 11652,
+   "usd": 177891,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    74,
+    197,
+    290
+   ],
+   "price_p10_p50_p90": [
+    0.239999232,
+    0.56,
+    0.91
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.075,
+    0.161,
+    0.314,
+    0.225,
+    0.225
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xe802a40f09cffad705ae0a2a870a7316eab74ab8",
+  "all_time_pnl": 4007.981582,
+  "maker_rebate": 1258.9872,
+  "name": null,
+  "5m": {
+   "n": 4348,
+   "sum": 1050.86,
+   "mean": 0.242,
+   "sd": 24.09,
+   "t": 0.66,
+   "win": 0.206,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 12540,
+   "usd": 194914,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    77,
+    205,
+    293
+   ],
+   "price_p10_p50_p90": [
+    0.25,
+    0.56,
+    0.9099999815
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.072,
+    0.168,
+    0.304,
+    0.226,
+    0.23
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xfc4a8f470ea4f69b55f56e0a19d109bfa3a22355",
+  "all_time_pnl": -620.331411,
+  "maker_rebate": 1349.7041,
+  "name": null,
+  "5m": {
+   "n": 4298,
+   "sum": -982.34,
+   "mean": -0.229,
+   "sd": 18.59,
+   "t": -0.81,
+   "win": 0.148,
+   "cost": 0,
+   "roi": null
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": true,
+  "trades": {
+   "n": 9850,
+   "usd": 138230,
+   "buy_share": 0.0,
+   "taker_share": null,
+   "s_left_p10_p50_p90": [
+    67,
+    172,
+    280
+   ],
+   "price_p10_p50_p90": [
+    0.2299999987,
+    0.57,
+    0.91
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.081,
+    0.172,
+    0.277,
+    0.236,
+    0.235
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x67119be345890a0c5ab9bc442c04798d0c792fb9",
+  "all_time_pnl": -1948.193743,
+  "maker_rebate": 0.0,
+  "name": null,
+  "5m": {
+   "n": 5,
+   "sum": -0.61,
+   "mean": -0.122,
+   "sd": 0.84,
+   "t": -0.32,
+   "win": 0.6,
+   "cost": 7.08,
+   "roi": -0.0862
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": false,
+  "activity": {
+   "trades": 52,
+   "days": 2.21,
+   "trades_per_hour": 1.0,
+   "types": {
+    "TRADE": 52,
+    "REDEEM": 5
+   }
+  },
+  "cash_5m": {
+   "n": 5,
+   "sum": -0.61,
+   "mean": -0.122,
+   "sd": 0.84,
+   "t": -0.32,
+   "win": 0.6,
+   "spent": 7.08,
+   "roi": -0.0862
+  },
+  "cash_15m": {
+   "n": 0
+  },
+  "trades": {
+   "n": 7,
+   "usd": 7,
+   "buy_share": 1.0,
+   "taker_share": 1.0,
+   "s_left_p10_p50_p90": [
+    73,
+    108,
+    189
+   ],
+   "price_p10_p50_p90": [
+    0.549999945,
+    0.8199999836,
+    0.8799997184
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.0,
+    0.0,
+    0.143,
+    0.143,
+    0.714
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x8970b56535153baadee991ca25a178ac085636b5",
+  "all_time_pnl": 110726.893913,
+  "maker_rebate": 1043.1563,
+  "name": null,
+  "5m": {
+   "n": 0
+  },
+  "15m": {
+   "n": 32,
+   "sum": -1.91,
+   "mean": -0.06,
+   "sd": 0.72,
+   "t": -0.47,
+   "win": 0.531,
+   "cost": 187.2,
+   "roi": -0.0102
+  },
+  "mints": false,
+  "activity": {
+   "trades": 17084,
+   "days": 30.73,
+   "trades_per_hour": 23.2,
+   "types": {
+    "TRADE": 17084,
+    "REDEEM": 608,
+    "MERGE": 5217,
+    "CONVERSION": 334,
+    "MAKER_REBATE": 2,
+    "TAKER_REBATE": 5
+   }
+  },
+  "cash_5m": {
+   "n": 0
+  },
+  "cash_15m": {
+   "n": 32,
+   "sum": -1.91,
+   "mean": -0.06,
+   "sd": 0.72,
+   "t": -0.47,
+   "win": 0.531,
+   "spent": 187.2,
+   "roi": -0.0102
+  },
+  "trades": {
+   "n": 71,
+   "usd": 187,
+   "buy_share": 1.0,
+   "taker_share": 0.986,
+   "s_left_p10_p50_p90": [
+    341,
+    794,
+    890
+   ],
+   "price_p10_p50_p90": [
+    0.28,
+    0.5,
+    0.72
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.042,
+    0.282,
+    0.366,
+    0.239,
+    0.07
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x093db68ffb0a4c97aca7fab45817c16a4461220e",
+  "all_time_pnl": 1402.819746,
+  "maker_rebate": 25.8216,
+  "name": null,
+  "5m": {
+   "n": 1417,
+   "sum": 142.05,
+   "mean": 0.1,
+   "sd": 1.86,
+   "t": 2.03,
+   "win": 0.988,
+   "cost": 21213.8,
+   "roi": 0.0067
+  },
+  "15m": {
+   "n": 225,
+   "sum": -858.59,
+   "mean": -3.816,
+   "sd": 38.65,
+   "t": -1.48,
+   "win": 0.476,
+   "cost": 11424.64,
+   "roi": -0.0752
+  },
+  "mints": false,
+  "activity": {
+   "trades": 7354,
+   "days": 16.92,
+   "trades_per_hour": 18.1,
+   "types": {
+    "REDEEM": 2199,
+    "TRADE": 7354
+   }
+  },
+  "cash_5m": {
+   "n": 1408,
+   "sum": 180.93,
+   "mean": 0.129,
+   "sd": 1.72,
+   "t": 2.81,
+   "win": 0.99,
+   "spent": 21159.3,
+   "roi": 0.0086
+  },
+  "cash_15m": {
+   "n": 204,
+   "sum": -196.35,
+   "mean": -0.963,
+   "sd": 39.06,
+   "t": -0.35,
+   "win": 0.525,
+   "spent": 11424.64,
+   "roi": -0.0172
+  },
+  "trades": {
+   "n": 5681,
+   "usd": 32638,
+   "buy_share": 1.0,
+   "taker_share": 1.0,
+   "s_left_p10_p50_p90": [
+    22,
+    50,
+    58
+   ],
+   "price_p10_p50_p90": [
+    0.55,
+    0.989,
+    0.99
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.004,
+    0.027,
+    0.119,
+    0.063,
+    0.787
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xc2e6fcc15a1f255f3be43df64cc025f3fdedcc3a",
+  "all_time_pnl": 95161.66133,
+  "maker_rebate": 46.8304,
+  "name": null,
+  "5m": {
+   "n": 5,
+   "sum": -138.07,
+   "mean": -27.615,
+   "sd": 72.82,
+   "t": -0.85,
+   "win": 0.6,
+   "cost": 487.31,
+   "roi": -0.2833
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": false,
+  "activity": {
+   "trades": 1142,
+   "days": 13.03,
+   "trades_per_hour": 3.7,
+   "types": {
+    "TRADE": 1142,
+    "REDEEM": 56,
+    "REWARD": 3
+   }
+  },
+  "cash_5m": {
+   "n": 5,
+   "sum": -138.08,
+   "mean": -27.615,
+   "sd": 72.82,
+   "t": -0.85,
+   "win": 0.6,
+   "spent": 487.31,
+   "roi": -0.2833
+  },
+  "cash_15m": {
+   "n": 0
+  },
+  "trades": {
+   "n": 18,
+   "usd": 550,
+   "buy_share": 0.833,
+   "taker_share": 1.0,
+   "s_left_p10_p50_p90": [
+    76,
+    185,
+    254
+   ],
+   "price_p10_p50_p90": [
+    0.1299999995,
+    0.5289421151,
+    0.9299999888
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.111,
+    0.333,
+    0.056,
+    0.222,
+    0.278
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xdcbb02029c1c01425d03518051a9a936765007d9",
+  "all_time_pnl": -3705.94288,
+  "maker_rebate": 94.1986,
+  "name": null,
+  "5m": {
+   "n": 1481,
+   "sum": -1272.61,
+   "mean": -0.859,
+   "sd": 9.0,
+   "t": -3.67,
+   "win": 0.466,
+   "cost": 6787.3,
+   "roi": -0.1875
+  },
+  "15m": {
+   "n": 21,
+   "sum": -413.74,
+   "mean": -19.702,
+   "sd": 7.4,
+   "t": -12.2,
+   "win": 0.0,
+   "cost": 75.08,
+   "roi": -5.5106
+  },
+  "mints": false,
+  "activity": {
+   "trades": 2072,
+   "days": 15.85,
+   "trades_per_hour": 5.4,
+   "types": {
+    "REDEEM": 873,
+    "TRADE": 2072
+   }
+  },
+  "cash_5m": {
+   "n": 1360,
+   "sum": -140.54,
+   "mean": -0.103,
+   "sd": 8.66,
+   "t": -0.44,
+   "win": 0.501,
+   "spent": 6703.97,
+   "roi": -0.021
+  },
+  "cash_15m": {
+   "n": 3,
+   "sum": -75.08,
+   "mean": -25.027,
+   "sd": 0.8,
+   "t": -54.42,
+   "win": 0.0,
+   "spent": 75.08,
+   "roi": -1.0
+  },
+  "trades": {
+   "n": 2072,
+   "usd": 6862,
+   "buy_share": 1.0,
+   "taker_share": 0.891,
+   "s_left_p10_p50_p90": [
+    96,
+    254,
+    297
+   ],
+   "price_p10_p50_p90": [
+    0.2599999896,
+    0.5,
+    0.74
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.047,
+    0.261,
+    0.395,
+    0.254,
+    0.043
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x20f35464cb70c0a0b1c4baa512c119875b1737f8",
+  "all_time_pnl": 112266.121008,
+  "maker_rebate": 3.6522,
+  "name": null,
+  "5m": {
+   "n": 104,
+   "sum": -344.8,
+   "mean": -3.315,
+   "sd": 7.26,
+   "t": -4.66,
+   "win": 0.26,
+   "cost": 699.03,
+   "roi": -0.4933
+  },
+  "15m": {
+   "n": 2,
+   "sum": -1.28,
+   "mean": -0.639,
+   "sd": 1.18,
+   "t": -0.77,
+   "win": 0.5,
+   "cost": 6.33,
+   "roi": -0.2022
+  },
+  "mints": false,
+  "activity": {
+   "trades": 49983,
+   "days": 30.77,
+   "trades_per_hour": 67.7,
+   "types": {
+    "TRADE": 49983,
+    "REDEEM": 12596,
+    "YIELD": 31,
+    "TAKER_REBATE": 6,
+    "MAKER_REBATE": 1
+   }
+  },
+  "cash_5m": {
+   "n": 104,
+   "sum": -344.82,
+   "mean": -3.316,
+   "sd": 7.26,
+   "t": -4.66,
+   "win": 0.26,
+   "spent": 699.03,
+   "roi": -0.4933
+  },
+  "cash_15m": {
+   "n": 2,
+   "sum": -1.28,
+   "mean": -0.639,
+   "sd": 1.18,
+   "t": -0.77,
+   "win": 0.5,
+   "spent": 6.33,
+   "roi": -0.2022
+  },
+  "trades": {
+   "n": 170,
+   "usd": 705,
+   "buy_share": 1.0,
+   "taker_share": 1.0,
+   "s_left_p10_p50_p90": [
+    47,
+    87,
+    187
+   ],
+   "price_p10_p50_p90": [
+    0.01,
+    0.02,
+    0.91
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.671,
+    0.029,
+    0.112,
+    0.041,
+    0.147
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x4f1d5ae26fc31472966e951af3183308736d8de2",
+  "all_time_pnl": 243646.202724,
+  "maker_rebate": 5168.9008,
+  "name": null,
+  "5m": {
+   "n": 1,
+   "sum": -515.04,
+   "mean": -515.04,
+   "sd": 0.0,
+   "t": null,
+   "win": 0.0,
+   "cost": 515.04,
+   "roi": -1.0
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": false,
+  "activity": {
+   "trades": 10516,
+   "days": 30.75,
+   "trades_per_hour": 14.2,
+   "types": {
+    "MERGE": 15615,
+    "CONVERSION": 3468,
+    "TRADE": 10516,
+    "REDEEM": 952,
+    "YIELD": 31,
+    "REWARD": 11,
+    "SPLIT": 26,
+    "MIGRATION": 14,
+    "MAKER_REBATE": 4,
+    "TAKER_REBATE": 3
+   }
+  },
+  "cash_5m": {
+   "n": 1,
+   "sum": -515.04,
+   "mean": -515.041,
+   "sd": 0.0,
+   "t": null,
+   "win": 0.0,
+   "spent": 515.04,
+   "roi": -1.0
+  },
+  "cash_15m": {
+   "n": 0
+  },
+  "trades": {
+   "n": 1,
+   "usd": 515,
+   "buy_share": 1.0,
+   "taker_share": 1.0,
+   "s_left_p10_p50_p90": [
+    81,
+    81,
+    81
+   ],
+   "price_p10_p50_p90": [
+    0.3983609902,
+    0.3983609902,
+    0.3983609902
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x48185887c8dc95de60ee89722f1d0ee7894cbf0b",
+  "all_time_pnl": 296156.762488,
+  "maker_rebate": 802.576,
+  "name": null,
+  "5m": {
+   "n": 0
+  },
+  "15m": {
+   "n": 1,
+   "sum": -605.13,
+   "mean": -605.13,
+   "sd": 0.0,
+   "t": null,
+   "win": 0.0,
+   "cost": 605.13,
+   "roi": -1.0
+  },
+  "mints": false,
+  "activity": {
+   "trades": 1625,
+   "days": 30.53,
+   "trades_per_hour": 2.2,
+   "types": {
+    "REDEEM": 135,
+    "TRADE": 1625,
+    "YIELD": 31,
+    "REWARD": 10,
+    "MERGE": 23,
+    "SPLIT": 3,
+    "CONVERSION": 2,
+    "MAKER_REBATE": 4,
+    "TAKER_REBATE": 5
+   }
+  },
+  "cash_5m": {
+   "n": 0
+  },
+  "cash_15m": {
+   "n": 1,
+   "sum": -605.13,
+   "mean": -605.133,
+   "sd": 0.0,
+   "t": null,
+   "win": 0.0,
+   "spent": 605.13,
+   "roi": -1.0
+  },
+  "trades": {
+   "n": 3,
+   "usd": 605,
+   "buy_share": 1.0,
+   "taker_share": 1.0,
+   "s_left_p10_p50_p90": [
+    280,
+    283,
+    283
+   ],
+   "price_p10_p50_p90": [
+    0.3936843612,
+    0.42,
+    0.42
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.0,
+    0.333,
+    0.667,
+    0.0,
+    0.0
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x7f1561ec618ea00553e98fe6330a09cd5ddbe4c1",
+  "all_time_pnl": -5571.151494,
+  "maker_rebate": 16.9269,
+  "name": null,
+  "5m": {
+   "n": 1301,
+   "sum": -690.12,
+   "mean": -0.53,
+   "sd": 11.9,
+   "t": -1.61,
+   "win": 0.935,
+   "cost": 34950.47,
+   "roi": -0.0197
+  },
+  "15m": {
+   "n": 963,
+   "sum": -1062.11,
+   "mean": -1.103,
+   "sd": 16.79,
+   "t": -2.04,
+   "win": 0.544,
+   "cost": 43029.49,
+   "roi": -0.0247
+  },
+  "mints": false,
+  "activity": {
+   "trades": 6571,
+   "days": 16.94,
+   "trades_per_hour": 16.2,
+   "types": {
+    "REDEEM": 1996,
+    "TRADE": 6571
+   }
+  },
+  "cash_5m": {
+   "n": 1269,
+   "sum": -533.42,
+   "mean": -0.42,
+   "sd": 11.99,
+   "t": -1.25,
+   "win": 0.955,
+   "spent": 34883.27,
+   "roi": -0.0153
+  },
+  "cash_15m": {
+   "n": 787,
+   "sum": -475.49,
+   "mean": -0.604,
+   "sd": 18.25,
+   "t": -0.93,
+   "win": 0.663,
+   "spent": 43018.49,
+   "roi": -0.0111
+  },
+  "trades": {
+   "n": 6272,
+   "usd": 77980,
+   "buy_share": 1.0,
+   "taker_share": 0.871,
+   "s_left_p10_p50_p90": [
+    59,
+    189,
+    557
+   ],
+   "price_p10_p50_p90": [
+    0.52,
+    0.95,
+    0.98
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.046,
+    0.033,
+    0.032,
+    0.025,
+    0.864
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xa3c7578db2f51c3e2e69fc81c04feb36d7e7af62",
+  "all_time_pnl": 34525.007956,
+  "maker_rebate": 0.0,
+  "name": null,
+  "5m": {
+   "n": 13,
+   "sum": 115.94,
+   "mean": 8.919,
+   "sd": 242.92,
+   "t": 0.13,
+   "win": 0.923,
+   "cost": 27367.56,
+   "roi": 0.0042
+  },
+  "15m": {
+   "n": 29,
+   "sum": -1920.48,
+   "mean": -66.223,
+   "sd": 530.9,
+   "t": -0.67,
+   "win": 0.931,
+   "cost": 63370.35,
+   "roi": -0.0303
+  },
+  "mints": false,
+  "activity": {
+   "trades": 3846,
+   "days": 17.07,
+   "trades_per_hour": 9.4,
+   "types": {
+    "TRADE": 3846,
+    "REDEEM": 918
+   }
+  },
+  "cash_5m": {
+   "n": 13,
+   "sum": 115.89,
+   "mean": 8.915,
+   "sd": 242.91,
+   "t": 0.13,
+   "win": 0.923,
+   "spent": 27367.56,
+   "roi": 0.0042
+  },
+  "cash_15m": {
+   "n": 28,
+   "sum": -1933.53,
+   "mean": -69.055,
+   "sd": 540.41,
+   "t": -0.68,
+   "win": 0.929,
+   "spent": 62063.17,
+   "roi": -0.0312
+  },
+  "trades": {
+   "n": 406,
+   "usd": 111748,
+   "buy_share": 0.916,
+   "taker_share": 0.177,
+   "s_left_p10_p50_p90": [
+    58,
+    188,
+    313
+   ],
+   "price_p10_p50_p90": [
+    0.93,
+    0.98,
+    0.991
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x7c3db723f1d4d8cb9c550095203b686cb11e5c6b",
+  "all_time_pnl": 1695002.003283,
+  "maker_rebate": 4517.9713,
+  "name": null,
+  "5m": {
+   "n": 14,
+   "sum": -1154.74,
+   "mean": -82.481,
+   "sd": 201.03,
+   "t": -1.54,
+   "win": 0.286,
+   "cost": 3197.86,
+   "roi": -0.3611
+  },
+  "15m": {
+   "n": 77,
+   "sum": -3748.23,
+   "mean": -48.678,
+   "sd": 282.95,
+   "t": -1.51,
+   "win": 0.416,
+   "cost": 28337.4,
+   "roi": -0.1323
+  },
+  "mints": false,
+  "activity": {
+   "trades": 6957,
+   "days": 30.67,
+   "trades_per_hour": 9.5,
+   "types": {
+    "TRADE": 6957,
+    "REDEEM": 315,
+    "YIELD": 31,
+    "REWARD": 33,
+    "MERGE": 67,
+    "SPLIT": 2,
+    "MAKER_REBATE": 5,
+    "TAKER_REBATE": 5
+   }
+  },
+  "cash_5m": {
+   "n": 14,
+   "sum": -1154.8,
+   "mean": -82.486,
+   "sd": 201.03,
+   "t": -1.54,
+   "win": 0.214,
+   "spent": 3197.86,
+   "roi": -0.3611
+  },
+  "cash_15m": {
+   "n": 77,
+   "sum": -3749.89,
+   "mean": -48.7,
+   "sd": 282.95,
+   "t": -1.51,
+   "win": 0.416,
+   "spent": 28337.4,
+   "roi": -0.1323
+  },
+  "trades": {
+   "n": 2523,
+   "usd": 54167,
+   "buy_share": 0.753,
+   "taker_share": 0.131,
+   "s_left_p10_p50_p90": [
+    145,
+    476,
+    881
+   ],
+   "price_p10_p50_p90": [
+    0.02,
+    0.37,
+    0.79
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.325,
+    0.195,
+    0.328,
+    0.066,
+    0.087
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0x98ea5d60b234d6345f41e578b4822989fae638a5",
+  "all_time_pnl": 20556.481965,
+  "maker_rebate": 198.1003,
+  "name": null,
+  "5m": {
+   "n": 3,
+   "sum": -6876.4,
+   "mean": -2292.133,
+   "sd": 2647.42,
+   "t": -1.5,
+   "win": 0.0,
+   "cost": 6876.53,
+   "roi": -1.0
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": false,
+  "activity": {
+   "trades": 402,
+   "days": 25.47,
+   "trades_per_hour": 0.7,
+   "types": {
+    "TRADE": 402,
+    "REDEEM": 17,
+    "REWARD": 1,
+    "MAKER_REBATE": 2,
+    "TAKER_REBATE": 2
+   }
+  },
+  "cash_5m": {
+   "n": 3,
+   "sum": -6876.53,
+   "mean": -2292.176,
+   "sd": 2647.43,
+   "t": -1.5,
+   "win": 0.0,
+   "spent": 6876.53,
+   "roi": -1.0
+  },
+  "cash_15m": {
+   "n": 0
+  },
+  "trades": {
+   "n": 73,
+   "usd": 6877,
+   "buy_share": 1.0,
+   "taker_share": 0.123,
+   "s_left_p10_p50_p90": [
+    203,
+    204,
+    335
+   ],
+   "price_p10_p50_p90": [
+    0.34,
+    0.3400000008,
+    0.5100000032
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.0,
+    0.781,
+    0.219,
+    0.0,
+    0.0
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xf27d40745542dc871e127acff3a1c9d3910d9a88",
+  "all_time_pnl": -61216.892363,
+  "maker_rebate": 1347.2275,
+  "name": null,
+  "5m": {
+   "n": 2612,
+   "sum": -41252.65,
+   "mean": -15.794,
+   "sd": 162.91,
+   "t": -4.95,
+   "win": 0.605,
+   "cost": 556465.74,
+   "roi": -0.0741
+  },
+  "15m": {
+   "n": 0
+  },
+  "mints": false,
+  "activity": {
+   "trades": 10765,
+   "days": 16.93,
+   "trades_per_hour": 26.5,
+   "types": {
+    "TRADE": 10765,
+    "REDEEM": 1779
+   }
+  },
+  "cash_5m": {
+   "n": 2411,
+   "sum": -8850.6,
+   "mean": -3.671,
+   "sd": 149.95,
+   "t": -1.2,
+   "win": 0.654,
+   "spent": 555554.82,
+   "roi": -0.0159
+  },
+  "cash_15m": {
+   "n": 0
+  },
+  "trades": {
+   "n": 10765,
+   "usd": 558529,
+   "buy_share": 0.994,
+   "taker_share": 1.0,
+   "s_left_p10_p50_p90": [
+    29,
+    127,
+    242
+   ],
+   "price_p10_p50_p90": [
+    0.03,
+    0.5799999977,
+    0.95
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.231,
+    0.082,
+    0.203,
+    0.138,
+    0.346
+   ],
+   "capped": false
+  }
+ },
+ {
+  "wallet": "0xeebde7a0e019a63e6b476eb425505b7b3e6eba30",
+  "all_time_pnl": -213812.62323,
+  "maker_rebate": 162134.1993,
+  "name": null,
+  "5m": {
+   "n": 8658,
+   "sum": -78072.69,
+   "mean": -9.017,
+   "sd": 282.88,
+   "t": -2.97,
+   "win": 0.505,
+   "cost": 6265041.8,
+   "roi": -0.0125
+  },
+  "15m": {
+   "n": 377,
+   "sum": 225.04,
+   "mean": 0.597,
+   "sd": 15.2,
+   "t": 0.76,
+   "win": 0.568,
+   "cost": 1070.82,
+   "roi": 0.2102
+  },
+  "mints": false,
+  "activity": {
+   "trades": 146921,
+   "days": 11.03,
+   "trades_per_hour": 554.8,
+   "types": {
+    "TRADE": 146921,
+    "REDEEM": 3055,
+    "MAKER_REBATE": 11,
+    "TAKER_REBATE": 11
+   }
+  },
+  "cash_5m": {
+   "n": 2994,
+   "sum": -55006.94,
+   "mean": -18.372,
+   "sd": 268.52,
+   "t": -3.74,
+   "win": 0.485,
+   "spent": 6243795.49,
+   "roi": -0.0088
+  },
+  "cash_15m": {
+   "n": 68,
+   "sum": -31.55,
+   "mean": -0.464,
+   "sd": 10.61,
+   "t": -0.36,
+   "win": 0.603,
+   "spent": 1070.82,
+   "roi": -0.0295
+  },
+  "trades": {
+   "n": 146887,
+   "usd": 6266113,
+   "buy_share": 1.0,
+   "taker_share": 0.909,
+   "s_left_p10_p50_p90": [
+    66,
+    188,
+    299
+   ],
+   "price_p10_p50_p90": [
+    0.2285889545,
+    0.5299999868,
+    0.96
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.077,
+    0.187,
+    0.339,
+    0.195,
+    0.202
+   ],
+   "capped": true
+  }
+ },
+ {
+  "wallet": "0x5b6331e7ff0831a3fe2ed12004747db1a9c911a4",
+  "all_time_pnl": -3750600.290247,
+  "maker_rebate": 6128.9016,
+  "name": null,
+  "5m": {
+   "n": 4744,
+   "sum": -46296.02,
+   "mean": -9.759,
+   "sd": 178.54,
+   "t": -3.76,
+   "win": 0.489,
+   "cost": 258641.22,
+   "roi": -0.179
+  },
+  "15m": {
+   "n": 2036,
+   "sum": -15539.1,
+   "mean": -7.632,
+   "sd": 157.52,
+   "t": -2.19,
+   "win": 0.419,
+   "cost": 166700.6,
+   "roi": -0.0932
+  },
+  "mints": false,
+  "activity": {
+   "trades": 74658,
+   "days": 30.77,
+   "trades_per_hour": 101.1,
+   "types": {
+    "TRADE": 74658,
+    "REDEEM": 13021,
+    "YIELD": 31,
+    "REWARD": 17,
+    "MAKER_REBATE": 5
+   }
+  },
+  "cash_5m": {
+   "n": 4727,
+   "sum": -46255.52,
+   "mean": -9.785,
+   "sd": 178.81,
+   "t": -3.76,
+   "win": 0.488,
+   "spent": 257612.93,
+   "roi": -0.1796
+  },
+  "cash_15m": {
+   "n": 2029,
+   "sum": -15883.59,
+   "mean": -7.828,
+   "sd": 157.45,
+   "t": -2.24,
+   "win": 0.418,
+   "spent": 165469.9,
+   "roi": -0.096
+  },
+  "trades": {
+   "n": 18550,
+   "usd": 582340,
+   "buy_share": 0.838,
+   "taker_share": 0.881,
+   "s_left_p10_p50_p90": [
+    73,
+    230,
+    716
+   ],
+   "price_p10_p50_p90": [
+    0.0899999985,
+    0.4552133161,
+    0.85
+   ],
+   "price_bins_0_20_40_60_80": [
+    0.178,
+    0.229,
+    0.269,
+    0.177,
+    0.146
+   ],
+   "capped": false
+  }
+ }
+]
