@@ -1,0 +1,163 @@
+{
+ "fills": 823,
+ "prices": {
+  "5m all": {
+   "n": 780,
+   "usdc": 26047,
+   "win": 0.913,
+   "avg_price": 0.917,
+   "payout_c": 5.76
+  },
+  "5m pre-open": {
+   "n": 0
+  },
+  "5m with 10s move": {
+   "n": 632,
+   "usdc": 24584,
+   "win": 0.908,
+   "avg_price": 0.917,
+   "payout_c": 6.04
+  },
+  "5m against 10s move": {
+   "n": 128,
+   "usdc": 1273,
+   "win": 0.922,
+   "avg_price": 0.923,
+   "payout_c": -0.01
+  },
+  "5m with 60s move": {
+   "n": 671,
+   "usdc": 23581,
+   "win": 0.908,
+   "avg_price": 0.918,
+   "payout_c": 5.71
+  },
+  "5m against 60s move": {
+   "n": 109,
+   "usdc": 2466,
+   "win": 0.945,
+   "avg_price": 0.914,
+   "payout_c": 6.23
+  },
+  "5m with 300s move": {
+   "n": 713,
+   "usdc": 21132,
+   "win": 0.912,
+   "avg_price": 0.918,
+   "payout_c": 5.3
+  },
+  "5m against 300s move": {
+   "n": 67,
+   "usdc": 4916,
+   "win": 0.925,
+   "avg_price": 0.913,
+   "payout_c": 7.74
+  },
+  "5m ck_vs_k toward side -1000000000.0..-5 bp": {
+   "n": 0
+  },
+  "5m ck_vs_k toward side -5..0 bp": {
+   "n": 1,
+   "usdc": 10,
+   "win": 1.0,
+   "avg_price": 0.91,
+   "payout_c": 9.0
+  },
+  "5m ck_vs_k toward side 0..5 bp": {
+   "n": 86,
+   "usdc": 2247,
+   "win": 0.86,
+   "avg_price": 0.913,
+   "payout_c": 3.54
+  },
+  "5m ck_vs_k toward side 5..15 bp": {
+   "n": 434,
+   "usdc": 19896,
+   "win": 0.917,
+   "avg_price": 0.915,
+   "payout_c": 6.72
+  },
+  "5m ck_vs_k toward side 15..1000000000.0 bp": {
+   "n": 259,
+   "usdc": 3896,
+   "win": 0.923,
+   "avg_price": 0.93,
+   "payout_c": 2.07
+  },
+  "15m all": {
+   "n": 11,
+   "usdc": 105,
+   "win": 1.0,
+   "avg_price": 0.934,
+   "payout_c": 6.56
+  },
+  "15m pre-open": {
+   "n": 0
+  },
+  "15m with 10s move": {
+   "n": 9,
+   "usdc": 86,
+   "win": 1.0,
+   "avg_price": 0.935,
+   "payout_c": 6.46
+  },
+  "15m against 10s move": {
+   "n": 2,
+   "usdc": 19,
+   "win": 1.0,
+   "avg_price": 0.93,
+   "payout_c": 7.04
+  },
+  "15m with 60s move": {
+   "n": 8,
+   "usdc": 76,
+   "win": 1.0,
+   "avg_price": 0.938,
+   "payout_c": 6.19
+  },
+  "15m against 60s move": {
+   "n": 3,
+   "usdc": 29,
+   "win": 1.0,
+   "avg_price": 0.925,
+   "payout_c": 7.53
+  },
+  "15m with 300s move": {
+   "n": 8,
+   "usdc": 76,
+   "win": 1.0,
+   "avg_price": 0.941,
+   "payout_c": 5.93
+  },
+  "15m against 300s move": {
+   "n": 3,
+   "usdc": 29,
+   "win": 1.0,
+   "avg_price": 0.918,
+   "payout_c": 8.2
+  },
+  "15m ck_vs_k toward side -1000000000.0..-5 bp": {
+   "n": 0
+  },
+  "15m ck_vs_k toward side -5..0 bp": {
+   "n": 0
+  },
+  "15m ck_vs_k toward side 0..5 bp": {
+   "n": 0
+  },
+  "15m ck_vs_k toward side 5..15 bp": {
+   "n": 8,
+   "usdc": 76,
+   "win": 1.0,
+   "avg_price": 0.922,
+   "payout_c": 7.83
+  },
+  "15m ck_vs_k toward side 15..1000000000.0 bp": {
+   "n": 3,
+   "usdc": 29,
+   "win": 1.0,
+   "avg_price": 0.97,
+   "payout_c": 3.01
+  }
+ }
+}
