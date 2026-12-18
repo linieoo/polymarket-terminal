@@ -164,6 +164,74 @@ class LeadTaker(LateTaker):
                 "edge_min": 0.03}
 
 
+class LockTaker(StrategyBot):
+    """L1: buy the leader only when the window is all but decided. Late in a
+    window most of the final 60 s average is either fixed or close, so the
+    model's distance to the price to beat in standard deviations (``z``) says
+    how locked the result is. 17-18 Dec live paper (292 5m windows): with
+    z >= 3.5 and 20-120 s left the leader won every time (90 windows, asks
+    at .90-.99 with thousands of shares, +1.4% a buy after fees); z >= 3
+    lost once in 151. One buy per window, flat size, exact price to beat,
+    fresh Chainlink, and the exchanges' nowcast on the same side.
+    ``robust_sigma`` 1 sizes the sd with the largest of the 10/60/300 s
+    volatilities (calm-then-jump minutes made z look bigger than it was)."""
+
+    strategy = "L1-lock-taker"
+    defaults = {**StrategyBot.defaults,
+                "z_min": 3.5,
+                "min_secs_left": 20.0,
+                "max_secs_left": 120.0,
+                "min_ask": 0.90,
+                "max_ask": 0.99,
+                "usd": 50.0,
+                "robust_sigma": 0,
+                "need_nowcast": 1,
+                "max_spot_age_ms": 3000}
+
+    def _z(self, f: Fair, k_src: str) -> float:
+        sd = f.sd
+        if self.p["robust_sigma"]:
+            sig = self.model.sigmas()
+            got = [v for v in (sig["s10"], sig["s60"], sig["s300"]) if v is not None]
+            if got and sig["model"]:
+                e2 = self.model.twap_err ** 2 * (2 if k_src == "own" else 1)
+                ratio = max(got) / sig["model"]
+                sd = math.sqrt(max(f.sd * f.sd - e2, 0.0) * max(ratio, 1.0) ** 2 + e2)
+        return abs(f.mean - f.k) / sd if sd > 0 else float("inf")
+
+    async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:
+        p = self.p
+        if w.spent_usd > 0:
+            return self.hold(ctx, w, "already_bought")
+        if not p["min_secs_left"] <= f.secs_left <= p["max_secs_left"]:
+            return self.hold(ctx, w, "outside_slice")
+        if k_src not in ("official", "chainlink"):
+            return self.hold(ctx, w, "k_not_exact", k_src=k_src)
+        now = ctx.now_ms()
+        prim = self.model.ref.last.get(self.model.ref.primary)
+        age = now - prim[0] if prim else None
+        if age is None or age > p["max_spot_age_ms"]:
+            return self.hold(ctx, w, "spot_stale", spot_age_ms=age)
+        z = self._z(f, k_src)
+        outcome = "Up" if f.mean > f.k else "Down"
+        info = {"outcome": outcome, "z": z, "mean": f.mean, "k": f.k, "sd": f.sd, "k_src": k_src, "spot_age_ms": age}
+        if z < p["z_min"]:
+            return self.hold(ctx, w, "not_locked", **info)
+        if p["need_nowcast"]:
+            lead, _ = self.model.ref.lead_price(now)
+            if lead is None or (lead > f.k) != (outcome == "Up"):
+                return self.hold(ctx, w, "nowcast_disagrees", lead=lead, **info)
+        tok = w.token(outcome)
+        ask_u = ctx.book(tok).best_ask
+        if ask_u is None:
+            return self.hold(ctx, w, "no_ask", **info)
+        ask = ask_u / 1e6
+        if not p["min_ask"] <= ask <= p["max_ask"]:
+            return self.hold(ctx, w, "ask_out_of_range", ask=ask, **info)
+        did = self.decide(ctx, w, "buy", "locked", ask=ask, usd=p["usd"], limit=p["max_ask"], **info)
+        await self.buy_now(ctx, w, tok, p["usd"], p["max_ask"], did)
+
+
 class FairMaker(StrategyBot):
     strategy = "B1-fair-maker"
     defaults = {**StrategyBot.defaults,

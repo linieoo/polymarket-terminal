@@ -880,3 +880,54 @@ def test_one_side_maker_stops_bidding_the_other_side_once_filled():
     asyncio.run(m.act(ctx, w, Fair(p_up=0.55, mean=0, sd=1, k=0, secs_left=240), "official"))
     reasons = {f.get("outcome"): f.get("reason") for _, f in logs}
     assert reasons["Down"] == "one_side" and reasons["Up"] == "requote_wait"
+
+
+def test_lock_taker_buys_the_leader_once_only_when_locked():
+    from types import SimpleNamespace
+
+    from polysim.runner import LocalBook
+    from decimal import Decimal
+
+    from polysim.strategy import LockTaker
+    from polysim.strategy.base import Window
+    from polysim.strategy.fair import Fair
+    now = [(W5 + 240) * 1000]
+    lead = [100_050.0]
+    sig = {"s10": 1e-5, "s60": 1e-5, "s300": 1e-5, "model": 1e-5}
+    b = LockTaker(usd=50)
+    b.model = SimpleNamespace(ref=SimpleNamespace(primary="chainlink", last={"chainlink": (now[0] - 500, 100_040.0)},
+                                                  lead_price=lambda t: (lead[0], "x")),
+                              sigmas=lambda: sig, twap_err=1.0)
+    w = Window(slug=f"btc-updown-5m-{W5}", series="5m", start_s=W5, end_s=W5 + 300, market_id="0x05", up="U", down="D")
+    up, down = LocalBook(), LocalBook()
+    up.bids, up.asks = {970_000: 100e6}, {980_000: 5000e6}
+    down.bids, down.asks = {20_000: 5000e6}, {30_000: 100e6}
+    logs, sent = [], []
+
+    async def place_market_order(**kw):
+        sent.append(kw)
+        return SimpleNamespace(ok=True, status="matched", taking_amount=Decimal("51"), making_amount=Decimal("50"),
+                               order_id="o1", message="")
+
+    ctx = SimpleNamespace(bot_id="l1", now_ms=lambda: now[0], seen_ts=now[0], seen_recv=now[0],
+                          book=lambda tok: up if tok == "U" else down,
+                          log=lambda row_type, **f: logs.append((row_type, f)),
+                          client=SimpleNamespace(place_market_order=place_market_order))
+    reason = lambda: [f for t, f in logs if t == "decision"][-1]["reason"]
+    asyncio.run(b.act(ctx, w, Fair(p_up=0.9, mean=100_040.0, sd=20.0, k=100_000.0, secs_left=60), "official"))
+    assert reason() == "not_locked"  # z = 2
+    lead[0] = 99_990.0  # the exchanges already say Down
+    asyncio.run(b.act(ctx, w, Fair(p_up=0.99, mean=100_040.0, sd=10.0, k=100_000.0, secs_left=60), "official"))
+    assert reason() == "nowcast_disagrees" and not sent
+    lead[0] = 100_050.0
+    asyncio.run(b.act(ctx, w, Fair(p_up=0.99, mean=100_040.0, sd=10.0, k=100_000.0, secs_left=60), "own"))
+    assert reason() == "k_not_exact"
+    asyncio.run(b.act(ctx, w, Fair(p_up=0.99, mean=100_040.0, sd=10.0, k=100_000.0, secs_left=60), "official"))
+    assert reason() == "locked" and sent[0]["token_id"] == "U" and sent[0]["amount"] == "50.00"
+    assert sent[0]["max_price"] == "0.99"
+    asyncio.run(b.act(ctx, w, Fair(p_up=0.99, mean=100_040.0, sd=10.0, k=100_000.0, secs_left=50), "official"))
+    assert reason() == "already_bought" and len(sent) == 1
+    sig["s10"] = 4e-5  # a jumpy last 10 s: the robust sd is ~4x wider, z ~1
+    r = LockTaker(robust_sigma=1)
+    r.model = b.model
+    assert r._z(Fair(p_up=0.99, mean=100_040.0, sd=10.0, k=100_000.0, secs_left=60), "official") < 1.1
