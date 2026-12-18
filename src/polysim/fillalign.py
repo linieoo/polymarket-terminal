@@ -169,10 +169,15 @@ class Spots:
                         self.final[ev.asset] = float(ev.final_price)
                 elif isinstance(ev, PriceTick) and ev.source in sources:
                     try:
-                        self.ts[ev.source].append(ev.ts)
-                        self.px[ev.source].append(float(ev.price))
+                        px = float(ev.price)
                     except ValueError:
-                        pass
+                        continue
+                    ts, pxs = self.ts[ev.source], self.px[ev.source]
+                    if ts and ts[-1] // 250 == ev.ts // 250:  # one price per 250 ms is plenty here
+                        ts[-1], pxs[-1] = ev.ts, px
+                    else:
+                        ts.append(ev.ts)
+                        pxs.append(px)
         for src in self.ts:  # files can overlap a little at hour edges
             pairs = sorted(zip(self.ts[src], self.px[src]))
             self.ts[src] = [a for a, _ in pairs]
