@@ -26,3 +26,17 @@ def test_tracker_series_follow_settlement_time_whatever_the_row_order():
         t.row({"type": "settlement", "bot_id": "a", "market": f"m{ts}", "asset": f"U{ts}", "payout": pay, "ts": ts})
         t.snapshot()  # a refresh between the two
     assert t.snapshot()["series"]["a"] == [(100, 5.0), (300, 0.0)]
+
+
+def test_tracker_splits_trading_fees_and_maker_rebate_base():
+    t = Tracker()
+    t.row({"type": "fill", "bot_id": "m", "asset": "U", "side": "BUY", "liquidity": "maker", "price_u": 600_000,
+           "size_u": 10_000_000, "fee": "0", "fee_equivalent": "0.3", "ts": 1})
+    t.row({"type": "fill", "bot_id": "m", "asset": "U", "side": "BUY", "liquidity": "taker", "price_u": 500_000,
+           "size_u": 10_000_000, "fee": "0.2", "ts": 2})
+    t.row({"type": "settlement", "bot_id": "m", "market": "w", "asset": "U", "winner": True, "payout": "20", "ts": 9})
+    (b,) = t.snapshot()["bots"]
+    assert (b["pnl"], b["trading"], b["fees"], b["rebate_base"]) == (8.8, 9.0, 0.2, 0.3)
+    assert (b["maker"], b["taker"], b["capital"]) == (1, 1, 11.2)
+    (p,) = t.positions["m"]
+    assert p[4:8] == [10.0, 10.0, 20.0, 0.55] and p[10] == 1.0 and p[11:] == [11.2, 9.0, 0.2, 8.8]
