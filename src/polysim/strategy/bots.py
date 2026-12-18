@@ -54,6 +54,12 @@ class TwapTaker(StrategyBot):
                 "only_last_s": 0.0,  # > 0: trade only this many seconds before the close
                 "need_exact_k": 0,  # 1: only with the official or Chainlink price to beat
                 "cooldown_ms": 1500,
+                # sizing: "kelly" (kelly_frac of bankroll on the model's q), "flat" (max_order_usd
+                # every time) or "edge" (size_lo at edge_min rising to max_order_usd at
+                # edge_min + size_edge_span: bigger where the edge after fees is bigger)
+                "size_mode": "kelly",
+                "size_lo": 10.0,
+                "size_edge_span": 0.05,
                 # 14 Dec replays: away from the close the book is as good a forecaster as the model,
                 # and buying wherever the model alone is above the ask bought its errors
                 "mkt_w": 0.5}
@@ -95,7 +101,13 @@ class TwapTaker(StrategyBot):
             return self.hold(ctx, w, "cooldown", **info)
         limit = max_buy_price(q, p["edge_min"], p["fee_rate"])
         kelly = kelly_fraction(q, ask, taker_fee(ask, p["fee_rate"]))
-        want = p["kelly_frac"] * kelly * p["bankroll"]
+        if p["size_mode"] == "flat":
+            want = p["max_order_usd"]
+        elif p["size_mode"] == "edge":
+            x = min(1.0, max(0.0, (edge - p["edge_min"]) / p["size_edge_span"]))
+            want = p["size_lo"] + x * (p["max_order_usd"] - p["size_lo"])
+        else:
+            want = p["kelly_frac"] * kelly * p["bankroll"]
         room = p["max_window_usd"] - w.spent_usd
         if room < MIN_SHARES * ask:
             return self.hold(ctx, w, "window_cap_reached", spent_usd=w.spent_usd, **info)

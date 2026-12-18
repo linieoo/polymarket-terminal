@@ -841,3 +841,17 @@ def test_spot_move_taker_k_reference_and_one_sided_books():
     asyncio.run(b.act(ctx, w, f, "official"))
     assert buys == [("U", 20.0, 0.95)]
     assert any(r.get("move_bp") == 20.0 for _, r in logs)
+
+
+def test_twap_taker_sizes_flat_or_by_edge(hour, tmp_path):
+    paths, prices = hour
+    out = tmp_path / "run.jsonl"
+    run(paths, prices, {"ff": TwapTaker(series="5m", size_mode="flat", max_order_usd=20, max_window_usd=60),
+                        "fe": TwapTaker(series="5m", size_mode="edge", size_lo=10, max_order_usd=30,
+                                        size_edge_span=0.05, max_window_usd=60)}, sink_path=out)
+    rows = [json.loads(x) for x in open(out)]
+    buys = {b: [r for r in rows if r["type"] == "decision" and r["action"] == "buy" and r["bot_id"] == b]
+            for b in ("ff", "fe")}
+    assert buys["ff"][0]["want_usd"] == 20 and buys["ff"][0]["usd"] == 20.0
+    e = buys["fe"][0]["edge_after_fee"]  # far above edge_min + span here -> the top size
+    assert e > 0.08 and buys["fe"][0]["want_usd"] == pytest.approx(30.0)
