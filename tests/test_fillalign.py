@@ -37,3 +37,33 @@ def test_align_reads_top_of_book_and_markouts(tmp_path):
     assert r["bid"] == 0.48 and r["ask"] == 0.52 and r["where"] == "at bid"
     assert r["mid_1s"] == 0.50 and r["mid_5s"] == 0.56
     assert summ["5m all"]["markout_5s_c"] == 8.0
+
+
+def test_prices_mode_marks_winner_and_moves(tmp_path):
+    from polysim.fillalign import Spots, add_prices, price_summary
+
+    act = tmp_path / "w.jsonl.gz"
+    rows = [{"type": "TRADE", "timestamp": START - 60, "slug": f"btc-updown-5m-{START}", "side": "BUY",
+             "outcome": "Up", "price": 0.5, "size": 10, "usdc_size": 5, "token_id": UP, "transaction_hash": "a"}]
+    with gzip.open(act, "wt") as fh:
+        fh.write(json.dumps({"src": "activity", "data": rows + rows}) + "\n")
+    fills = load_fills(act)
+    assert len(fills) == 1
+    pr = tmp_path / "prices-x.jsonl.gz"
+    t = START * 1000
+    lines = [{"recv_ns": (t - 400_000 + i * 1000) * 1_000_000, "src": "binance",
+              "raw": json.dumps({"e": "aggTrade", "T": t - 400_000 + i * 1000, "p": str(100000 + i), "q": "1"})}
+             for i in range(400)]
+    lines.append({"recv_ns": (t + 330_000) * 1_000_000, "src": "gamma",
+                  "raw": json.dumps({"slug": f"btc-updown-5m-{START}", "priceToBeat": 100000, "finalPrice": 100050})})
+    with gzip.open(pr, "wt") as fh:
+        for x in lines:
+            fh.write(json.dumps(x) + "\n")
+    sp = Spots()
+    sp.load([pr])
+    rs, _ = align(fills, [])
+    add_prices(rs, sp)
+    (r,) = rs
+    assert r["winner"] == "Up" and r["payout"] == 1.0 and r["bn_mv60_bp"] > 0 and r["ck_vs_k_bp"] is None
+    s = price_summary(rs)
+    assert s["5m pre-open"]["n"] == 1 and s["5m with 60s move"]["win"] == 1.0
