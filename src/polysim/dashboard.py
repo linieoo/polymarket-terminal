@@ -6,7 +6,7 @@ Follows the newest run in ``--paper-dir`` (or ``--run``), reads its
 telemetry as it grows and serves a page with each bot's settled P&L over
 time (cumulative, one point per settled window) and a table: P&L, windows,
 win rate, worst window, max drawdown, fills, fees, open cost. The page
-refreshes every 5 s. Listens on 127.0.0.1 only: open it through an SSH
+refreshes every 10 s. Listens on 127.0.0.1 only: open it through an SSH
 tunnel (``ssh -L 8787:127.0.0.1:8787 server``).
 """
 
@@ -20,8 +20,67 @@ import time
 from collections import defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 from .fastjson import loads
+
+
+DESC = {
+    "a1": "Model taker. Buys whichever side the TWAP model prices above the ask by >3c after fees; "
+          "quarter-Kelly size, max $25/order, $60/window. 5m.",
+    "a1fav": "a1 limited to favourites priced 50-80c. The main candidate; never changed.",
+    "a1ff": "a1fav with a flat $20 per buy (sizing test).",
+    "a1fe": "a1fav sized by edge: $10 at the minimum edge, up to $30 at 5c more edge.",
+    "m1": "Maker version of a1fav. Post-only bids 3c under the model price on both sides, 20 shares, 50-80c, no fees.",
+    "m1w": "m1 with bids 5c under the model price.",
+    "m1one": "m1, but once filled on one side of a window it stops bidding the other side (both-sided windows lost).",
+    "f1s": "5m spot-move taker. Buys the side BTC moved toward (Binance, >=10bp from the window open) at <=72c, "
+           "mid-window.",
+    "f1sx": "f1s measured from the official strike, ask 35-72c, looser feed gates.",
+    "f3": "15m post-shakeout taker. After a dip and recovery, buys the side back in favour (55-65c best).",
+    "f3x": "f3 with looser feed gates.",
+    "f3k": "f3 measured from the official strike, looser feed gates.",
+    "f3s": "f3 on 5m windows, 2:00-3:40 into the window.",
+    "f4": "5m last-15-s leader taker (rarely trades: the leader's book is usually one-sided at 99c).",
+    "f4e": "f4 at 240-280 s, >=5bp, ask 60-90c.",
+    "s1": "'Only when confident' late taker. One $20 buy per window on an exact strike, last 150 s at 80-95c.",
+    "s2": "'Only when confident' late taker. One $20 buy per window on an exact strike, last 90 s at 85-97c.",
+    "s3": "'Only when confident' late taker. One $20 buy per window on an exact strike, last 240 s at 70-90c "
+          "with a 5c edge.",
+    "l1": "Lock taker. One $50 buy of the leader when BTC is >=3.5 sd from the strike with 20-120 s left, "
+          "ask 90-99c, exchanges agree. Tiny wins, rare big loss.",
+    "l1b": "l1 at $150 per buy.",
+    "l2": "l1 with z >= 3 and a volatility-robust sd.",
+    "l3": "l1 with z >= 3.",
+    "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
+           "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
+    "c3b": "c3r's pair, also when it costs up to 4c over $1 if the chance of the $2 band makes it worth it. "
+           "Worst case a few cents per pair.",
+    "c3h": "c3r's pair, also when it costs up to 3c over $1 if the chance of the $2 band makes it worth it. "
+           "Worst case a few cents per pair.",
+}
+KEY_PARAMS = ("series", "min_price", "max_price", "min_ask", "max_ask", "edge_min", "half_spread", "usd",
+              "max_order_usd", "max_window_usd", "only_last_s", "z_min", "min_move_bp")
+
+
+def describe(bot: str, run: dict | None) -> str:
+    if bot in DESC:
+        return DESC[bot]
+    if not run:
+        return ""
+    p = run.get("params") or {}
+    keys = ", ".join(f"{k} {p[k]}" for k in KEY_PARAMS if k in p)
+    return f"{run.get('strategy', '')}: {keys}"
+
+
+def thin(pts: list, n: int = 500) -> list:
+    """At most about n points, evenly spaced, the last one kept."""
+    if len(pts) <= n:
+        return pts
+    step = len(pts) / n
+    out = [pts[int(i * step)] for i in range(n)]
+    out[-1] = pts[-1]
+    return out
 
 
 class Tracker:
@@ -31,48 +90,86 @@ class Tracker:
         self.cost: dict[tuple[str, str], float] = defaultdict(float)  # (bot, asset) -> money in (fees included)
         self.fees: dict[str, float] = defaultdict(float)
         self.fills: dict[str, int] = defaultdict(int)
-        self.pending: dict[tuple[str, str], float] = {}  # (bot, market) -> P&L of its settled assets so far
+        self.maker: dict[str, int] = defaultdict(int)  # maker fills
+        self.rebate_base: dict[str, float] = defaultdict(float)  # taker fee our maker fills generated
+        self.capital: dict[str, float] = defaultdict(float)  # buys incl. fees
+        self.pending: dict[tuple[str, str], list] = {}  # (bot, market) -> [net P&L, fees] of its settled assets
         self.seen_asset: set[tuple[str, str]] = set()
-        self.windows: dict[str, list[tuple[int, float]]] = defaultdict(list)  # bot -> [(settle ts, P&L)]
+        self.windows: dict[str, list[tuple[int, float]]] = defaultdict(list)  # bot -> [(settle ts, net P&L)]
+        self.wfees: dict[str, float] = defaultdict(float)  # fees of settled windows
         self._last_market: dict[tuple[str, str], int] = {}
         self.known: set[str] = set()  # every bot of the run, also before its first fill
-        self.open_fills: dict[tuple[str, str], list] = defaultdict(list)  # (bot, asset) -> [ts, side, price, shares, fee]
+        self.runs: dict[str, dict] = {}  # bot -> its bot_run row (strategy, params)
+        self.open_fills: dict[tuple[str, str], list] = defaultdict(list)  # (bot, asset) -> [ts, side, px, sh, fee, liq]
         self.trades: dict[str, list] = defaultdict(list)  # bot -> [ts, pnl, side, price, shares, won]
+        self.positions: dict[str, list] = defaultdict(list)  # bot -> settled positions (see _position)
 
     def row(self, r: dict) -> None:
         t = r.get("type")
         if t == "bot_run":
             self.known.add(r["bot_id"])
+            self.runs[r["bot_id"]] = {"strategy": r.get("strategy", ""), "params": r.get("params") or {}}
         elif t == "fill":
             bot, asset = r["bot_id"], r["asset"]
             notional = r["price_u"] * r["size_u"] / 1e12
             fee = float(r.get("fee") or 0)
-            self.cost[(bot, asset)] += (notional if r["side"] == "BUY" else -notional) + fee
+            liq = r.get("liquidity") or "taker"
+            buy = r["side"] == "BUY"
+            self.cost[(bot, asset)] += (notional if buy else -notional) + fee
             self.fees[bot] += fee
             self.fills[bot] += 1
-            self.open_fills[(bot, asset)].append([r["ts"], r["side"], r["price_u"] / 1e6, r["size_u"] / 1e6, fee])
+            if liq == "maker":
+                self.maker[bot] += 1
+                self.rebate_base[bot] += float(r.get("fee_equivalent") or 0)
+            if buy:
+                self.capital[bot] += notional + fee
+            self.open_fills[(bot, asset)].append([r["ts"], r["side"], r["price_u"] / 1e6, r["size_u"] / 1e6, fee, liq])
         elif t == "settlement":
             bot, asset, market = r["bot_id"], r["asset"], r.get("market", "")
             if (bot, asset) in self.seen_asset:
                 return
             self.seen_asset.add((bot, asset))
             fills = self.open_fills.pop((bot, asset), [])
-            held = sum(sh if sd == "BUY" else -sh for _, sd, _, sh, _ in fills)
-            per_share = float(r.get("payout") or 0) / held if held > 1e-9 else 0.0
-            for ts, sd, px, sh, fee in fills:  # each trade's own settled P&L
+            held = sum(f[3] if f[1] == "BUY" else -f[3] for f in fills)
+            payout = float(r.get("payout") or 0)
+            per_share = payout / held if held > 1e-9 else 0.0
+            for ts, sd, px, sh, fee, _ in fills:  # each trade's own settled P&L
                 sign = 1.0 if sd == "BUY" else -1.0
                 self.trades[bot].append([ts, sign * sh * (per_share - px) - fee, sd, px, sh, bool(r.get("winner"))])
-            pnl = float(r.get("payout") or 0) - self.cost.pop((bot, asset), 0.0)
+            pnl = payout - self.cost.pop((bot, asset), 0.0)
+            fees = sum(f[4] for f in fills)
+            if fills:
+                self.positions[bot].append(self._position(r, fills, payout, pnl, fees))
             key = (bot, market)
-            self.pending[key] = self.pending.get(key, 0.0) + pnl
+            acc = self.pending.setdefault(key, [0.0, 0.0])
+            acc[0] += pnl
+            acc[1] += fees
             # a market settles both assets at the same ts: book the window once both are in
             if self._last_market.get(key) == r.get("ts"):
                 self._close(bot, key, r["ts"])
             else:
                 self._last_market[key] = r.get("ts")
 
+    @staticmethod
+    def _position(r: dict, fills: list, payout: float, pnl: float, fees: float) -> list:
+        """[open ts, settle ts, market, won, maker shares, taker shares, bought, avg buy, sold, avg sell,
+        exit per share, capital, trading P&L, fees, net]"""
+        b = [f for f in fills if f[1] == "BUY"]
+        s = [f for f in fills if f[1] != "BUY"]
+        bought, sold = sum(f[3] for f in b), sum(f[3] for f in s)
+        mk = sum(f[3] for f in fills if f[5] == "maker")
+        held = bought - sold
+        return [fills[0][0], r.get("ts"), r.get("market", ""), bool(r.get("winner")),
+                round(mk, 2), round(bought + sold - mk, 2),
+                round(bought, 2), round(sum(f[2] * f[3] for f in b) / bought, 4) if bought else None,
+                round(sold, 2), round(sum(f[2] * f[3] for f in s) / sold, 4) if sold else None,
+                round(payout / held, 4) if held > 1e-9 else None,
+                round(sum(f[2] * f[3] + f[4] for f in b), 2), round(pnl + fees, 2), round(fees, 2), round(pnl, 2)]
+
     def _close(self, bot: str, key, ts: int) -> None:
-        self.windows[bot].append((ts, self.pending.pop(key, 0.0)))
+        pnl, fees = self.pending.pop(key, [0.0, 0.0])
+        self.windows[bot].append((ts, pnl))
+        self.wfees[bot] += fees
 
     def flush_single(self) -> None:
         """Windows where the bot held only one asset (one settlement row)."""
@@ -80,7 +177,8 @@ class Tracker:
             bot = key[0]
             self._close(bot, key, self._last_market.get(key) or 0)
 
-    def snapshot(self) -> dict:
+    def snapshot(self, n: int = 0) -> dict:
+        """``n`` > 0 thins each bot's chart series to about n points."""
         self.flush_single()
         bots = sorted(set(self.windows) | set(self.fills) | self.known)
         table, series = [], {}
@@ -94,13 +192,19 @@ class Tracker:
                 peak = max(peak, cum)
                 dd = max(dd, peak - cum)
                 pts.append((ts, round(cum, 2)))
-            series[b] = pts
+            series[b] = thin(pts, n) if n else pts
             open_cost = sum(v for (bb, _), v in self.cost.items() if bb == b and v > 0)
-            table.append({"bot": b, "pnl": round(cum, 2), "windows": len(ws),
+            fills, maker, cap = self.fills.get(b, 0), self.maker.get(b, 0), self.capital.get(b, 0.0)
+            table.append({"bot": b, "pnl": round(cum, 2), "trading": round(cum + self.wfees.get(b, 0.0), 2),
+                          "windows": len(ws),
                           "win_rate": round(sum(1 for x in ws if x > 0) / len(ws), 3) if ws else None,
                           "worst": round(min(ws), 2) if ws else None, "max_drawdown": round(dd, 2),
-                          "fills": self.fills.get(b, 0), "fees": round(self.fees.get(b, 0.0), 2),
-                          "open_cost": round(open_cost, 2)})
+                          "fills": fills, "maker": maker, "taker": fills - maker,
+                          "fees": round(self.fees.get(b, 0.0), 2), "rebates": 0.0,
+                          "rebate_base": round(self.rebate_base.get(b, 0.0), 2), "capital": round(cap, 2),
+                          "roi": round(cum / cap, 4) if cap > 0 else None,
+                          "open_cost": round(open_cost, 2), "strategy": (self.runs.get(b) or {}).get("strategy", ""),
+                          "desc": describe(b, self.runs.get(b))})
         trades = {}
         for b in bots:
             pend = [[f[0], None, f[1], f[2], f[3], None] for (bb, _), fs in self.open_fills.items() if bb == b for f in fs]
@@ -109,7 +213,7 @@ class Tracker:
                 if pnl is not None:
                     cum += pnl
                 pts.append([ts, round(cum, 2), None if pnl is None else round(pnl, 2), sd, px, round(sh, 2), won])
-            trades[b] = pts
+            trades[b] = thin(pts, n) if n else pts
         return {"bots": table, "series": series, "trades": trades}
 
 
@@ -124,10 +228,16 @@ def merged(trackers: list[Tracker]) -> Tracker:
             m.windows[b].extend(ws)
         for b, tr in t.trades.items():
             m.trades[b].extend(tr)
-        for b, n in t.fills.items():
-            m.fills[b] += n
-        for b, x in t.fees.items():
-            m.fees[b] += x
+        for b, ps in t.positions.items():
+            m.positions[b].extend(ps)
+        for src, dst in ((t.fills, m.fills), (t.maker, m.maker)):
+            for b, x in src.items():
+                dst[b] += x
+        for src, dst in ((t.fees, m.fees), (t.wfees, m.wfees), (t.rebate_base, m.rebate_base),
+                         (t.capital, m.capital)):
+            for b, x in src.items():
+                dst[b] += x
+        m.runs.update(t.runs)
         m.known |= t.known
     if trackers:
         m.open_fills, m.cost = trackers[-1].open_fills, trackers[-1].cost
@@ -154,6 +264,8 @@ class Follower(threading.Thread):
         self.pos: dict[str, int] = {}
         self.updated = 0.0
         self.loading = True  # until every run has been read to its end once
+        self.version = 0  # bumped whenever new rows are read
+        self._cache: tuple[int, bytes, Tracker | None] = (-1, b"", None)
 
     def _runs(self) -> list[str]:
         if self.run_name:
@@ -179,6 +291,7 @@ class Follower(threading.Thread):
                             t.row(loads(line))
                         except (ValueError, KeyError, TypeError):
                             continue
+                        self.version += 1
                     self.pos[run] = self.pos.get(run, 0) + end
                 fh.seek(self.pos[run])
                 if len(chunk) < self.CHUNK:
@@ -203,115 +316,207 @@ class Follower(threading.Thread):
                 pass
             time.sleep(5)
 
-    def data(self) -> dict:
+    def _merged(self) -> Tracker:
+        """The merged view, rebuilt only when new rows came in (callers hold the lock)."""
+        v, body, m = self._cache
+        if m is None or v != self.version:
+            m = merged(list(self.trackers.values()))
+            self._cache = (self.version, b"", m)
+        return self._cache[2]
+
+    def data_json(self) -> bytes:
+        """The page's /data, cached between changes: polling it costs nothing while nothing changes."""
         with self.lock:
+            v, body, m = self._cache
+            if body and v == self.version and m is not None:
+                return body
+            m = self._merged()
             runs = list(self.trackers)
-            ts = list(self.trackers.values())
-            snap = merged(ts).snapshot()
-            newest = ts[-1].known if ts else set()
-            snap["running"] = sorted(newest)
+            snap = m.snapshot(500)
+            snap["running"] = sorted(self.trackers[runs[-1]].known) if runs else []
             snap["runs"] = [[r, run_start_ms(r)] for r in runs]
             snap["run"] = runs[-1] if runs else None
             snap["updated"] = self.updated
             snap["loading"] = self.loading
-            return snap
+            body = json.dumps(snap, separators=(",", ":")).encode()
+            self._cache = (self.version, body, m)
+            return body
+
+    def data(self) -> dict:
+        return json.loads(self.data_json())
+
+    def positions(self, bot: str, limit: int = 500) -> list:
+        """A bot's settled positions, newest first."""
+        with self.lock:
+            ps = self._merged().positions.get(bot, [])
+            return sorted(ps, key=lambda x: x[1] or 0, reverse=True)[:limit]
 
 
-PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Paper P&amp;L</title>
+PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Polysim · paper trading</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-body{font:14px system-ui,sans-serif;margin:20px;background:#0f1115;color:#ddd}
-h1{font-size:18px;margin:0 0 4px} .sub{color:#888;margin-bottom:12px}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}
-.card{background:#171a21;border:1px solid #2a2f3a;border-radius:6px;padding:8px}.card h2{font-size:14px;margin:0 0 4px;font-weight:600}
-.card h2 span{font-weight:400;color:#999;margin-left:8px}.card canvas{width:100%;height:220px;display:block}
-table{border-collapse:collapse;margin-top:14px;background:#171a21}
-td,th{padding:5px 10px;border-bottom:1px solid #2a2f3a;text-align:right} th{color:#999;font-weight:600}
-td:first-child,th:first-child{text-align:left} .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
-.pos{color:#3fb950}.neg{color:#f85149} label{cursor:pointer}
-#tip{position:fixed;pointer-events:none;background:#0b0d11;border:1px solid #3a4150;border-radius:5px;padding:6px 8px;font-size:12px;line-height:1.45;display:none;white-space:nowrap;z-index:9}
-.stop{font-size:11px;color:#d29922;border:1px solid #d2992255;border-radius:3px;padding:0 4px;margin-left:6px}.mode{margin-bottom:10px}.mode button{background:#171a21;color:#ccc;border:1px solid #2a2f3a;padding:4px 10px;border-radius:4px;cursor:pointer}.mode button.on{background:#2a3140;color:#fff}
+:root{--bg:#0b0d12;--card:#12151c;--line:#232835;--mute:#8a93a6;--txt:#e6e9ef;--pos:#3fb950;--neg:#f85149;--acc:#5b8def}
+*{box-sizing:border-box}body{font:13px/1.45 Inter,system-ui,-apple-system,sans-serif;margin:0;background:var(--bg);color:var(--txt)}
+header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#0b0d12e6;backdrop-filter:blur(6px);z-index:5}
+header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}header .pill{font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:20px;padding:2px 10px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--pos);margin-right:6px;box-shadow:0 0 6px var(--pos)}
+main{padding:18px 22px;max-width:1700px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}.kpi .l{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.6px}
+.kpi .v{font-size:20px;font-weight:650;margin-top:2px}.kpi .s{font-size:11px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.card h2{font-size:13px;margin:0 0 8px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.chip{cursor:pointer;user-select:none;border:1px solid var(--line);border-radius:20px;padding:2px 10px 2px 8px;font-size:12px;color:var(--mute);display:inline-flex;align-items:center;gap:6px}
+.chip.on{color:var(--txt);border-color:#3a4256;background:#191d27}.chip i{width:9px;height:9px;border-radius:50%;display:inline-block;opacity:.35}.chip.on i{opacity:1}
+button{background:#191d27;color:#cfd5e1;border:1px solid var(--line);border-radius:6px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}button:hover{border-color:#3a4256}button.on{background:#25304a;color:#fff;border-color:#3b4f7a}
+#big{width:100%;height:340px;display:block}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--mute);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px;cursor:pointer;user-select:none}th:hover{color:var(--txt)}
+td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#161a23}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.mute{color:var(--mute)}
+.info{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid #4a5468;color:#9aa3b5;font-size:10px;font-style:italic;font-family:Georgia,serif;cursor:help;margin-left:5px}
+.stop{font-size:10px;color:#d29922;border:1px solid #d2992255;border-radius:4px;padding:0 5px;margin-left:6px}
+.sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:12px}
+#grid .card{margin:0}#grid canvas{width:100%;height:200px;display:block}.meta{font-weight:400;color:var(--mute);font-size:12px}
+.tr{margin-top:8px;max-height:320px;overflow:auto;border-top:1px solid var(--line)}.tr table td,.tr table th{padding:4px 6px;font-size:12px}
+.tag{font-size:10px;border-radius:4px;padding:0 5px;border:1px solid}.mk{color:#58a6ff;border-color:#58a6ff55}.tk{color:#d2a8ff;border-color:#d2a8ff55}
+#tip{position:fixed;pointer-events:none;background:#0a0c10f2;border:1px solid #343b4c;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.5;display:none;z-index:20;max-width:420px;box-shadow:0 6px 24px #0008}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{flex:1}
 </style></head><body>
-<h1>Paper trading: settled P&amp;L per bot (all runs today)</h1><div class="sub" id="sub"></div>
-<div class="mode"><button data-m="trade" class="on">per trade</button> <button data-m="window">per window</button> &nbsp; <label><input type="checkbox" id="showstop" checked> show stopped bots</label> &nbsp; <label><input type="checkbox" id="sameaxis"> same time axis for all bots</label></div><div id="grid"></div><table id="t"></table><div id="tip"></div>
+<header><h1>Polysim · paper trading</h1><span class="pill" id="sub">loading…</span><span class="sp"></span>
+<label class="mute"><input type="checkbox" id="showstop" checked> stopped bots</label></header>
+<main>
+<div class="kpis" id="kpis"></div>
+<div class="card"><h2>All bots · cumulative net P&amp;L <span class="meta">(selected bots, by settled window)</span><span class="sp"></span>
+<button data-sel="all">all</button><button data-sel="none">none</button><button data-sel="run">running</button><button data-sel="top">top 5</button></h2>
+<div class="chips" id="chips"></div><canvas id="big"></canvas></div>
+<div class="card"><h2>Bots <span class="meta">click a column to sort · ⓘ for what each bot does · rebates are 0 at our volume tier; "rebate base" is the taker fee our maker fills generated, the amount a rebate tier would pay a share of · liquidity rewards are not modelled</span></h2>
+<div style="overflow:auto"><table id="t"></table></div></div>
+<div class="row" style="margin:4px 0 10px"><b>Per bot</b><span class="sp"></span>
+<button data-m="trade" class="on">per trade</button><button data-m="window">per window</button>
+<label class="mute"><input type="checkbox" id="sameaxis"> same time axis</label>
+<label class="mute"><input type="checkbox" id="showgrid" checked> show per-bot charts</label></div>
+<div id="grid"></div>
+</main><div id="tip"></div>
 <script>
-const COLORS=["#2563eb","#dc2626","#16a34a","#9333ea","#ea580c","#0891b2","#ca8a04","#db2777","#4b5563","#65a30d","#7c3aed","#0d9488","#b91c1c","#1d4ed8"];
-let hidden=new Set(), last=null, mode="trade", RUNS=[];
-function fmt(x){return x==null?"":(x>0?"+":"")+x.toFixed(2)}
-function hhmm(t,span){const d=new Date(t),hm=d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
-  return span>20*3600e3?d.toLocaleDateString([], {month:"short",day:"numeric"})+" "+hm:hm}
-function range(s,t0,t1){if(document.getElementById("sameaxis").checked||!s.length)return [t0,t1];
-  let a=s[0][0],b=s[s.length-1][0];if(b-a<600e3){const m=(a+b)/2;a=m-300e3;b=m+300e3}const p=(b-a)*0.03;return [a-p,b+p]}
+const PAL=["#5b8def","#f0883e","#3fb950","#bc8cff","#f85149","#39c5cf","#e3b341","#ff7b72","#7ee787","#a5d6ff","#d2a8ff","#ffa657","#56d364","#79c0ff","#ff9bce","#b3c2d1","#e2c08d","#8ddb8c","#f778ba","#6cb6ff","#dbab09","#a371f7","#2ea043","#fa7970"];
+let CIDX={};const col=b=>PAL[(CIDX[b]??0)%PAL.length];
+let last=null,mode="trade",RUNS=[],sortK="pnl",sortD=-1,openTr=new Set();
+let sel=new Set(JSON.parse(localStorage.getItem("sel")||"null")||[]),selInit=localStorage.getItem("sel")!=null;
+const save=()=>localStorage.setItem("sel",JSON.stringify([...sel]));
+const $=id=>document.getElementById(id),tip=$("tip");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money=(x,d=2)=>x==null?"–":(x<0?"−$":"$")+Math.abs(x).toFixed(d);
+const sgn=(x,d=2)=>x==null?"–":(x>0?"+":x<0?"−":"")+"$"+Math.abs(x).toFixed(d);
+const cls=x=>x==null?"":x>=0?"pos":"neg";
+function hhmm(t,span){const d=new Date(t),hm=d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});return span>20*3600e3?d.toLocaleDateString([],{month:"short",day:"numeric"})+" "+hm:hm}
+function showTip(e,html){tip.innerHTML=html;tip.style.display="block";tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=Math.min(e.clientY+14,innerHeight-tip.offsetHeight-8)+"px"}
+function hideTip(){tip.style.display="none"}
+function axes(g,W,H,L,R,T,B,t0,t1,y0,y1){
+  const X=t=>L+(t-t0)/(t1-t0)*(W-L-R),Y=v=>T+(y1-v)/(y1-y0)*(H-T-B);g.font="11px system-ui";g.lineWidth=1;
+  const raw=(y1-y0)/5,m=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,5,10].map(k=>k*m).find(k=>k>=raw);
+  for(let v=Math.ceil(y0/st)*st;v<=y1;v+=st){const y=Y(v);g.strokeStyle="#1c212c";g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();
+    g.fillStyle="#7d8597";const lab=(v<0?"−$":"$")+(st<1?Math.abs(v).toFixed(st<0.1?2:1):Math.round(Math.abs(v)));g.fillText(lab,L-6-g.measureText(lab).width,y+4)}
+  const nx=Math.max(2,Math.floor((W-L-R)/(t1-t0>20*3600e3?150:90)));for(let i=0;i<=nx;i++){const t=t0+(t1-t0)*i/nx,x=X(t);g.strokeStyle="#1c212c";g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();
+    g.fillStyle="#7d8597";const lab=hhmm(t,t1-t0),w=g.measureText(lab).width;g.fillText(lab,Math.max(L,Math.min(x-w/2,W-R-w)),H-B+15)}
+  RUNS.slice(1).forEach(([n,t])=>{if(t==null||t<t0||t>t1)return;const x=X(t);g.strokeStyle="#39404f";g.setLineDash([2,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([])});
+  g.strokeStyle="#4a5263";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();return [X,Y]}
+function setup(c){const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);return [g,W,H]}
+function valAt(s,t){let lo=0,hi=s.length-1,v=null;while(lo<=hi){const m=(lo+hi)>>1;if(s[m][0]<=t){v=s[m][1];lo=m+1}else hi=m-1}return v}
+function big(d,hiT){
+  const c=$("big"),[g,W,H]=setup(c),L=64,R=14,T=10,B=26,bots=shown(d).filter(b=>sel.has(b.bot));
+  let t0=Infinity,t1=-Infinity,y0=0,y1=0;bots.forEach(b=>(d.series[b.bot]||[]).forEach(([t,v])=>{t0=Math.min(t0,t);t1=Math.max(t1,t);y0=Math.min(y0,v);y1=Math.max(y1,v)}));
+  if(!isFinite(t0)){g.fillStyle="#7d8597";g.font="13px system-ui";g.fillText(bots.length?"no settled windows yet":"pick bots above",W/2-60,H/2);c.onmousemove=null;return}
+  if(t1==t0)t1=t0+60e3;if(y1==y0)y1=y0+1;const p=(y1-y0)*.08;y0-=p;y1+=p;const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1);
+  bots.forEach(b=>{const s=d.series[b.bot]||[];if(!s.length)return;g.strokeStyle=col(b.bot);g.lineWidth=1.8;g.beginPath();g.moveTo(X(s[0][0]),Y(0));
+    let pv=0;s.forEach(([t,v])=>{g.lineTo(X(t),Y(pv));g.lineTo(X(t),Y(v));pv=v});g.lineTo(X(t1),Y(pv));g.stroke()});
+  if(hiT!=null){const x=X(hiT);g.strokeStyle="#8b93a3";g.setLineDash([3,3]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([])}
+  c.onmousemove=e=>{const rc=c.getBoundingClientRect(),x=e.clientX-rc.left;if(x<L||x>W-R){hideTip();return}const t=t0+(x-L)/(W-L-R)*(t1-t0);big(d,t);
+    const rows=bots.map(b=>[b.bot,valAt(d.series[b.bot]||[],t)]).filter(r=>r[1]!=null).sort((a,b)=>b[1]-a[1]);
+    showTip(e,`<b>${new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</b><br>`+rows.map(([b,v])=>`<span class="sw" style="background:${col(b)}"></span>${b} <span class="${cls(v)}" style="float:right;margin-left:18px">${sgn(v)}</span>`).join("<br>"))};
+  c.onmouseleave=()=>{hideTip();big(d)}}
 function panel(c,s,t0,t1,hi){
-  const r=window.devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
-  c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);
-  const L=62,R=10,T=8,B=34;let y0=0,y1=0;s.forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
-  if(y1==y0)y1=y0+1;const pad=(y1-y0)*0.1;y0-=pad;y1+=pad;
-  const X=t=>L+(t-t0)/(t1-t0)*(W-L-R),Y=v=>T+(y1-v)/(y1-y0)*(H-T-B);
-  g.font="11px system-ui";g.lineWidth=1;
-  const raw=(y1-y0)/4,m=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,5,10].map(k=>k*m).find(k=>k>=raw);
-  for(let v=Math.ceil(y0/st)*st;v<=y1;v+=st){const y=Y(v);g.strokeStyle="#262b35";g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();
-    g.fillStyle="#9aa0aa";const lab="$"+(st<1?v.toFixed(st<0.1?2:1):Math.round(v));g.fillText(lab,L-4-g.measureText(lab).width,y+4)}
-  const nx=Math.max(2,Math.floor((W-L-R)/(t1-t0>20*3600e3?150:80)));for(let i=0;i<=nx;i++){const t=t0+(t1-t0)*i/nx,x=X(t);g.strokeStyle="#262b35";g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();
-    g.fillStyle="#9aa0aa";const lab=hhmm(t,t1-t0),w=g.measureText(lab).width;g.fillText(lab,Math.max(L,Math.min(x-w/2,W-R-w)),H-B+14)}
-  g.fillStyle="#777";g.fillText("time",(W-L)/2+L-10,H-4);
-  g.save();g.translate(10,T+(H-T-B)/2);g.rotate(-Math.PI/2);g.fillText("profit",-14,0);g.restore();
-  RUNS.slice(1).forEach(([n,t])=>{if(t==null||t<t0||t>t1)return;const x=X(t);g.strokeStyle="#4a5263";g.setLineDash([2,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([])});
-  g.strokeStyle="#555";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();
-  c._X=X;c._Y=Y;if(!s.length){g.fillStyle="#777";g.fillText(mode=="trade"?"no trades yet":"no settled windows yet",L+10,Y(0)-6);return}
+  const [g,W,H]=setup(c),L=60,R=10,T=8,B=24;let y0=0,y1=0;s.forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
+  if(y1==y0)y1=y0+1;const pad=(y1-y0)*.1;y0-=pad;y1+=pad;const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1);c._X=X;
+  if(!s.length){g.fillStyle="#7d8597";g.fillText(mode=="trade"?"no trades yet":"no settled windows yet",L+10,Y(0)-6);return}
   const pts=[[s[0][0],0],...s],z=Y(0);
-  for(const [col,fill,top,h] of [["#3fb950","rgba(63,185,80,.15)",T,z-T],["#f85149","rgba(248,81,73,.15)",z,H-B-z]]){
-    g.save();g.beginPath();g.rect(L,top,W-L-R,h);g.clip();
-    g.beginPath();g.moveTo(X(pts[0][0]),z);pts.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(pts[pts.length-1][0]),z);g.closePath();g.fillStyle=fill;g.fill();
-    g.beginPath();pts.forEach(([t,v],i)=>i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v)));g.strokeStyle=col;g.lineWidth=2;g.stroke();
-    s.forEach(p=>{g.beginPath();g.arc(X(p[0]),Y(p[1]),2.5,0,7);if(mode=="trade"&&p[2]==null){g.strokeStyle=col;g.lineWidth=1;g.stroke()}else{g.fillStyle=col;g.fill()}});g.restore()}
-  if(hi!=null){const p=s[hi],x=X(p[0]);g.strokeStyle="#8b93a3";g.setLineDash([3,3]);g.lineWidth=1;g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);
-    g.beginPath();g.arc(x,Y(p[1]),4.5,0,7);g.strokeStyle="#fff";g.stroke()}
-}
+  for(const [cl,fill,top,h] of [["#3fb950","rgba(63,185,80,.13)",T,z-T],["#f85149","rgba(248,81,73,.13)",z,H-B-z]]){
+    g.save();g.beginPath();g.rect(L,top,W-L-R,h);g.clip();g.beginPath();g.moveTo(X(pts[0][0]),z);pts.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(pts[pts.length-1][0]),z);g.closePath();g.fillStyle=fill;g.fill();
+    g.beginPath();pts.forEach(([t,v],i)=>i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v)));g.strokeStyle=cl;g.lineWidth=1.8;g.stroke();
+    if(s.length<400)s.forEach(p=>{g.beginPath();g.arc(X(p[0]),Y(p[1]),2.2,0,7);if(mode=="trade"&&p[2]==null){g.strokeStyle=cl;g.lineWidth=1;g.stroke()}else{g.fillStyle=cl;g.fill()}});g.restore()}
+  if(hi!=null){const p=s[hi],x=X(p[0]);g.strokeStyle="#8b93a3";g.setLineDash([3,3]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);g.beginPath();g.arc(x,Y(p[1]),4.5,0,7);g.strokeStyle="#fff";g.stroke()}}
 function tipHtml(b,p){const t=new Date(p[0]).toLocaleTimeString();
-  if(mode=="window")return `<b>${b}</b> · ${t}<br>window P&L <span class="${p[2]>=0?"pos":"neg"}">${fmt(p[2])}</span><br>total <span class="${p[1]>=0?"pos":"neg"}">${fmt(p[1])}</span>`;
-  return `<b>${b}</b> · ${t}<br>${p[3]} ${p[5]} shares @ ${(p[4]*100).toFixed(0)}c`+
-   (p[2]==null?`<br><span style="color:#999">not settled yet</span>`:`<br>trade P&L <span class="${p[2]>=0?"pos":"neg"}">${fmt(p[2])}</span> (${p[6]?"won":"lost"})`)+
-   `<br>total <span class="${p[1]>=0?"pos":"neg"}">${fmt(p[1])}</span>`}
-function hover(c,s,t0,t1){const tip=document.getElementById("tip");
-  c.onmousemove=e=>{if(!s.length)return;const rc=c.getBoundingClientRect(),x=e.clientX-rc.left;let bi=0,bd=1e9;
-    s.forEach((p,i)=>{const d=Math.abs(c._X(p[0])-x);if(d<bd){bd=d;bi=i}});panel(c,s,t0,t1,bi);
-    tip.innerHTML=tipHtml(c.dataset.b,s[bi]);tip.style.display="block";
-    tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=(e.clientY+14)+"px"};
-  c.onmouseleave=()=>{tip.style.display="none";panel(c,s,t0,t1)}}
+  if(mode=="window")return `<b>${b}</b> · ${t}<br>window P&amp;L <span class="${cls(p[2])}">${sgn(p[2])}</span><br>total <span class="${cls(p[1])}">${sgn(p[1])}</span>`;
+  return `<b>${b}</b> · ${t}<br>${p[3]} ${p[5]} shares @ ${(p[4]*100).toFixed(0)}c`+(p[2]==null?`<br><span class="mute">not settled yet</span>`:`<br>trade P&amp;L <span class="${cls(p[2])}">${sgn(p[2])}</span> (${p[6]?"won":"lost"})`)+`<br>total <span class="${cls(p[1])}">${sgn(p[1])}</span>`}
 function pts(d,b){if(mode=="trade")return d.trades[b]||[];let prev=0;return (d.series[b]||[]).map(([t,v])=>{const r=[t,v,+(v-prev).toFixed(2)];prev=v;return r})}
-function draw(d){
-  let t0=Infinity,t1=-Infinity;d.bots.forEach(b=>pts(d,b.bot).forEach(([t])=>{t0=Math.min(t0,t);t1=Math.max(t1,t)}));
-  if(!isFinite(t0)){t0=Date.now()-3600e3;t1=Date.now()} if(t1==t0)t1=t0+60000;
-  RUNS=d.runs||[];const run=new Set(d.running||[]),show=document.getElementById("showstop").checked;
-  const order=[...d.bots].sort((a,b)=>(run.has(b.bot)-run.has(a.bot))||a.bot.localeCompare(b.bot));
-  const grid=document.getElementById("grid");
-  grid.innerHTML=order.filter(b=>!hidden.has(b.bot)&&(show||run.has(b.bot))).map(b=>`<div class="card"><h2>${b.bot}${run.has(b.bot)?"":'<span class="stop">stopped</span>'}<span class="${b.pnl>=0?"pos":"neg"}">${fmt(b.pnl)}</span>`+
-    `<span>${b.fills} trades · ${b.windows} windows${b.win_rate==null?"":" · "+(b.win_rate*100).toFixed(0)+"% won"}</span></h2><canvas data-b="${b.bot}"></canvas></div>`).join("");
-  grid.querySelectorAll("canvas").forEach(c=>{const s=pts(d,c.dataset.b),[a,b]=range(s,t0,t1);panel(c,s,a,b);hover(c,s,a,b)});
-}
-function table(d){
-  let h="<tr><th>bot</th><th>P&amp;L</th><th>windows</th><th>win rate</th><th>worst window</th><th>max drawdown</th><th>trades (fills)</th><th>fees</th><th>open cost</th></tr>";
-  d.bots.forEach((b,i)=>{h+=`<tr><td><label><input type="checkbox" data-b="${b.bot}" ${hidden.has(b.bot)?"":"checked"}> <span class="sw" style="background:${COLORS[i%COLORS.length]}"></span>${b.bot}</label></td>`+
-   `<td class="${b.pnl>=0?"pos":"neg"}">${fmt(b.pnl)}</td><td>${b.windows}</td><td>${b.win_rate==null?"":(b.win_rate*100).toFixed(0)+"%"}</td>`+
-   `<td>${fmt(b.worst)}</td><td>${b.max_drawdown.toFixed(2)}</td><td>${b.fills}</td><td>${b.fees.toFixed(2)}</td><td>${b.open_cost.toFixed(2)}</td></tr>`});
-  const t=document.getElementById("t");t.innerHTML=h;
-  t.querySelectorAll("input").forEach(e=>e.onchange=()=>{e.checked?hidden.delete(e.dataset.b):hidden.add(e.dataset.b);draw(last)});
-}
-async function tick(){try{const d=await (await fetch("data")).json();last=d;
-  document.getElementById("sub").textContent=`${d.loading?"loading older runs… ":""}${(d.runs||[]).length} runs, newest ${d.run} · updated ${new Date(d.updated*1000).toLocaleTimeString()} · refreshes every 5 s`;
-  draw(d);table(d)}catch(e){document.getElementById("sub").textContent="no data: "+e}}
-document.querySelectorAll(".mode button").forEach(bt=>bt.onclick=()=>{mode=bt.dataset.m;document.querySelectorAll(".mode button").forEach(x=>x.classList.toggle("on",x==bt));last&&draw(last)});
-document.getElementById("showstop").onchange=()=>last&&draw(last);
-document.getElementById("sameaxis").onchange=()=>last&&draw(last);
-tick();setInterval(tick,5000);window.onresize=()=>last&&draw(last);
+function shown(d){const run=new Set(d.running||[]),st=$("showstop").checked;return d.bots.filter(b=>st||run.has(b.bot))}
+function kpis(d){const bs=shown(d).filter(b=>sel.has(b.bot)),S=k=>bs.reduce((a,b)=>a+(b[k]||0),0);
+  const k=[["Net P&L",sgn(S("pnl")),cls(S("pnl")),`${bs.length} bots selected`],["Trading P&L",sgn(S("trading")),cls(S("trading")),"settled payout − cost, before fees"],
+   ["Fees paid",money(S("fees")),"",`${S("taker")} taker fills`],["Rebates","$0.00","",`base ${money(S("rebate_base"))} · 0% at our tier`],["Rewards","not modelled","mute","liquidity rewards"],
+   ["Capital deployed",money(S("capital"),0),"","buys incl. fees"],["Trades",S("fills").toLocaleString(),"",`${S("maker").toLocaleString()} maker · ${S("taker").toLocaleString()} taker`]];
+  $("kpis").innerHTML=k.map(([l,v,c,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`).join("")}
+function chips(d){$("chips").innerHTML=shown(d).map(b=>`<span class="chip ${sel.has(b.bot)?"on":""}" data-b="${esc(b.bot)}"><i style="background:${col(b.bot)}"></i>${esc(b.bot)}</span>`).join("");
+  $("chips").querySelectorAll(".chip").forEach(e=>e.onclick=()=>{const b=e.dataset.b;sel.has(b)?sel.delete(b):sel.add(b);save();render()})}
+const COLS=[["bot","bot"],["pnl","net P&L"],["trading","trading"],["fees","fees"],["rebate_base","rebate base"],["fills","trades"],["maker","maker"],["taker","taker"],["capital","capital"],["roi","ROI"],["windows","windows"],["win_rate","win rate"],["worst","worst window"],["max_drawdown","max DD"],["open_cost","open"]];
+function table(d){const run=new Set(d.running||[]);const bs=[...shown(d)].sort((a,b)=>{const x=a[sortK],y=b[sortK];return (typeof x=="string"?x.localeCompare(y):((x??-1e18)-(y??-1e18)))*sortD});
+  let h="<thead><tr>"+COLS.map(([k,l])=>`<th data-k="${k}">${l}${sortK==k?(sortD>0?" ▲":" ▼"):""}</th>`).join("")+"</tr></thead><tbody>";
+  bs.forEach(b=>{h+=`<tr><td><input type="checkbox" data-b="${esc(b.bot)}" ${sel.has(b.bot)?"checked":""}> <span class="sw" style="background:${col(b.bot)}"></span>${esc(b.bot)}<span class="info" data-d="${esc(b.desc||b.strategy||"")}">i</span>${run.has(b.bot)?"":'<span class="stop">stopped</span>'}</td>`+
+   `<td class="${cls(b.pnl)}"><b>${sgn(b.pnl)}</b></td><td class="${cls(b.trading)}">${sgn(b.trading)}</td><td>${money(b.fees)}</td><td class="mute">${money(b.rebate_base)}</td><td>${b.fills}</td><td>${b.maker}</td><td>${b.taker}</td>`+
+   `<td>${money(b.capital,0)}</td><td class="${cls(b.roi)}">${b.roi==null?"–":(b.roi*100).toFixed(1)+"%"}</td><td>${b.windows}</td><td>${b.win_rate==null?"–":(b.win_rate*100).toFixed(0)+"%"}</td>`+
+   `<td class="${cls(b.worst)}">${sgn(b.worst)}</td><td>${money(b.max_drawdown)}</td><td>${money(b.open_cost)}</td></tr>`});
+  const t=$("t");t.innerHTML=h+"</tbody>";
+  t.querySelectorAll("th").forEach(e=>e.onclick=()=>{const k=e.dataset.k;sortD=sortK==k?-sortD:(k=="bot"?1:-1);sortK=k;table(d)});
+  t.querySelectorAll("input").forEach(e=>e.onchange=()=>{e.checked?sel.add(e.dataset.b):sel.delete(e.dataset.b);save();render()});
+  infoTips(t)}
+function infoTips(root){root.querySelectorAll(".info").forEach(e=>{e.onmousemove=ev=>showTip(ev,esc(e.dataset.d)||"no description");e.onmouseleave=hideTip})}
+function grid(d){const g=$("grid");if(!$("showgrid").checked){g.innerHTML="";return}
+  let t0=Infinity,t1=-Infinity;d.bots.forEach(b=>pts(d,b.bot).forEach(([t])=>{t0=Math.min(t0,t);t1=Math.max(t1,t)}));if(!isFinite(t0)){t0=Date.now()-3600e3;t1=Date.now()}if(t1==t0)t1=t0+60e3;
+  const run=new Set(d.running||[]),bs=shown(d).filter(b=>sel.has(b.bot)).sort((a,b)=>(run.has(b.bot)-run.has(a.bot))||b.pnl-a.pnl);
+  g.innerHTML=bs.map(b=>`<div class="card"><h2><span class="sw" style="background:${col(b.bot)}"></span>${esc(b.bot)}<span class="info" data-d="${esc(b.desc||b.strategy||"")}">i</span>${run.has(b.bot)?"":'<span class="stop">stopped</span>'}<span class="${cls(b.pnl)}">${sgn(b.pnl)}</span>`+
+   `<span class="meta">${b.fills} trades (${b.maker} maker / ${b.taker} taker) · ${b.windows} windows${b.win_rate==null?"":" · "+(b.win_rate*100).toFixed(0)+"% won"}</span><span class="sp"></span><button data-tr="${esc(b.bot)}" class="${openTr.has(b.bot)?"on":""}">trades</button></h2>`+
+   `<canvas data-b="${esc(b.bot)}"></canvas><div class="tr" data-trb="${esc(b.bot)}" style="display:${openTr.has(b.bot)?"block":"none"}"></div></div>`).join("");
+  g.querySelectorAll("canvas").forEach(c=>{const s=pts(d,c.dataset.b);let a=t0,b=t1;if(!$("sameaxis").checked&&s.length){a=s[0][0];b=s[s.length-1][0];if(b-a<600e3){const m=(a+b)/2;a=m-300e3;b=m+300e3}const p=(b-a)*.03;a-=p;b+=p}
+    panel(c,s,a,b);c.onmousemove=e=>{if(!s.length)return;const x=e.clientX-c.getBoundingClientRect().left;let bi=0,bd=1e9;s.forEach((p,i)=>{const dd=Math.abs(c._X(p[0])-x);if(dd<bd){bd=dd;bi=i}});panel(c,s,a,b,bi);showTip(e,tipHtml(c.dataset.b,s[bi]))};
+    c.onmouseleave=()=>{hideTip();panel(c,s,a,b)}});
+  g.querySelectorAll("button[data-tr]").forEach(e=>e.onclick=()=>{const b=e.dataset.tr;openTr.has(b)?openTr.delete(b):openTr.add(b);grid(d)});
+  openTr.forEach(b=>loadTrades(b));infoTips(g)}
+const trCache={};
+async function loadTrades(b){const box=document.querySelector(`.tr[data-trb="${CSS.escape(b)}"]`);if(!box)return;
+  if(trCache[b]&&trCache[b].v==last.updated){box.innerHTML=trCache[b].h;return}
+  try{const ps=await (await fetch("trades?bot="+encodeURIComponent(b)+"&limit=300")).json();
+    let h=`<table><thead><tr><th>opened</th><th>settled</th><th>result</th><th>liq.</th><th>bought</th><th>entry</th><th>sold</th><th>exit</th><th>capital</th><th>trading</th><th>fees</th><th>net</th></tr></thead><tbody>`;
+    ps.forEach(p=>{const liq=(p[4]>0?'<span class="tag mk">M</span> ':"")+(p[5]>0?'<span class="tag tk">T</span>':"");
+      const ex=p[9]!=null?(p[9]*100).toFixed(1)+"c":(p[10]==null?"–":(p[10]*100).toFixed(0)+"c");
+      h+=`<tr><td class="mute">${new Date(p[0]).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"})}</td><td>${new Date(p[1]).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</td><td class="${p[3]?"pos":"neg"}">${p[3]?"won":"lost"}</td><td>${liq}</td>`+
+       `<td>${p[6]}</td><td>${p[7]==null?"–":(p[7]*100).toFixed(1)+"c"}</td><td>${p[8]||"–"}</td><td>${ex}</td><td>${money(p[11])}</td><td class="${cls(p[12])}">${sgn(p[12])}</td><td>${money(p[13])}</td><td class="${cls(p[14])}"><b>${sgn(p[14])}</b></td></tr>`});
+    h+=ps.length?"</tbody></table>":"</tbody></table><div class='mute' style='padding:6px'>no settled positions yet</div>";trCache[b]={v:last.updated,h};box.innerHTML=h}catch(e){box.textContent="could not load trades: "+e}}
+function render(){if(!last)return;const d=last;if(!selInit){d.bots.forEach(b=>sel.add(b.bot));selInit=true;save()}kpis(d);chips(d);big(d);table(d);grid(d)}
+async function tick(){try{const d=await (await fetch("data")).json();last=d;RUNS=d.runs||[];CIDX={};d.bots.forEach((b,i)=>CIDX[b.bot]=i);
+  $("sub").innerHTML=`<span class="dot" style="${d.loading?"background:#d29922;box-shadow:0 0 6px #d29922":""}"></span>${d.loading?"loading older runs · ":""}${RUNS.length} runs · ${(d.running||[]).length} bots running · updated ${new Date(d.updated*1000).toLocaleTimeString()}`;
+  render()}catch(e){$("sub").textContent="no data: "+e}}
+document.querySelectorAll("button[data-m]").forEach(bt=>bt.onclick=()=>{mode=bt.dataset.m;document.querySelectorAll("button[data-m]").forEach(x=>x.classList.toggle("on",x==bt));last&&grid(last)});
+document.querySelectorAll("button[data-sel]").forEach(bt=>bt.onclick=()=>{const d=last;if(!d)return;const k=bt.dataset.sel;sel=new Set();
+  if(k=="all")shown(d).forEach(b=>sel.add(b.bot));if(k=="run")(d.running||[]).forEach(b=>sel.add(b));if(k=="top")[...shown(d)].sort((a,b)=>b.pnl-a.pnl).slice(0,5).forEach(b=>sel.add(b.bot));save();render()});
+["showstop","sameaxis","showgrid"].forEach(i=>$(i).onchange=render);
+tick();setInterval(tick,10000);window.onresize=()=>last&&render();
 </script></body></html>"""
 
 
 def make_handler(follower: Follower):
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
-            if self.path.startswith("/data"):
-                body, ctype = json.dumps(follower.data()).encode(), "application/json"
+            url = urlparse(self.path)
+            if url.path == "/data":
+                body, ctype = follower.data_json(), "application/json"
+            elif url.path == "/trades":
+                q = parse_qs(url.query)
+                try:
+                    limit = max(1, min(5000, int((q.get("limit") or ["500"])[0])))
+                except ValueError:
+                    limit = 500
+                body = json.dumps(follower.positions((q.get("bot") or [""])[0], limit)).encode()
+                ctype = "application/json"
             else:
                 body, ctype = PAGE.encode(), "text/html; charset=utf-8"
             self.send_response(200)
