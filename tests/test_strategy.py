@@ -931,3 +931,17 @@ def test_lock_taker_buys_the_leader_once_only_when_locked():
     r = LockTaker(robust_sigma=1)
     r.model = b.model
     assert r._z(Fair(p_up=0.99, mean=100_040.0, sd=10.0, k=100_000.0, secs_left=60), "official") < 1.1
+
+
+def test_chain_arb_band_counts_the_chance_both_legs_win_and_caps_the_loss(hour, tmp_path):
+    paths, prices = hour
+    out = tmp_path / "run.jsonl"
+    run(paths, prices, {"c3b": ChainArb(rv=0, band_w=1.0), "c3x": ChainArb(rv=0, band_w=1.0, max_pair_loss=-0.5)},
+        sink_path=out)
+    rows = [json.loads(x) for x in open(out)]
+    (p, *_) = [r for r in rows if r["type"] == "decision" and r["action"] == "buy_pair" and r["bot_id"] == "c3b"]
+    assert 0.0 < p["p_band"] < 1.0  # the final can land between K15 46,800 and K5 46,850
+    assert p["edge"] == pytest.approx(1.0 + p["p_band"] - p["pair_cost"])
+    held = [r for r in rows if r["type"] == "decision" and r["bot_id"] == "c3x"]
+    assert not [r for r in held if r["action"] == "buy_pair"]
+    assert any(r.get("reason") == "lock_loss_too_big" for r in held)

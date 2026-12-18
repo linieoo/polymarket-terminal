@@ -840,7 +840,13 @@ class ChainArb(StrategyBot):
     defaults = {**StrategyBot.defaults,
                 "series": "5m,15m",
                 "lock": 1,  # buy the locked pair in the third 5m window
-                "lock_edge_min": 0.01,  # 1 - (ask_a + ask_b + fees), per pair
+                "lock_edge_min": 0.01,  # 1 + band_w * p_band - (ask_a + ask_b + fees), per pair
+                # The pair pays 1 outside the band between K5 and K15 and 2 inside it (both
+                # legs win). band_w 0: buy only riskless pairs (cost < 1); band_w > 0 also counts
+                # the model's chance of the band, so a pair may cost a bit over 1, never losing
+                # more than max_pair_loss per pair.
+                "band_w": 0.0,
+                "max_pair_loss": 1.0,
                 "k_margin_usd": 0.0,  # min |K5 - K15| when both are official numbers
                 "k_margin_own_usd": 15.0,  # ... when either is our own TWAP (gap to Chainlink sd ~3 USD)
                 "max_pair_usd": 50.0,
@@ -885,7 +891,8 @@ class ChainArb(StrategyBot):
     async def _lock(self, ctx, w15: Window, w5: Window) -> bool:
         p = self.p
         if w15.k_official is not None and w5.k_official is not None:
-            dk, margin, k_src = w5.k_official - w15.k_official, p["k_margin_usd"], "official"
+            k5v, k15v = w5.k_official, w15.k_official
+            dk, margin, k_src = k5v - k15v, p["k_margin_usd"], "official"
         else:
             # Gamma publishes the official price to beat minutes into a window: use our own
             # TWAPs (same basis, so it cancels) with a wider margin
@@ -894,6 +901,7 @@ class ChainArb(StrategyBot):
             if k5 is None or k15 is None:
                 self.hold(ctx, w15, "lock_no_k")
                 return False
+            k5v, k15v = k5, k15
             dk, margin, k_src = k5 - k15, p["k_margin_own_usd"], f"{s5}/{s15}"
         if abs(dk) < margin:
             self.hold(ctx, w15, "lock_k_too_close", dk=dk, k_src=k_src)
@@ -906,9 +914,19 @@ class ChainArb(StrategyBot):
             return False
         pa, pb = ba.best_ask / 1e6, bb.best_ask / 1e6
         cost = pa + pb + taker_fee(pa, p["fee_rate"]) + taker_fee(pb, p["fee_rate"])
+        p_band = 0.0
+        if p["band_w"] > 0:
+            f5 = w5.last_fair
+            if f5 is not None and f5.sd > 0:
+                lo, hi = sorted((k5v, k15v))
+                p_band = max(0.0, norm_cdf((hi - f5.mean) / f5.sd) - norm_cdf((lo - f5.mean) / f5.sd))
+        edge = 1.0 + p["band_w"] * p_band - cost
         info = {"dk": dk, "k_src": k_src, "leg_a": f"{a[0].series} {a[1]}", "leg_b": f"{b[0].series} {b[1]}", "ask_a": pa,
-                "ask_b": pb, "pair_cost": cost, "edge": 1.0 - cost}
-        if 1.0 - cost < p["lock_edge_min"]:
+                "ask_b": pb, "pair_cost": cost, "p_band": p_band, "edge": edge}
+        if cost - 1.0 > p["max_pair_loss"]:
+            self.hold(ctx, w15, "lock_loss_too_big", **info)
+            return False
+        if edge < p["lock_edge_min"]:
             self.hold(ctx, w15, "lock_edge_below_min", **info)
             return False
         if ctx.now_ms() < self.next_ms:
