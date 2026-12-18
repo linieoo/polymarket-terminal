@@ -40,3 +40,12 @@ def test_tracker_splits_trading_fees_and_maker_rebate_base():
     assert (b["maker"], b["taker"], b["capital"]) == (1, 1, 11.2)
     (p,) = t.positions["m"]
     assert p[4:8] == [10.0, 10.0, 20.0, 0.55] and p[10] == 1.0 and p[11:] == [11.2, 9.0, 0.2, 8.8]
+
+
+def test_thinning_keeps_peaks_and_troughs():
+    from polysim.dashboard import thin
+    pts = [(i, (i % 97) - (1000 if i == 1234 else 0) + (5000 if i == 777 else 0)) for i in range(5000)]
+    t = thin(pts, 500)
+    assert len(t) <= 503 and t[0] == pts[0] and t[-1] == pts[-1]
+    assert max(y for _, y in t) == 5000 + 777 % 97 and min(y for _, y in t) == (1234 % 97) - 1000
+    assert [x for x, _ in t] == sorted(x for x, _ in t)

@@ -74,12 +74,26 @@ def describe(bot: str, run: dict | None) -> str:
 
 
 def thin(pts: list, n: int = 500) -> list:
-    """At most about n points, evenly spaced, the last one kept."""
+    """At most about n points: the series cut into n/2 equal runs, each
+    keeping its lowest and highest point (in time order), so peaks and
+    drawdowns survive; the first and last points are always kept. The y
+    value is each point's second field (cumulative P&L)."""
     if len(pts) <= n:
         return pts
-    step = len(pts) / n
-    out = [pts[int(i * step)] for i in range(n)]
-    out[-1] = pts[-1]
+    buckets = max(1, n // 2)
+    step = len(pts) / buckets
+    out = [pts[0]]
+    for i in range(buckets):
+        chunk = pts[int(i * step):int((i + 1) * step)]
+        if not chunk:
+            continue
+        lo = min(range(len(chunk)), key=lambda j: chunk[j][1])
+        hi = max(range(len(chunk)), key=lambda j: chunk[j][1])
+        for j in sorted({lo, hi}):
+            if chunk[j] is not out[-1]:
+                out.append(chunk[j])
+    if out[-1] is not pts[-1]:
+        out.append(pts[-1])
     return out
 
 
