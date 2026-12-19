@@ -32,6 +32,7 @@ DESC = {
     "a1ff": "a1fav with a flat $20 per buy (sizing test).",
     "a1fq": "a1fav, but no buys 07:00-11:00 UTC (the model takers lost in those hours on 18 and 19 Dec).",
     "a1feq": "a1fe (a1fav sized by edge), but no buys 07:00-11:00 UTC.",
+    "a1fs5": "a1fav, but the model never assumes BTC is calmer than 5e-5 per root-second, so it is less confident in quiet markets.",
     "a1fe": "a1fav sized by edge: $10 at the minimum edge, up to $30 at 5c more edge.",
     "a1fr": "a1fav that sits out choppy stretches: trades only while the leader 60 s into a window went on to win "
             "in at least 2/3 of the last 12 windows.",
