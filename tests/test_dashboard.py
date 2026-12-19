@@ -49,3 +49,34 @@ def test_thinning_keeps_peaks_and_troughs():
     assert len(t) <= 503 and t[0] == pts[0] and t[-1] == pts[-1]
     assert max(y for _, y in t) == 5000 + 777 % 97 and min(y for _, y in t) == (1234 % 97) - 1000
     assert [x for x, _ in t] == sorted(x for x, _ in t)
+
+
+def test_finished_runs_are_reloaded_from_a_small_sidecar(tmp_path):
+    import json
+    import time
+
+    from polysim.dashboard import Follower
+    for run, pay in (("20261218-000000", "10"), ("20261218-010000", "0")):
+        d = tmp_path / run
+        d.mkdir()
+        rows = [{"type": "bot_run", "bot_id": "a", "ts": 0, "strategy": "S", "params": {}},
+                {"type": "features", "bot_id": "a", "ts": 1, "x": "y" * 500},
+                {"type": "fill", "bot_id": "a", "asset": "U", "side": "BUY", "price_u": 500_000,
+                 "size_u": 10_000_000, "fee": "0", "ts": 2},
+                {"type": "settlement", "bot_id": "a", "market": "m", "asset": "U", "payout": pay, "ts": 3}]
+        (d / "telemetry.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+    def load():
+        f = Follower(tmp_path, None, "2026")
+        f.start()
+        for _ in range(100):
+            if not f.loading:
+                break
+            time.sleep(0.02)
+        return f.data()["bots"]
+
+    first = load()
+    side = tmp_path / "20261218-000000" / Follower.SIDECAR
+    assert side.exists() and "features" not in side.read_text()
+    assert not (tmp_path / "20261218-010000" / Follower.SIDECAR).exists()  # still running
+    assert load() == first and first[0]["pnl"] == 0.0 and first[0]["windows"] == 2

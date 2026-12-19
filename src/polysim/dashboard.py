@@ -282,7 +282,8 @@ class Follower(threading.Thread):
         self.trackers: dict[str, Tracker] = {}  # run name -> tracker, in run order
         self.pos: dict[str, int] = {}
         self.updated = 0.0
-        self.loading = True  # until every run has been read to its end once
+        self.loading = True
+        self.kept: dict[str, list[bytes]] = {}  # rows read per run, written as its sidecar once it finishes  # until every run has been read to its end once
         self.version = 0  # bumped whenever new rows are read
         self._cache: tuple[int, bytes, Tracker | None] = (-1, b"", None)
 
@@ -292,8 +293,47 @@ class Follower(threading.Thread):
         return sorted(p.name for p in self.paper_dir.iterdir()
                       if p.name >= self.since and (p / "telemetry.jsonl").exists())
 
+    SIDECAR = "dashboard-rows.jsonl"  # a finished run's fill/settlement/bot_run rows, so restarts skip the rest
+
+    def _sidecar(self, run: str) -> bool:
+        """Load a finished run from its sidecar if it matches the telemetry file's size."""
+        side = self.paper_dir / run / self.SIDECAR
+        try:
+            with open(side, "rb") as fh:
+                head = loads(fh.readline())
+                if head.get("dash_src_size") != (self.paper_dir / run / "telemetry.jsonl").stat().st_size:
+                    return False
+                t = Tracker()
+                for line in fh:
+                    try:
+                        t.row(loads(line))
+                    except (ValueError, KeyError, TypeError):
+                        continue
+        except (OSError, ValueError, AttributeError):
+            return False
+        with self.lock:
+            self.trackers[run] = t
+            self.version += 1
+        return True
+
+    def _write_sidecar(self, run: str) -> None:
+        lines = self.kept.pop(run, None)
+        if lines is None:
+            return
+        side = self.paper_dir / run / self.SIDECAR
+        try:
+            tmp = side.with_suffix(".tmp")
+            with open(tmp, "wb") as fh:
+                fh.write(json.dumps({"dash_src_size": self.pos.get(run, 0)}).encode() + b"\n")
+                for line in lines:
+                    fh.write(line + b"\n")
+            tmp.replace(side)
+        except OSError:
+            pass
+
     def _read(self, run: str) -> None:
         path = self.paper_dir / run / "telemetry.jsonl"
+        keep = self.kept.setdefault(run, []) if self.pos.get(run, 0) == 0 or run in self.kept else None
         with open(path, "rb") as fh:
             fh.seek(self.pos.get(run, 0))
             while True:
@@ -311,6 +351,8 @@ class Follower(threading.Thread):
                         except (ValueError, KeyError, TypeError):
                             continue
                         self.version += 1
+                        if keep is not None:
+                            keep.append(line)
                     self.pos[run] = self.pos.get(run, 0) + end
                 fh.seek(self.pos[run])
                 if len(chunk) < self.CHUNK:
@@ -324,8 +366,13 @@ class Follower(threading.Thread):
                 for i, run in enumerate(runs):
                     if run in done:
                         continue
+                    finished = i < len(runs) - 1  # a newer run exists: this one is finished
+                    if finished and run not in self.pos and self._sidecar(run):
+                        done.add(run)
+                        continue
                     self._read(run)
-                    if i < len(runs) - 1:  # a newer run exists: this one is finished
+                    if finished:
+                        self._write_sidecar(run)
                         done.add(run)
                 with self.lock:
                     self.trackers = {r: self.trackers.setdefault(r, Tracker()) for r in runs}
