@@ -991,3 +991,13 @@ def test_twap_taker_volatility_gate_holds_in_calm_markets():
     sig["s300"] = 9e-5
     asyncio.run(b.act(ctx, w, Fair(p_up=0.9, mean=101.0, sd=1.0, k=100.0, secs_left=270), "official"))
     assert logs[-1][1]["reason"] == "no_ask"  # past the gate
+
+
+def test_twap_taker_holds_in_its_quiet_hours(hour, tmp_path):
+    paths, prices = hour  # the hour is 14 UTC
+    for skip, buys_expected in (((14, 15), False), ((22, 15), False), ((22, 3), True)):
+        out = tmp_path / f"run{skip[0]}.jsonl"
+        bot = TwapTaker(series="5m", max_order_usd=25, max_window_usd=60, skip_from_h=skip[0], skip_to_h=skip[1])
+        run(paths, prices, {"a1": bot}, sink_path=out)
+        rows = [json.loads(x) for x in open(out)]
+        assert any(r["type"] == "decision" and r["action"] == "buy" for r in rows) == buys_expected
