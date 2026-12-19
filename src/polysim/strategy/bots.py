@@ -64,6 +64,10 @@ class TwapTaker(StrategyBot):
                 # price is at least this (0 = off). a1fav 17-19 Dec: buys at s300 >= 8e-5 made +6.6%,
                 # >= 1e-4 +16% (t 2.2), all buys +1.2%
                 "min_s300": 0.0,
+                # quiet hours: no buys from skip_from_h to skip_to_h UTC (17-19 Dec: the model takers
+                # lost at 07-10 UTC on both days, a1fav -$622 there vs +$1,434 the rest); equal = off
+                "skip_from_h": 0,
+                "skip_to_h": 0,
                 "regime_n": 0,
                 "regime_min": 0.67,
                 "size_mode": "kelly",
@@ -107,6 +111,11 @@ class TwapTaker(StrategyBot):
         now = ctx.now_ms()
         if not self._regime_ok(ctx, w, f, now):
             return
+        if p["skip_from_h"] != p["skip_to_h"]:
+            h = now // 3_600_000 % 24
+            a, b = int(p["skip_from_h"]), int(p["skip_to_h"])
+            if (a <= h < b) if a < b else (h >= a or h < b):
+                return self.hold(ctx, w, "quiet_hours", hour=h)
         if p["min_s300"] > 0:
             s300 = self.model.sigmas()["s300"]
             if s300 is None or s300 < p["min_s300"]:
