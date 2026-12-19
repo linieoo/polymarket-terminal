@@ -896,6 +896,7 @@ class ChainArb(StrategyBot):
                 # more than max_pair_loss per pair.
                 "band_w": 0.0,
                 "max_pair_loss": 1.0,
+                "leg_slip": 0.02,  # the second leg may push the pair this far over $1
                 "k_margin_usd": 0.0,  # min |K5 - K15| when both are official numbers
                 "k_margin_own_usd": 15.0,  # ... when either is our own TWAP (gap to Chainlink sd ~3 USD)
                 "max_pair_usd": 50.0,
@@ -990,15 +991,45 @@ class ChainArb(StrategyBot):
         n = math.floor(n * 100) / 100
         did = self.decide(ctx, w15, "buy_pair", "locked_pair", shares=n, **info)
         self.next_ms = ctx.now_ms() + p["cooldown_ms"]
-        ra = await self.buy_now(ctx, a[0], ta, n * pa, pa, did, order_type="FOK")
-        if ra is None or not ra.ok or getattr(ra, "status", "") != "matched":
+        # The cheap leg first: it is the one that tends to vanish (stale or taken by
+        # someone faster). If it fills and the dear leg then misses, the naked leg costs
+        # cents, not 80c a share (19 Dec: every c3 loss was a dear first leg alone).
+        (w1, t1, p1), (w2, t2, p2) = sorted(((a[0], ta, pa), (b[0], tb, pb)), key=lambda x: x[2])
+        r1 = await self.buy_now(ctx, w1, t1, n * p1, p1, did, order_type="FOK")
+        if r1 is None or not r1.ok or getattr(r1, "status", "") != "matched":
             return True
-        got = float(ra.taking_amount or 0)
+        got = float(r1.taking_amount or 0)
+        paid1 = float(r1.making_amount or 0) / got if got > 0 else p1
         self.pairs_usd[w15.slug] = self.pairs_usd.get(w15.slug, 0.0) + got * cost
-        rb = await self.buy_now(ctx, b[0], tb, max(got * pb, MIN_SHARES * pb), pb, did, order_type="FAK")
-        if rb is None or not rb.ok or getattr(rb, "status", "") != "matched":
-            self.decide(ctx, w15, "leg_risk", "second_leg_missed", shares=got, **info)
+        # the second leg may cost up to leg_slip over $1 for the pair, rather than leave
+        # the first one naked; two tries (the book moves in the taker delay)
+        cap = self._leg_cap(paid1, p2)
+        left, tries = got, 0
+        while left >= 0.01 and tries < 2:
+            tries += 1
+            ask = ctx.book(t2).best_ask
+            px = ask / 1e6 if ask is not None else p2
+            if px > cap + 1e-9:
+                break
+            r2 = await self.buy_now(ctx, w2, t2, max(left, MIN_SHARES) * px, cap, did, order_type="FAK")
+            if r2 is not None and r2.ok and getattr(r2, "status", "") == "matched":
+                left -= float(r2.taking_amount or 0)
+        if left >= 0.01:
+            self.decide(ctx, w15, "leg_risk", "second_leg_missed", shares=got, missing=left, cap=cap,
+                        first=f"{w1.series} {w1.outcome(t1)}", **info)
         return True
+
+    def _leg_cap(self, paid1: float, quoted: float) -> float:
+        """Highest price for the second leg at which the pair still costs at most
+        1 + leg_slip with both fees (never below the quoted ask)."""
+        rate = self.p["fee_rate"]
+        budget = 1.0 + self.p["leg_slip"] - paid1 - taker_fee(paid1, rate)
+        cap = quoted
+        px = round(quoted + TICK, 2)
+        while px <= 0.99 + 1e-9 and px + taker_fee(px, rate) <= budget + 1e-9:
+            cap = px
+            px = round(px + TICK, 2)
+        return cap
 
     async def _rv(self, ctx, w15: Window, f15: Fair, w5: Window, f5: Fair, k_src: str, k5_src: str) -> None:
         p = self.p

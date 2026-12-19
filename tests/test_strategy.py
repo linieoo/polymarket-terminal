@@ -1001,3 +1001,42 @@ def test_twap_taker_holds_in_its_quiet_hours(hour, tmp_path):
         run(paths, prices, {"a1": bot}, sink_path=out)
         rows = [json.loads(x) for x in open(out)]
         assert any(r["type"] == "decision" and r["action"] == "buy" for r in rows) == buys_expected
+
+
+def test_chain_arb_buys_the_cheap_leg_first_and_lets_the_dear_one_slip_to_complete_the_pair():
+    import asyncio
+    from types import SimpleNamespace
+
+    from polysim.strategy.base import Window
+    from polysim.strategy.fair import Fair
+    c = ChainArb(rv=0, leg_slip=0.02)
+    w15 = Window(slug="w15", series="15m", start_s=0, end_s=900, market_id="m15", up="U15", down="D15")
+    w5 = Window(slug="w5", series="5m", start_s=600, end_s=900, market_id="m5", up="U5", down="D5")
+    w15.k_official, w5.k_official = 100.0, 150.0  # K5 > K15: 15m Up + 5m Down
+    asks = {"U15": 0.80, "D5": 0.15}
+
+    def book(tok):
+        px = int(asks[tok] * 1e6)
+        return SimpleNamespace(best_ask=px, asks={px: 100 * 10**6})
+
+    sent = []
+
+    async def buy_now(ctx, w, token, usd, max_price, did, order_type="FAK"):
+        sent.append((token, round(usd, 2), max_price, order_type))
+        if token == "U15" and len(sent) == 2:  # the dear leg's ask moved up 1c in the delay
+            asks["U15"] = 0.81
+            return SimpleNamespace(ok=True, status="unmatched", taking_amount=0, making_amount=0)
+        shares = usd / asks[token]
+        return SimpleNamespace(ok=True, status="matched", taking_amount=shares, making_amount=usd)
+
+    c.buy_now = buy_now
+    logs = []
+    ctx = SimpleNamespace(book=book, now_ms=lambda: 700_000, bot_id="c3",
+                          log=lambda row_type, **f: logs.append((row_type, f)))
+    c.book_age_ms = lambda ctx, w: 0
+    assert asyncio.run(c._lock(ctx, w15, w5))
+    assert [s[0] for s in sent] == ["D5", "U15", "U15"]  # cheap leg first, then two tries at the dear one
+    assert sent[0][3] == "FOK" and sent[1][2] > 0.80  # the second leg may pay a bit more ...
+    cap = sent[1][2]
+    assert cap + taker_fee(cap) + 0.15 + taker_fee(0.15) <= 1.02 + 1e-9  # ... up to $1.02 a pair
+    assert not [f for t, f in logs if f.get("reason") == "second_leg_missed"]
