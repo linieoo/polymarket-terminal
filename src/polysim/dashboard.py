@@ -408,7 +408,7 @@ td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#161a23}
 <main>
 <div class="kpis" id="kpis"></div>
 <div class="card"><h2>All bots · cumulative net P&amp;L <span class="meta">(selected bots, by settled window)</span><span class="sp"></span>
-<button data-sel="all">all</button><button data-sel="none">none</button><button data-sel="run">running</button><button data-sel="top">top 5</button></h2>
+<label class="meta"><input type="checkbox" id="combo" checked> combined line</label><button data-sel="all">all</button><button data-sel="none">none</button><button data-sel="run">running</button><button data-sel="top">top 5</button></h2>
 <div class="chips" id="chips"></div><canvas id="big"></canvas></div>
 <div class="card"><h2>Bots <span class="meta">click a column to sort · ⓘ for what each bot does · rebates are 0 at our volume tier; "rebate base" is the taker fee our maker fills generated, the amount a rebate tier would pay a share of · liquidity rewards are not modelled</span></h2>
 <div style="overflow:auto"><table id="t"></table></div></div>
@@ -442,18 +442,24 @@ function axes(g,W,H,L,R,T,B,t0,t1,y0,y1){
   RUNS.slice(1).forEach(([n,t])=>{if(t==null||t<t0||t>t1)return;const x=X(t);g.strokeStyle="#39404f";g.setLineDash([2,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([])});
   g.strokeStyle="#4a5263";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();return [X,Y]}
 function setup(c){const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);return [g,W,H]}
+function comboSeries(d,bots){const ts=[...new Set(bots.flatMap(b=>(d.series[b.bot]||[]).map(p=>p[0])))].sort((a,b)=>a-b);
+  return ts.map(t=>[t,+bots.reduce((a,b)=>a+(valAt(d.series[b.bot]||[],t)||0),0).toFixed(2)])}
 function valAt(s,t){let lo=0,hi=s.length-1,v=null;while(lo<=hi){const m=(lo+hi)>>1;if(s[m][0]<=t){v=s[m][1];lo=m+1}else hi=m-1}return v}
 function big(d,hiT){
   const c=$("big"),[g,W,H]=setup(c),L=64,R=14,T=10,B=26,bots=shown(d).filter(b=>sel.has(b.bot));
   let t0=Infinity,t1=-Infinity,y0=0,y1=0;bots.forEach(b=>(d.series[b.bot]||[]).forEach(([t,v])=>{t0=Math.min(t0,t);t1=Math.max(t1,t);y0=Math.min(y0,v);y1=Math.max(y1,v)}));
   if(!isFinite(t0)){g.fillStyle="#7d8597";g.font="13px system-ui";g.fillText(bots.length?"no settled windows yet":"pick bots above",W/2-60,H/2);c.onmousemove=null;return}
+  const combo=$("combo").checked&&bots.length>1?comboSeries(d,bots):null;if(combo)combo.forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
   if(t1==t0)t1=t0+60e3;if(y1==y0)y1=y0+1;const p=(y1-y0)*.08;y0-=p;y1+=p;const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1);
   bots.forEach(b=>{const s=d.series[b.bot]||[];if(!s.length)return;g.strokeStyle=col(b.bot);g.lineWidth=1.8;g.beginPath();g.moveTo(X(s[0][0]),Y(0));
     let pv=0;s.forEach(([t,v])=>{g.lineTo(X(t),Y(pv));g.lineTo(X(t),Y(v));pv=v});g.lineTo(X(t1),Y(pv));g.stroke()});
+  if(combo&&combo.length){g.strokeStyle="#f0f3f8";g.lineWidth=2.6;g.setLineDash([6,4]);g.beginPath();g.moveTo(X(combo[0][0]),Y(0));let pv=0;
+    combo.forEach(([t,v])=>{g.lineTo(X(t),Y(pv));g.lineTo(X(t),Y(v));pv=v});g.lineTo(X(t1),Y(pv));g.stroke();g.setLineDash([]);g.lineWidth=1}
   if(hiT!=null){const x=X(hiT);g.strokeStyle="#8b93a3";g.setLineDash([3,3]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([])}
   c.onmousemove=e=>{const rc=c.getBoundingClientRect(),x=e.clientX-rc.left;if(x<L||x>W-R){hideTip();return}const t=t0+(x-L)/(W-L-R)*(t1-t0);big(d,t);
     const rows=bots.map(b=>[b.bot,valAt(d.series[b.bot]||[],t)]).filter(r=>r[1]!=null).sort((a,b)=>b[1]-a[1]);
-    showTip(e,`<b>${new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</b><br>`+rows.map(([b,v])=>`<span class="sw" style="background:${col(b)}"></span>${b} <span class="${cls(v)}" style="float:right;margin-left:18px">${sgn(v)}</span>`).join("<br>"))};
+    const cv=combo?valAt(combo,t):null;
+    showTip(e,`<b>${new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</b><br>`+(cv==null?"":`<b>combined</b> <span class="${cls(cv)}" style="float:right;margin-left:18px">${sgn(cv)}</span><br>`)+rows.map(([b,v])=>`<span class="sw" style="background:${col(b)}"></span>${b} <span class="${cls(v)}" style="float:right;margin-left:18px">${sgn(v)}</span>`).join("<br>"))};
   c.onmouseleave=()=>{hideTip();big(d)}}
 function panel(c,s,t0,t1,hi){
   const [g,W,H]=setup(c),L=60,R=10,T=8,B=24;let y0=0,y1=0;s.forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
@@ -517,7 +523,7 @@ async function tick(){try{const d=await (await fetch("data")).json();last=d;RUNS
 document.querySelectorAll("button[data-m]").forEach(bt=>bt.onclick=()=>{mode=bt.dataset.m;document.querySelectorAll("button[data-m]").forEach(x=>x.classList.toggle("on",x==bt));last&&grid(last)});
 document.querySelectorAll("button[data-sel]").forEach(bt=>bt.onclick=()=>{const d=last;if(!d)return;const k=bt.dataset.sel;sel=new Set();
   if(k=="all")shown(d).forEach(b=>sel.add(b.bot));if(k=="run")(d.running||[]).forEach(b=>sel.add(b));if(k=="top")[...shown(d)].sort((a,b)=>b.pnl-a.pnl).slice(0,5).forEach(b=>sel.add(b.bot));save();render()});
-["showstop","sameaxis","showgrid"].forEach(i=>$(i).onchange=render);
+["showstop","sameaxis","showgrid","combo"].forEach(i=>$(i).onchange=render);
 tick();setInterval(tick,10000);window.onresize=()=>last&&render();
 </script></body></html>"""
 
