@@ -79,7 +79,7 @@ Net P&L per bot from 09:00 to 19:00 UTC:
 | a1 | −$1,122 | | s3 | −$131 |
 | a1ff | −$779 | | s2 | −$124 |
 | a1fav | −$749 | | s1 | −$103 |
-| a1fq | −$555 | | l1b | −$180 (one loss of −$289 at 15h) |
+| a1fq | −$555 | | l1b | −$180 (two losses at 15h, −$289 together) |
 | m1 | −$509 | | l1 | −$58 |
 | a1fe | −$495 | | l3 / l2 | −$15 / $0 |
 | m1one | −$384 | | a1fv8 / a1fv10 | −$26 / +$6 (sat out almost all day) |
@@ -207,13 +207,17 @@ holds, **a1fv10 is a1fav minus the losing part**.
 - 29 bots running. Server load about 1.7–2.3, 1.4 GB of 3.9 GB RAM in use.
   Data delay 22–29 ms at the 90th percentile.
 - The c3 pair bots work since their fix: +$106 to +$145 each in the 15:00
-  hour, and no stranded single legs.
+  hour, and no stranded single legs. That is a handful of pairs, mostly
+  ones where BTC ended between the two prices to beat so both legs paid; a
+  small sample.
 
 ## 7. What we take from it
 
 1. **Volatility is the main thing that decides whether a1fav wins.**
-   Time of day and trend/chop mattered less once volatility is accounted
-   for. The 07–11 UTC losses were also mostly quiet hours.
+   Time-of-day and trend/chop filters didn't hold up; volatility is the
+   one pattern that is consistent across bots and both halves of the data
+   so far. Whether the 07–11 UTC losses are just quiet hours hasn't been
+   checked hour by hour yet.
 2. **The threshold is about 1e-4, not 8e-5.** The 8e-5–1e-4 band lost.
 3. **This is in-sample until a volatile day confirms it.** The ≥ 1e-4 edge
    comes almost entirely from 17–18 Dec.
