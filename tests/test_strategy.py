@@ -972,3 +972,22 @@ def test_twap_taker_regime_filter_sits_out_choppy_stretches():
     assert window(6, "Down") is True  # 3 of the last 4 held
     assert window(7, "Up") is False  # 2 of the last 4 held
     assert any(r[1].get("reason") == "choppy_regime" for r in logs)
+
+
+def test_twap_taker_volatility_gate_holds_in_calm_markets():
+    from types import SimpleNamespace
+
+    from polysim.strategy.base import Window
+    from polysim.strategy.fair import Fair
+    b = TwapTaker(min_s300=8e-5)
+    sig = {"s10": 1e-5, "s60": 1e-5, "s300": 5e-5, "model": 1e-5}
+    b.model = SimpleNamespace(ref=SimpleNamespace(price=lambda now: (101.0, "x")), sigmas=lambda: sig)
+    logs = []
+    ctx = SimpleNamespace(log=lambda row_type, **f: logs.append((row_type, f)), now_ms=lambda: 30_000,
+                          book=lambda tok: SimpleNamespace(best_ask=None))
+    w = Window(slug="w", series="5m", start_s=0, end_s=300, market_id="m", up="U", down="D")
+    asyncio.run(b.act(ctx, w, Fair(p_up=0.9, mean=101.0, sd=1.0, k=100.0, secs_left=270), "official"))
+    assert logs[-1][1]["reason"] == "calm_market"
+    sig["s300"] = 9e-5
+    asyncio.run(b.act(ctx, w, Fair(p_up=0.9, mean=101.0, sd=1.0, k=100.0, secs_left=270), "official"))
+    assert logs[-1][1]["reason"] == "no_ask"  # past the gate

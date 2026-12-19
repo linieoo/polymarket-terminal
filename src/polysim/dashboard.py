@@ -34,6 +34,8 @@ DESC = {
     "a1fr": "a1fav that sits out choppy stretches: trades only while the leader 60 s into a window went on to win "
             "in at least 2/3 of the last 12 windows.",
     "a1fr6": "a1fr looking at the last 6 windows instead of 12.",
+    "a1fv8": "a1fav that trades only while BTC is lively: 5-minute volatility at least 0.8 bp per second.",
+    "a1fv10": "a1fav that trades only while BTC is lively: 5-minute volatility at least 1.0 bp per second.",
     "m1": "Maker version of a1fav. Post-only bids 3c under the model price on both sides, 20 shares, 50-80c, no fees.",
     "m1w": "m1 with bids 5c under the model price.",
     "m1one": "m1, but once filled on one side of a window it stops bidding the other side (both-sided windows lost).",

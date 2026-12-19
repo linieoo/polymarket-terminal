@@ -60,6 +60,10 @@ class TwapTaker(StrategyBot):
                 # regime filter: trade only while the leader 60 s into a window went on to win in at
                 # least regime_min of the last regime_n windows (17-18 Dec: a1fav made +$1,060 when
                 # 12-window continuation >= 0.67, lost $740 below it); 0 = off
+                # volatility gate: trade only while the 5-minute per-second volatility of the reference
+                # price is at least this (0 = off). a1fav 17-19 Dec: buys at s300 >= 8e-5 made +6.6%,
+                # >= 1e-4 +16% (t 2.2), all buys +1.2%
+                "min_s300": 0.0,
                 "regime_n": 0,
                 "regime_min": 0.67,
                 "size_mode": "kelly",
@@ -103,6 +107,10 @@ class TwapTaker(StrategyBot):
         now = ctx.now_ms()
         if not self._regime_ok(ctx, w, f, now):
             return
+        if p["min_s300"] > 0:
+            s300 = self.model.sigmas()["s300"]
+            if s300 is None or s300 < p["min_s300"]:
+                return self.hold(ctx, w, "calm_market", s300=s300)
         if f.secs_left < p["stop_before_end_s"]:
             return self.hold(ctx, w, "too_close_to_end")
         if p["only_last_s"] > 0 and f.secs_left > p["only_last_s"]:
