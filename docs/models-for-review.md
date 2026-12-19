@@ -59,6 +59,16 @@ are very slightly flattering.
   - pays out at the real resolution.
 - Every decision is logged, including every reason a bot did *not* trade
   ("holds"). That is how we diagnose bots.
+- **Competition is modelled, not ignored.** A taker order only gets the
+  shares still on offer when it reaches the book after the taker delay plus
+  our feed lag (p50 ~30 ms, p90 ~0.3–0.7 s from the server); anyone who took
+  them first in the real tape wins the race. A maker bid joins the back of
+  the queue at its price and is only filled after the real size ahead of it
+  has traded.
+- **Data-quality gates.** Bots don't trade on a book older than 2 s, and sit
+  out during feed gaps (the exchange's websocket drops or lags by several
+  seconds a few times an hour). A bot that bought on a stale book in an
+  early version looked very profitable; that was an artefact and was fixed.
 - The bots are small enough that we assume they don't move the market.
   For the $20–$60 bots that's realistic. For l1b ($150 into 90c+ books with
   thousands of shares on offer) it's still fine.
@@ -172,12 +182,20 @@ paid $483.69 in fees on $27,354 of buys, for 3.1% net per dollar traded.
 - Peak: about +$1,020 on 18 Dec 18:00 UTC.
 - Max drawdown: $730.
 
-**Where it came from.** We split a1's buys by entry price:
-- 60c buys won 71% (+$1,306);
-- 70c buys lost money;
-- buys under 50c (the underdog side) lost.
+**Where it came from.** On 17 Dec we split a1's first 1,703 buys by entry
+price:
+- buys under 40c (underdogs) lost in nearly every bot we ran (−$1,535 for a1
+  alone);
+- a1's buys at 50–80c made +$1,164 over 1,007 buys (per-window t ≈ 1.35);
+- a1 as a whole made +$276 before fees and paid $860 in fees.
 
-Restricting a1 to 50–80c roughly tripled its profit per dollar.
+Restricting a1 to 50–80c roughly tripled its profit per dollar since then.
+
+**The model's probability is not well calibrated.** Over the first 170
+windows, a1fav buys where the model said 60–70% won 71%, but buys where it
+said 70–80% won only 66%. The market's ask was the better-calibrated number.
+That is also why full Kelly sizing on the model's probability would be a
+mistake, and why sizing tests (4.3) matter.
 
 **When it wins and loses** (the most useful part for a reviewer):
 - **Trending vs choppy.** It wins when the market trends and loses in
@@ -376,12 +394,47 @@ the patterns in 4.1:
 | m1 | maker version of a1fav, both sides | −$48 | Filled on both sides in choppy windows (see 4.6) |
 | a1fr | a1fav, but only while early leaders kept winning in 2 of 3 of the last 12 windows | −$68 | Picked the wrong windows overnight: the skipped windows made +$240, the traded ones +$14 |
 | a1fr6 | the same over 6 windows | +$124 | Smoother only because it traded less; no better selection. Stopped with a1fr. |
-| c3r / c3b / c3h | 15m + 5m pair that pays $1 at least and $2 if BTC ends between the two prices to beat | −$44 / −$50 / −$59 | Very few trades (2–3 windows), and the losses are under investigation: a riskless pair shouldn't lose 100% |
+| c3r / c3b / c3h | 15m + 5m pair that pays $1 at least and $2 if BTC ends between the two prices to beat | −$44 / −$50 / −$59 | Very few trades (2–3 windows). The losses were **legging**, not the idea: the bot bought the dear leg (e.g. 50 shares at 80c) first, and by the time its second order arrived the cheap leg's ask was gone, so it held one naked leg that lost. Fixed 19 Dec (cheap leg first, the second may pay up to 2c over $1 for the pair, two tries); being re-tested. |
 | f3k / f3s / f1s / f3 / f3x | momentum variants (post-shakeout, 15m, other entry slices) | −$74 to +$4 | Close to coin-flips after fees |
+
+**Dropped earlier (14–17 Dec), all negative after fees on replays and live
+paper:**
+
+| bot | idea | why it failed |
+|---|---|---|
+| a3 / a3m | model taker only in the last 90 s, official K only | Positive on one replay set, negative live; the late edge is better captured by s1–s3 |
+| a4 | uses the exchanges' price (Binance/Coinbase) as a nowcast of Chainlink, last 60 s | The book already reacts to Binance/Coinbase moves within ~250 ms; our Chainlink data arrives ~1.5 s later, so there is no speed edge for us |
+| b1 / b2 | model maker with symmetric quotes / quoting only into wide spreads | Picked off: −2c per fill one second later; spreads ≥ 3c are rare |
+| c1 / c2 | buy Up + Down together under $1 (taker / maker) | Fees eat it (c1 lost every hour, t −2.8); maker pairs rarely completed |
+| d1 | buy cheap underdogs (the crowd overprices favourites?) | No bias big enough to pay the spread and fee |
+| e1 / e3 | Binance momentum copies of public bots | Lost on the first live day; momentum at ~1 s latency is already priced |
+| g1 | buy a side after a sudden dump, hedge later | −$523 (t −3.4) |
+| a1 + exits | sell back when the mid converges to the model | The mid does move 1–4c toward the model in 30–60 s, but fee + spread cost ~2.5–3c |
+| large model edges | a1 with edge_min .06 / .10 | The bigger the disagreement with the book, the worse the trade: other traders have better or faster information |
 
 ---
 
-## 7. What we think, so a reviewer can disagree
+## 7. Combining bots
+
+Hour by hour, the a1 family and m1 move together (correlation 0.7–1.0), so
+running several of them is one bet sized up. The late bots are different:
+s1/s2 correlate −0.2/−0.14 with a1fav. From 18 Dec 17:00 to 19 Dec 07:35
+UTC:
+
+| mix | net | max drawdown |
+|---|---|---|
+| a1fav alone | +$26 | $488 |
+| s1 + s3 + l1b | +$602 | $71 |
+| 0.5 × a1fav + 3 × (s1, s3, l1b) | +$1,819 | $396 |
+
+The late bots' books are deep enough (hundreds to thousands of shares at
+90c+) that tripling their size should fill about the same. The dashboard
+draws this as a "combined" line; there is no merged bot yet. We plan one only
+if the mix stays smooth for several more days.
+
+---
+
+## 8. What we think, so a reviewer can disagree
 
 1. **a1fav's edge is mostly in *which* trades it takes**: favourites at
    50–80c, the fee kept small. The model's confidence matters less. Model
