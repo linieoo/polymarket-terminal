@@ -303,10 +303,10 @@ def refills(runs: list[tuple[int | None, "Tracker"]]) -> tuple[list[dict], list[
                     break
             if nxt is not None:
                 open_cost = sum(v for (b, _), v in t.cost.items() if b == bot and v > 0)
-                before = bank + cum - open_cost
+                before = max(bank + cum - open_cost, 0.0)  # open positions are dropped at a restart
                 if bank - before >= 100:
                     out.append({"bot": bot, "ts": nxt, "added": round(bank - before, 2),
-                                "balance_before": round(max(before, 0.0), 2)})
+                                "balance_before": round(before, 2)})
     return out, broke
 
 
