@@ -282,6 +282,34 @@ def merged(trackers: list[Tracker]) -> Tracker:
     return m
 
 
+ORDER_USD = 25.0  # under this much left a bot cannot place its usual order
+
+
+def refills(runs: list[tuple[int | None, "Tracker"]]) -> tuple[list[dict], list[dict]]:
+    """From full (unthinned) settled windows, per bot: a refill at a run's start where the run before
+    used up at least $100 of its deposit, and the stretches where a run's balance was under one order.
+    ``runs`` is [(start ms, tracker)] in run order."""
+    out, broke = [], []
+    for i, (start, t) in enumerate(runs):
+        nxt = runs[i + 1][0] if i + 1 < len(runs) else None
+        t.flush_single()
+        for bot in t.known | set(t.windows):
+            bank = t.bankroll.get(bot) or 1000.0
+            cum = 0.0
+            for ts, x in sorted(t.windows.get(bot, [])):
+                cum += x
+                if bank + cum < ORDER_USD:
+                    broke.append({"bot": bot, "from": ts, "to": nxt})
+                    break
+            if nxt is not None:
+                open_cost = sum(v for (b, _), v in t.cost.items() if b == bot and v > 0)
+                before = bank + cum - open_cost
+                if bank - before >= 100:
+                    out.append({"bot": bot, "ts": nxt, "added": round(bank - before, 2),
+                                "balance_before": round(max(before, 0.0), 2)})
+    return out, broke
+
+
 def run_start_ms(name: str) -> int | None:
     try:
         return int(calendar.timegm(time.strptime(name[:15], "%Y%m%d-%H%M%S")) * 1000)
@@ -420,6 +448,7 @@ class Follower(threading.Thread):
             snap = m.snapshot(500)
             snap["running"] = sorted(self.trackers[runs[-1]].known) if runs else []
             snap["runs"] = [[r, run_start_ms(r)] for r in runs]
+            snap["refills"], snap["broke"] = refills([(run_start_ms(r), self.trackers[r]) for r in runs])
             snap["run"] = runs[-1] if runs else None
             snap["updated"] = self.updated
             snap["loading"] = self.loading
@@ -508,20 +537,14 @@ function axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks){
   let row=0,lastR=-1e9;(marks||[]).forEach(([t,lab])=>{if(t<t0||t>t1)return;const x=X(t);g.strokeStyle="rgba(210,153,34,.7)";g.setLineDash([3,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);
     g.font="10px system-ui";g.fillStyle="#d29922";const w=g.measureText(lab).width,lx=x+w+6>W-R?x-w-4:x+4;row=lx<lastR+4?row+1:0;lastR=lx+w;g.fillText(lab,lx,H-B-5-row*12)});
   g.strokeStyle="#4a5263";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();return [X,Y]}
-// A restart gives every bot a fresh $1,000; a refill is a restart after a run that used up at least REFILL_MIN of it.
-const REFILL_MIN=100;
-const DEPOSIT=1000,ORDER=25;  // each run's deposit; under one order's worth the bot cannot trade
-function refills(s){const out=[];for(let i=1;i<RUNS.length;i++){const a=RUNS[i-1][1],b=RUNS[i][1];if(a==null||b==null)continue;
-  const lost=(valAt(s,a)||0)-(valAt(s,b)||0);if(lost>=REFILL_MIN)out.push([b,lost,RUNS[i][0]])}return out}
-// stretches where a run's balance was below one order: [from, to], to = the next restart (or now)
-function broke(s){const out=[];for(let i=0;i<RUNS.length;i++){const a=RUNS[i][1];if(a==null)continue;const z=i+1<RUNS.length?RUNS[i+1][1]:Infinity,base=valAt(s,a)||0;
-  const hit=s.find(([t,v])=>t>=a&&t<z&&v-base<=-(DEPOSIT-ORDER));if(hit)out.push([hit[0],z])}return out}
-function refillMarks(d,bots){const by=new Map();bots.forEach(b=>refills(d.series[b.bot]||[]).forEach(([t,v,n])=>{const m=by.get(t)||{n,items:[]};m.items.push([b.bot,v]);by.set(t,m)}));
-  return [...by].sort((a,b)=>a[0]-b[0]).map(([t,m])=>[t,m.items.length==1?`refill +${money(m.items[0][1],0)}`:`refill ×${m.items.length}`,m])}
+// refills and out-of-balance stretches come from the server, computed on the full (unthinned) rows
+function refillMarks(d,bots){const want=new Set(bots.map(b=>b.bot)),by=new Map();(d.refills||[]).filter(r=>want.has(r.bot)).forEach(r=>{const m=by.get(r.ts)||{items:[]};m.items.push(r);by.set(r.ts,m)});
+  return [...by].sort((a,b)=>a[0]-b[0]).map(([t,m])=>[t,m.items.length==1?`refill +${money(m.items[0].added,0)}`:`refill ×${m.items.length}`,m])}
+function broke(d,bot){return (d.broke||[]).filter(r=>r.bot==bot).map(r=>[r.from,r.to==null?Infinity:r.to])}
 function brokeNear(t,bk){return bk.some(([a,b])=>t>=a&&t<b)?`<span class="mute">out of balance: orders not sent</span><br>`:""}
 function refillNear(t,tol,marks){const r=(marks||[]).find(m=>Math.abs(m[0]-t)<=tol);if(!r)return "";
   const when=new Date(r[0]).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
-  return `<span style="color:#d29922">new run ${when}: `+r[2].items.map(([b,v])=>`${r[2].items.length>1?b+" ":""}balance ${money(Math.max(0,DEPOSIT-v))} topped up to $1,000`).join("<br>")+"</span><br>"}
+  return `<span style="color:#d29922">new run ${when}: `+r[2].items.map(x=>`${r[2].items.length>1?x.bot+" ":""}balance ${money(x.balance_before)} topped up to $1,000`).join("<br>")+"</span><br>"}
 function setup(c){const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);return [g,W,H]}
 function comboSeries(d,bots){const ts=[...new Set(bots.flatMap(b=>(d.series[b.bot]||[]).map(p=>p[0])))].sort((a,b)=>a-b);
   return ts.map(t=>[t,+bots.reduce((a,b)=>a+(valAt(d.series[b.bot]||[],t)||0),0).toFixed(2)])}
@@ -585,7 +608,7 @@ function grid(d){const g=$("grid");if(!$("showgrid").checked){g.innerHTML="";ret
    `<span class="meta">${b.fills} trades (${b.maker} maker / ${b.taker} taker) · ${b.windows} windows${b.win_rate==null?"":" · "+(b.win_rate*100).toFixed(0)+"% won"}</span><span class="sp"></span><button data-tr="${esc(b.bot)}" class="${openTr.has(b.bot)?"on":""}">trades</button></h2>`+
    `<canvas data-b="${esc(b.bot)}"></canvas><div class="tr" data-trb="${esc(b.bot)}" style="display:${openTr.has(b.bot)?"block":"none"}"></div></div>`).join("");
   g.querySelectorAll("canvas").forEach(c=>{const s=pts(d,c.dataset.b);let a=t0,b=t1;if(!$("sameaxis").checked&&s.length){a=s[0][0];b=s[s.length-1][0];if(b-a<600e3){const m=(a+b)/2;a=m-300e3;b=m+300e3}const p=(b-a)*.03;a-=p;b+=p}
-    const mk=refillMarks(d,[{bot:c.dataset.b}]),bk=broke(d.series[c.dataset.b]||[]);
+    const mk=refillMarks(d,[{bot:c.dataset.b}]),bk=broke(d,c.dataset.b);
     panel(c,s,a,b,null,mk,bk);c.onmousemove=e=>{if(!s.length)return;const x=e.clientX-c.getBoundingClientRect().left;let bi=0,bd=1e9;s.forEach((p,i)=>{const dd=Math.abs(c._X(p[0])-x);if(dd<bd){bd=dd;bi=i}});panel(c,s,a,b,bi,mk,bk);
       const tx=a+(x-60)/(c.clientWidth-70)*(b-a);showTip(e,refillNear(tx,6*(b-a)/(c.clientWidth-70),mk)+brokeNear(tx,bk)+tipHtml(c.dataset.b,s[bi]))};
     c.onmouseleave=()=>{hideTip();panel(c,s,a,b,null,mk,bk)}});
