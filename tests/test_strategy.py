@@ -924,7 +924,7 @@ def test_lock_taker_buys_the_leader_once_only_when_locked():
     assert reason() == "k_not_exact"
     asyncio.run(b.act(ctx, w, Fair(p_up=0.99, mean=100_040.0, sd=10.0, k=100_000.0, secs_left=60), "official"))
     assert reason() == "locked" and sent[0]["token_id"] == "U" and sent[0]["amount"] == "50.00"
-    assert sent[0]["max_price"] == "0.99"
+    assert sent[0]["max_price"] == "0.990"
     asyncio.run(b.act(ctx, w, Fair(p_up=0.99, mean=100_040.0, sd=10.0, k=100_000.0, secs_left=50), "official"))
     assert reason() == "already_bought" and len(sent) == 1
     sig["s10"] = 4e-5  # a jumpy last 10 s: the robust sd is ~4x wider, z ~1
@@ -1118,3 +1118,11 @@ def test_twap_taker_switches_to_its_calm_settings_below_calm_s300():
     assert seen == [0.95, 0.8, 0.8]  # calm, busy, unknown volatility (normal settings)
     with pytest.raises(ValueError):
         TwapTaker(calm="nope=1")
+
+
+def test_limit_prices_are_floored_to_the_finest_tick_never_rounded_up():
+    from polysim.strategy.base import price_arg
+    assert price_arg(0.999) == "0.999"  # was "1.00": refused by the venue
+    assert price_arg(0.875) == "0.87"  # floored to the 0.01 tick, not rounded to 0.88
+    assert price_arg(0.8799999) == "0.87"
+    assert price_arg(0.99) == "0.990"

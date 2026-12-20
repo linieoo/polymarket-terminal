@@ -26,6 +26,8 @@ The exchange's own records (fills, races, settlements) complete the picture.
 
 from __future__ import annotations
 
+import math
+
 import hashlib
 import json
 import re
@@ -513,7 +515,7 @@ class StrategyBot:
         amount = f"{usd:.2f}"
         try:
             resp = await ctx.client.place_market_order(token_id=token, side="BUY", amount=amount,
-                                                       max_price=f"{max_price:.2f}", order_type=order_type)
+                                                       max_price=price_arg(max_price), order_type=order_type)
         except (RequestRejectedError, UserInputError) as e:
             ctx.log("order_link", decision_id=did, window=w.slug, kind=order_type, token=token, side="BUY",
                     outcome=w.outcome(token), amount=amount, price=max_price, send_ts=t0, answer_ts=ctx.now_ms(),
@@ -582,11 +584,21 @@ class StrategyBot:
         return resp
 
 
+def price_arg(price: float) -> str:
+    """A limit price as sent to the venue, always floored, never rounded up
+    ('{:.2f}' turned a 0.999 cap into 1.00, which the venue refuses): to the
+    0.01 tick in the middle, to 0.001 at 0.99+ / 0.01- where markets use the
+    fine tick."""
+    if 0.01 < price < 0.99:
+        return f"{math.floor(price * 100 + 1e-6) / 100:.2f}"
+    return f"{math.floor(price * 1000 + 1e-6) / 1000:.3f}"
+
+
 def mid(bids: list, asks: list) -> float | None:
     if not bids or not asks:
         return None
     return (bids[0][0] + asks[0][0]) / 2
 
 
-__all__ = ["MIN_SHARES", "StrategyBot", "TICK", "Window", "kelly_fraction", "max_buy_price", "taker_fee",
+__all__ = ["MIN_SHARES", "StrategyBot", "TICK", "Window", "kelly_fraction", "max_buy_price", "price_arg", "taker_fee",
            "window_from_market"]
