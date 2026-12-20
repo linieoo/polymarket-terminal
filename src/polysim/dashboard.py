@@ -13,6 +13,7 @@ tunnel (``ssh -L 8787:127.0.0.1:8787 server``).
 from __future__ import annotations
 
 import argparse
+import bisect
 import calendar
 import json
 import threading
@@ -88,6 +89,15 @@ def describe(bot: str, run: dict | None) -> str:
     return f"{run.get('strategy', '')}: {keys}"
 
 
+def clip(pts: list, frm: int | None, to: int | None) -> list:
+    """The points in [frm, to], led by the last point before frm (the value at the left edge)."""
+    if frm is None and to is None:
+        return pts
+    lo = bisect.bisect_left(pts, frm, key=lambda p: p[0]) if frm is not None else 0
+    hi = bisect.bisect_right(pts, to, key=lambda p: p[0]) if to is not None else len(pts)
+    return pts[max(0, lo - 1):hi]
+
+
 def thin(pts: list, n: int = 500) -> list:
     """At most about n points: the series cut into n/2 equal runs, each
     keeping its lowest and highest point (in time order), so peaks and
@@ -130,6 +140,8 @@ class Tracker:
         self.known: set[str] = set()  # every bot of the run, also before its first fill
         self.runs: dict[str, dict] = {}  # bot -> its bot_run row (strategy, params)
         self.bankroll: dict[str, float] = {}  # bot -> deposit of its newest run
+        self.full_series: dict[str, list] = {}  # the last snapshot's unthinned chart series, for ranges
+        self.full_trades: dict[str, list] = {}
         self.run_pnl: dict[str, float] | None = None  # bot -> settled P&L of its newest run (None: all windows)
         self.open_fills: dict[tuple[str, str], list] = defaultdict(list)  # (bot, asset) -> [ts, side, px, sh, fee, liq]
         self.trades: dict[str, list] = defaultdict(list)  # bot -> [ts, pnl, side, price, shares, won]
@@ -209,8 +221,9 @@ class Tracker:
             bot = key[0]
             self._close(bot, key, self._last_market.get(key) or 0)
 
-    def snapshot(self, n: int = 0) -> dict:
-        """``n`` > 0 thins each bot's chart series to about n points."""
+    def snapshot(self, n: int = 0, frm: int | None = None, to: int | None = None) -> dict:
+        """``n`` > 0 thins each bot's chart series to about n points; ``frm``/``to`` (ms) keep only
+        that time range of the series (thinned within it)."""
         self.flush_single()
         bots = sorted(set(self.windows) | set(self.fills) | self.known)
         table, series = [], {}
@@ -224,6 +237,8 @@ class Tracker:
                 peak = max(peak, cum)
                 dd = max(dd, peak - cum)
                 pts.append((ts, round(cum, 2)))
+            self.full_series[b] = pts
+            pts = clip(pts, frm, to)
             series[b] = thin(pts, n) if n else pts
             open_cost = sum(v for (bb, _), v in self.cost.items() if bb == b and v > 0)
             fills, maker, cap = self.fills.get(b, 0), self.maker.get(b, 0), self.capital.get(b, 0.0)
@@ -249,6 +264,8 @@ class Tracker:
                 if pnl is not None:
                     cum += pnl
                 pts.append([ts, round(cum, 2), None if pnl is None else round(pnl, 2), sd, px, round(sh, 2), won])
+            self.full_trades[b] = pts
+            pts = clip(pts, frm, to)
             trades[b] = thin(pts, n) if n else pts
         return {"bots": table, "series": series, "trades": trades}
 
@@ -333,6 +350,7 @@ class Follower(threading.Thread):
         self.kept: dict[str, list[bytes]] = {}  # rows read per run, written as its sidecar once it finishes  # until every run has been read to its end once
         self.version = 0  # bumped whenever new rows are read
         self._cache: tuple[int, bytes, Tracker | None] = (-1, b"", None)
+        self._ranges: dict[tuple, bytes] = {}  # (version, from, to) -> ranged /data
 
     def _runs(self) -> list[str]:
         if self.run_name:
@@ -459,6 +477,22 @@ class Follower(threading.Thread):
     def data(self) -> dict:
         return json.loads(self.data_json())
 
+    def range_json(self, frm: int, to: int) -> bytes:
+        """Only the chart series of [frm, to], thinned within the range; a few ranges cached per version."""
+        self.data_json()  # brings the merged tracker up to date
+        with self.lock:
+            key = (self.version, frm, to)
+            hit = self._ranges.get(key)
+            if hit is None:
+                m = self._cache[2]
+                cut = lambda full: {b: thin(clip(v, frm, to), 500) for b, v in full.items()}
+                hit = json.dumps({"from": frm, "to": to, "series": cut(m.full_series), "trades": cut(m.full_trades)},
+                                 separators=(",", ":")).encode()
+                if len(self._ranges) >= 8 or any(k[0] != self.version for k in self._ranges):
+                    self._ranges = {}
+                self._ranges[key] = hit
+            return hit
+
     def positions(self, bot: str, limit: int = 500) -> list:
         """A bot's settled positions, newest first."""
         with self.lock:
@@ -480,6 +514,7 @@ main{padding:18px 22px;max-width:1700px;margin:0 auto}
 .kpi .v{font-size:20px;font-weight:650;margin-top:2px}.kpi .s{font-size:11px;color:var(--mute)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
 .card h2{font-size:13px;margin:0 0 8px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}#spans button{margin-right:4px;padding:2px 8px}.hint{margin-top:4px;font-size:11px}#big{cursor:grab}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.chip{cursor:pointer;user-select:none;border:1px solid var(--line);border-radius:20px;padding:2px 10px 2px 8px;font-size:12px;color:var(--mute);display:inline-flex;align-items:center;gap:6px}
 .chip.on{color:var(--txt);border-color:#3a4256;background:#191d27}.chip i{width:9px;height:9px;border-radius:50%;display:inline-block;opacity:.35}.chip.on i{opacity:1}
 button{background:#191d27;color:#cfd5e1;border:1px solid var(--line);border-radius:6px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}button:hover{border-color:#3a4256}button.on{background:#25304a;color:#fff;border-color:#3b4f7a}
@@ -504,7 +539,10 @@ td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#161a23}
 <div class="kpis" id="kpis"></div>
 <div class="card"><h2>All bots · cumulative net P&amp;L <span class="meta">(selected bots, by settled window)</span><span class="sp"></span>
 <label class="meta"><input type="checkbox" id="combo" checked> combined line</label><button data-sel="all">all</button><button data-sel="none">none</button><button data-sel="run">running</button><button data-sel="top">top 5</button></h2>
-<div class="chips" id="chips"></div><canvas id="big"></canvas></div>
+<div class="chips" id="chips"></div>
+<div class="rbar"><span id="spans"></span><span class="sp"></span><label class="meta"><input type="checkbox" id="rebase" checked> from 0 at the left edge</label>
+<label class="meta"><input type="checkbox" id="sync" checked> per-bot charts follow</label><span class="meta" id="vspan"></span></div>
+<canvas id="big"></canvas><div class="meta hint">scroll to stretch the time axis · drag to move · shift+drag to zoom to a span · double-click to reset</div></div>
 <div class="card"><h2>Bots <span class="meta">click a column to sort · ⓘ for what each bot does · rebates are 0 at our volume tier; "rebate base" is the taker fee our maker fills generated, the amount a rebate tier would pay a share of · liquidity rewards are not modelled</span></h2>
 <div style="overflow:auto"><table id="t"></table></div></div>
 <div class="row" style="margin:4px 0 10px"><b>Per bot</b><span class="sp"></span>
@@ -546,25 +584,55 @@ function refillNear(t,tol,marks){const r=(marks||[]).find(m=>Math.abs(m[0]-t)<=t
   const when=new Date(r[0]).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
   return `<span style="color:#d29922">new run ${when}: `+r[2].items.map(x=>`${r[2].items.length>1?x.bot+" ":""}balance ${money(x.balance_before)} topped up to $1,000`).join("<br>")+"</span><br>"}
 function setup(c){const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);return [g,W,H]}
-function comboSeries(d,bots){const ts=[...new Set(bots.flatMap(b=>(d.series[b.bot]||[]).map(p=>p[0])))].sort((a,b)=>a-b);
-  return ts.map(t=>[t,+bots.reduce((a,b)=>a+(valAt(d.series[b.bot]||[],t)||0),0).toFixed(2)])}
+function comboSeries(get,bots,base){const ts=[...new Set(bots.flatMap(b=>get(b.bot).map(p=>p[0])))].sort((a,b)=>a-b);
+  return ts.map(t=>[t,+bots.reduce((a,b)=>a+((valAt(get(b.bot),t)??base(b.bot))-base(b.bot)),0).toFixed(2)])}
+// ---- time range of the main chart: a span button (0 = all) or a free zoom [a, b]; series of a range come from /data?from=&to=
+const SPANS=[["15m",9e5],["1h",36e5],["6h",216e5],["12h",432e5],["1d",864e5],["3d",2592e5],["7d",6048e5],["30d",2592e6],["All",0]];
+let SPAN=+(localStorage.getItem("span")||0),VIEW=null,RNG=null,BIG=null,DRAG=null,fetchT=null;
+const nowT=()=>last&&last.updated?last.updated*1000:Date.now();
+function viewRange(){if(VIEW)return VIEW;if(SPAN){const b=nowT();return [b-SPAN,b]}return null}
+const src=()=>viewRange()&&RNG?RNG:last;
+function spanBar(){$("spans").innerHTML=SPANS.map(([l,ms])=>`<button data-span="${ms}" class="${!VIEW&&SPAN==ms?"on":""}">${l}</button>`).join("");
+  $("spans").querySelectorAll("button").forEach(b=>b.onclick=()=>{SPAN=+b.dataset.span;VIEW=null;localStorage.setItem("span",SPAN);fetchRange(0);render()});
+  const vr=viewRange(),f=t=>new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});$("vspan").textContent=vr?f(vr[0])+" – "+f(vr[1]):""}
+function fetchRange(ms){clearTimeout(fetchT);fetchT=setTimeout(async()=>{const vr=viewRange();if(!vr){RNG=null;render();return}
+  const st=Math.max(1000,Math.round((vr[1]-vr[0])/200)),a=Math.floor(vr[0]/st)*st,b=Math.ceil(vr[1]/st)*st;
+  try{RNG=await (await fetch(`data?from=${a}&to=${b}`)).json();big(last);grid(last)}catch(e){}},ms??300)}
 function valAt(s,t){let lo=0,hi=s.length-1,v=null;while(lo<=hi){const m=(lo+hi)>>1;if(s[m][0]<=t){v=s[m][1];lo=m+1}else hi=m-1}return v}
 function big(d,hiT){
-  const c=$("big"),[g,W,H]=setup(c),L=64,R=14,T=10,B=26,bots=shown(d).filter(b=>sel.has(b.bot));
-  let t0=Infinity,t1=-Infinity,y0=0,y1=0;bots.forEach(b=>(d.series[b.bot]||[]).forEach(([t,v])=>{t0=Math.min(t0,t);t1=Math.max(t1,t);y0=Math.min(y0,v);y1=Math.max(y1,v)}));
-  if(!isFinite(t0)){g.fillStyle="#7d8597";g.font="13px system-ui";g.fillText(bots.length?"no settled windows yet":"pick bots above",W/2-60,H/2);c.onmousemove=null;return}
-  const combo=$("combo").checked&&bots.length>1?comboSeries(d,bots):null;if(combo)combo.forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
-  if(t1==t0)t1=t0+60e3;if(y1==y0)y1=y0+1;const p=(y1-y0)*.08;y0-=p;y1+=p;const marks=bots.length<=3?refillMarks(d,bots):[];const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks);
-  bots.forEach(b=>{const s=d.series[b.bot]||[];if(!s.length)return;g.strokeStyle=col(b.bot);g.lineWidth=1.8;g.beginPath();g.moveTo(X(s[0][0]),Y(0));
-    let pv=0;s.forEach(([t,v])=>{g.lineTo(X(t),Y(pv));g.lineTo(X(t),Y(v));pv=v});g.lineTo(X(t1),Y(pv));g.stroke()});
-  if(combo&&combo.length){g.strokeStyle="#f0f3f8";g.lineWidth=2.6;g.setLineDash([6,4]);g.beginPath();g.moveTo(X(combo[0][0]),Y(0));let pv=0;
-    combo.forEach(([t,v])=>{g.lineTo(X(t),Y(pv));g.lineTo(X(t),Y(v));pv=v});g.lineTo(X(t1),Y(pv));g.stroke();g.setLineDash([]);g.lineWidth=1}
+  const c=$("big"),[g,W,H]=setup(c),L=64,R=14,T=10,B=26,bots=shown(d).filter(b=>sel.has(b.bot)),S=src(),get=b=>S.series[b]||[];
+  const vr=viewRange();let t0=Infinity,t1=-Infinity;
+  if(vr){[t0,t1]=vr}else bots.forEach(b=>get(b.bot).forEach(([t])=>{t0=Math.min(t0,t);t1=Math.max(t1,t)}));
+  if(!isFinite(t0)||!bots.length){g.fillStyle="#7d8597";g.font="13px system-ui";g.fillText(bots.length?"no settled windows yet":"pick bots above",W/2-60,H/2);BIG=null;return}
+  if(t1==t0)t1=t0+60e3;
+  const rb=!!vr&&$("rebase").checked,bases={};bots.forEach(b=>bases[b.bot]=rb?(valAt(get(b.bot),t0)||0):0);const base=b=>bases[b]||0;
+  let y0=0,y1=0;const see=v=>{y0=Math.min(y0,v);y1=Math.max(y1,v)};
+  bots.forEach(b=>{const s=get(b.bot),v0=valAt(s,t0);if(v0!=null)see(v0-base(b.bot));s.forEach(([t,v])=>{if(t>=t0&&t<=t1)see(v-base(b.bot))})});
+  const combo=$("combo").checked&&bots.length>1?comboSeries(get,bots,base):null;if(combo)combo.forEach(([t,v])=>{if(t>=t0&&t<=t1)see(v)});
+  if(y1==y0)y1=y0+1;const p=(y1-y0)*.08;y0-=p;y1+=p;const marks=bots.length<=3?refillMarks(d,bots):[];const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks);
+  BIG={t0,t1,L,R,W,H,T,B};g.save();g.beginPath();g.rect(L,T,W-L-R,H-T-B);g.clip();
+  const line=(s,bs)=>{const v0=valAt(s,t0);let pv=v0==null?0:v0-bs,x0=v0==null?(s.length?s[0][0]:t0):t0;g.beginPath();g.moveTo(X(x0),Y(pv));
+    s.forEach(([t,v])=>{if(t<t0||t>t1)return;g.lineTo(X(t),Y(pv));g.lineTo(X(t),Y(v-bs));pv=v-bs});
+    const last_=s.length?s[s.length-1][0]:t1;g.lineTo(X(Math.min(t1,Math.max(last_,x0))),Y(pv));g.stroke()};
+  bots.forEach(b=>{const s=get(b.bot);if(!s.length)return;g.strokeStyle=col(b.bot);g.lineWidth=1.8;line(s,base(b.bot))});
+  if(combo&&combo.length){g.strokeStyle="#f0f3f8";g.lineWidth=2.6;g.setLineDash([6,4]);line(combo,0);g.setLineDash([]);g.lineWidth=1}
+  if(DRAG&&DRAG.shift&&DRAG.x2!=null){g.fillStyle="rgba(91,141,239,.15)";g.fillRect(Math.min(DRAG.x,DRAG.x2),T,Math.abs(DRAG.x2-DRAG.x),H-T-B)}
+  g.restore();
   if(hiT!=null){const x=X(hiT);g.strokeStyle="#8b93a3";g.setLineDash([3,3]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([])}
-  c.onmousemove=e=>{const rc=c.getBoundingClientRect(),x=e.clientX-rc.left;if(x<L||x>W-R){hideTip();return}const t=t0+(x-L)/(W-L-R)*(t1-t0);big(d,t);
-    const rows=bots.map(b=>[b.bot,valAt(d.series[b.bot]||[],t)]).filter(r=>r[1]!=null).sort((a,b)=>b[1]-a[1]);
+  c.onmousemove=e=>{const rc=c.getBoundingClientRect(),x=e.clientX-rc.left;if(DRAG){dragMove(x);return}if(x<L||x>W-R){hideTip();return}const t=t0+(x-L)/(W-L-R)*(t1-t0);big(d,t);
+    const rows=bots.map(b=>[b.bot,valAt(get(b.bot),t)]).filter(r=>r[1]!=null).map(([b,v])=>[b,v-base(b)]).sort((a,b)=>b[1]-a[1]);
     const cv=combo?valAt(combo,t):null;
-    showTip(e,`<b>${new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</b><br>`+refillNear(t,6*(t1-t0)/(W-L-R),marks)+(cv==null?"":`<b>combined</b> <span class="${cls(cv)}" style="float:right;margin-left:18px">${sgn(cv)}</span><br>`)+rows.map(([b,v])=>`<span class="sw" style="background:${col(b)}"></span>${b} <span class="${cls(v)}" style="float:right;margin-left:18px">${sgn(v)}</span>`).join("<br>"))};
-  c.onmouseleave=()=>{hideTip();big(d)}}
+    showTip(e,`<b>${new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</b>${rb?' <span class="mute">since left edge</span>':""}<br>`+refillNear(t,6*(t1-t0)/(W-L-R),marks)+(cv==null?"":`<b>combined</b> <span class="${cls(cv)}" style="float:right;margin-left:18px">${sgn(cv)}</span><br>`)+rows.map(([b,v])=>`<span class="sw" style="background:${col(b)}"></span>${b} <span class="${cls(v)}" style="float:right;margin-left:18px">${sgn(v)}</span>`).join("<br>"))};
+  c.onmouseleave=()=>{hideTip();if(!DRAG)big(d)}}
+const noFuture=(a,b)=>{const n=nowT();return b>n?[a-(b-n),n]:[a,b]};
+function zoomTo(a,b){const min=5*60e3;if(b-a<min){const m=(a+b)/2;a=m-min/2;b=m+min/2}VIEW=noFuture(a,b);spanBar();big(last);fetchRange()}
+function dragMove(x){if(!BIG)return;if(DRAG.shift){DRAG.x2=x;big(last);return}const dt=(x-DRAG.x)/(BIG.W-BIG.L-BIG.R)*(DRAG.b-DRAG.a);VIEW=noFuture(DRAG.a-dt,DRAG.b-dt);spanBar();big(last)}
+function initZoom(){const c=$("big");
+  c.addEventListener("wheel",e=>{if(!BIG||!last)return;e.preventDefault();const x=e.clientX-c.getBoundingClientRect().left,{t0,t1,L,R,W}=BIG;
+    const tc=t0+Math.min(1,Math.max(0,(x-L)/(W-L-R)))*(t1-t0),f=Math.exp(Math.max(-1,Math.min(1,e.deltaY*0.0015)));hideTip();zoomTo(tc-(tc-t0)*f,tc+(t1-tc)*f)},{passive:false});
+  c.addEventListener("mousedown",e=>{if(!BIG)return;const x=e.clientX-c.getBoundingClientRect().left;DRAG={x,a:BIG.t0,b:BIG.t1,shift:e.shiftKey,x2:null};c.style.cursor=e.shiftKey?"crosshair":"grabbing";hideTip()});
+  addEventListener("mouseup",e=>{if(!DRAG)return;const d=DRAG;DRAG=null;c.style.cursor="";if(d.shift&&d.x2!=null&&Math.abs(d.x2-d.x)>5&&BIG){const{t0,t1,L,R,W}=BIG,tt=x=>t0+(x-L)/(W-L-R)*(t1-t0);zoomTo(tt(Math.min(d.x,d.x2)),tt(Math.max(d.x,d.x2)))}else if(!d.shift&&VIEW){fetchRange()}else big(last)});
+  c.addEventListener("dblclick",()=>{VIEW=null;spanBar();fetchRange(0);render()})}
 function panel(c,s,t0,t1,hi,marks,bk){
   const [g,W,H]=setup(c),L=60,R=10,T=8,B=24;let y0=0,y1=0;s.forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
   if(y1==y0)y1=y0+1;const pad=(y1-y0)*.1;y0-=pad;y1+=pad;const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks);c._X=X;
@@ -602,12 +670,14 @@ function table(d){const run=new Set(d.running||[]);const bs=[...shown(d)].sort((
   infoTips(t)}
 function infoTips(root){root.querySelectorAll(".info").forEach(e=>{e.onmousemove=ev=>showTip(ev,esc(e.dataset.d)||"no description");e.onmouseleave=hideTip})}
 function grid(d){const g=$("grid");if(!$("showgrid").checked){g.innerHTML="";return}
-  let t0=Infinity,t1=-Infinity;d.bots.forEach(b=>pts(d,b.bot).forEach(([t])=>{t0=Math.min(t0,t);t1=Math.max(t1,t)}));if(!isFinite(t0)){t0=Date.now()-3600e3;t1=Date.now()}if(t1==t0)t1=t0+60e3;
+  const vr=$("sync").checked?viewRange():null,S=vr?src():d,rb=!!vr&&$("rebase").checked;
+  const ptsR=b=>{let s=pts(S,b);if(!vr)return s;const v0=valAt(s,vr[0]),bs=rb?(v0||0):0;s=s.filter(p=>p[0]>=vr[0]&&p[0]<=vr[1]);return bs?s.map(p=>[p[0],+(p[1]-bs).toFixed(2),...p.slice(2)]):s};
+  let t0=Infinity,t1=-Infinity;if(vr){[t0,t1]=vr}else d.bots.forEach(b=>pts(d,b.bot).forEach(([t])=>{t0=Math.min(t0,t);t1=Math.max(t1,t)}));if(!isFinite(t0)){t0=Date.now()-3600e3;t1=Date.now()}if(t1==t0)t1=t0+60e3;
   const run=new Set(d.running||[]),bs=shown(d).filter(b=>sel.has(b.bot)).sort((a,b)=>(run.has(b.bot)-run.has(a.bot))||b.pnl-a.pnl);
   g.innerHTML=bs.map(b=>`<div class="card${openTr.has(b.bot)?" wide":""}"><h2><span class="sw" style="background:${col(b.bot)}"></span>${esc(b.bot)}<span class="info" data-d="${esc(b.desc||b.strategy||"")}">i</span>${run.has(b.bot)?"":'<span class="stop">stopped</span>'}<span class="${cls(b.pnl)}">${sgn(b.pnl)}</span>`+
    `<span class="meta">${b.fills} trades (${b.maker} maker / ${b.taker} taker) · ${b.windows} windows${b.win_rate==null?"":" · "+(b.win_rate*100).toFixed(0)+"% won"}</span><span class="sp"></span><button data-tr="${esc(b.bot)}" class="${openTr.has(b.bot)?"on":""}">trades</button></h2>`+
    `<canvas data-b="${esc(b.bot)}"></canvas><div class="tr" data-trb="${esc(b.bot)}" style="display:${openTr.has(b.bot)?"block":"none"}"></div></div>`).join("");
-  g.querySelectorAll("canvas").forEach(c=>{const s=pts(d,c.dataset.b);let a=t0,b=t1;if(!$("sameaxis").checked&&s.length){a=s[0][0];b=s[s.length-1][0];if(b-a<600e3){const m=(a+b)/2;a=m-300e3;b=m+300e3}const p=(b-a)*.03;a-=p;b+=p}
+  g.querySelectorAll("canvas").forEach(c=>{const s=ptsR(c.dataset.b);let a=t0,b=t1;if(!vr&&!$("sameaxis").checked&&s.length){a=s[0][0];b=s[s.length-1][0];if(b-a<600e3){const m=(a+b)/2;a=m-300e3;b=m+300e3}const p=(b-a)*.03;a-=p;b+=p}
     const mk=refillMarks(d,[{bot:c.dataset.b}]),bk=broke(d,c.dataset.b);
     panel(c,s,a,b,null,mk,bk);c.onmousemove=e=>{if(!s.length)return;const x=e.clientX-c.getBoundingClientRect().left;let bi=0,bd=1e9;s.forEach((p,i)=>{const dd=Math.abs(c._X(p[0])-x);if(dd<bd){bd=dd;bi=i}});panel(c,s,a,b,bi,mk,bk);
       const tx=a+(x-60)/(c.clientWidth-70)*(b-a);showTip(e,refillNear(tx,6*(b-a)/(c.clientWidth-70),mk)+brokeNear(tx,bk)+tipHtml(c.dataset.b,s[bi]))};
@@ -624,14 +694,14 @@ async function loadTrades(b){const box=document.querySelector(`.tr[data-trb="${C
       h+=`<tr><td class="mute">${new Date(p[0]).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"})}</td><td>${new Date(p[1]).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</td><td class="${p[3]?"pos":"neg"}">${p[3]?"won":"lost"}</td><td>${liq}</td>`+
        `<td>${p[6]}</td><td>${p[7]==null?"–":(p[7]*100).toFixed(1)+"c"}</td><td>${p[8]||"–"}</td><td>${ex}</td><td>${money(p[11])}</td><td class="${cls(p[12])}">${sgn(p[12])}</td><td>${money(p[13])}</td><td class="${cls(p[14])}"><b>${sgn(p[14])}</b></td></tr>`});
     h+=ps.length?"</tbody></table>":"</tbody></table><div class='mute' style='padding:6px'>no settled positions yet</div>";trCache[b]={v:last.updated,h};box.innerHTML=h}catch(e){box.textContent="could not load trades: "+e}}
-function render(){if(!last)return;const d=last;if(!selInit){d.bots.forEach(b=>sel.add(b.bot));selInit=true;save()}kpis(d);chips(d);big(d);table(d);grid(d)}
+function render(){if(!last)return;const d=last;if(!selInit){d.bots.forEach(b=>sel.add(b.bot));selInit=true;save()}kpis(d);chips(d);spanBar();big(d);table(d);grid(d)}
 async function tick(){try{const d=await (await fetch("data")).json();last=d;RUNS=d.runs||[];CIDX={};d.bots.forEach((b,i)=>CIDX[b.bot]=i);
   $("sub").innerHTML=`<span class="dot" style="${d.loading?"background:#d29922;box-shadow:0 0 6px #d29922":""}"></span>${d.loading?"loading older runs · ":""}${RUNS.length} runs · ${(d.running||[]).length} bots running · updated ${new Date(d.updated*1000).toLocaleTimeString()}`;
-  render()}catch(e){$("sub").textContent="no data: "+e}}
+  render();if(viewRange())fetchRange(0)}catch(e){$("sub").textContent="no data: "+e}}
 document.querySelectorAll("button[data-m]").forEach(bt=>bt.onclick=()=>{mode=bt.dataset.m;document.querySelectorAll("button[data-m]").forEach(x=>x.classList.toggle("on",x==bt));last&&grid(last)});
 document.querySelectorAll("button[data-sel]").forEach(bt=>bt.onclick=()=>{const d=last;if(!d)return;const k=bt.dataset.sel;sel=new Set();
   if(k=="all")shown(d).forEach(b=>sel.add(b.bot));if(k=="run")(d.running||[]).forEach(b=>sel.add(b));if(k=="top")[...shown(d)].sort((a,b)=>b.pnl-a.pnl).slice(0,5).forEach(b=>sel.add(b.bot));save();render()});
-["showstop","sameaxis","showgrid","combo"].forEach(i=>$(i).onchange=render);
+["showstop","sameaxis","showgrid","combo","rebase","sync"].forEach(i=>$(i).onchange=render);initZoom();
 tick();setInterval(tick,10000);window.onresize=()=>last&&render();
 </script></body></html>"""
 
@@ -641,7 +711,13 @@ def make_handler(follower: Follower):
         def do_GET(self):
             url = urlparse(self.path)
             if url.path == "/data":
-                body, ctype = follower.data_json(), "application/json"
+                q = parse_qs(url.query)
+                try:
+                    frm, to = int(q["from"][0]), int(q["to"][0])
+                except (KeyError, ValueError):
+                    frm = to = None
+                body = follower.data_json() if frm is None else follower.range_json(frm, to)
+                ctype = "application/json"
             elif url.path == "/trades":
                 q = parse_qs(url.query)
                 try:

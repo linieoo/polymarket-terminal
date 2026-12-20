@@ -106,3 +106,11 @@ def test_refills_and_out_of_balance_stretches_come_from_full_windows():
     assert out == [{"bot": "a1", "ts": 2000, "added": 130.0, "balance_before": 870.0},  # -130 in run 1
                    {"bot": "a1", "ts": 4000, "added": 990.0, "balance_before": 10.0}]  # run 2's -10 is no refill
     assert broke == [{"bot": "a1", "from": 3020, "to": 4000}]  # $10 left: under one order until the restart
+
+
+def test_clip_keeps_the_range_and_the_value_at_its_left_edge():
+    from polysim.dashboard import clip
+    pts = [(10, 1.0), (20, 2.0), (30, 3.0), (40, 4.0)]
+    assert clip(pts, 25, 35) == [(20, 2.0), (30, 3.0)]
+    assert clip(pts, 5, 15) == [(10, 1.0)]
+    assert clip(pts, None, None) is pts
