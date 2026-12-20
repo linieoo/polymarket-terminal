@@ -498,18 +498,30 @@ const cls=x=>x==null?"":x>=0?"pos":"neg";
 function hhmm(t,span){const d=new Date(t),hm=d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});return span>20*3600e3?d.toLocaleDateString([],{month:"short",day:"numeric"})+" "+hm:hm}
 function showTip(e,html){tip.innerHTML=html;tip.style.display="block";tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=Math.min(e.clientY+14,innerHeight-tip.offsetHeight-8)+"px"}
 function hideTip(){tip.style.display="none"}
-function axes(g,W,H,L,R,T,B,t0,t1,y0,y1){
+function axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks){
   const X=t=>L+(t-t0)/(t1-t0)*(W-L-R),Y=v=>T+(y1-v)/(y1-y0)*(H-T-B);g.font="11px system-ui";g.lineWidth=1;
   const raw=(y1-y0)/5,m=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,5,10].map(k=>k*m).find(k=>k>=raw);
   for(let v=Math.ceil(y0/st)*st;v<=y1;v+=st){const y=Y(v);g.strokeStyle="#1c212c";g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();
     g.fillStyle="#7d8597";const lab=(v<0?"−$":"$")+(st<1?Math.abs(v).toFixed(st<0.1?2:1):Math.round(Math.abs(v)));g.fillText(lab,L-6-g.measureText(lab).width,y+4)}
   const nx=Math.max(2,Math.floor((W-L-R)/(t1-t0>20*3600e3?150:90)));for(let i=0;i<=nx;i++){const t=t0+(t1-t0)*i/nx,x=X(t);g.strokeStyle="#1c212c";g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();
     g.fillStyle="#7d8597";const lab=hhmm(t,t1-t0),w=g.measureText(lab).width;g.fillText(lab,Math.max(L,Math.min(x-w/2,W-R-w)),H-B+15)}
-  RUNS.slice(1).forEach(([n,t])=>{if(t==null||t<t0||t>t1)return;const x=X(t);g.strokeStyle="rgba(210,153,34,.55)";g.setLineDash([3,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);
-    g.save();g.font="9px system-ui";g.fillStyle="rgba(210,153,34,.8)";g.translate(x+3,T+2);g.rotate(Math.PI/2);g.fillText("refill",0,0);g.restore()});
+  (marks||[]).forEach(([t,lab])=>{if(t<t0||t>t1)return;const x=X(t);g.strokeStyle="rgba(210,153,34,.7)";g.setLineDash([3,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);
+    g.font="10px system-ui";g.fillStyle="#d29922";const w=g.measureText(lab).width;g.fillText(lab,x+w+6>W-R?x-w-4:x+4,H-B-5)});
   g.strokeStyle="#4a5263";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();return [X,Y]}
-function refillNear(t,tol){const r=RUNS.slice(1).find(([n,s])=>s!=null&&Math.abs(s-t)<=tol);
-  return r?`<span style="color:#d29922">refill · new run ${r[0]}: every bot's balance reset to $1,000 (lines continue)</span><br>`:""}
+// A restart gives every bot a fresh $1,000; a refill is a restart after a run that used up at least REFILL_MIN of it.
+const REFILL_MIN=100;
+const DEPOSIT=1000,ORDER=25;  // each run's deposit; under one order's worth the bot cannot trade
+function refills(s){const out=[];for(let i=1;i<RUNS.length;i++){const a=RUNS[i-1][1],b=RUNS[i][1];if(a==null||b==null)continue;
+  const lost=(valAt(s,a)||0)-(valAt(s,b)||0);if(lost>=REFILL_MIN)out.push([b,lost,RUNS[i][0]])}return out}
+// stretches where a run's balance was below one order: [from, to], to = the next restart (or now)
+function broke(s){const out=[];for(let i=0;i<RUNS.length;i++){const a=RUNS[i][1];if(a==null)continue;const z=i+1<RUNS.length?RUNS[i+1][1]:Infinity,base=valAt(s,a)||0;
+  const hit=s.find(([t,v])=>t>=a&&t<z&&v-base<=-(DEPOSIT-ORDER));if(hit)out.push([hit[0],z])}return out}
+function refillMarks(d,bots){const by=new Map();bots.forEach(b=>refills(d.series[b.bot]||[]).forEach(([t,v,n])=>{const m=by.get(t)||{n,items:[]};m.items.push([b.bot,v]);by.set(t,m)}));
+  return [...by].sort((a,b)=>a[0]-b[0]).map(([t,m])=>[t,m.items.length==1?`refill +${money(m.items[0][1],0)}`:`refill ×${m.items.length}`,m])}
+function brokeNear(t,bk){return bk.some(([a,b])=>t>=a&&t<b)?`<span class="mute">out of balance: orders not sent</span><br>`:""}
+function refillNear(t,tol,marks){const r=(marks||[]).find(m=>Math.abs(m[0]-t)<=tol);if(!r)return "";
+  const when=new Date(r[0]).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+  return `<span style="color:#d29922">new run ${when}: `+r[2].items.map(([b,v])=>`${r[2].items.length>1?b+" ":""}balance ${money(Math.max(0,DEPOSIT-v))} topped up to $1,000`).join("<br>")+"</span><br>"}
 function setup(c){const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);return [g,W,H]}
 function comboSeries(d,bots){const ts=[...new Set(bots.flatMap(b=>(d.series[b.bot]||[]).map(p=>p[0])))].sort((a,b)=>a-b);
   return ts.map(t=>[t,+bots.reduce((a,b)=>a+(valAt(d.series[b.bot]||[],t)||0),0).toFixed(2)])}
@@ -519,7 +531,7 @@ function big(d,hiT){
   let t0=Infinity,t1=-Infinity,y0=0,y1=0;bots.forEach(b=>(d.series[b.bot]||[]).forEach(([t,v])=>{t0=Math.min(t0,t);t1=Math.max(t1,t);y0=Math.min(y0,v);y1=Math.max(y1,v)}));
   if(!isFinite(t0)){g.fillStyle="#7d8597";g.font="13px system-ui";g.fillText(bots.length?"no settled windows yet":"pick bots above",W/2-60,H/2);c.onmousemove=null;return}
   const combo=$("combo").checked&&bots.length>1?comboSeries(d,bots):null;if(combo)combo.forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
-  if(t1==t0)t1=t0+60e3;if(y1==y0)y1=y0+1;const p=(y1-y0)*.08;y0-=p;y1+=p;const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1);
+  if(t1==t0)t1=t0+60e3;if(y1==y0)y1=y0+1;const p=(y1-y0)*.08;y0-=p;y1+=p;const marks=bots.length<=3?refillMarks(d,bots):[];const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks);
   bots.forEach(b=>{const s=d.series[b.bot]||[];if(!s.length)return;g.strokeStyle=col(b.bot);g.lineWidth=1.8;g.beginPath();g.moveTo(X(s[0][0]),Y(0));
     let pv=0;s.forEach(([t,v])=>{g.lineTo(X(t),Y(pv));g.lineTo(X(t),Y(v));pv=v});g.lineTo(X(t1),Y(pv));g.stroke()});
   if(combo&&combo.length){g.strokeStyle="#f0f3f8";g.lineWidth=2.6;g.setLineDash([6,4]);g.beginPath();g.moveTo(X(combo[0][0]),Y(0));let pv=0;
@@ -528,17 +540,19 @@ function big(d,hiT){
   c.onmousemove=e=>{const rc=c.getBoundingClientRect(),x=e.clientX-rc.left;if(x<L||x>W-R){hideTip();return}const t=t0+(x-L)/(W-L-R)*(t1-t0);big(d,t);
     const rows=bots.map(b=>[b.bot,valAt(d.series[b.bot]||[],t)]).filter(r=>r[1]!=null).sort((a,b)=>b[1]-a[1]);
     const cv=combo?valAt(combo,t):null;
-    showTip(e,`<b>${new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</b><br>`+refillNear(t,6*(t1-t0)/(W-L-R))+(cv==null?"":`<b>combined</b> <span class="${cls(cv)}" style="float:right;margin-left:18px">${sgn(cv)}</span><br>`)+rows.map(([b,v])=>`<span class="sw" style="background:${col(b)}"></span>${b} <span class="${cls(v)}" style="float:right;margin-left:18px">${sgn(v)}</span>`).join("<br>"))};
+    showTip(e,`<b>${new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</b><br>`+refillNear(t,6*(t1-t0)/(W-L-R),marks)+(cv==null?"":`<b>combined</b> <span class="${cls(cv)}" style="float:right;margin-left:18px">${sgn(cv)}</span><br>`)+rows.map(([b,v])=>`<span class="sw" style="background:${col(b)}"></span>${b} <span class="${cls(v)}" style="float:right;margin-left:18px">${sgn(v)}</span>`).join("<br>"))};
   c.onmouseleave=()=>{hideTip();big(d)}}
-function panel(c,s,t0,t1,hi){
+function panel(c,s,t0,t1,hi,marks,bk){
   const [g,W,H]=setup(c),L=60,R=10,T=8,B=24;let y0=0,y1=0;s.forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
-  if(y1==y0)y1=y0+1;const pad=(y1-y0)*.1;y0-=pad;y1+=pad;const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1);c._X=X;
+  if(y1==y0)y1=y0+1;const pad=(y1-y0)*.1;y0-=pad;y1+=pad;const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks);c._X=X;
   if(!s.length){g.fillStyle="#7d8597";g.fillText(mode=="trade"?"no trades yet":"no settled windows yet",L+10,Y(0)-6);return}
   const pts=[[s[0][0],0],...s],z=Y(0);
   for(const [cl,fill,top,h] of [["#3fb950","rgba(63,185,80,.13)",T,z-T],["#f85149","rgba(248,81,73,.13)",z,H-B-z]]){
     g.save();g.beginPath();g.rect(L,top,W-L-R,h);g.clip();g.beginPath();g.moveTo(X(pts[0][0]),z);pts.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(pts[pts.length-1][0]),z);g.closePath();g.fillStyle=fill;g.fill();
     g.beginPath();pts.forEach(([t,v],i)=>i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v)));g.strokeStyle=cl;g.lineWidth=1.8;g.stroke();
     if(s.length<400)s.forEach(p=>{g.beginPath();g.arc(X(p[0]),Y(p[1]),2.2,0,7);if(mode=="trade"&&p[2]==null){g.strokeStyle=cl;g.lineWidth=1;g.stroke()}else{g.fillStyle=cl;g.fill()}});g.restore()}
+  (bk||[]).forEach(([a,b])=>{const seg=s.filter(([t])=>t>=a&&t<=Math.min(b,t1));if(!seg.length)return;const v0=valAt(s,a),xe=X(Math.min(b,t1,seg[seg.length-1][0]));
+    g.beginPath();g.moveTo(X(a),Y(v0));seg.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(xe,Y(seg[seg.length-1][1]));g.strokeStyle="#12151c";g.lineWidth=3.5;g.stroke();g.strokeStyle="#7d8597";g.lineWidth=1.6;g.setLineDash([2,3]);g.stroke();g.setLineDash([]);g.lineWidth=1});
   if(hi!=null){const p=s[hi],x=X(p[0]);g.strokeStyle="#8b93a3";g.setLineDash([3,3]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);g.beginPath();g.arc(x,Y(p[1]),4.5,0,7);g.strokeStyle="#fff";g.stroke()}}
 function tipHtml(b,p){const t=new Date(p[0]).toLocaleTimeString();
   if(mode=="window")return `<b>${b}</b> · ${t}<br>window P&amp;L <span class="${cls(p[2])}">${sgn(p[2])}</span><br>total <span class="${cls(p[1])}">${sgn(p[1])}</span>`;
@@ -571,8 +585,10 @@ function grid(d){const g=$("grid");if(!$("showgrid").checked){g.innerHTML="";ret
    `<span class="meta">${b.fills} trades (${b.maker} maker / ${b.taker} taker) · ${b.windows} windows${b.win_rate==null?"":" · "+(b.win_rate*100).toFixed(0)+"% won"}</span><span class="sp"></span><button data-tr="${esc(b.bot)}" class="${openTr.has(b.bot)?"on":""}">trades</button></h2>`+
    `<canvas data-b="${esc(b.bot)}"></canvas><div class="tr" data-trb="${esc(b.bot)}" style="display:${openTr.has(b.bot)?"block":"none"}"></div></div>`).join("");
   g.querySelectorAll("canvas").forEach(c=>{const s=pts(d,c.dataset.b);let a=t0,b=t1;if(!$("sameaxis").checked&&s.length){a=s[0][0];b=s[s.length-1][0];if(b-a<600e3){const m=(a+b)/2;a=m-300e3;b=m+300e3}const p=(b-a)*.03;a-=p;b+=p}
-    panel(c,s,a,b);c.onmousemove=e=>{if(!s.length)return;const x=e.clientX-c.getBoundingClientRect().left;let bi=0,bd=1e9;s.forEach((p,i)=>{const dd=Math.abs(c._X(p[0])-x);if(dd<bd){bd=dd;bi=i}});panel(c,s,a,b,bi);showTip(e,tipHtml(c.dataset.b,s[bi]))};
-    c.onmouseleave=()=>{hideTip();panel(c,s,a,b)}});
+    const mk=refillMarks(d,[{bot:c.dataset.b}]),bk=broke(d.series[c.dataset.b]||[]);
+    panel(c,s,a,b,null,mk,bk);c.onmousemove=e=>{if(!s.length)return;const x=e.clientX-c.getBoundingClientRect().left;let bi=0,bd=1e9;s.forEach((p,i)=>{const dd=Math.abs(c._X(p[0])-x);if(dd<bd){bd=dd;bi=i}});panel(c,s,a,b,bi,mk,bk);
+      const tx=a+(x-60)/(c.clientWidth-70)*(b-a);showTip(e,refillNear(tx,6*(b-a)/(c.clientWidth-70),mk)+brokeNear(tx,bk)+tipHtml(c.dataset.b,s[bi]))};
+    c.onmouseleave=()=>{hideTip();panel(c,s,a,b,null,mk,bk)}});
   g.querySelectorAll("button[data-tr]").forEach(e=>e.onclick=()=>{const b=e.dataset.tr;openTr.has(b)?openTr.delete(b):openTr.add(b);grid(d)});
   openTr.forEach(b=>loadTrades(b));infoTips(g)}
 const trCache={};
