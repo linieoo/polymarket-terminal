@@ -551,8 +551,8 @@ function panel(c,s,t0,t1,hi,marks,bk){
     g.save();g.beginPath();g.rect(L,top,W-L-R,h);g.clip();g.beginPath();g.moveTo(X(pts[0][0]),z);pts.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(pts[pts.length-1][0]),z);g.closePath();g.fillStyle=fill;g.fill();
     g.beginPath();pts.forEach(([t,v],i)=>i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v)));g.strokeStyle=cl;g.lineWidth=1.8;g.stroke();
     if(s.length<400)s.forEach(p=>{g.beginPath();g.arc(X(p[0]),Y(p[1]),2.2,0,7);if(mode=="trade"&&p[2]==null){g.strokeStyle=cl;g.lineWidth=1;g.stroke()}else{g.fillStyle=cl;g.fill()}});g.restore()}
-  (bk||[]).forEach(([a,b])=>{const seg=s.filter(([t])=>t>=a&&t<=Math.min(b,t1));if(!seg.length)return;const v0=valAt(s,a),xe=X(Math.min(b,t1,seg[seg.length-1][0]));
-    g.beginPath();g.moveTo(X(a),Y(v0));seg.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(xe,Y(seg[seg.length-1][1]));g.strokeStyle="#12151c";g.lineWidth=3.5;g.stroke();g.strokeStyle="#7d8597";g.lineWidth=1.6;g.setLineDash([2,3]);g.stroke();g.setLineDash([]);g.lineWidth=1});
+  (bk||[]).forEach(([a,b])=>{const v0=valAt(s,a);if(v0==null)return;const e=Math.min(b,t1,s[s.length-1][0]),seg=s.filter(([t])=>t>=a&&t<=e);
+    g.beginPath();g.moveTo(X(a),Y(v0));seg.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(e),Y(seg.length?seg[seg.length-1][1]:v0));g.strokeStyle="#12151c";g.lineWidth=3.5;g.stroke();g.strokeStyle="#7d8597";g.lineWidth=1.6;g.setLineDash([2,3]);g.stroke();g.setLineDash([]);g.lineWidth=1});
   if(hi!=null){const p=s[hi],x=X(p[0]);g.strokeStyle="#8b93a3";g.setLineDash([3,3]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);g.beginPath();g.arc(x,Y(p[1]),4.5,0,7);g.strokeStyle="#fff";g.stroke()}}
 function tipHtml(b,p){const t=new Date(p[0]).toLocaleTimeString();
   if(mode=="window")return `<b>${b}</b> · ${t}<br>window P&amp;L <span class="${cls(p[2])}">${sgn(p[2])}</span><br>total <span class="${cls(p[1])}">${sgn(p[1])}</span>`;
