@@ -13,9 +13,12 @@ tunnel (``ssh -L 8787:127.0.0.1:8787 server``).
 from __future__ import annotations
 
 import argparse
+import base64
 import bisect
 import calendar
+import hmac
 import json
+import os
 import threading
 import time
 from collections import defaultdict
@@ -711,9 +714,18 @@ tick();setInterval(tick,10000);window.onresize=()=>last&&render();
 </script></body></html>"""
 
 
-def make_handler(follower: Follower):
+def make_handler(follower: Follower, user: str = "", password: str = ""):
+    """Every route asks for HTTP Basic auth when user and password are set (for sharing via a tunnel)."""
+    want = ("Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()).encode() if user and password else None
+
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
+            if want and not hmac.compare_digest((self.headers.get("Authorization") or "").encode(), want):
+                self.send_response(401)
+                self.send_header("WWW-Authenticate", 'Basic realm="polysim", charset="UTF-8"')
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             url = urlparse(self.path)
             if url.path == "/data":
                 q = parse_qs(url.query)
@@ -754,7 +766,8 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     f = Follower(Path(args.paper_dir), args.run, args.since)
     f.start()
-    ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(f)).serve_forever()
+    auth = os.environ.get("POLYSIM_DASH_USER", ""), os.environ.get("POLYSIM_DASH_PASS", "")
+    ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(f, *auth)).serve_forever()
 
 
 if __name__ == "__main__":

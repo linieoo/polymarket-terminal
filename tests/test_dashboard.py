@@ -114,3 +114,25 @@ def test_clip_keeps_the_range_and_the_value_at_its_left_edge():
     assert clip(pts, 25, 35) == [(20, 2.0), (30, 3.0)]
     assert clip(pts, 5, 15) == [(10, 1.0)]
     assert clip(pts, None, None) is pts
+
+
+def test_dashboard_asks_for_a_login_when_one_is_set(tmp_path):
+    import base64, threading, urllib.request, urllib.error
+    import pytest
+    from http.server import ThreadingHTTPServer
+    from polysim.dashboard import Follower, make_handler
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(Follower(tmp_path, None, "2000"), "friend", "s3cret"))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        for path in ("/", "/data", "/trades?bot=a1"):
+            with pytest.raises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(url + path)
+            assert e.value.code == 401
+        bad = urllib.request.Request(url + "/", headers={"Authorization": "Basic " + base64.b64encode(b"friend:nope").decode()})
+        with pytest.raises(urllib.error.HTTPError):
+            urllib.request.urlopen(bad)
+        ok = urllib.request.Request(url + "/", headers={"Authorization": "Basic " + base64.b64encode(b"friend:s3cret").decode()})
+        assert urllib.request.urlopen(ok).status == 200
+    finally:
+        srv.shutdown()
