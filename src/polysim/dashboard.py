@@ -505,8 +505,8 @@ function axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks){
     g.fillStyle="#7d8597";const lab=(v<0?"−$":"$")+(st<1?Math.abs(v).toFixed(st<0.1?2:1):Math.round(Math.abs(v)));g.fillText(lab,L-6-g.measureText(lab).width,y+4)}
   const nx=Math.max(2,Math.floor((W-L-R)/(t1-t0>20*3600e3?150:90)));for(let i=0;i<=nx;i++){const t=t0+(t1-t0)*i/nx,x=X(t);g.strokeStyle="#1c212c";g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();
     g.fillStyle="#7d8597";const lab=hhmm(t,t1-t0),w=g.measureText(lab).width;g.fillText(lab,Math.max(L,Math.min(x-w/2,W-R-w)),H-B+15)}
-  (marks||[]).forEach(([t,lab])=>{if(t<t0||t>t1)return;const x=X(t);g.strokeStyle="rgba(210,153,34,.7)";g.setLineDash([3,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);
-    g.font="10px system-ui";g.fillStyle="#d29922";const w=g.measureText(lab).width;g.fillText(lab,x+w+6>W-R?x-w-4:x+4,H-B-5)});
+  let row=0,lastR=-1e9;(marks||[]).forEach(([t,lab])=>{if(t<t0||t>t1)return;const x=X(t);g.strokeStyle="rgba(210,153,34,.7)";g.setLineDash([3,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);
+    g.font="10px system-ui";g.fillStyle="#d29922";const w=g.measureText(lab).width,lx=x+w+6>W-R?x-w-4:x+4;row=lx<lastR+4?row+1:0;lastR=lx+w;g.fillText(lab,lx,H-B-5-row*12)});
   g.strokeStyle="#4a5263";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();return [X,Y]}
 // A restart gives every bot a fresh $1,000; a refill is a restart after a run that used up at least REFILL_MIN of it.
 const REFILL_MIN=100;
