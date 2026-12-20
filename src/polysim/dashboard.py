@@ -33,6 +33,11 @@ DESC = {
     "a1fq": "a1fav, but no buys 07:00-11:00 UTC (the model takers lost in those hours on 18 and 19 Dec).",
     "a1feq": "a1fe (a1fav sized by edge), but no buys 07:00-11:00 UTC.",
     "a1fs5": "a1fav, but the model never assumes BTC is calmer than 5e-5 per root-second, so it is less confident in quiet markets.",
+    "a1fcb": "a1fav with a circuit breaker: when its last 30 settled buys lost money on average it stops buying "
+             "and only records what it would have bought, then resumes once those would-be buys are back in profit.",
+    "a1fdl": "a1fav with a daily stop: once the day's settled loss passes $200 it buys nothing more until 00:00 UTC.",
+    "a1fm8": "a1fav trusting the order book more (book weight 0.8 instead of 0.5): on 19-20 Dec the book was "
+             "better calibrated than the model.",
     "a1fe": "a1fav sized by edge: $10 at the minimum edge, up to $30 at 5c more edge.",
     "a1fr": "a1fav that sits out choppy stretches: trades only while the leader 60 s into a window went on to win "
             "in at least 2/3 of the last 12 windows.",
@@ -122,6 +127,8 @@ class Tracker:
         self._last_market: dict[tuple[str, str], int] = {}
         self.known: set[str] = set()  # every bot of the run, also before its first fill
         self.runs: dict[str, dict] = {}  # bot -> its bot_run row (strategy, params)
+        self.bankroll: dict[str, float] = {}  # bot -> deposit of its newest run
+        self.run_pnl: dict[str, float] | None = None  # bot -> settled P&L of its newest run (None: all windows)
         self.open_fills: dict[tuple[str, str], list] = defaultdict(list)  # (bot, asset) -> [ts, side, px, sh, fee, liq]
         self.trades: dict[str, list] = defaultdict(list)  # bot -> [ts, pnl, side, price, shares, won]
         self.positions: dict[str, list] = defaultdict(list)  # bot -> settled positions (see _position)
@@ -131,6 +138,7 @@ class Tracker:
         if t == "bot_run":
             self.known.add(r["bot_id"])
             self.runs[r["bot_id"]] = {"strategy": r.get("strategy", ""), "params": r.get("params") or {}}
+            self.bankroll[r["bot_id"]] = float((r.get("params") or {}).get("bankroll") or 0)
         elif t == "fill":
             bot, asset = r["bot_id"], r["asset"]
             notional = r["price_u"] * r["size_u"] / 1e12
@@ -217,6 +225,8 @@ class Tracker:
             series[b] = thin(pts, n) if n else pts
             open_cost = sum(v for (bb, _), v in self.cost.items() if bb == b and v > 0)
             fills, maker, cap = self.fills.get(b, 0), self.maker.get(b, 0), self.capital.get(b, 0.0)
+            run_pnl = cum if self.run_pnl is None else self.run_pnl.get(b, 0.0)
+            bank = self.bankroll.get(b)
             table.append({"bot": b, "pnl": round(cum, 2), "trading": round(cum + self.wfees.get(b, 0.0), 2),
                           "windows": len(ws),
                           "win_rate": round(sum(1 for x in ws if x > 0) / len(ws), 3) if ws else None,
@@ -225,7 +235,9 @@ class Tracker:
                           "fees": round(self.fees.get(b, 0.0), 2), "rebates": 0.0,
                           "rebate_base": round(self.rebate_base.get(b, 0.0), 2), "capital": round(cap, 2),
                           "roi": round(cum / cap, 4) if cap > 0 else None,
-                          "open_cost": round(open_cost, 2), "strategy": (self.runs.get(b) or {}).get("strategy", ""),
+                          "open_cost": round(open_cost, 2),
+                          "balance": round(bank + run_pnl - open_cost, 2) if bank else None,
+                          "strategy": (self.runs.get(b) or {}).get("strategy", ""),
                           "desc": describe(b, self.runs.get(b))})
         trades = {}
         for b in bots:
@@ -260,9 +272,11 @@ def merged(trackers: list[Tracker]) -> Tracker:
             for b, x in src.items():
                 dst[b] += x
         m.runs.update(t.runs)
+        m.bankroll.update(t.bankroll)
         m.known |= t.known
     if trackers:
         m.open_fills, m.cost = trackers[-1].open_fills, trackers[-1].cost
+        m.run_pnl = {b: sum(x for _, x in ws) for b, ws in trackers[-1].windows.items()}
     return m
 
 
@@ -533,13 +547,13 @@ function kpis(d){const bs=shown(d).filter(b=>sel.has(b.bot)),S=k=>bs.reduce((a,b
   $("kpis").innerHTML=k.map(([l,v,c,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`).join("")}
 function chips(d){$("chips").innerHTML=shown(d).map(b=>`<span class="chip ${sel.has(b.bot)?"on":""}" data-b="${esc(b.bot)}"><i style="background:${col(b.bot)}"></i>${esc(b.bot)}</span>`).join("");
   $("chips").querySelectorAll(".chip").forEach(e=>e.onclick=()=>{const b=e.dataset.b;sel.has(b)?sel.delete(b):sel.add(b);save();render()})}
-const COLS=[["bot","bot"],["pnl","net P&L"],["trading","trading"],["fees","fees"],["rebate_base","rebate base"],["fills","trades"],["maker","maker"],["taker","taker"],["capital","capital"],["roi","ROI"],["windows","windows"],["win_rate","win rate"],["worst","worst window"],["max_drawdown","max DD"],["open_cost","open"]];
+const COLS=[["bot","bot"],["pnl","net P&L"],["trading","trading"],["fees","fees"],["rebate_base","rebate base"],["fills","trades"],["maker","maker"],["taker","taker"],["capital","capital"],["roi","ROI"],["windows","windows"],["win_rate","win rate"],["worst","worst window"],["max_drawdown","max DD"],["open_cost","open"],["balance","balance left"]];
 function table(d){const run=new Set(d.running||[]);const bs=[...shown(d)].sort((a,b)=>{const x=a[sortK],y=b[sortK];return (typeof x=="string"?x.localeCompare(y):((x??-1e18)-(y??-1e18)))*sortD});
   let h="<thead><tr>"+COLS.map(([k,l])=>`<th data-k="${k}">${l}${sortK==k?(sortD>0?" ▲":" ▼"):""}</th>`).join("")+"</tr></thead><tbody>";
   bs.forEach(b=>{h+=`<tr><td><input type="checkbox" data-b="${esc(b.bot)}" ${sel.has(b.bot)?"checked":""}> <span class="sw" style="background:${col(b.bot)}"></span>${esc(b.bot)}<span class="info" data-d="${esc(b.desc||b.strategy||"")}">i</span>${run.has(b.bot)?"":'<span class="stop">stopped</span>'}</td>`+
    `<td class="${cls(b.pnl)}"><b>${sgn(b.pnl)}</b></td><td class="${cls(b.trading)}">${sgn(b.trading)}</td><td>${money(b.fees)}</td><td class="mute">${money(b.rebate_base)}</td><td>${b.fills}</td><td>${b.maker}</td><td>${b.taker}</td>`+
    `<td>${money(b.capital,0)}</td><td class="${cls(b.roi)}">${b.roi==null?"–":(b.roi*100).toFixed(1)+"%"}</td><td>${b.windows}</td><td>${b.win_rate==null?"–":(b.win_rate*100).toFixed(0)+"%"}</td>`+
-   `<td class="${cls(b.worst)}">${sgn(b.worst)}</td><td>${money(b.max_drawdown)}</td><td>${money(b.open_cost)}</td></tr>`});
+   `<td class="${cls(b.worst)}">${sgn(b.worst)}</td><td>${money(b.max_drawdown)}</td><td>${money(b.open_cost)}</td><td class="${b.balance!=null&&b.balance<50?"neg":""}">${b.balance==null?"–":money(b.balance,0)}</td></tr>`});
   const t=$("t");t.innerHTML=h+"</tbody>";
   t.querySelectorAll("th").forEach(e=>e.onclick=()=>{const k=e.dataset.k;sortD=sortK==k?-sortD:(k=="bot"?1:-1);sortK=k;table(d)});
   t.querySelectorAll("input").forEach(e=>e.onchange=()=>{e.checked?sel.add(e.dataset.b):sel.delete(e.dataset.b);save();render()});

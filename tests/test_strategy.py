@@ -1040,3 +1040,63 @@ def test_chain_arb_buys_the_cheap_leg_first_and_lets_the_dear_one_slip_to_comple
     cap = sent[1][2]
     assert cap + taker_fee(cap) + 0.15 + taker_fee(0.15) <= 1.02 + 1e-9  # ... up to $1.02 a pair
     assert not [f for t, f in logs if f.get("reason") == "second_leg_missed"]
+
+
+def test_bots_hold_instead_of_sending_orders_they_cannot_pay_for():
+    import asyncio
+    from types import SimpleNamespace
+
+    from polysim.strategy.base import Window
+    bot = TwapTaker()
+    w = Window(slug="w", series="5m", start_s=0, end_s=300, market_id="m", up="U", down="D")
+    logs, sent = [], []
+
+    async def place_market_order(**kw):
+        sent.append(kw)
+
+    async def get_balance_allowance(**kw):
+        return SimpleNamespace(balance=10_000_000)  # $10
+
+    ctx = SimpleNamespace(now_ms=lambda: 1000, bot_id="a1", log=lambda t, **f: logs.append((t, f)),
+                          client=SimpleNamespace(place_market_order=place_market_order,
+                                                 get_balance_allowance=get_balance_allowance),
+                          book=lambda tok: SimpleNamespace(ts=1000))
+    for _ in range(3):
+        assert asyncio.run(bot.buy_now(ctx, w, "U", 25.0, 0.8, "d1")) is None
+    assert not sent and bot.cash == 10.0
+    assert [f["reason"] for t, f in logs if t == "decision"] == ["no_balance"]  # logged once per window
+    bot._balance_reject("not enough balance / allowance: the balance is not enough -> balance: 5938449, "
+                        "required amount: 25000000")
+    assert bot.cash == 5.938449
+
+
+def test_twap_taker_breaker_shadows_buys_and_day_stop_holds(hour, tmp_path):
+    paths, prices = hour
+    def rows(name, **kw):
+        out = tmp_path / f"{name}.jsonl"
+        bot = TwapTaker(series="5m", max_order_usd=25, max_window_usd=60, **kw)
+        run(paths, prices, {"a1": bot}, sink_path=out)
+        return bot, [json.loads(x) for x in open(out)]
+    _, base = rows("base")
+    buys = [r for r in base if r["type"] == "decision" and r["action"] == "buy"]
+    assert buys
+    # never below the threshold: the breaker changes nothing
+    _, same = rows("cb_off", cb_n=1, cb_min=-10.0)
+    assert len([r for r in same if r["type"] == "decision" and r["action"] == "buy"]) == len(buys)
+    # the last settled buys lost: paused, every buy is a shadow buy, and its window still counts
+    out = tmp_path / "cb_on.jsonl"
+    bot = TwapTaker(series="5m", max_order_usd=25, max_window_usd=60, cb_n=2, cb_min=0.0)
+    bot.cb_rets.extend([-1.0, -1.0])
+    run(paths, prices, {"a1": bot}, sink_path=out)
+    cb = [json.loads(x) for x in open(out)]
+    assert not [r for r in cb if r["type"] == "decision" and r["action"] == "buy"]
+    assert [r for r in cb if r["type"] == "decision" and r["action"] == "shadow_buy"]
+    assert not bot.cb_open  # the shadow buys settled into the record
+    # day stop: a day already $1,000 down buys nothing
+    out = tmp_path / "day.jsonl"
+    bot = TwapTaker(series="5m", max_order_usd=25, max_window_usd=60, max_day_loss_usd=200)
+    bot.day = (buys[0]["ts"] // 86_400_000, -1000.0)
+    run(paths, prices, {"a1": bot}, sink_path=out)
+    day = [json.loads(x) for x in open(out)]
+    assert not [r for r in day if r["type"] == "decision" and r["action"] == "buy"]
+    assert any(r.get("reason") == "day_loss_limit" for r in day)

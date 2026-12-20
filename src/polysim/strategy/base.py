@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import os
 import subprocess
 from dataclasses import dataclass, field, replace
@@ -192,6 +193,9 @@ class StrategyBot:
         self.traded_early: dict[str, float] = {}  # order id -> shares whose trade message beat the order's answer
         self.orders: dict[str, dict] = {}  # resting order id -> {token, price, size, matched, window}
         self.run_id = ""
+        # pUSD we can still spend: read once from the venue, then kept from our own trades and
+        # settlements, and reset from the venue's answer whenever it rejects an order for balance
+        self.cash: float | None = None
 
     # -------------------------------------------------------------- setup
     def params_hash(self) -> str:
@@ -309,6 +313,8 @@ class StrategyBot:
         cost = sum(self.cost.get(w.token(o), 0.0) for o in ("Up", "Down"))
         fees = sum(self.fees.get(w.token(o), 0.0) for o in ("Up", "Down"))
         payout = shares[winner]
+        if self.cash is not None:
+            self.cash += payout
         k_ours, k_src = self.model.k_for(w.start_s, w.k_official)
         ctx.log("window_end", window=w.slug, series=w.series, winner=winner, k_official=w.k_official,
                 k_ours=k_ours, k_src=k_src, own_final_twap=self.model.own_twap_at(w.end_s), basis=self.model.basis,
@@ -323,6 +329,8 @@ class StrategyBot:
             self.pos[tok] = self.pos.get(tok, 0.0) + sign * size
             self.cost[tok] = self.cost.get(tok, 0.0) + sign * size * price
             self.fees[tok] = self.fees.get(tok, 0.0) + fee
+            if self.cash is not None:
+                self.cash -= sign * size * price + fee
             oid = msg["order_id"]
             got = self.inflight.get(oid)
             if got is not None:  # the answer came first: these shares are in pos now
@@ -473,9 +481,33 @@ class StrategyBot:
         return did
 
     # ------------------------------------------------------------- orders
+    async def _can_pay(self, ctx, w: Window, usd: float, did: str) -> bool:
+        """False (and a ``no_balance`` hold) when the order would only be rejected for balance:
+        20 Dec 03-09 UTC the a1 bots, out of their bankroll, sent 12,000 orders the venue refused."""
+        if self.cash is None:
+            try:
+                bal = await ctx.client.get_balance_allowance(asset_type="COLLATERAL")
+                self.cash = bal.balance / 1e6
+            except Exception:
+                return True
+        reserved = sum((o["size"] - o["matched"]) * o["price"] for o in self.orders.values())
+        if usd > self.cash - reserved + 1e-9:
+            if "no_balance" not in w.holds:  # once per window
+                self.hold(ctx, w, "no_balance", cash=round(self.cash, 2), reserved=round(reserved, 2), usd=usd,
+                          decision=did)
+            return False
+        return True
+
+    def _balance_reject(self, err: str) -> None:
+        m = re.search(r"balance: (\d+)", err)
+        if m:
+            self.cash = int(m.group(1)) / 1e6
+
     async def buy_now(self, ctx, w: Window, token: str, usd: float, max_price: float, did: str,
                       order_type: str = "FAK"):
         """Market BUY of ``usd`` pUSD at prices up to ``max_price``."""
+        if not await self._can_pay(ctx, w, usd, did):
+            return None
         t0 = ctx.now_ms()
         age = self.book_age_ms(ctx, w)
         amount = f"{usd:.2f}"
@@ -486,7 +518,10 @@ class StrategyBot:
             ctx.log("order_link", decision_id=did, window=w.slug, kind=order_type, token=token, side="BUY",
                     outcome=w.outcome(token), amount=amount, price=max_price, send_ts=t0, answer_ts=ctx.now_ms(),
                     status="rejected", error=str(e)[:200], book_age_ms=age)
+            self._balance_reject(str(e))
             return None
+        if not resp.ok:
+            self._balance_reject(resp.message or "")
         status = getattr(resp, "status", None) if resp.ok else "canceled"
         ctx.log("order_link", decision_id=did, window=w.slug, kind=order_type, token=token, side="BUY",
                 outcome=w.outcome(token), amount=amount, price=max_price, send_ts=t0, answer_ts=ctx.now_ms(),
@@ -503,6 +538,8 @@ class StrategyBot:
 
     async def bid(self, ctx, w: Window, token: str, price: float, size: float, did: str):
         """A post-only BUY limit order (GTC)."""
+        if not await self._can_pay(ctx, w, price * size, did):
+            return None
         t0 = ctx.now_ms()
         age = self.book_age_ms(ctx, w)
         try:
@@ -512,7 +549,10 @@ class StrategyBot:
             ctx.log("order_link", decision_id=did, window=w.slug, kind="GTC-post", token=token, side="BUY",
                     outcome=w.outcome(token), price=price, size=size, send_ts=t0, answer_ts=ctx.now_ms(),
                     status="rejected", error=str(e)[:200], book_age_ms=age)
+            self._balance_reject(str(e))
             return None
+        if not resp.ok:
+            self._balance_reject(resp.message or "")
         status = getattr(resp, "status", None) if resp.ok else "canceled"
         ctx.log("order_link", decision_id=did, window=w.slug, kind="GTC-post", token=token, side="BUY",
                 outcome=w.outcome(token), price=price, size=size, send_ts=t0, answer_ts=ctx.now_ms(), status=status,

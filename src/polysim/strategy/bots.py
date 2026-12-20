@@ -70,6 +70,15 @@ class TwapTaker(StrategyBot):
                 "skip_to_h": 0,
                 "regime_n": 0,
                 "regime_min": 0.67,
+                # risk guards (19-20 Dec: the a1 bots bled their $1,000 in a calm market where the book
+                # was better calibrated than the model). Day stop: no buys for the rest of the UTC day
+                # once that day's settled P&L is below -max_day_loss_usd (0 = off).
+                "max_day_loss_usd": 0.0,
+                # breaker: the mean return per $1 (after fee) of the last cb_n settled buys, real or
+                # shadow, below cb_min pauses real buys; paused, the bot logs shadow buys instead and
+                # resumes once their mean is back at cb_min (0 = off)
+                "cb_n": 0,
+                "cb_min": 0.0,
                 "size_mode": "kelly",
                 "size_lo": 10.0,
                 "size_edge_span": 0.05,
@@ -82,8 +91,19 @@ class TwapTaker(StrategyBot):
         self.next_ms = 0
         self.early: dict[str, str] = {}  # window -> leader 60 s in
         self.cont: deque = deque(maxlen=max(1, int(self.p["regime_n"]) or 1))  # 1: that leader won
+        self.cb_open: dict[str, list] = {}  # window -> [(outcome, price)] buys not settled yet
+        self.cb_spent: dict[str, float] = {}  # window -> shadow pUSD (counts against max_window_usd)
+        self.cb_rets: deque = deque(maxlen=max(1, int(self.p["cb_n"]) or 1))
+        self.day: tuple[int, float] = (-1, 0.0)  # (UTC day, settled P&L that day)
 
     def _window_end(self, ctx, w: Window, winner: str) -> None:
+        cost = sum(self.cost.get(w.token(o), 0.0) + self.fees.get(w.token(o), 0.0) for o in ("Up", "Down"))
+        pnl = self.pos.get(w.token(winner), 0.0) - cost
+        d = ctx.now_ms() // 86_400_000
+        self.day = (d, (self.day[1] if self.day[0] == d else 0.0) + pnl)
+        self.cb_spent.pop(w.slug, None)
+        for outcome, px in self.cb_open.pop(w.slug, ()):
+            self.cb_rets.append(((1.0 if outcome == winner else 0.0) - px - taker_fee(px, self.p["fee_rate"])) / px)
         super()._window_end(ctx, w, winner)
         lead = self.early.pop(w.slug, None)
         if lead is not None:
@@ -157,7 +177,7 @@ class TwapTaker(StrategyBot):
             want = p["size_lo"] + x * (p["max_order_usd"] - p["size_lo"])
         else:
             want = p["kelly_frac"] * kelly * p["bankroll"]
-        room = p["max_window_usd"] - w.spent_usd
+        room = p["max_window_usd"] - w.spent_usd - self.cb_spent.get(w.slug, 0.0)
         if room < MIN_SHARES * ask:
             return self.hold(ctx, w, "window_cap_reached", spent_usd=w.spent_usd, **info)
         usd, clip = want, "kelly"
@@ -170,9 +190,19 @@ class TwapTaker(StrategyBot):
             else:
                 return self.hold(ctx, w, "below_min_size", kelly=kelly, want_usd=want, **info)
         usd = math.floor(usd * 100) / 100
+        if p["max_day_loss_usd"] > 0 and self.day[0] == now // 86_400_000 and self.day[1] < -p["max_day_loss_usd"]:
+            return self.hold(ctx, w, "day_loss_limit", day_pnl=round(self.day[1], 2), **info)
+        self.next_ms = now + p["cooldown_ms"]
+        if p["cb_n"] > 0:
+            self.cb_open.setdefault(w.slug, []).append((outcome, ask))
+            if len(self.cb_rets) >= p["cb_n"]:
+                mean = sum(self.cb_rets) / len(self.cb_rets)
+                if mean < p["cb_min"]:
+                    self.cb_spent[w.slug] = self.cb_spent.get(w.slug, 0.0) + usd
+                    self.decide(ctx, w, "shadow_buy", "breaker", cb_mean=mean, usd=usd, limit=limit, **info)
+                    return
         did = self.decide(ctx, w, "buy", "edge", kelly=kelly, want_usd=want, usd=usd, clipped_by=clip,
                           limit=limit, **info)
-        self.next_ms = now + p["cooldown_ms"]
         await self.buy_now(ctx, w, tok, usd, limit, did)
 
 
