@@ -91,3 +91,18 @@ def test_balance_left_is_the_newest_runs_deposit_plus_its_settled_pnl():
     new.windows["a1"].append((2, -50.0))
     row = merged([old, new]).snapshot()["bots"][0]
     assert row["pnl"] == -950.0 and row["balance"] == 950.0
+
+
+def test_refills_and_out_of_balance_stretches_come_from_full_windows():
+    from polysim.dashboard import Tracker, refills
+    runs = []
+    for start, losses in ((1000, [-60.0, -40.0, -30.0]), (2000, [-10.0]), (3000, [-500.0, -490.0]), (4000, [])):
+        t = Tracker()
+        t.row({"type": "bot_run", "bot_id": "a1", "strategy": "s", "params": {"bankroll": 1000.0}})
+        for k, x in enumerate(losses):
+            t.windows["a1"].append((start + 10 * (k + 1), x))
+        runs.append((start, t))
+    out, broke = refills(runs)
+    assert out == [{"bot": "a1", "ts": 2000, "added": 130.0, "balance_before": 870.0},  # -130 in run 1
+                   {"bot": "a1", "ts": 4000, "added": 990.0, "balance_before": 10.0}]  # run 2's -10 is no refill
+    assert broke == [{"bot": "a1", "from": 3020, "to": 4000}]  # $10 left: under one order until the restart
