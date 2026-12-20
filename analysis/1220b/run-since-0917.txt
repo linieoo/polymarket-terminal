@@ -1,0 +1,94 @@
+== per bot since 09:17: net | windows traded | win% | worst | buys | top holds
+a1fx       +205  59  92% -61 buys 84 | [('edge_below_min', 10446), ('too_early', 8901), ('price_out_of_range', 1442), ('window_cap_reached', 933)]
+a1fm8      +160  53  72% -61 buys 154 | [('edge_below_min', 20381), ('price_out_of_range', 597), ('window_cap_reached', 299), ('cooldown', 162)]
+a1fv10     +137  11  82% -61 buys 34 | [('calm_market', 17724), ('edge_below_min', 3230), ('window_cap_reached', 270), ('price_out_of_range', 184)]
+a1fv8      +132  18  67% -61 buys 49 | [('calm_market', 16147), ('edge_below_min', 4549), ('window_cap_reached', 434), ('price_out_of_range', 365)]
+s1         +104  58  95% -20 buys 63 | [('too_early', 10741), ('edge_below_min', 8771), ('price_out_of_range', 1496), ('window_cap_reached', 687)]
+a1          +95  75  60% -62 buys 253 | [('edge_below_min', 16448), ('window_cap_reached', 5488), ('cooldown', 324), ('too_close_to_end', 150)]
+l1b         +54  24 100% 1 buys 26 | [('outside_slice', 13828), ('not_locked', 4155), ('already_bought', 1870), ('no_ask', 1240)]
+s2          +43  44  95% -20 buys 50 | [('too_early', 14994), ('edge_below_min', 5222), ('price_out_of_range', 823), ('window_cap_reached', 369)]
+f3x         +31   3 100% 10 buys 3 | [('no_signal', 3463), ('ask_out_of_range', 1457), ('not_held', 841), ('already_in', 555)]
+f3          +31   3 100% 10 buys 3 | [('source_stale', 4507), ('no_signal', 2672), ('ask_out_of_range', 1157), ('not_held', 682)]
+l2          +25  28 100% 0 buys 30 | [('outside_slice', 13755), ('not_locked', 4117), ('already_bought', 2147), ('no_ask', 1122)]
+f1sx        +24   3 100% 7 buys 3 | [('no_signal', 3818), ('ask_out_of_range', 1140), ('no_ask', 436), ('source_stale', 392)]
+f4e         +20   6 100% 2 buys 6 | [('no_book', 1329), ('no_signal', 1087), ('ask_out_of_range', 223), ('source_stale', 178)]
+l1          +18  24 100% 0 buys 26 | [('outside_slice', 13831), ('not_locked', 4155), ('already_bought', 1871), ('no_ask', 1239)]
+f3s          +3   8  62% -20 buys 8 | [('no_signal', 3960), ('ask_out_of_range', 1304), ('not_held', 740), ('already_in', 645)]
+c3r          +0   0   -  None buys 0 | [('lock_edge_below_min', 4796), ('lock_no_ask', 1765), ('stale_book', 54), ('too_close_to_end', 48)]
+c3h          -1   1   0% -1 buys 0 | [('lock_loss_too_big', 4623), ('lock_no_ask', 1760), ('lock_edge_below_min', 170), ('stale_book', 55)]
+c3b          -2   1   0% -2 buys 0 | [('lock_loss_too_big', 4612), ('lock_no_ask', 1761), ('lock_edge_below_min', 181), ('stale_book', 54)]
+l3          -11  38  97% -50 buys 41 | [('outside_slice', 13563), ('not_locked', 3691), ('already_bought', 2896), ('no_ask', 979)]
+f4          -18   2  50% -20 buys 2 | [('source_stale', 508), ('no_book', 464), ('no_signal', 91), ('stale_book', 10)]
+f1s         -21   7  57% -21 buys 8 | [('source_stale', 3873), ('no_signal', 2685), ('ask_out_of_range', 944), ('already_in', 433)]
+f3k         -30   6  50% -20 buys 7 | [('no_signal', 3013), ('ask_out_of_range', 1378), ('already_in', 1265), ('not_held', 643)]
+s3          -55  68  75% -20 buys 78 | [('edge_below_min', 13684), ('too_early', 4357), ('price_out_of_range', 2120), ('window_cap_reached', 1821)]
+a1fcb      -166  42  57% -61 buys 122 | [('edge_below_min', 16392), ('window_cap_reached', 3134), ('price_out_of_range', 2580), ('cooldown', 291)]
+a1fav      -172  74  55% -61 buys 226 | [('edge_below_min', 16431), ('window_cap_reached', 3147), ('price_out_of_range', 2578), ('cooldown', 290)]
+a1ff       -196  74  55% -61 buys 225 | [('edge_below_min', 16424), ('window_cap_reached', 3144), ('price_out_of_range', 2575), ('cooldown', 289)]
+a1fdl      -219  36  50% -61 buys 110 | [('edge_below_min', 16390), ('price_out_of_range', 2578), ('day_loss_limit', 1808), ('window_cap_reached', 1478)]
+a1fe       -241  74  57% -61 buys 308 | [('edge_below_min', 16419), ('window_cap_reached', 3025), ('price_out_of_range', 2576), ('cooldown', 392)]
+m1one      -250  74  57% -47 buys 0 | [('one_side', 16426), ('max_inventory', 12211), ('price_out_of_range', 4012), ('no_book', 2292)]
+m1         -463  74  41% -47 buys 0 | [('window_cap_reached', 9483), ('price_out_of_range', 8836), ('max_inventory', 5049), ('quote_ok', 2394)]
+
+== buys per hour
+bot     09 10 11 12 13 14 15
+a1      26 39 40 38 44 41 25
+a1fav   25 34 39 35 35 35 23
+a1fcb   26 22  0 15 11 31 17
+a1fdl   26 35 38 11  0  0  0
+a1fe    36 44 50 48 48 50 32
+a1ff    25 34 39 35 35 34 23
+a1fm8   12 24 34 22 20 26 16
+a1fv10   0  0  0  0 17 17  0
+a1fv8    0  1  0  0 19 28  1
+a1fx     5 12 10  9 22 21  5
+c3b      0  0  0  0  0  0  0
+c3h      0  0  0  0  0  0  0
+c3r      0  0  0  0  0  0  0
+f1s      0  0  1  0  4  3  0
+f1sx     0  0  0  0  2  1  0
+f3       0  0  0  0  1  1  1
+f3k      0  0  0  0  3  1  3
+f3s      0  0  1  0  4  2  1
+f3x      0  0  0  0  1  1  1
+f4       0  1  1  0  0  0  0
+f4e      0  0  0  0  3  3  0
+l1       3  5  4  7  2  2  3
+l1b      3  5  4  7  2  2  3
+l2       3  5  4  9  2  3  4
+l3       4  6  8  9  5  5  4
+m1       0  0  0  0  0  0  0
+m1one    0  0  0  0  0  0  0
+s1       5 12 10  9 11 11  5
+s2       3 10  9  8  8  9  3
+s3       5 13 13 15 13 12  7
+
+== rejects {('a1fm8', 'no orders found to match with FAK order. FAK orders are part'): 11, ('m1', 'invalid post-only order: order crosses book'): 48, ('m1one', 'invalid post-only order: order crosses book'): 31, ('a1fcb', 'no orders found to match with FAK order. FAK orders are part'): 1, ('c3b', 'order 0xpaper00000305 is invalid. Price (1) breaks minimum t'): 1, ('c3b', 'order 0xpaper00000307 is invalid. Price (1) breaks minimum t'): 1, ('c3h', 'order 0xpaper00000308 is invalid. Price (1) breaks minimum t'): 1, ('c3h', 'order 0xpaper00000309 is invalid. Price (1) breaks minimum t'): 1, ('a1fe', 'no orders found to match with FAK order. FAK orders are part'): 6, ('s2', 'no orders found to match with FAK order. FAK orders are part'): 5, ('a1ff', 'no orders found to match with FAK order. FAK orders are part'): 5, ('a1fdl', 'no orders found to match with FAK order. FAK orders are part'): 2, ('a1fav', 'no orders found to match with FAK order. FAK orders are part'): 5, ('f1s', 'no orders found to match with FAK order. FAK orders are part'): 1, ('a1', 'no orders found to match with FAK order. FAK orders are part'): 6, ('s3', 'no orders found to match with FAK order. FAK orders are part'): 5, ('l1b', 'no orders found to match with FAK order. FAK orders are part'): 1, ('l3', 'no orders found to match with FAK order. FAK orders are part'): 2, ('l2', 'no orders found to match with FAK order. FAK orders are part'): 2, ('l1', 'no orders found to match with FAK order. FAK orders are part'): 1, ('s1', 'no orders found to match with FAK order. FAK orders are part'): 3, ('a1fx', 'no orders found to match with FAK order. FAK orders are part'): 2, ('a1fv8', 'no orders found to match with FAK order. FAK orders are part'): 2, ('a1fv10', 'no orders found to match with FAK order. FAK orders are part'): 1}
+
+== stale_book holds by hour (a1fav) Counter({'13': 16, '14': 6, '11': 3, '15': 1})
+
+== a1fx calm-mode buys (ask>=0.80): 52 buys, won 49/52 | busy-mode buys: 32 buys, won 23/32
+   a1fx calm buys by hour Counter({'10': 12, '11': 10, '12': 9, '13': 6, '09': 5, '14': 5, '15': 5}) busy by hour Counter({'13': 16, '14': 16})
+
+== a1fcb timeline: [('real', '09:20', '10:25', 43), ('shadow', '10:30', '10:30', 3), ('real', '10:35', '10:45', 5), ('shadow', '10:45', '12:31', 65), ('real', '12:35', '13:20', 26), ('shadow', '13:21', '14:05', 25), ('real', '14:05', '15:10', 40), ('shadow', '15:10', '15:20', 5), ('real', '15:25', '15:35', 8), ('shadow', '15:35', '15:35', 1)]
+   shadow buys won 61 / 98 last cb_mean -0.08681235497138037
+
+== a1fdl first day_loss_limit hold: None
+
+== hour | s300 med | BTC range $ | leader won @240/120/30
+09 2.9e-05 243 57%/100%/100%
+10 3.5e-05 220 58%/100%/92%
+11 3.2e-05 208 33%/100%/100%
+12 3.6e-05 174 75%/75%/100%
+13 9.8e-05 885 92%/75%/92%
+14 1.1e-04 1079 58%/92%/100%
+15 5.6e-05 320 88%/88%/100%
+
+== markout (mid of our side minus price paid, cents)
+a1 0: -0.8c (n 1550) 60: -3.4c (n 1479) settle: -0.2c (n 1550)
+s 0: -0.7c (n 191) 60: +2.6c (n 105) settle: +3.3c (n 191)
+l 0: -0.4c (n 116) 60: -0.5c (n 11) settle: +1.0c (n 123)
+f 0: +0.0c (n 27) settle: +5.4c (n 27) 60: +0.5c (n 18)
+
+== windows where a bot bought both sides: Counter({'a1': 24, 'a1fe': 14, 'a1fav': 13, 'a1ff': 13, 'a1fm8': 8, 'a1fdl': 5, 'a1fcb': 5, 'a1fv8': 4, 'a1fv10': 2, 'a1fx': 2})
+== windows over $60 of buy decisions (a1 family): [('a1', '1797759900', 75), ('a1fav', '1797759900', 75), ('a1ff', '1797759900', 73), ('a1fe', '1797759900', 94), ('a1fcb', '1797759900', 85), ('a1fdl', '1797759900', 85), ('a1fav', '1797761700', 73), ('a1ff', '1797761700', 70), ('a1fe', '1797761700', 64), ('a1fcb', '1797761700', 73)]

@@ -1,0 +1,16 @@
+Windows where a bot held both Up and Down at settlement, since 17 Dec 16:12 UTC (window_end rows)
+a1      both sides:  302 windows   -1112 (-3.68/w) | one side:  526 windows    -286 (-0.54/w)
+a1fav   both sides:  126 windows    -996 (-7.90/w) | one side:  613 windows     +49 (+0.08/w)
+a1fe    both sides:  125 windows   -1028 (-8.23/w) | one side:  450 windows    -364 (-0.81/w)
+a1ff    both sides:   95 windows    -929 (-9.78/w) | one side:  472 windows    -685 (-1.45/w)
+a1fm8   both sides:    7 windows     -74           | one side:   46 windows    +234
+a1fx    both sides:    2 windows     +34           | one side:   57 windows    +171
+m1      both sides:  578 windows   -5432 (-9.40/w) | one side:  240 windows   +3684 (+15.35/w)
+m1one   one side only: 639 windows -1264
+
+Backtest on buys.csv (17-20 Dec; P1 before 19 Dec 19:00 UTC, P2 after): keep only buys on the window's first side
+a1     all P1 -716 P2 -618 | first side only P1 -857 P2 -442
+a1fav  all P1   -7 P2 -751 | first side only P1  +53 P2 -621
+a1ff   all P1 -481 P2 -993 | first side only P1 -203 P2 -892
+a1fe   all P1 -175 P2 -883 | first side only P1  +55 P2 -772
+(buys.csv is per-buy return at the decision ask, so totals differ from settled window P&L)
