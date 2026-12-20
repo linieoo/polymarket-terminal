@@ -36,6 +36,8 @@ DESC = {
     "a1fcb": "a1fav with a circuit breaker: when its last 30 settled buys lost money on average it stops buying "
              "and only records what it would have bought, then resumes once those would-be buys are back in profit.",
     "a1fdl": "a1fav with a daily stop: once the day's settled loss passes $200 it buys nothing more until 00:00 UTC.",
+    "a1fx": "Switch: a1fav while BTC is busy (5-minute volatility >= 1e-4); in calmer markets it trades like s1 "
+            "instead (last 150 s only, exact price to beat, 80-95c, flat $20, one buy per window).",
     "a1fm8": "a1fav trusting the order book more (book weight 0.8 instead of 0.5): on 19-20 Dec the book was "
              "better calibrated than the model.",
     "a1fe": "a1fav sized by edge: $10 at the minimum edge, up to $30 at 5c more edge.",
@@ -503,8 +505,11 @@ function axes(g,W,H,L,R,T,B,t0,t1,y0,y1){
     g.fillStyle="#7d8597";const lab=(v<0?"−$":"$")+(st<1?Math.abs(v).toFixed(st<0.1?2:1):Math.round(Math.abs(v)));g.fillText(lab,L-6-g.measureText(lab).width,y+4)}
   const nx=Math.max(2,Math.floor((W-L-R)/(t1-t0>20*3600e3?150:90)));for(let i=0;i<=nx;i++){const t=t0+(t1-t0)*i/nx,x=X(t);g.strokeStyle="#1c212c";g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();
     g.fillStyle="#7d8597";const lab=hhmm(t,t1-t0),w=g.measureText(lab).width;g.fillText(lab,Math.max(L,Math.min(x-w/2,W-R-w)),H-B+15)}
-  RUNS.slice(1).forEach(([n,t])=>{if(t==null||t<t0||t>t1)return;const x=X(t);g.strokeStyle="#39404f";g.setLineDash([2,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([])});
+  RUNS.slice(1).forEach(([n,t])=>{if(t==null||t<t0||t>t1)return;const x=X(t);g.strokeStyle="rgba(210,153,34,.55)";g.setLineDash([3,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);
+    g.save();g.font="9px system-ui";g.fillStyle="rgba(210,153,34,.8)";g.translate(x+3,T+2);g.rotate(Math.PI/2);g.fillText("refill",0,0);g.restore()});
   g.strokeStyle="#4a5263";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();return [X,Y]}
+function refillNear(t,tol){const r=RUNS.slice(1).find(([n,s])=>s!=null&&Math.abs(s-t)<=tol);
+  return r?`<span style="color:#d29922">refill · new run ${r[0]}: every bot's balance reset to $1,000 (lines continue)</span><br>`:""}
 function setup(c){const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);return [g,W,H]}
 function comboSeries(d,bots){const ts=[...new Set(bots.flatMap(b=>(d.series[b.bot]||[]).map(p=>p[0])))].sort((a,b)=>a-b);
   return ts.map(t=>[t,+bots.reduce((a,b)=>a+(valAt(d.series[b.bot]||[],t)||0),0).toFixed(2)])}
@@ -523,7 +528,7 @@ function big(d,hiT){
   c.onmousemove=e=>{const rc=c.getBoundingClientRect(),x=e.clientX-rc.left;if(x<L||x>W-R){hideTip();return}const t=t0+(x-L)/(W-L-R)*(t1-t0);big(d,t);
     const rows=bots.map(b=>[b.bot,valAt(d.series[b.bot]||[],t)]).filter(r=>r[1]!=null).sort((a,b)=>b[1]-a[1]);
     const cv=combo?valAt(combo,t):null;
-    showTip(e,`<b>${new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</b><br>`+(cv==null?"":`<b>combined</b> <span class="${cls(cv)}" style="float:right;margin-left:18px">${sgn(cv)}</span><br>`)+rows.map(([b,v])=>`<span class="sw" style="background:${col(b)}"></span>${b} <span class="${cls(v)}" style="float:right;margin-left:18px">${sgn(v)}</span>`).join("<br>"))};
+    showTip(e,`<b>${new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</b><br>`+refillNear(t,6*(t1-t0)/(W-L-R))+(cv==null?"":`<b>combined</b> <span class="${cls(cv)}" style="float:right;margin-left:18px">${sgn(cv)}</span><br>`)+rows.map(([b,v])=>`<span class="sw" style="background:${col(b)}"></span>${b} <span class="${cls(v)}" style="float:right;margin-left:18px">${sgn(v)}</span>`).join("<br>"))};
   c.onmouseleave=()=>{hideTip();big(d)}}
 function panel(c,s,t0,t1,hi){
   const [g,W,H]=setup(c),L=60,R=10,T=8,B=24;let y0=0,y1=0;s.forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});

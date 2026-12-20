@@ -79,6 +79,11 @@ class TwapTaker(StrategyBot):
                 # resumes once their mean is back at cb_min (0 = off)
                 "cb_n": 0,
                 "cb_min": 0.0,
+                # calm mode: while s300 < calm_s300 the bot trades with its params overridden by calm,
+                # "key=value,key=value" (a1fx: a1fav at s300 >= 1e-4, s1's late settings below; 17-20
+                # Dec backtest +$642/+$8 before/after 19 Dec 09 UTC against a1fav's +$378/-$1,135); 0 = off
+                "calm_s300": 0.0,
+                "calm": "",
                 "size_mode": "kelly",
                 "size_lo": 10.0,
                 "size_edge_span": 0.05,
@@ -95,6 +100,13 @@ class TwapTaker(StrategyBot):
         self.cb_spent: dict[str, float] = {}  # window -> shadow pUSD (counts against max_window_usd)
         self.cb_rets: deque = deque(maxlen=max(1, int(self.p["cb_n"]) or 1))
         self.day: tuple[int, float] = (-1, 0.0)  # (UTC day, settled P&L that day)
+        self.base_p = self.p
+        self.calm_p = dict(self.p)
+        for kv in filter(None, (x.strip() for x in self.p["calm"].split(","))):
+            k, v = kv.split("=", 1)
+            if k not in self.p or k.startswith("calm"):
+                raise ValueError(f"{type(self).__name__}: calm: unknown parameter {k!r}")
+            self.calm_p[k] = type(self.p[k])(v) if not isinstance(self.p[k], str) else v
 
     def _window_end(self, ctx, w: Window, winner: str) -> None:
         cost = sum(self.cost.get(w.token(o), 0.0) + self.fees.get(w.token(o), 0.0) for o in ("Up", "Down"))
@@ -127,6 +139,9 @@ class TwapTaker(StrategyBot):
         return True
 
     async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:
+        if self.base_p["calm_s300"] > 0:
+            s300 = self.model.sigmas()["s300"]
+            self.p = self.calm_p if s300 is not None and s300 < self.base_p["calm_s300"] else self.base_p
         p = self.p
         now = ctx.now_ms()
         if not self._regime_ok(ctx, w, f, now):

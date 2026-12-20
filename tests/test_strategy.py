@@ -1100,3 +1100,21 @@ def test_twap_taker_breaker_shadows_buys_and_day_stop_holds(hour, tmp_path):
     day = [json.loads(x) for x in open(out)]
     assert not [r for r in day if r["type"] == "decision" and r["action"] == "buy"]
     assert any(r.get("reason") == "day_loss_limit" for r in day)
+
+
+def test_twap_taker_switches_to_its_calm_settings_below_calm_s300():
+    import asyncio
+    from types import SimpleNamespace
+    bot = TwapTaker(min_price=0.5, max_price=0.8, calm_s300=1e-4,
+                    calm="only_last_s=150,min_price=0.80,max_price=0.95,need_exact_k=1,size_mode=flat,"
+                         "max_order_usd=20,max_window_usd=20")
+    assert bot.calm_p["only_last_s"] == 150.0 and bot.calm_p["size_mode"] == "flat"
+    assert bot.base_p["only_last_s"] == 0.0
+    seen = []  # the params in force when act reaches its first check
+    for s300 in (5e-5, 2e-4, None):
+        bot.model.sigmas = lambda s=s300: {"s300": s}
+        bot._regime_ok = lambda *a: (seen.append(bot.p["max_price"]), False)[1]
+        asyncio.run(bot.act(SimpleNamespace(now_ms=lambda: 0), None, None, "official"))
+    assert seen == [0.95, 0.8, 0.8]  # calm, busy, unknown volatility (normal settings)
+    with pytest.raises(ValueError):
+        TwapTaker(calm="nope=1")
