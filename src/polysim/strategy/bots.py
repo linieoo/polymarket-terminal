@@ -84,6 +84,9 @@ class TwapTaker(StrategyBot):
                 # Dec backtest +$642/+$8 before/after 19 Dec 09 UTC against a1fav's +$378/-$1,135); 0 = off
                 "calm_s300": 0.0,
                 "calm": "",
+                # one buy side per window: holding one token, hold "one_side" for the other (since 17
+                # Dec a1fav lost ~$1,000 in the 126 windows where it ended holding both sides)
+                "one_side": 0,
                 "size_mode": "kelly",
                 "size_lo": 10.0,
                 "size_edge_span": 0.05,
@@ -183,6 +186,8 @@ class TwapTaker(StrategyBot):
             return self.hold(ctx, w, "price_out_of_range", **info)
         if now < self.next_ms:
             return self.hold(ctx, w, "cooldown", **info)
+        if p["one_side"] and self.inventory(w.down if outcome == "Up" else w.up) > 0:
+            return self.hold(ctx, w, "one_side", **info)
         limit = max_buy_price(q, p["edge_min"], p["fee_rate"])
         kelly = kelly_fraction(q, ask, taker_fee(ask, p["fee_rate"]))
         if p["size_mode"] == "flat":

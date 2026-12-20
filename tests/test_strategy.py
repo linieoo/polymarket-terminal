@@ -1126,3 +1126,21 @@ def test_limit_prices_are_floored_to_the_finest_tick_never_rounded_up():
     assert price_arg(0.875) == "0.87"  # floored to the 0.01 tick, not rounded to 0.88
     assert price_arg(0.8799999) == "0.87"
     assert price_arg(0.99) == "0.990"
+
+
+def test_twap_taker_one_side_never_buys_both_sides_of_a_window(hour, tmp_path):
+    paths, prices = hour
+    def buys(name, **kw):
+        out = tmp_path / f"{name}.jsonl"
+        run(paths, prices, {"a1": TwapTaker(series="5m", max_order_usd=25, max_window_usd=60, **kw)}, sink_path=out)
+        rs = [json.loads(x) for x in open(out)]
+        sides = {}
+        for r in rs:
+            if r["type"] == "decision" and r["action"] == "buy":
+                sides.setdefault(r["window"], set()).add(r["outcome"])
+        return sides, rs
+    one, rs = buys("one", one_side=1)
+    assert one and all(len(s) == 1 for s in one.values())
+    base, _ = buys("base")
+    if any(len(s) > 1 for s in base.values()):  # the fixture flips somewhere: the option held it
+        assert any(r.get("reason") == "one_side" for r in rs)

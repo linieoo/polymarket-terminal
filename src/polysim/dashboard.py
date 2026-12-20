@@ -39,6 +39,11 @@ DESC = {
     "a1fdl": "a1fav with a daily stop: once the day's settled loss passes $200 it buys nothing more until 00:00 UTC.",
     "a1fx": "Switch: a1fav while BTC is busy (5-minute volatility >= 1e-4); in calmer markets it trades like s1 "
             "instead (last 150 s only, exact price to beat, 80-95c, flat $20, one buy per window).",
+    "a1fxm": "a1fx with a1fm8's busy-market setting: while BTC is busy it trusts the order book more (book weight "
+             "0.8); in calm markets it trades like s1, exactly as a1fx.",
+    "a1x": "a1 (no price filter) with a1fx's calm switch: a1 while BTC is busy, s1-style late buys at 80-95c when calm.",
+    "a1f1": "a1fav that buys only one side per window: once it holds Up it never buys Down in that window (and the "
+            "reverse). Since 17 Dec a1fav lost ~$1,000 in windows where it ended up holding both sides.",
     "a1fm8": "a1fav trusting the order book more (book weight 0.8 instead of 0.5): on 19-20 Dec the book was "
              "better calibrated than the model.",
     "a1fe": "a1fav sized by edge: $10 at the minimum edge, up to $30 at 5c more edge.",
