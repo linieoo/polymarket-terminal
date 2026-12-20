@@ -80,3 +80,14 @@ def test_finished_runs_are_reloaded_from_a_small_sidecar(tmp_path):
     assert side.exists() and "features" not in side.read_text()
     assert not (tmp_path / "20261218-010000" / Follower.SIDECAR).exists()  # still running
     assert load() == first and first[0]["pnl"] == 0.0 and first[0]["windows"] == 2
+
+
+def test_balance_left_is_the_newest_runs_deposit_plus_its_settled_pnl():
+    from polysim.dashboard import Tracker, merged
+    old, new = Tracker(), Tracker()
+    for t in (old, new):
+        t.row({"type": "bot_run", "bot_id": "a1", "strategy": "s", "params": {"bankroll": 1000.0}})
+    old.windows["a1"].append((1, -900.0))  # the old run's loss does not reduce the new deposit
+    new.windows["a1"].append((2, -50.0))
+    row = merged([old, new]).snapshot()["bots"][0]
+    assert row["pnl"] == -950.0 and row["balance"] == 950.0

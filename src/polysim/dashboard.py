@@ -33,6 +33,13 @@ DESC = {
     "a1fq": "a1fav, but no buys 07:00-11:00 UTC (the model takers lost in those hours on 18 and 19 Dec).",
     "a1feq": "a1fe (a1fav sized by edge), but no buys 07:00-11:00 UTC.",
     "a1fs5": "a1fav, but the model never assumes BTC is calmer than 5e-5 per root-second, so it is less confident in quiet markets.",
+    "a1fcb": "a1fav with a circuit breaker: when its last 30 settled buys lost money on average it stops buying "
+             "and only records what it would have bought, then resumes once those would-be buys are back in profit.",
+    "a1fdl": "a1fav with a daily stop: once the day's settled loss passes $200 it buys nothing more until 00:00 UTC.",
+    "a1fx": "Switch: a1fav while BTC is busy (5-minute volatility >= 1e-4); in calmer markets it trades like s1 "
+            "instead (last 150 s only, exact price to beat, 80-95c, flat $20, one buy per window).",
+    "a1fm8": "a1fav trusting the order book more (book weight 0.8 instead of 0.5): on 19-20 Dec the book was "
+             "better calibrated than the model.",
     "a1fe": "a1fav sized by edge: $10 at the minimum edge, up to $30 at 5c more edge.",
     "a1fr": "a1fav that sits out choppy stretches: trades only while the leader 60 s into a window went on to win "
             "in at least 2/3 of the last 12 windows.",
@@ -122,6 +129,8 @@ class Tracker:
         self._last_market: dict[tuple[str, str], int] = {}
         self.known: set[str] = set()  # every bot of the run, also before its first fill
         self.runs: dict[str, dict] = {}  # bot -> its bot_run row (strategy, params)
+        self.bankroll: dict[str, float] = {}  # bot -> deposit of its newest run
+        self.run_pnl: dict[str, float] | None = None  # bot -> settled P&L of its newest run (None: all windows)
         self.open_fills: dict[tuple[str, str], list] = defaultdict(list)  # (bot, asset) -> [ts, side, px, sh, fee, liq]
         self.trades: dict[str, list] = defaultdict(list)  # bot -> [ts, pnl, side, price, shares, won]
         self.positions: dict[str, list] = defaultdict(list)  # bot -> settled positions (see _position)
@@ -131,6 +140,7 @@ class Tracker:
         if t == "bot_run":
             self.known.add(r["bot_id"])
             self.runs[r["bot_id"]] = {"strategy": r.get("strategy", ""), "params": r.get("params") or {}}
+            self.bankroll[r["bot_id"]] = float((r.get("params") or {}).get("bankroll") or 0)
         elif t == "fill":
             bot, asset = r["bot_id"], r["asset"]
             notional = r["price_u"] * r["size_u"] / 1e12
@@ -217,6 +227,8 @@ class Tracker:
             series[b] = thin(pts, n) if n else pts
             open_cost = sum(v for (bb, _), v in self.cost.items() if bb == b and v > 0)
             fills, maker, cap = self.fills.get(b, 0), self.maker.get(b, 0), self.capital.get(b, 0.0)
+            run_pnl = cum if self.run_pnl is None else self.run_pnl.get(b, 0.0)
+            bank = self.bankroll.get(b)
             table.append({"bot": b, "pnl": round(cum, 2), "trading": round(cum + self.wfees.get(b, 0.0), 2),
                           "windows": len(ws),
                           "win_rate": round(sum(1 for x in ws if x > 0) / len(ws), 3) if ws else None,
@@ -225,7 +237,9 @@ class Tracker:
                           "fees": round(self.fees.get(b, 0.0), 2), "rebates": 0.0,
                           "rebate_base": round(self.rebate_base.get(b, 0.0), 2), "capital": round(cap, 2),
                           "roi": round(cum / cap, 4) if cap > 0 else None,
-                          "open_cost": round(open_cost, 2), "strategy": (self.runs.get(b) or {}).get("strategy", ""),
+                          "open_cost": round(open_cost, 2),
+                          "balance": round(bank + run_pnl - open_cost, 2) if bank else None,
+                          "strategy": (self.runs.get(b) or {}).get("strategy", ""),
                           "desc": describe(b, self.runs.get(b))})
         trades = {}
         for b in bots:
@@ -260,9 +274,11 @@ def merged(trackers: list[Tracker]) -> Tracker:
             for b, x in src.items():
                 dst[b] += x
         m.runs.update(t.runs)
+        m.bankroll.update(t.bankroll)
         m.known |= t.known
     if trackers:
         m.open_fills, m.cost = trackers[-1].open_fills, trackers[-1].cost
+        m.run_pnl = {b: sum(x for _, x in ws) for b, ws in trackers[-1].windows.items()}
     return m
 
 
@@ -489,8 +505,11 @@ function axes(g,W,H,L,R,T,B,t0,t1,y0,y1){
     g.fillStyle="#7d8597";const lab=(v<0?"−$":"$")+(st<1?Math.abs(v).toFixed(st<0.1?2:1):Math.round(Math.abs(v)));g.fillText(lab,L-6-g.measureText(lab).width,y+4)}
   const nx=Math.max(2,Math.floor((W-L-R)/(t1-t0>20*3600e3?150:90)));for(let i=0;i<=nx;i++){const t=t0+(t1-t0)*i/nx,x=X(t);g.strokeStyle="#1c212c";g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();
     g.fillStyle="#7d8597";const lab=hhmm(t,t1-t0),w=g.measureText(lab).width;g.fillText(lab,Math.max(L,Math.min(x-w/2,W-R-w)),H-B+15)}
-  RUNS.slice(1).forEach(([n,t])=>{if(t==null||t<t0||t>t1)return;const x=X(t);g.strokeStyle="#39404f";g.setLineDash([2,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([])});
+  RUNS.slice(1).forEach(([n,t])=>{if(t==null||t<t0||t>t1)return;const x=X(t);g.strokeStyle="rgba(210,153,34,.55)";g.setLineDash([3,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);
+    g.save();g.font="9px system-ui";g.fillStyle="rgba(210,153,34,.8)";g.translate(x+3,T+2);g.rotate(Math.PI/2);g.fillText("refill",0,0);g.restore()});
   g.strokeStyle="#4a5263";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke();return [X,Y]}
+function refillNear(t,tol){const r=RUNS.slice(1).find(([n,s])=>s!=null&&Math.abs(s-t)<=tol);
+  return r?`<span style="color:#d29922">refill · new run ${r[0]}: every bot's balance reset to $1,000 (lines continue)</span><br>`:""}
 function setup(c){const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);return [g,W,H]}
 function comboSeries(d,bots){const ts=[...new Set(bots.flatMap(b=>(d.series[b.bot]||[]).map(p=>p[0])))].sort((a,b)=>a-b);
   return ts.map(t=>[t,+bots.reduce((a,b)=>a+(valAt(d.series[b.bot]||[],t)||0),0).toFixed(2)])}
@@ -509,7 +528,7 @@ function big(d,hiT){
   c.onmousemove=e=>{const rc=c.getBoundingClientRect(),x=e.clientX-rc.left;if(x<L||x>W-R){hideTip();return}const t=t0+(x-L)/(W-L-R)*(t1-t0);big(d,t);
     const rows=bots.map(b=>[b.bot,valAt(d.series[b.bot]||[],t)]).filter(r=>r[1]!=null).sort((a,b)=>b[1]-a[1]);
     const cv=combo?valAt(combo,t):null;
-    showTip(e,`<b>${new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</b><br>`+(cv==null?"":`<b>combined</b> <span class="${cls(cv)}" style="float:right;margin-left:18px">${sgn(cv)}</span><br>`)+rows.map(([b,v])=>`<span class="sw" style="background:${col(b)}"></span>${b} <span class="${cls(v)}" style="float:right;margin-left:18px">${sgn(v)}</span>`).join("<br>"))};
+    showTip(e,`<b>${new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</b><br>`+refillNear(t,6*(t1-t0)/(W-L-R))+(cv==null?"":`<b>combined</b> <span class="${cls(cv)}" style="float:right;margin-left:18px">${sgn(cv)}</span><br>`)+rows.map(([b,v])=>`<span class="sw" style="background:${col(b)}"></span>${b} <span class="${cls(v)}" style="float:right;margin-left:18px">${sgn(v)}</span>`).join("<br>"))};
   c.onmouseleave=()=>{hideTip();big(d)}}
 function panel(c,s,t0,t1,hi){
   const [g,W,H]=setup(c),L=60,R=10,T=8,B=24;let y0=0,y1=0;s.forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
@@ -533,13 +552,13 @@ function kpis(d){const bs=shown(d).filter(b=>sel.has(b.bot)),S=k=>bs.reduce((a,b
   $("kpis").innerHTML=k.map(([l,v,c,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`).join("")}
 function chips(d){$("chips").innerHTML=shown(d).map(b=>`<span class="chip ${sel.has(b.bot)?"on":""}" data-b="${esc(b.bot)}"><i style="background:${col(b.bot)}"></i>${esc(b.bot)}</span>`).join("");
   $("chips").querySelectorAll(".chip").forEach(e=>e.onclick=()=>{const b=e.dataset.b;sel.has(b)?sel.delete(b):sel.add(b);save();render()})}
-const COLS=[["bot","bot"],["pnl","net P&L"],["trading","trading"],["fees","fees"],["rebate_base","rebate base"],["fills","trades"],["maker","maker"],["taker","taker"],["capital","capital"],["roi","ROI"],["windows","windows"],["win_rate","win rate"],["worst","worst window"],["max_drawdown","max DD"],["open_cost","open"]];
+const COLS=[["bot","bot"],["pnl","net P&L"],["trading","trading"],["fees","fees"],["rebate_base","rebate base"],["fills","trades"],["maker","maker"],["taker","taker"],["capital","capital"],["roi","ROI"],["windows","windows"],["win_rate","win rate"],["worst","worst window"],["max_drawdown","max DD"],["open_cost","open"],["balance","balance left"]];
 function table(d){const run=new Set(d.running||[]);const bs=[...shown(d)].sort((a,b)=>{const x=a[sortK],y=b[sortK];return (typeof x=="string"?x.localeCompare(y):((x??-1e18)-(y??-1e18)))*sortD});
   let h="<thead><tr>"+COLS.map(([k,l])=>`<th data-k="${k}">${l}${sortK==k?(sortD>0?" ▲":" ▼"):""}</th>`).join("")+"</tr></thead><tbody>";
   bs.forEach(b=>{h+=`<tr><td><input type="checkbox" data-b="${esc(b.bot)}" ${sel.has(b.bot)?"checked":""}> <span class="sw" style="background:${col(b.bot)}"></span>${esc(b.bot)}<span class="info" data-d="${esc(b.desc||b.strategy||"")}">i</span>${run.has(b.bot)?"":'<span class="stop">stopped</span>'}</td>`+
    `<td class="${cls(b.pnl)}"><b>${sgn(b.pnl)}</b></td><td class="${cls(b.trading)}">${sgn(b.trading)}</td><td>${money(b.fees)}</td><td class="mute">${money(b.rebate_base)}</td><td>${b.fills}</td><td>${b.maker}</td><td>${b.taker}</td>`+
    `<td>${money(b.capital,0)}</td><td class="${cls(b.roi)}">${b.roi==null?"–":(b.roi*100).toFixed(1)+"%"}</td><td>${b.windows}</td><td>${b.win_rate==null?"–":(b.win_rate*100).toFixed(0)+"%"}</td>`+
-   `<td class="${cls(b.worst)}">${sgn(b.worst)}</td><td>${money(b.max_drawdown)}</td><td>${money(b.open_cost)}</td></tr>`});
+   `<td class="${cls(b.worst)}">${sgn(b.worst)}</td><td>${money(b.max_drawdown)}</td><td>${money(b.open_cost)}</td><td class="${b.balance!=null&&b.balance<50?"neg":""}">${b.balance==null?"–":money(b.balance,0)}</td></tr>`});
   const t=$("t");t.innerHTML=h+"</tbody>";
   t.querySelectorAll("th").forEach(e=>e.onclick=()=>{const k=e.dataset.k;sortD=sortK==k?-sortD:(k=="bot"?1:-1);sortK=k;table(d)});
   t.querySelectorAll("input").forEach(e=>e.onchange=()=>{e.checked?sel.add(e.dataset.b):sel.delete(e.dataset.b);save();render()});
