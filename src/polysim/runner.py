@@ -46,6 +46,7 @@ import heapq
 import itertools
 import json
 import time
+from time import perf_counter
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -154,6 +155,10 @@ class BotContext:
         if self.view is None:
             self.view = self.venue.view
 
+    def host_lag_ms(self) -> float:
+        """How far our own process is behind the feed right now (live paper; 0 in replays)."""
+        return getattr(self.venue, "host_lag_ms", 0.0)
+
     @property
     def seen_ts(self) -> int:
         return self.view.seen_ts
@@ -209,6 +214,8 @@ class PaperVenue:
         self.ex = ex
         self.clock = clock
         self.sign_ms = sign_ms  # SDK signing before the request leaves
+        self.host_lag_ms = 0.0  # live paper: how far behind the feed our process is (see livepaper)
+        self.bot_cpu: dict[str, float] | None = None  # live paper: seconds each bot's handlers took
         self.user_feed_delay_ms = user_feed_delay_ms
         self.markets: dict[str, dict] = {}
         self.outcomes: dict[str, str] = {}
@@ -275,24 +282,33 @@ class PaperVenue:
                 quiet = True
             else:
                 self._book_sent[ev.asset] = now
+        cpu = getattr(self, "bot_cpu", None)
         for bot, ctx, sync, h in self._targets():
             if ctx.view is not self.view:
                 ctx._received(ev)
             elif quiet:
                 continue
-            if sync is not None:
-                try:
-                    due = sync(ctx, ev)
-                except Exception as e:  # as in spawn: a bot bug must not stop the other bots
-                    self.errors.append((ctx.bot_id, e))
-                    self.ex._emit("bot_error", bot_id=ctx.bot_id, error=repr(e), ts=self.now_ms())
-                    continue
-                if due and h is not None:
-                    self.spawn(h(ctx, ev), ctx.bot_id)
-            elif h is not None:
-                acc = getattr(bot, "accepts", None)
-                if acc is None or acc(ev):
-                    self.spawn(h(ctx, ev), ctx.bot_id)
+            if cpu is not None:
+                t0 = perf_counter()
+                self._deliver_one(bot, ctx, sync, h, ev)
+                cpu[ctx.bot_id] = cpu.get(ctx.bot_id, 0.0) + perf_counter() - t0
+            else:
+                self._deliver_one(bot, ctx, sync, h, ev)
+
+    def _deliver_one(self, bot, ctx, sync, h, ev) -> None:
+        if sync is not None:
+            try:
+                due = sync(ctx, ev)
+            except Exception as e:  # as in spawn: a bot bug must not stop the other bots
+                self.errors.append((ctx.bot_id, e))
+                self.ex._emit("bot_error", bot_id=ctx.bot_id, error=repr(e), ts=self.now_ms())
+                return
+            if due and h is not None:
+                self.spawn(h(ctx, ev), ctx.bot_id)  # eager tasks: runs here until its first wait
+        elif h is not None:
+            acc = getattr(bot, "accepts", None)
+            if acc is None or acc(ev):
+                self.spawn(h(ctx, ev), ctx.bot_id)
 
     def spawn(self, coro, bot_id: str = "") -> None:
         self._active += 1

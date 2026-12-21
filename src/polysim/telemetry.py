@@ -11,6 +11,13 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Protocol
 
+try:
+    import orjson as _orjson
+
+    _ORJSON_OPT = _orjson.OPT_NON_STR_KEYS
+except ImportError:  # pragma: no cover
+    _orjson = None
+
 
 class Sink(Protocol):
     def write(self, record: dict[str, Any]) -> None: ...
@@ -44,6 +51,12 @@ class JsonlSink:
         self._fh = self.path.open("a", encoding="utf-8")
 
     def write(self, record: dict[str, Any]) -> None:
+        if _orjson is not None:  # several times faster: the paper process writes thousands of rows a minute
+            try:
+                self._fh.write(_orjson.dumps(record, default=_default, option=_ORJSON_OPT).decode() + "\n")
+                return
+            except (TypeError, _orjson.JSONEncodeError):
+                pass  # e.g. an integer beyond 64 bits: the standard library writes it
         self._fh.write(json.dumps(record, default=_default, separators=(",", ":")) + "\n")
 
     def flush(self) -> None:

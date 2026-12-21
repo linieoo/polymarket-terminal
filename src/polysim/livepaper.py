@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import collections
+import gc
 import json
 import logging
 import time
@@ -98,6 +99,7 @@ class LivePaper(Recorder):
         self.hold_max_ms = 15_000
         self._process_due = False
         self.health = Health(out / "health.jsonl")  # the lag catcher: one row per 10 s
+        self.venue.bot_cpu = self.health.bot_cpu  # each bot's handler time
         for bid, bot in bots.items():
             ctx = BotContext(bid, self.venue)
             ctx.client = PaperClient(self.venue, ctx)
@@ -131,12 +133,14 @@ class LivePaper(Recorder):
 
     def _drain(self) -> None:
         self._drain_scheduled = False  # first: a frame added after this schedules another drain
-        now_ns = time.time_ns()
-        self.health.backlog = len(self._pending)
+        h = self.health
+        h.backlog = len(self._pending)
         while self._pending:
             evs = self._pending.popleft()
             ev = evs[0]
-            self.health.frame(getattr(ev, "ts", 0), getattr(ev, "recv_ns", 0) or now_ns, now_ns)
+            now_ns = time.time_ns()  # per frame: in a long drain the later frames waited longer
+            h.frame(getattr(ev, "ts", 0), getattr(ev, "recv_ns", 0) or now_ns, now_ns)
+            self.venue.host_lag_ms = h.lag_now
             self._on_events(evs)
 
     def _on_price(self, evs) -> None:
@@ -193,17 +197,31 @@ class LivePaper(Recorder):
     async def _ticker(self) -> None:
         """Resolve orders on quiet markets too."""
         while True:
-            t = time.monotonic()
             await asyncio.sleep(0.1)
-            self.health.loop_late((time.monotonic() - t - 0.1) * 1000)
             self._process()
 
+    async def _heartbeat(self) -> None:
+        """Beats every 50 ms: a late beat is a stall of the whole process."""
+        t = time.monotonic()
+        while True:
+            await asyncio.sleep(0.05)
+            now = time.monotonic()
+            self.health.beat((now - t - 0.05) * 1000)
+            t = now
+            if not self._pending:
+                self.venue.host_lag_ms = 0.0  # nothing waiting: we are not behind
+
     async def _health(self) -> None:
+        n = 0
         while True:
             await asyncio.sleep(self.health.every_s)
             r = self.health.row()
+            n += 1
             if r.get("lag"):
-                log.warning("lag | %s", json.dumps(r))
+                log.warning("lag | cause %s | %s", r.get("cause"), json.dumps(r))
+            elif n % 6 == 0:
+                log.info("lag | own p50/p90/max %s ms | feed %s ms | stall %s ms | gc %s ms | cpu %s | load %s",
+                         r["own_ms"], r["feed_ms"], r["stall_ms"], r["gc_ms"], r["cpu"], r["load"])
 
     async def _bot_status(self) -> None:
         while True:
@@ -263,6 +281,7 @@ class LivePaper(Recorder):
         while True:
             await asyncio.sleep(600)
             self._forget_books()
+            gc.collect()
             log.info("memory | %s", json.dumps(self.mem_stats()))
 
     async def run(self) -> None:
@@ -281,7 +300,15 @@ class LivePaper(Recorder):
             if hasattr(bot, "on_start"):
                 self.venue.spawn(bot.on_start(ctx), ctx.bot_id)
         extra = [asyncio.create_task(self._ticker()), asyncio.create_task(self._bot_status()),
-                 asyncio.create_task(self._mem_status()), asyncio.create_task(self._health())]
+                 asyncio.create_task(self._mem_status()), asyncio.create_task(self._health()),
+                 asyncio.create_task(self._heartbeat())]
+        # Garbage collector: the start-up objects never move again (gc.freeze), and full
+        # collections run rarely (one per 10 min in _mem_status): each walked ~450k objects of
+        # book history, a 0.1-0.2 s stop, several a minute.
+        gc.collect()
+        gc.freeze()
+        gc.set_threshold(10_000, 20, 1000)
+        self.health.watch_gc()
         if self.price_sources:
             pr = PriceRecorder(self.archive.out.parent / "prices", self.price_sources, write_files=self.record,
                                on_tick=lambda ev: self._on_price([ev]))

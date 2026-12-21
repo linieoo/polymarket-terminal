@@ -148,3 +148,6 @@ def test_health_rows_come_from_the_newest_runs_in_range(tmp_path):
                 fh.write(json.dumps({"ts": t, "loop_ms": [1, 2, 3]}) + "\n")
     assert [r["ts"] for r in health_rows(tmp_path, 1500, 3500)] == [2000, 3000]
     assert [r["ts"] for r in health_rows(tmp_path, 0, 10**9, runs=1)] == [3000, 4000]
+    with open(tmp_path / "20261221-110000" / "health.jsonl", "a") as fh:
+        fh.write(json.dumps({"type": "spike", "start": 3500, "end": 3900}) + "\n")
+    assert [r.get("type") for r in health_rows(tmp_path, 3600, 3700)] == ["spike"]

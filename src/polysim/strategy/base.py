@@ -146,7 +146,10 @@ class StrategyBot:
         "series": "5m",  # comma list of 5m, 15m
         "eval_ms": 250,  # at most one evaluation per window this often
         "features_ms": 1000,  # features row cadence per window; 0 = none (bots on one model log the same rows)
-        "hold_log_ms": 1000,  # a hold with the same reason is logged at most this often
+        "hold_log_ms": 10000,  # a hold is logged when its reason first shows in a window, then at most this often
+        # no new orders while our own process is this far behind the feed (frames waiting to be
+        # handled: the lag catcher's own delay); 0 = off. Replays have no such lag.
+        "max_host_lag_ms": 1000,
         "bankroll": 1000.0,  # for Kelly sizing (the demo deposit)
         "kelly_frac": 0.25,
         "fee_rate": 0.05,
@@ -443,6 +446,11 @@ class StrategyBot:
         if self.p["need_official_k"] and k_src != "official":
             self.hold(ctx, w, "no_official_k")
             return
+        if self.p["max_host_lag_ms"] > 0:
+            lag = ctx.host_lag_ms()
+            if lag > self.p["max_host_lag_ms"]:
+                self.hold(ctx, w, "server_lag", host_lag_ms=round(lag))
+                return
         age = self.book_age_ms(ctx, w)
         if self.p["max_book_age_ms"] > 0 and age is not None and age > self.p["max_book_age_ms"]:
             # the feed is late or missing: prices have moved on, the book may not have

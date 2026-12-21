@@ -1162,3 +1162,25 @@ def test_twap_taker_min_k_dist_holds_buys_near_the_price_to_beat(hour, tmp_path)
     assert not [r for r in far if r["type"] == "decision" and r["action"] == "buy"]
     assert any(r.get("reason") == "too_close_to_k" for r in far)
     assert TwapTaker(calm_s300=1e-4, calm="min_k_dist_usd=15").calm_p["min_k_dist_usd"] == 15.0
+
+
+def test_bots_hold_while_our_own_server_is_behind_the_feed():
+    import asyncio
+    from types import SimpleNamespace
+    from polysim.strategy.base import Window
+    from polysim.strategy.fair import Fair
+    bot = TwapTaker(features_ms=0, max_book_age_ms=0)
+    bot.fair_for = lambda ctx, w: (Fair(p_up=0.6, mean=100.0, sd=1.0, k=99.0, secs_left=100), "official")
+    acted, logs, lag = [], [], [2500.0]
+    async def act(ctx, w, f, k_src):
+        acted.append(1)
+    bot.act = act
+    bot.book_age_ms = lambda ctx, w: None
+    ctx = SimpleNamespace(now_ms=lambda: 10**9, host_lag_ms=lambda: lag[0],
+                          log=lambda t, **f: logs.append((t, f)))
+    w = Window(slug="btc-updown-5m-1", series="5m", start_s=0, end_s=300, market_id="0x1", up="U", down="D")
+    asyncio.run(bot._evaluate(ctx, w))
+    assert not acted and logs[-1][1]["reason"] == "server_lag" and logs[-1][1]["host_lag_ms"] == 2500
+    lag[0], w.last_eval = 20.0, -10**12
+    asyncio.run(bot._evaluate(ctx, w))
+    assert acted == [1]

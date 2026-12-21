@@ -555,8 +555,8 @@ td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#161a23}
 <div class="rbar"><span id="spans"></span><span class="sp"></span><label class="meta"><input type="checkbox" id="rebase" checked> from 0 at the left edge</label>
 <label class="meta"><input type="checkbox" id="sync" checked> per-bot charts follow</label><span class="meta" id="vspan"></span></div>
 <canvas id="big"></canvas><div class="meta hint">scroll to stretch the time axis · drag to move · shift+drag to zoom to a span · double-click to reset</div></div>
-<div class="card"><h2>Server · lag catcher <span class="meta">every 10 s: how late the bots' loop woke up, how long frames waited in our process, how late Polymarket's frames reached us · same time range as the chart above (6 h when "All")</span><span class="sp"></span><span id="hnow" class="meta"></span></h2>
-<canvas id="hc" style="height:150px"></canvas><div id="hspikes" class="meta" style="margin-top:6px"></div></div>
+<div class="card"><h2>Server · lag catcher <span class="meta">every 10 s: how long frames waited in our process before the bots saw them, how late Polymarket's frames reached us, and the longest freeze of the process · bots don't order while our delay is over 1 s · same time range as the chart above (6 h when "All")</span><span class="sp"></span><span id="hnow" class="meta"></span></h2>
+<canvas id="hc" style="height:150px"></canvas><div id="hspikes" class="meta" style="margin-top:6px"></div><div id="hbots" class="meta" style="margin-top:4px"></div></div>
 <div class="card"><h2>Bots <span class="meta">click a column to sort · ⓘ for what each bot does · rebates are 0 at our volume tier; "rebate base" is the taker fee our maker fills generated, the amount a rebate tier would pay a share of · liquidity rewards are not modelled</span></h2>
 <div style="overflow:auto"><table id="t"></table></div></div>
 <div class="row" style="margin:4px 0 10px"><b>Per bot</b><span class="sp"></span>
@@ -630,6 +630,7 @@ function big(d,hiT){
     const last_=s.length?s[s.length-1][0]:t1;g.lineTo(X(Math.min(t1,Math.max(last_,x0))),Y(pv));g.stroke()};
   bots.forEach(b=>{const s=get(b.bot);if(!s.length)return;g.strokeStyle=col(b.bot);g.lineWidth=1.8;line(s,base(b.bot))});
   if(combo&&combo.length){g.strokeStyle="#f0f3f8";g.lineWidth=2.6;g.setLineDash([6,4]);line(combo,0);g.setLineDash([]);g.lineWidth=1}
+  SPIKES.forEach(sp=>{if(sp.end<t0||sp.start>t1)return;g.fillStyle="rgba(248,81,73,.10)";g.fillRect(X(sp.start),T,Math.max(2,X(sp.end)-X(sp.start)),H-T-B)});
   if(DRAG&&DRAG.shift&&DRAG.x2!=null){g.fillStyle="rgba(91,141,239,.15)";g.fillRect(Math.min(DRAG.x,DRAG.x2),T,Math.abs(DRAG.x2-DRAG.x),H-T-B)}
   g.restore();
   if(hiT!=null){const x=X(hiT);g.strokeStyle="#8b93a3";g.setLineDash([3,3]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([])}
@@ -708,24 +709,28 @@ async function loadTrades(b){const box=document.querySelector(`.tr[data-trb="${C
       h+=`<tr><td class="mute">${new Date(p[0]).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"})}</td><td>${new Date(p[1]).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</td><td class="${p[3]?"pos":"neg"}">${p[3]?"won":"lost"}</td><td>${liq}</td>`+
        `<td>${p[6]}</td><td>${p[7]==null?"–":(p[7]*100).toFixed(1)+"c"}</td><td>${p[8]||"–"}</td><td>${ex}</td><td>${money(p[11])}</td><td class="${cls(p[12])}">${sgn(p[12])}</td><td>${money(p[13])}</td><td class="${cls(p[14])}"><b>${sgn(p[14])}</b></td></tr>`});
     h+=ps.length?"</tbody></table>":"</tbody></table><div class='mute' style='padding:6px'>no settled positions yet</div>";trCache[b]={v:last.updated,h};box.innerHTML=h}catch(e){box.textContent="could not load trades: "+e}}
-// ---- lag catcher: /health rows (ts, loop_ms/queue_ms/net_ms = [p50, p99, max], cpu, load, lag, top)
-let HEALTH=[];
+// ---- lag catcher: /health rows every 10 s (own_ms/feed_ms = [p50, p90, max], stall_ms, gc_ms, cpu, load, bots, lag, cause)
+// plus {"type":"spike", start, end, own_p90_ms, feed_p90_ms, stall_ms, cause, top} rows
+let HEALTH=[],SPIKES=[];
 async function healthTick(){const vr=viewRange(),b=vr?vr[1]:Date.now(),a=vr?vr[0]:b-6*36e5;
-  try{HEALTH=await (await fetch(`health?from=${Math.floor(a)}&to=${Math.ceil(b)}`)).json();drawHealth(a,b)}catch(e){}}
-function drawHealth(t0,t1){const c=$("hc"),[g,W,H]=setup(c),L=64,R=14,T=8,B=22,rs=HEALTH;
-  const lr=rs[rs.length-1],bad=lr&&Date.now()-lr.ts<60e3&&lr.lag;
-  $("hnow").innerHTML=lr?`<span class="${bad?"neg":"pos"}">${bad?"LAG NOW":"ok"}</span> · last: loop ${lr.loop_ms[2]??"–"} ms max · our queue ${lr.queue_ms[1]??"–"} ms p99 · Polymarket ${lr.net_ms[1]??"–"} ms p99 · bots CPU ${Math.round(100*lr.cpu)}% · load ${lr.load}`:"no data yet (needs the new paper version)";
-  if(!rs.length){g.fillStyle="#7d8597";g.font="13px system-ui";g.fillText("no lag-catcher rows in this range",W/2-90,H/2);$("hspikes").textContent="";return}
-  const S=[["loop max","#d29922",r=>r.loop_ms[2]],["our queue p99","#f85149",r=>r.queue_ms[1]],["Polymarket p99","#5b8def",r=>r.net_ms[1]]];
+  try{const rs=await (await fetch(`health?from=${Math.floor(a)}&to=${Math.ceil(b)}`)).json();HEALTH=rs.filter(r=>!r.type);SPIKES=rs.filter(r=>r.type=="spike");drawHealth(a,b);if(last)big(last)}catch(e){}}
+const fdt=t=>new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+function drawHealth(t0,t1){const c=$("hc"),[g,W,H]=setup(c),L=64,R=14,T=8,B=22,rs=HEALTH,lr=rs[rs.length-1];
+  const age=lr?Date.now()-lr.ts:1e12,st=age>180e3?["#f85149","no heartbeat for "+Math.round(age/6e4)+" min: is polysim-paper running?"]:age>60e3?["#d29922","last heartbeat "+Math.round(age/1e3)+" s ago"]:lr.lag?["#f85149","LAG NOW: "+lr.cause]:(lr.own_ms[1]||0)>200||(lr.stall_ms||0)>250?["#d29922","slow"]:["#3fb950","ok"];
+  $("hnow").innerHTML=`<span class="dot" style="background:${st[0]};box-shadow:0 0 6px ${st[0]}"></span>${st[1]}`+(lr?` · our delay p90 ${lr.own_ms[1]??"–"} ms · Polymarket p90 ${lr.feed_ms[1]??"–"} ms · longest stall ${lr.stall_ms} ms · bots process CPU ${Math.round(100*lr.cpu)}% · load ${lr.load}`+(lr.steal?` · steal ${Math.round(100*lr.steal)}%`:""):"");
+  if(!rs.length){g.fillStyle="#7d8597";g.font="13px system-ui";g.fillText("no lag-catcher rows in this range",W/2-90,H/2);$("hspikes").textContent="";$("hbots").textContent="";return}
+  const S=[["our delay p90","#f85149",r=>r.own_ms[1]],["Polymarket→us p90","#5b8def",r=>r.feed_ms[1]],["longest stall","#d29922",r=>r.stall_ms]];
   const cap=3000;let y1=200;rs.forEach(r=>S.forEach(([, ,f])=>{const v=f(r);if(v!=null)y1=Math.max(y1,Math.min(cap,v))}));
   const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,0,y1*1.08,[]);
-  rs.filter(r=>r.lag).forEach(r=>{g.fillStyle="rgba(248,81,73,.18)";g.fillRect(X(r.ts)-2,T,4,H-T-B)});
+  SPIKES.forEach(s=>{g.fillStyle="rgba(248,81,73,.18)";g.fillRect(X(s.start),T,Math.max(3,X(s.end)-X(s.start)),H-T-B)});
   S.forEach(([n,col,f])=>{g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();let on=false;rs.forEach(r=>{const v=f(r);if(v==null){on=false;return}const x=X(r.ts),y=Y(Math.min(cap,v));on?g.lineTo(x,y):g.moveTo(x,y);on=true});g.stroke()});
-  g.font="11px system-ui";S.forEach(([n,col],i)=>{g.fillStyle=col;g.fillText("— "+n+" (ms)",L+8+i*130,T+12)});
-  const sp=rs.filter(r=>r.lag).slice(-8).reverse(),f=t=>new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
-  $("hspikes").innerHTML=sp.length?`<b>${rs.filter(r=>r.lag).length} lag spikes in range</b>, newest first:<br>`+sp.map(r=>`${f(r.ts)} · loop ${r.loop_ms[2]} ms · queue ${r.queue_ms[1]} ms · Polymarket ${r.net_ms[1]} ms · load ${r.load} · busiest: ${(r.top||[]).slice(0,3).map(p=>`${p.name} ${Math.round(100*p.cpu)}%`).join(", ")||"–"}`).join("<br>"):"no lag spikes in range";
+  g.font="11px system-ui";S.forEach(([n,col],i)=>{g.fillStyle=col;g.fillText("— "+n+" (ms)",L+8+i*150,T+12)});
+  const sp=SPIKES.slice(-8).reverse(),busy=s=>(s.top||[]).slice(0,3).map(p=>`${p.name} ${Math.round(100*p.cpu)}%`).join(", ")||"–";
+  $("hspikes").innerHTML=SPIKES.length?`<b>${SPIKES.length} lag spike${SPIKES.length>1?"s":""} in range</b>, newest first:<br>`+sp.map(s=>`${fdt(s.start)} – ${new Date(s.end).toLocaleTimeString()} · <b>${s.cause}</b> · our delay ${s.own_p90_ms} ms · Polymarket ${s.feed_p90_ms} ms · stall ${s.stall_ms} ms · busiest: ${busy(s)}`).join("<br>"):"no lag spikes in range";
+  const tot={};rs.forEach(r=>Object.entries(r.bots||{}).forEach(([b,v])=>tot[b]=(tot[b]||0)+v));const sum=Object.values(tot).reduce((a,b)=>a+b,0)||1;
+  $("hbots").innerHTML="CPU share of the bots' handlers in range: "+Object.entries(tot).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([b,v])=>`${b} ${Math.round(100*v/sum)}%`).join(" · ");
   c.onmousemove=e=>{const x=e.clientX-c.getBoundingClientRect().left,t=t0+(x-L)/(W-L-R)*(t1-t0);let best=null;rs.forEach(r=>{if(!best||Math.abs(r.ts-t)<Math.abs(best.ts-t))best=r});
-    if(!best)return;showTip(e,`<b>${f(best.ts)}</b>${best.lag?' <span class="neg">lag</span>':""}<br>loop late ${best.loop_ms.join(" / ")} ms (p50/p99/max)<br>our queue ${best.queue_ms.join(" / ")} ms<br>Polymarket→us ${best.net_ms.join(" / ")} ms<br>frames ${best.frames} · backlog ${best.backlog} · bots CPU ${Math.round(100*best.cpu)}% · load ${best.load}`+((best.top||[]).length?"<br>busiest: "+best.top.map(p=>`${p.name} ${Math.round(100*p.cpu)}%`).join(", "):""))};
+    if(!best)return;showTip(e,`<b>${fdt(best.ts)}</b>${best.lag?` <span class="neg">lag: ${best.cause}</span>`:""}<br>our delay ${best.own_ms.join(" / ")} ms (p50/p90/max)<br>Polymarket→us ${best.feed_ms.join(" / ")} ms<br>longest stall ${best.stall_ms} ms · gc ${best.gc_ms[0]} ms<br>frames ${best.frames} · backlog ${best.backlog} · process CPU ${Math.round(100*best.cpu)}% · load ${best.load} · free ${best.mem_free_mb} MB`+((best.top||[]).length?"<br>busiest: "+best.top.map(p=>`${p.name} ${Math.round(100*p.cpu)}%`).join(", "):""))};
   c.onmouseleave=hideTip}
 function render(){if(!last)return;const d=last;if(!selInit){d.bots.forEach(b=>sel.add(b.bot));selInit=true;save()}kpis(d);chips(d);spanBar();big(d);table(d);grid(d);healthTick()}
 async function tick(){try{const d=await (await fetch("data")).json();last=d;RUNS=d.runs||[];CIDX={};d.bots.forEach((b,i)=>CIDX[b.bot]=i);
@@ -754,7 +759,7 @@ def health_rows(paper_dir: Path, frm: int, to: int, runs: int = 4) -> list[dict]
                         r = loads(line)
                     except ValueError:
                         continue
-                    if frm <= r.get("ts", 0) <= to:
+                    if frm <= (r.get("ts") or r.get("end") or 0) and (r.get("start") or r.get("ts") or 0) <= to:
                         out.append(r)
         except OSError:
             continue
