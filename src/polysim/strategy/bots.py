@@ -30,12 +30,17 @@ the command line: ``polysim-replay ... --bot polysim.strategy.bots:TwapTaker=a1
 from __future__ import annotations
 
 import bisect
+import functools
 import math
 from collections import deque
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from .base import MIN_SHARES, TICK, StrategyBot, Window, kelly_fraction, max_buy_price, taker_fee
 from .fair import Fair, norm_cdf, norm_ppf
 from ..events import BookSnapshot, LevelUpdate, PriceTick
+
+NEW_YORK = ZoneInfo("America/New_York")
 
 
 def _floor_tick(p: float) -> float:
@@ -268,6 +273,13 @@ class LeadTaker(LateTaker):
                 "edge_min": 0.03}
 
 
+@functools.lru_cache(maxsize=64)
+def us_open(start_s: int) -> bool:
+    """Does a window starting then fall into 9:30-10:00 New York time on a weekday?"""
+    t = datetime.fromtimestamp(start_s, NEW_YORK)
+    return t.weekday() < 5 and 9 * 60 + 30 <= t.hour * 60 + t.minute < 10 * 60
+
+
 class LockTaker(StrategyBot):
     """L1: buy the leader only when the window is all but decided. Late in a
     window most of the final 60 s average is either fixed or close, so the
@@ -296,7 +308,15 @@ class LockTaker(StrategyBot):
     ``z_for_ms``: the leader must have been that sure for this long without a
     break (0 = not asked). Most wrong buys come in the first seconds of a
     spike: with 3000 (10-240 s left) 3 of 506 windows were wrong instead of
-    11 of 715, for 13 % less in total."""
+    11 of 715, for 13 % less in total.
+    ``skip_us_open`` 1: no buys in windows that start in the first half hour of
+    US stock trading (9:30-10:00 New York time, Monday to Friday), when BTC
+    moves more than the minutes before suggest. Over 90 days of BTC seconds
+    (25,900 windows) the leader at z >= 1.5 was wrong there 11.0 % of the time,
+    4.6 % otherwise; at z >= 2 3.9 % and 1.8 %.
+    ``sigma_floor`` 4e-5 (about 3 bp a minute) belongs to it as well: in the
+    calmest fifth of those days z >= 2 was wrong twice as often as usual,
+    with the floor it was not. 14-21 Dec was never that calm."""
 
     strategy = "L1-lock-taker"
     defaults = {**StrategyBot.defaults,
@@ -313,6 +333,7 @@ class LockTaker(StrategyBot):
                 "z_min_95": 0.0,
                 "z_min_98": 0.0,
                 "z_for_ms": 0,
+                "skip_us_open": 0,
                 "exit_z": -99.0,
                 "exit_for_ms": 0}
 
@@ -360,6 +381,8 @@ class LockTaker(StrategyBot):
             return self.hold(ctx, w, "outside_slice")
         if not exact:
             return self.hold(ctx, w, "k_not_exact", k_src=k_src)
+        if p["skip_us_open"] and us_open(w.start_s):
+            return self.hold(ctx, w, "us_open")
         age = self._spot_age(now)
         if age is None or age > p["max_spot_age_ms"]:
             return self.hold(ctx, w, "spot_stale", spot_age_ms=age)

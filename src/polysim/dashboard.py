@@ -81,8 +81,9 @@ DESC = {
     "l2": "l1 with z >= 3 and a volatility-robust sd.",
     "l3": "l1 with z >= 3.",
     "g1": "Lock taker on the corrected price model (21 Dec): one $50 buy of the leader when BTC is >= 2 true sd past the "
-          "price to beat, 20-120 s left, ask 90-99c, exchanges agree. Sells at once if the leader changes. "
-          "17-21 Dec replay: 519 buys, no loss; on prices real traders paid, 2 losses in 426.",
+          "price to beat, 20-120 s left, ask 90-99c, exchanges agree. Sells once the leader has been gone for 3 s. Like all "
+          "g bots it sits out the US stock market open (9:30-10:00 New York time). 17-21 Dec replay: 519 buys, no loss; on "
+          "prices real traders paid, 2 losses in 426.",
     "g1b": "g1 at $250 per buy.",
     "g2": "g1 with a wider time window: 10-240 s left, so it buys earlier and in more windows.",
     "g3": "g1 with cheaper asks: >= 1.75 sd, ask 90-98c, 20-240 s left. More often wrong than g1, but a win pays more.",

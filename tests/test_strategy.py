@@ -1098,6 +1098,19 @@ def test_lock_taker_waits_until_the_certainty_has_lasted():
     assert act(-2.5) == "locked" and sent == [("D", 0.99)]
     sent.clear()
     assert act(-2.5, step=1500) == "not_locked_long_enough" and not sent  # not watched for more than a second
+    b.p["skip_us_open"] = 1
+    w.start_s = 1797863700  # 21 Dec 14:35 UTC, five minutes after the US open
+    assert act(-2.5, n=7) == "us_open" and not sent
+
+
+def test_us_open_is_new_york_time_on_weekdays():
+    from datetime import datetime, timezone
+
+    from polysim.strategy.bots import us_open
+    at = lambda *a: us_open(int(datetime(*a, tzinfo=timezone.utc).timestamp()))
+    assert not at(2026, 12, 21, 14, 25) and at(2026, 12, 21, 14, 30) and at(2026, 12, 21, 14, 55)  # a Monday in winter
+    assert not at(2026, 12, 21, 15, 0) and not at(2026, 12, 20, 14, 30)  # over, and a Sunday
+    assert at(2026, 7, 1, 13, 30) and not at(2026, 7, 1, 14, 30)  # summer time: an hour earlier in UTC
 
 
 def test_a_sold_position_settles_at_what_it_fetched(hour, tmp_path):

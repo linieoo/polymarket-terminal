@@ -104,6 +104,28 @@ intercept did worse on the later hours: the sample's Up rate (41%) is the
 hours' drift, not something to learn. Hence `mkt_w` 0.5 fading over the last
 60 s. Seven hours is a small sample: the server's hours check it.
 
+**How often is the leader wrong (90 days).** 14-21 Dec was an easy week. The
+same rules on Binance's BTC seconds of 22 Sep - 20 Dec (25,900 windows; the
+model's form refitted, the window's average settled on Binance; about twice
+as strict as our real Chainlink setup, so read the ratios, not the levels):
+
+| Leader at | wrong, last 7 days | wrong, 90 days | ... after 3 s without a break | ... after 10 s |
+|---|---|---|---|---|
+| z >= 1.5 | 3.6% | 4.7% | 3.9% | 2.7% |
+| z >= 1.75 | 2.2% | 3.0% | 2.4% | 1.6% |
+| z >= 2 | 1.2% | 2.0% | 1.6% | 1.0% |
+| z >= 3 | 0.2% | 0.5% | 0.4% | 0.2% |
+
+- *First half hour of US stocks* (9:30-10:00 New York, weekdays): 11.0% wrong
+  at z >= 1.5 against 4.6%, 3.9% at z >= 2 against 1.8%. Hence `skip_us_open`.
+- *Very calm markets* (under 3 bp a minute, a fifth of the 90 days, none of the
+  last week): 2.5-3.9% wrong at z >= 2 against 1.5%. A floor of 3 bp a minute
+  under the volatility evens it out: `sigma_floor` 4e-5.
+- Strong one-way moves before the buy are wrong about twice as often (3.2%
+  against 1.4%), but adding them to the volatility did not forecast better on
+  the other half of the days. BTC neither trends nor reverts over the minutes
+  of a window (R2 0.1-0.8%).
+
 **Tested on 21 Dec and dropped** (17-21 Dec telemetry, prices real takers
 paid, and order-book tapes with the exact 145 ms from decision to fill):
 
@@ -134,7 +156,7 @@ paid, and order-book tapes with the exact 145 ms from decision to fill):
 | `FairMaker` | B1 + B5 | Post-only bids on Up and Down at the model price minus `half_spread`, skewed by net inventory, never at or through the ask; requotes when the target moves a tick; pulls everything `pull_before_end_s` before the close and when the reference moves `pull_move_usd` in 2 s; `one_side` 1 stops bidding the other side of a window once one side is filled | `half_spread` 0.02, `size` 10, `max_inventory` 60, `pull_before_end_s` 20, `max_window_usd` 250 (cash put into one window, maker fills included; quotes are pulled once reached) |
 | `WideMaker` | B2 | `FairMaker` that quotes only while the book's spread, without our own quotes, is at least `min_book_spread`; pulls when it tightens. B1 was picked off in tight books on 14 Dec (1 s mark-out -0.017): the idea is to add liquidity only where it is missing | `min_book_spread` 0.04, `half_spread` 0.015 (any `FairMaker` takes `min_book_spread`) |
 | `LeadTaker` | A4 | `LateTaker` (last 60 s) whose model prices the still-open seconds of the final average from Coinbase/Binance moved by their gap to Chainlink at the same source time (`spot_lead`), not from Chainlink's last tick, which reaches us ~0.9 s after Chainlink observed it. Test only on hours recorded with live Chainlink timing (the server's, from 14 Dec 21:40 UTC): the history files are stamped ~1 s late and would fake a lead | `spot_lead` 1, `only_last_s` 60, `edge_min` 0.03 |
-| `LockTaker` | L1 | One flat buy per window of the leader once the result is all but decided: model distance to the price to beat >= `z_min` sd (`robust_sigma` 1: sd from the largest of the 10/60/300 s volatilities), `min_secs_left`-`max_secs_left` before the close, exact price to beat, fresh Chainlink, exchanges' nowcast on the same side, ask in `min_ask`-`max_ask`. `z_min_95` / `z_min_98` ask for more certainty above 0.95 / 0.98, where a win pays less, and cap the limit price at the band z is good for (g5, g6: 1.5 up to .95, 1.75 up to .98, 2 up to .99; replayed over 17-21 Dec 573 windows, 4 lost, +1.7% a buy against +1.2% for z >= 2 everywhere, and 1.7 times the total). `z_for_ms` asks that the leader has been that sure for this long without a break: wrong buys mostly come in the first seconds of a spike (g7, 3000: 3 of 506 windows wrong instead of 11 of 715, for 13% less in total). `exit_z` > -90 sells the position at the bid once the model has it losing by that many sd (-0.5: the leader has changed) for `exit_for_ms` without a break (3000: a losing trade then costs about 75%; without the wait, spikes of a second sold winners). On the old volatility z >= 3.5 lost 4 of 430 windows of 17-21 Dec; on the corrected one (`vol_model` 2) z >= 2 lost 0 of 519 at the shown ask (+1.4% a buy), and 2 of 426 on prices real takers paid a second later (+0.8%) | `z_min` 3.5, 20-120 s, ask .90-.99, `usd` 50, `exit_z` -99 (hold). g1: `vol_model` 2, `spot_lead` 1, `twap_err0` 1, `z_min` 2, `exit_z` -0.5, `exit_for_ms` 3000 |
+| `LockTaker` | L1 | One flat buy per window of the leader once the result is all but decided: model distance to the price to beat >= `z_min` sd (`robust_sigma` 1: sd from the largest of the 10/60/300 s volatilities), `min_secs_left`-`max_secs_left` before the close, exact price to beat, fresh Chainlink, exchanges' nowcast on the same side, ask in `min_ask`-`max_ask`. `z_min_95` / `z_min_98` ask for more certainty above 0.95 / 0.98, where a win pays less, and cap the limit price at the band z is good for (g5, g6: 1.5 up to .95, 1.75 up to .98, 2 up to .99; replayed over 17-21 Dec 573 windows, 4 lost, +1.7% a buy against +1.2% for z >= 2 everywhere, and 1.7 times the total). `z_for_ms` asks that the leader has been that sure for this long without a break: wrong buys mostly come in the first seconds of a spike (g7, 3000: 3 of 506 windows wrong instead of 11 of 715, for 13% less in total). `skip_us_open` 1: no buys in windows that start 9:30-10:00 New York time on weekdays (see "How often is the leader wrong"). `exit_z` > -90 sells the position at the bid once the model has it losing by that many sd (-0.5: the leader has changed) for `exit_for_ms` without a break (3000: a losing trade then costs about 75%; without the wait, spikes of a second sold winners). On the old volatility z >= 3.5 lost 4 of 430 windows of 17-21 Dec; on the corrected one (`vol_model` 2) z >= 2 lost 0 of 519 at the shown ask (+1.4% a buy), and 2 of 426 on prices real takers paid a second later (+0.8%) | `z_min` 3.5, 20-120 s, ask .90-.99, `usd` 50, `exit_z` -99 (hold). g1: `vol_model` 2, `spot_lead` 1, `twap_err0` 1, `z_min` 2, `exit_z` -0.5, `exit_for_ms` 3000 |
 | `PairTaker` | C1 | Builds Up + Down pairs for less than 1 over a window: buys the side asked at most `first_max`, then the other side once both legs together (fees included) cost at most `pair_max`. The two NEX books mirror each other, so ask(Up) + ask(Down) is never below 1 at one moment (14 Dec: 1.00 for 11% of the time, 1.01 for 88%); the pair only comes from the book swinging back. Until then it is a one-sided bet | `first_max` 0.45, `pair_max` 0.97, `leg_usd` 10, `max_unpaired` 25, `first_until_s` 60, `first_need_fair` 0 |
 | `PairMaker` | C2 | `FairMaker` whose two bids sum to at most 1 - `pair_margin`, and once one side is held the other side's bid stays below 1 - `pair_margin` - its average cost (makers pay no fee) | `pair_margin` 0.02, `max_inventory` 30 |
 | `BidJoiner` | P1 | Copy of a top BTC maker wallet (0xf1f2…, which earns from rebates plus ~1% on pairs): bids at the best bid on Up and Down from the open, so a taker lifting one side fills the other (mint); `PairMaker` pair limits; pulls 60 s before the end and on spot jumps | `pair_margin` 0.01, `size` 10, `max_inventory` 30, `improve` 0, `max_window_usd` 120 |
