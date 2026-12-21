@@ -1,0 +1,49 @@
+21:23:46 chainlink eth twap_60s 1797523200 86280 rows
+21:24:35 trades eth 17 Dec 96 windows 26893 trades 96 calls
+21:24:50 chainlink eth twap_60s 1797609600 86182 rows
+21:25:53 chainlink eth twap_60s 1797696000 86244 rows
+21:26:28 trades eth 18 Dec 288 windows 66130 trades 384 calls
+21:26:56 chainlink eth twap_60s 1797782400 86205 rows
+21:26:58 binance eth 363000 seconds
+21:27:57 chainlink eth twap_60s 1797868800 17373 rows
+21:28:33 trades eth 19 Dec 288 windows 72911 trades 672 calls
+21:29:01 chainlink eth spot 1797523200 86280 rows
+21:30:05 chainlink eth spot 1797609600 86182 rows
+21:30:05 binance sol 363000 seconds
+21:30:17 trades eth 20 Dec 288 windows 86186 trades 960 calls
+21:31:08 chainlink eth spot 1797696000 86244 rows
+21:31:40 trades eth 21 Dec 250 windows 85815 trades 1210 calls
+21:32:09 trades sol 17 Dec 96 windows 12098 trades 1306 calls
+21:32:12 chainlink eth spot 1797782400 86205 rows
+21:33:14 chainlink eth spot 1797868800 17373 rows
+21:33:19 binance xrp 363000 seconds
+21:33:45 trades sol 18 Dec 288 windows 37193 trades 1594 calls
+21:34:17 chainlink sol twap_60s 1797523200 86280 rows
+21:34:53 trades sol 19 Dec 288 windows 32419 trades 1882 calls
+21:35:20 chainlink sol twap_60s 1797609600 86182 rows
+21:35:55 trades sol 20 Dec 288 windows 21672 trades 2170 calls
+21:36:22 chainlink sol twap_60s 1797696000 86244 rows
+21:36:45 trades sol 21 Dec 250 windows 24873 trades 2420 calls
+21:37:08 trades xrp 17 Dec 96 windows 8175 trades 2516 calls
+21:37:25 chainlink sol twap_60s 1797782400 86205 rows
+21:38:10 trades xrp 18 Dec 288 windows 24658 trades 2804 calls
+21:38:26 chainlink sol twap_60s 1797868800 17373 rows
+21:39:18 trades xrp 19 Dec 288 windows 24680 trades 3092 calls
+21:39:29 chainlink sol spot 1797523200 86280 rows
+21:40:21 trades xrp 20 Dec 288 windows 23363 trades 3380 calls
+21:40:32 chainlink sol spot 1797609600 86182 rows
+21:41:13 trades xrp 21 Dec 250 windows 21862 trades 3630 calls
+21:41:34 chainlink sol spot 1797696000 86244 rows
+21:42:37 chainlink sol spot 1797782400 86205 rows
+21:43:39 chainlink sol spot 1797868800 17373 rows
+21:44:42 chainlink xrp twap_60s 1797523200 86280 rows
+21:45:45 chainlink xrp twap_60s 1797609600 86182 rows
+21:46:47 chainlink xrp twap_60s 1797696000 86244 rows
+21:47:50 chainlink xrp twap_60s 1797782400 86205 rows
+21:48:52 chainlink xrp twap_60s 1797868800 17373 rows
+21:49:55 chainlink xrp spot 1797523200 86280 rows
+21:50:57 chainlink xrp spot 1797609600 86182 rows
+21:52:00 chainlink xrp spot 1797696000 86244 rows
+21:53:03 chainlink xrp spot 1797782400 86205 rows
+21:54:04 chainlink xrp spot 1797868800 17373 rows
+21:54:04 done
