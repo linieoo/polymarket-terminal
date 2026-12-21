@@ -26,6 +26,7 @@ P(Up) = P(final >= K) = Phi((mean - K) / sd).
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections import deque
 from dataclasses import dataclass
@@ -38,6 +39,15 @@ SQRT2 = math.sqrt(2.0)
 
 def norm_cdf(x: float) -> float:
     return 0.5 * math.erfc(-x / SQRT2)
+
+
+def t5_cdf(z: float) -> float:
+    """CDF at ``z`` standard deviations of a Student t with 5 degrees of
+    freedom, scaled to variance 1: BTC's moves over a few minutes have fatter
+    tails than the normal's (fitted 4.6 degrees of freedom, 14-21 Dec)."""
+    th = math.atan(z / math.sqrt(3.0))
+    c = math.cos(th)
+    return 0.5 + (th + math.sin(th) * c * (1.0 + 2.0 / 3.0 * c * c)) / math.pi
 
 
 def norm_ppf(p: float) -> float:
@@ -211,6 +221,17 @@ class SecondTape:
     def covered(self, a: int, b: int) -> bool:
         return self.first is not None and a >= self.first and b <= (self.cur_sec or 0)
 
+    def log_rv(self, step: int, n: int) -> float | None:
+        """Mean squared log return over ``step`` seconds, per second, of the last
+        n closed seconds (or as many as are kept, from 3 x ``step`` on)."""
+        m = len(self.vals)
+        k = min(n, m - step)
+        if k < 2 * step:
+            return None
+        v = list(itertools.islice(self.vals, m - k - step, m))
+        x = list(map(math.log, v))
+        return sum((b - a) ** 2 for a, b in zip(x, x[step:])) / (k * step)
+
     def sigma(self, n: int) -> float | None:
         """Realised volatility of log price per root-second over the last n closed seconds."""
         m = len(self.vals)
@@ -259,14 +280,37 @@ def pool(p_model: float, mid: float, weight: float) -> float:
 
 class TwapModel:
     """Reference tape, volatility and the Chainlink gap, shared by every
-    window a bot follows."""
+    window a bot follows.
+
+    ``vol`` 1: volatility from one-second returns over the last 60 and 300 s,
+    normal tails. Chainlink's price is smoothed, so its one-second returns are
+    correlated and this understates how far BTC moves in minutes. Over all
+    1,990 5m windows of 14-21 Dec the real error was 1.5-1.6 times the
+    model's sd before 19 Dec and 1.9 times in the calm days after: the model
+    was far too sure of the favourite, and its edges were mostly this mistake.
+
+    ``vol`` 2: one-second returns over a minute, ten-second returns over 5 and
+    90 minutes, pulled towards the usual level (``VOL2``), and fat tails
+    (``t5_cdf``). Fitted on half of 17-19 Dec; its sd was within 1-7 % of the
+    real error on every other day of the week."""
+
+    # ln variance per second = c + a ln rv(1 s, 1 min) + b ln rv(10 s, 5 min) + d ln rv(10 s, 90 min),
+    # rv = mean squared log return over that step, per second
+    VOL2 = (-3.22, 0.24, 0.30, 0.26)
+    # rv's usual level (median of 14-21 Dec) for the part of each span not on the tape yet, after a restart
+    VOL2_USUAL = (3.6e-9, 7.3e-9, 9.7e-9)
+    VOL2_SPANS = ((1, 60), (10, 300), (10, 5400))
+    VOL2_SLOW_S = 10  # the 90-minute term is worked out this often (0.4 ms of CPU)
 
     def __init__(self, sigma_floor: float = 1.5e-5, sigma_weights: tuple[float, float, float] = (0.0, 0.5, 0.5),
                  basis_alpha: float = 0.2, twap_err0: float = 8.0, twap_err_floor: float = 0.5,
-                 order: tuple[str, ...] = RefPrice.ORDER, lag_s: int | None = None, lead: bool = False) -> None:
+                 order: tuple[str, ...] = RefPrice.ORDER, lag_s: int | None = None, lead: bool = False,
+                 vol: int = 1) -> None:
         self.ref = RefPrice(order)
         self.lead = lead  # the open part of the average follows the exchanges' nowcast (RefPrice.lead_price)
-        self.tape = SecondTape()
+        self.vol = vol
+        self.tape = SecondTape(5420 if vol == 2 else 1500)
+        self._slow: tuple[int, float] | None = None  # (second, 90-minute rv) for vol 2
         self.cl_twap = SecondTape()  # Chainlink's own 60 s TWAP, when the stream is there
         self.sigma_floor = sigma_floor
         self.sigma_weights = sigma_weights  # weights of the 10 s, 60 s and 300 s variances
@@ -353,9 +397,34 @@ class TwapModel:
                 var += wi * out[k] ** 2
                 tot += wi
         model = math.sqrt(var / tot) if tot > 0 else None
+        if self.vol == 2:
+            model = self._vol2()
         out["model"] = max(model, self.sigma_floor) if model is not None else None
         self._sig_cache = (key, out)
         return out
+
+    def _rv(self, i: int) -> float | None:
+        """``VOL2_SPANS[i]``'s rv; the seconds not on the tape yet count as the usual level."""
+        step, span = self.VOL2_SPANS[i]
+        usual = self.VOL2_USUAL[i]
+        n = min(span, len(self.tape.vals) - step)
+        got = self.tape.log_rv(step, span)
+        if got is None:
+            return None
+        return max((n * got + (span - n) * usual) / span, usual / 50)  # a frozen price is no certainty
+
+    def _vol2(self) -> float | None:
+        sec = self.tape.cur_sec
+        if self._slow is None or not 0 <= sec - self._slow[0] < self.VOL2_SLOW_S:
+            rv = self._rv(2)
+            if rv is None:
+                return None
+            self._slow = (sec, rv)
+        fast, mid = self._rv(0), self._rv(1)
+        if fast is None or mid is None:
+            return None
+        c, a, b, d = self.VOL2
+        return math.exp(0.5 * (c + a * math.log(fast) + b * math.log(mid) + d * math.log(self._slow[1])))
 
     def k_for(self, start_s: int, official: float | None) -> tuple[float | None, str]:
         """The price to beat on our scale: the official one moved by the basis,
@@ -399,8 +468,9 @@ class TwapModel:
         # our TWAPs stray from Chainlink's: once for the final, once more if K is our own
         err2 = self.twap_err ** 2 * (2 if k_src == "own" else 1)
         sd = math.sqrt(spot * spot * var_log + err2)
-        p = norm_cdf((mean - k) / sd) if sd > 0 else (1.0 if mean >= k else 0.0)
+        cdf = t5_cdf if self.vol == 2 else norm_cdf
+        p = cdf((mean - k) / sd) if sd > 0 else (1.0 if mean >= k else 0.0)
         return Fair(p_up=p, mean=mean, sd=sd, k=k, secs_left=secs_left)
 
 
-__all__ = ["Fair", "RefPrice", "SecondTape", "TwapModel", "logit", "norm_cdf", "norm_ppf", "pool", "sigmoid", "TWAP_S"]
+__all__ = ["Fair", "RefPrice", "SecondTape", "TwapModel", "logit", "norm_cdf", "norm_ppf", "pool", "sigmoid", "t5_cdf", "TWAP_S"]

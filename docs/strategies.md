@@ -54,6 +54,28 @@ sigma^2 r^3 / (3 * 60^2). Sigma blends the 60 s and 300 s realised
 volatility of the one-second tape (floor 1.5e-5 per root-second). On
 simulated random walks the model is calibrated in every probability bucket.
 
+**Corrected volatility (`vol_model` 2, 21 Dec).** Chainlink's price is
+smoothed, so its one-second returns are correlated and sigma from them
+understates how far BTC moves in minutes. Over all 5m and 15m windows of
+14-21 Dec (1,990 and 660), the real distance between the model's mean and the
+final price was 1.4-2.7 times the model's sd with more than 20 s left, worst
+in calm hours: the model was far too sure of the favourite, and most of the
+a1 family's "edge" was that mistake. From 60 s out the book's price was the
+better forecast (log loss 17-19 Dec .446 against .456, 19-21 Dec .513 against
+.549). With `vol_model` 2 the variance per second is
+
+    ln v = -3.22 + 0.24 ln rv(1 s, 1 min) + 0.30 ln rv(10 s, 5 min) + 0.26 ln rv(10 s, 90 min)
+
+(rv = mean squared log return over that step, per second; fitted on half of
+17-19 Dec) and the tails are a Student t's with 5 degrees of freedom. Its sd
+matches the real error within 0.8-1.1 at every distance to the close and in
+all three stretches of the week. Use it with `spot_lead` 1 (the exchanges'
+nowcast instead of Chainlink's 1.5 s old tick) and `twap_err0` 1 (the default
+8 widens the model for two hours after each restart). It scores like the
+book, no better: there is no mid-window edge for a taker in it, but it says
+when a window is really decided (`LockTaker`). The default stays 1 so running
+bots do not change.
+
 **Mixing in the book.** On the 14 Dec hours the model beat the book's mid
 only in the last minute; further out the two scored about the same, and
 where they disagreed the book was right more often (at 60-120 s left, model
@@ -91,7 +113,7 @@ hours' drift, not something to learn. Hence `mkt_w` 0.5 fading over the last
 | `FairMaker` | B1 + B5 | Post-only bids on Up and Down at the model price minus `half_spread`, skewed by net inventory, never at or through the ask; requotes when the target moves a tick; pulls everything `pull_before_end_s` before the close and when the reference moves `pull_move_usd` in 2 s; `one_side` 1 stops bidding the other side of a window once one side is filled | `half_spread` 0.02, `size` 10, `max_inventory` 60, `pull_before_end_s` 20, `max_window_usd` 250 (cash put into one window, maker fills included; quotes are pulled once reached) |
 | `WideMaker` | B2 | `FairMaker` that quotes only while the book's spread, without our own quotes, is at least `min_book_spread`; pulls when it tightens. B1 was picked off in tight books on 14 Dec (1 s mark-out -0.017): the idea is to add liquidity only where it is missing | `min_book_spread` 0.04, `half_spread` 0.015 (any `FairMaker` takes `min_book_spread`) |
 | `LeadTaker` | A4 | `LateTaker` (last 60 s) whose model prices the still-open seconds of the final average from Coinbase/Binance moved by their gap to Chainlink at the same source time (`spot_lead`), not from Chainlink's last tick, which reaches us ~0.9 s after Chainlink observed it. Test only on hours recorded with live Chainlink timing (the server's, from 14 Dec 21:40 UTC): the history files are stamped ~1 s late and would fake a lead | `spot_lead` 1, `only_last_s` 60, `edge_min` 0.03 |
-| `LockTaker` | L1 | One flat buy per window of the leader once the result is all but decided: model distance to the price to beat >= `z_min` sd (`robust_sigma` 1: sd from the largest of the 10/60/300 s volatilities), `min_secs_left`-`max_secs_left` before the close, exact price to beat, fresh Chainlink, exchanges' nowcast on the same side, ask in `min_ask`-`max_ask`. 17-18 Dec live paper: z >= 3.5 at 20-120 s left won 90 of 90 windows at .90-.99 (+1.4% a buy) | `z_min` 3.5, 20-120 s, ask .90-.99, `usd` 50 |
+| `LockTaker` | L1 | One flat buy per window of the leader once the result is all but decided: model distance to the price to beat >= `z_min` sd (`robust_sigma` 1: sd from the largest of the 10/60/300 s volatilities), `min_secs_left`-`max_secs_left` before the close, exact price to beat, fresh Chainlink, exchanges' nowcast on the same side, ask in `min_ask`-`max_ask`. `exit_z` > -90 sells the position at the bid once the model has it losing by that many sd (-0.5: the leader has changed). On the old volatility z >= 3.5 lost 4 of 430 windows of 17-21 Dec; on the corrected one (`vol_model` 2) z >= 2 lost 0 of 519 at the shown ask (+1.4% a buy), and 2 of 426 on prices real takers paid a second later (+0.8%) | `z_min` 3.5, 20-120 s, ask .90-.99, `usd` 50, `exit_z` -99 (hold). g1: `vol_model` 2, `spot_lead` 1, `twap_err0` 1, `z_min` 2, `exit_z` -0.5 |
 | `PairTaker` | C1 | Builds Up + Down pairs for less than 1 over a window: buys the side asked at most `first_max`, then the other side once both legs together (fees included) cost at most `pair_max`. The two NEX books mirror each other, so ask(Up) + ask(Down) is never below 1 at one moment (14 Dec: 1.00 for 11% of the time, 1.01 for 88%); the pair only comes from the book swinging back. Until then it is a one-sided bet | `first_max` 0.45, `pair_max` 0.97, `leg_usd` 10, `max_unpaired` 25, `first_until_s` 60, `first_need_fair` 0 |
 | `PairMaker` | C2 | `FairMaker` whose two bids sum to at most 1 - `pair_margin`, and once one side is held the other side's bid stays below 1 - `pair_margin` - its average cost (makers pay no fee) | `pair_margin` 0.02, `max_inventory` 30 |
 | `BidJoiner` | P1 | Copy of a top BTC maker wallet (0xf1f2…, which earns from rebates plus ~1% on pairs): bids at the best bid on Up and Down from the open, so a taker lifting one side fills the other (mint); `PairMaker` pair limits; pulls 60 s before the end and on spot jumps | `pair_margin` 0.01, `size` 10, `max_inventory` 30, `improve` 0, `max_window_usd` 120 |
@@ -106,7 +128,9 @@ Parameters are set with `--param <bot id>.<name>=<value>` on
 `eval_ms` (250), `features_ms` (1000), `bankroll` (1000), `kelly_frac`
 (0.25), `need_official_k` (0), `max_book_age_ms` (2000; 0 turns the stale-book hold off),
 `mkt_w` (0: model only; 0.5 for `TwapTaker`, `LateTaker` and `FairMaker`
-since 15 Dec), `mkt_w_fade_s` (60), `mkt_max_spread` (0.05).
+since 15 Dec), `mkt_w_fade_s` (60), `mkt_max_spread` (0.05), `vol_model`
+(1; 2 = the corrected volatility above), `spot_lead` (0), `twap_err0` (8),
+`max_host_lag_ms` (1000: no orders while our own process runs later than this).
 
 ## Testing many variants
 

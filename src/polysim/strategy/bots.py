@@ -278,7 +278,16 @@ class LockTaker(StrategyBot):
     lost once in 151. One buy per window, flat size, exact price to beat,
     fresh Chainlink, and the exchanges' nowcast on the same side.
     ``robust_sigma`` 1 sizes the sd with the largest of the 10/60/300 s
-    volatilities (calm-then-jump minutes made z look bigger than it was)."""
+    volatilities (calm-then-jump minutes made z look bigger than it was).
+
+    With the corrected model (``vol_model`` 2, ``spot_lead`` 1, ``twap_err0``
+    1) z is on its true scale and z >= 2 takes the place of 3.5: 17-21 Dec it
+    bought in 519 windows and lost none (z >= 3.5 on the old model: 430
+    windows, 4 lost); on every price real takers paid, 2 of 426.
+    ``exit_z``: sell the position when the model has it losing by this many
+    sds (-0.5: the leader has changed). Replayed over the buys of 17-21 Dec a
+    losing trade then cost about 75 % instead of all of it, and the average
+    trade did not get worse; -99 = hold to the end."""
 
     strategy = "L1-lock-taker"
     defaults = {**StrategyBot.defaults,
@@ -291,7 +300,8 @@ class LockTaker(StrategyBot):
                 "robust_sigma": 0,
                 "need_nowcast": 1,
                 "max_spot_age_ms": 3000,
-                "min_k_dist_usd": 0.0}  # see TwapTaker
+                "min_k_dist_usd": 0.0,  # see TwapTaker
+                "exit_z": -99.0}
 
     def _z(self, f: Fair, k_src: str) -> float:
         sd = f.sd
@@ -307,14 +317,13 @@ class LockTaker(StrategyBot):
     async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:
         p = self.p
         if w.spent_usd > 0:
-            return self.hold(ctx, w, "already_bought")
+            return await self._hold_or_exit(ctx, w, f, k_src)
         if not p["min_secs_left"] <= f.secs_left <= p["max_secs_left"]:
             return self.hold(ctx, w, "outside_slice")
         if k_src not in ("official", "chainlink"):
             return self.hold(ctx, w, "k_not_exact", k_src=k_src)
         now = ctx.now_ms()
-        prim = self.model.ref.last.get(self.model.ref.primary)
-        age = now - prim[0] if prim else None
+        age = self._spot_age(now)
         if age is None or age > p["max_spot_age_ms"]:
             return self.hold(ctx, w, "spot_stale", spot_age_ms=age)
         z = self._z(f, k_src)
@@ -337,6 +346,33 @@ class LockTaker(StrategyBot):
             return self.hold(ctx, w, "ask_out_of_range", ask=ask, **info)
         did = self.decide(ctx, w, "buy", "locked", ask=ask, usd=p["usd"], limit=p["max_ask"], **info)
         await self.buy_now(ctx, w, tok, p["usd"], p["max_ask"], did)
+
+    def _spot_age(self, now: int) -> int | None:
+        prim = self.model.ref.last.get(self.model.ref.primary)
+        return now - prim[0] if prim else None
+
+    async def _hold_or_exit(self, ctx, w: Window, f: Fair, k_src: str) -> None:
+        p = self.p
+        if p["exit_z"] <= -90 or f.sd <= 0 or f.secs_left < 2 or k_src not in ("official", "chainlink"):
+            return self.hold(ctx, w, "already_bought")
+        for outcome, sign in (("Up", 1.0), ("Down", -1.0)):
+            tok = w.token(outcome)
+            shares = self.inventory(tok)
+            if shares < MIN_SHARES:  # the venue's smallest order
+                continue
+            z = sign * (f.mean - f.k) / f.sd
+            age = self._spot_age(ctx.now_ms())
+            if z >= p["exit_z"] or age is None or age > p["max_spot_age_ms"]:
+                return self.hold(ctx, w, "already_bought", z=z)
+            bid_u = ctx.book(tok).best_bid
+            if bid_u is None:
+                return self.hold(ctx, w, "no_bid", z=z)
+            bid = bid_u / 1e6
+            did = self.decide(ctx, w, "sell", "leader_changed", outcome=outcome, z=z, bid=bid, shares=shares,
+                              mean=f.mean, k=f.k, sd=f.sd, k_src=k_src)
+            await self.sell_now(ctx, w, tok, shares, max(0.001, 0.7 * bid), did)  # a miss is tried again next time
+            return
+        self.hold(ctx, w, "already_bought")
 
 
 class FairMaker(StrategyBot):

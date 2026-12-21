@@ -29,3 +29,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - Both keys (polysim-mac, weather-agent) are tested and work. Password logins are refused. The 8-day login history showed only these two keys, plus one password login by linie from home.
 - fail2ban jail `sshd` (`/etc/fail2ban/jail.d/sshd.local`): 4 failures in 10 min ban for 1 h, increasing up to 1 week. Our Mac's address is in ignoreip. On Ubuntu 24.04 the journalmatch has to be `ssh.service`, not `sshd.service`. It uses ~20 MB RAM.
 - **ChatGPT agent:** log in only with `-i ~/.ssh/weather_vps -o IdentitiesOnly=yes`. Letting ssh try several keys can use up the 3 tries. Repeated failures from a new address get banned for an hour.
+
+## 2026-12-21 21:20 UTC · claude · Corrected price model (opt-in), early exit, new safe bots g1-g4 and a1g
+- `vol_model` 2 (fair.py): the old model's spread was 1.4-2.7 times too small (Chainlink's one-second returns are smoothed), so it was far too sure of the favourite, most of all in calm hours. Off by default: a1fav and every running bot behave exactly as before. Use it with `spot_lead` 1 and `twap_err0` 1. See docs/strategies.md, "Corrected volatility".
+- `LockTaker.exit_z`: sells at the bid once the leader has changed. New helper `StrategyBot.sell_now` (market sell, any bot can use it).
+- New paper bots: g1 (z >= 2, 90-99c, 20-120 s left, $50), g1b ($250), g2 (10-240 s), g3 (z >= 1.75, 90-98c), g4 (z >= 1.5, 70-90c, $25), a1g (a1fav on the corrected model). Retired: a1x, a1fxm, s2, s3 (lost on the old model; their history stays on the dashboard).
+- Weather agent: nothing to do. If you ever estimate volatility from a smoothed feed, use returns over longer steps.

@@ -164,6 +164,7 @@ class StrategyBot:
         "mkt_w_fade_s": 60.0,
         "mkt_max_spread": 0.05,  # only a book this tight counts as a price
         "spot_lead": 0,  # 1: the model's current price is the exchanges' nowcast of Chainlink (fair.RefPrice.lead_price)
+        "vol_model": 1,  # 2: the corrected volatility with fat tails (fair.TwapModel; use with spot_lead 1, twap_err0 1)
     }
 
     def __init__(self, **params) -> None:
@@ -175,7 +176,8 @@ class StrategyBot:
         self.p = p
         self.series = tuple(s.strip() for s in str(p["series"]).split(",") if s.strip())
         margs = dict(sigma_floor=p["sigma_floor"], twap_err0=p["twap_err0"],
-                     lag_s=None if p["twap_lag_s"] < 0 else p["twap_lag_s"], lead=bool(p["spot_lead"]))
+                     lag_s=None if p["twap_lag_s"] < 0 else p["twap_lag_s"], lead=bool(p["spot_lead"]),
+                     vol=int(p["vol_model"]))
         if _SHARED_MODELS is not None:
             key = tuple(sorted(margs.items()))
             if key not in _SHARED_MODELS:
@@ -194,7 +196,8 @@ class StrategyBot:
         self.pos: dict[str, float] = {}  # token -> shares (from our trades)
         self.cost: dict[str, float] = {}  # token -> pUSD paid (net of sales)
         self.fees: dict[str, float] = {}
-        self.inflight: dict[str, tuple[str, float]] = {}  # order id -> (token, shares) matched, trade not seen yet
+        # order id -> (token, shares) matched, trade not seen yet (sales count negative, as in traded_early)
+        self.inflight: dict[str, tuple[str, float]] = {}
         self.traded_early: dict[str, float] = {}  # order id -> shares whose trade message beat the order's answer
         self.orders: dict[str, dict] = {}  # resting order id -> {token, price, size, matched, window}
         self.run_id = ""
@@ -339,13 +342,13 @@ class StrategyBot:
             oid = msg["order_id"]
             got = self.inflight.get(oid)
             if got is not None:  # the answer came first: these shares are in pos now
-                left = got[1] - size
-                if left > 1e-9:
+                left = got[1] - sign * size
+                if abs(left) > 1e-9:
                     self.inflight[oid] = (got[0], left)
                 else:
                     del self.inflight[oid]
             elif msg.get("trader_side") != "MAKER":  # a taker trade before its order's answer
-                self.traded_early[oid] = self.traded_early.get(oid, 0.0) + size
+                self.traded_early[oid] = self.traded_early.get(oid, 0.0) + sign * size
             w = self.by_asset.get(tok)
             if w is not None and msg.get("trader_side") == "MAKER":  # taker buys count at the answer
                 w.spent_usd += sign * size * price
@@ -544,6 +547,29 @@ class StrategyBot:
             if left > 1e-9:
                 self.inflight[resp.order_id] = (token, left)
             w.spent_usd += float(resp.making_amount or 0)
+        return resp
+
+    async def sell_now(self, ctx, w: Window, token: str, shares: float, min_price: float, did: str,
+                       order_type: str = "FAK"):
+        """Market SELL of ``shares`` we hold, at prices down to ``min_price``."""
+        t0 = ctx.now_ms()
+        age = self.book_age_ms(ctx, w)
+        size = f"{math.floor(shares * 100 + 1e-6) / 100:.2f}"
+        row = dict(decision_id=did, window=w.slug, kind=order_type, token=token, side="SELL", outcome=w.outcome(token),
+                   size=size, price=min_price, send_ts=t0, book_age_ms=age)
+        try:
+            resp = await ctx.client.place_market_order(token_id=token, side="SELL", shares=size,
+                                                       min_price=price_arg(min_price), order_type=order_type)
+        except (RequestRejectedError, UserInputError) as e:
+            ctx.log("order_link", **row, answer_ts=ctx.now_ms(), status="rejected", error=str(e)[:200])
+            return None
+        status = getattr(resp, "status", None) if resp.ok else "canceled"
+        ctx.log("order_link", **row, answer_ts=ctx.now_ms(), status=status, order_id=getattr(resp, "order_id", None),
+                error=None if resp.ok else resp.message, shares=str(getattr(resp, "making_amount", "")) if resp.ok else None)
+        if resp.ok and status == "matched" and resp.making_amount:
+            left = -float(resp.making_amount) - self.traded_early.pop(resp.order_id, 0.0)
+            if left < -1e-9:
+                self.inflight[resp.order_id] = (token, left)
         return resp
 
     async def bid(self, ctx, w: Window, token: str, price: float, size: float, did: str):

@@ -80,6 +80,14 @@ DESC = {
     "l1b": "l1 at $150 per buy.",
     "l2": "l1 with z >= 3 and a volatility-robust sd.",
     "l3": "l1 with z >= 3.",
+    "g1": "Lock taker on the corrected price model (21 Dec): one $50 buy of the leader when BTC is >= 2 true sd past the "
+          "price to beat, 20-120 s left, ask 90-99c, exchanges agree. Sells at once if the leader changes. "
+          "17-21 Dec replay: 519 buys, no loss; on prices real traders paid, 2 losses in 426.",
+    "g1b": "g1 at $250 per buy.",
+    "g2": "g1 with a wider time window: 10-240 s left, so it buys earlier and in more windows.",
+    "g3": "g1 with cheaper asks: >= 1.75 sd, ask 90-98c, 20-240 s left. More often wrong than g1, but a win pays more.",
+    "g4": "g1 at 70-90c: >= 1.5 sd, 20-240 s left, $25. Rare; a loss costs about 5 wins instead of 70.",
+    "a1g": "a1fav on the corrected price model: a test of whether any mid-window edge is left once the model is right.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
     "c3b": "c3r's pair, also when it costs up to 4c over $1 if the chance of the $2 band makes it worth it. "
@@ -88,7 +96,7 @@ DESC = {
            "Worst case a few cents per pair.",
 }
 KEY_PARAMS = ("series", "min_price", "max_price", "min_ask", "max_ask", "edge_min", "half_spread", "usd",
-              "max_order_usd", "max_window_usd", "only_last_s", "z_min", "min_move_bp")
+              "max_order_usd", "max_window_usd", "only_last_s", "z_min", "exit_z", "vol_model", "min_move_bp")
 
 
 def describe(bot: str, run: dict | None) -> str:

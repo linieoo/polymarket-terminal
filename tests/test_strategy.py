@@ -23,7 +23,7 @@ from polysim.prices import GammaPoller, gamma_compact, parse_price
 from polysim.runner import replay_bots
 from polysim.strategy import ChainArb, FairMaker, TwapTaker
 from polysim.strategy.base import kelly_fraction, max_buy_price, taker_fee
-from polysim.strategy.fair import SecondTape, TwapModel, norm_cdf, norm_ppf
+from polysim.strategy.fair import SecondTape, TwapModel, norm_cdf, norm_ppf, t5_cdf
 from polysim.strategy.report import build
 from polysim.telemetry import JsonlSink
 
@@ -119,6 +119,30 @@ def test_normal_helpers():
     assert norm_cdf(0) == pytest.approx(0.5)
     for p in (0.001, 0.03, 0.3, 0.5, 0.8, 0.99):
         assert norm_cdf(norm_ppf(p)) == pytest.approx(p, abs=1e-8)
+
+
+def test_corrected_volatility_reads_minutes_not_smoothed_seconds():
+    assert t5_cdf(0) == 0.5 and t5_cdf(-1.3) == pytest.approx(1 - t5_cdf(1.3))
+    assert t5_cdf(2.0) == pytest.approx(0.97534, abs=1e-5) and t5_cdf(4.0) < norm_cdf(4.0)  # fat tails
+    m1, m2 = TwapModel(vol=1), TwapModel(vol=2)
+    # a smoothed price: each step goes the same way for 20 s, so one-second returns look small next to the minutes'
+    x, px = 45_000.0, []
+    for i in range(6000):
+        x *= math.exp(5e-5 if (i // 20) % 2 else -5e-5)
+        px.append(x)
+    for m in (m1, m2):
+        for i, v in enumerate(px):
+            m.tape.update((1_000_000 + i) * 1000, v)
+    lx = [math.log(v) for v in px[:-1]]  # closed seconds
+    rv = lambda step, n: sum((lx[-i] - lx[-i - step]) ** 2 for i in range(1, n + 1)) / n / step
+    want = math.exp((-3.22 + 0.24 * math.log(rv(1, 60)) + 0.30 * math.log(rv(10, 300)) + 0.26 * math.log(rv(10, 5400))) / 2)
+    assert m2.sigmas()["model"] == pytest.approx(want, rel=1e-9)
+    assert m2.sigmas()["model"] > 1.5 * m1.sigmas()["model"]
+    # after a restart the missing part of each span counts as the usual level: no false calm
+    fresh = TwapModel(vol=2)
+    for i in range(60):
+        fresh.tape.update((1_000_000 + i) * 1000, 45_000.0)
+    assert 3e-5 < fresh.sigmas()["model"] < 1.2e-4
 
 
 def test_final_minute_uses_the_part_of_the_average_already_fixed():
@@ -935,6 +959,71 @@ def test_lock_taker_buys_the_leader_once_only_when_locked():
     r = LockTaker(robust_sigma=1)
     r.model = b.model
     assert r._z(Fair(p_up=0.99, mean=100_040.0, sd=10.0, k=100_000.0, secs_left=60), "official") < 1.1
+
+
+def test_lock_taker_sells_once_the_leader_has_changed():
+    from decimal import Decimal
+    from types import SimpleNamespace
+
+    from polysim.runner import LocalBook
+    from polysim.strategy import LockTaker
+    from polysim.strategy.base import Window
+    from polysim.strategy.fair import Fair
+    now = [(W5 + 240) * 1000]
+    b = LockTaker(exit_z=-0.5)
+    b.model = SimpleNamespace(ref=SimpleNamespace(primary="chainlink", last={"chainlink": (now[0] - 500, 1.0)}))
+    w = Window(slug=f"btc-updown-5m-{W5}", series="5m", start_s=W5, end_s=W5 + 300, market_id="0x05", up="U", down="D")
+    b.by_asset = {"U": w, "D": w}
+    w.spent_usd, b.pos["U"] = 50.0, 51.005
+    up = LocalBook()
+    up.bids, up.asks = {400_000: 100e6}, {420_000: 100e6}
+    logs, sent, sell = [], [], ["31.00"]
+
+    async def place_market_order(**kw):
+        sent.append(kw)
+        return SimpleNamespace(ok=True, status="matched", making_amount=Decimal(sell[0]), taking_amount=Decimal("1"),
+                               order_id=f"o{len(sent)}", message="")
+
+    ctx = SimpleNamespace(bot_id="g1", now_ms=lambda: now[0], book=lambda tok: up if tok == "U" else LocalBook(),
+                          log=lambda row_type, **f: logs.append((row_type, f)),
+                          client=SimpleNamespace(place_market_order=place_market_order))
+    act = lambda mean, left=50: asyncio.run(b.act(ctx, w, Fair(p_up=0.5, mean=mean, sd=10.0, k=100.0, secs_left=left), "official"))
+    act(96.0)  # z = -0.4: behind, but not by enough
+    assert not sent
+    act(94.0)  # z = -0.6
+    assert sent == [{"token_id": "U", "side": "SELL", "shares": "51.00", "min_price": "0.28", "order_type": "FAK"}]
+    assert b.inventory("U") == pytest.approx(20.005)  # 31 went before their trade message came
+    asyncio.run(b.on_user_event(ctx, {"event_type": "trade", "asset_id": "U", "order_id": "o1", "side": "SELL",
+                                      "size": "31.00", "price": "0.4", "fee": "0.3", "trader_side": "TAKER"}))
+    assert b.inventory("U") == pytest.approx(20.005) and not b.inflight
+    sell[0] = "20.00"
+    act(94.0)  # the rest
+    assert sent[1]["shares"] == "20.00" and b.inventory("U") == pytest.approx(0.005)
+    act(94.0)
+    assert len(sent) == 2 and w.spent_usd == 50.0  # nothing left to sell, and the window is not entered again
+
+
+def test_a_sold_position_settles_at_what_it_fetched(hour, tmp_path):
+    from polysim.dashboard import Tracker
+    from polysim.strategy import LockTaker
+    paths, prices = hour
+    out = tmp_path / "run.jsonl"
+    run(paths, prices, {"g": LockTaker(z_min=-1, min_ask=0.5, max_ask=0.7, max_secs_left=300, min_secs_left=0, usd=20,
+                                       max_spot_age_ms=10**9, exit_z=99, need_nowcast=0)}, sink_path=out)
+    rows = [json.loads(x) for x in open(out)]
+    fills = [r for r in rows if r["type"] == "fill"]
+    assert [r["side"] for r in fills] == ["BUY", "SELL"]
+    bought, sold = fills
+    assert bought["price_u"] == 600_000 and sold["price_u"] == 550_000 and bought["size_u"] - sold["size_u"] < 10_000
+    want = (sold["price_u"] * sold["size_u"] - bought["price_u"] * bought["size_u"]) / 1e12 - float(bought["fee"]) - float(sold["fee"])
+    dust = (bought["size_u"] - sold["size_u"]) / 1e6  # Up won: the unsold fraction of a cent pays
+    (end,) = [r for r in rows if r["type"] == "window_end"]
+    assert end["pnl"] == pytest.approx(want + dust, abs=1e-6)
+    t = Tracker()
+    for r in rows:
+        t.row(r)
+    t.flush_single()
+    assert sum(x for _, x in t.windows["g"]) == pytest.approx(end["pnl"], abs=1e-6)
 
 
 def test_chain_arb_band_counts_the_chance_both_legs_win_and_caps_the_loss(hour, tmp_path):
