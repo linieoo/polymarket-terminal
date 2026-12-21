@@ -3,11 +3,11 @@ import sys, time, numba as nb, numpy as np, pandas as pd
 import fair01
 from mkr import loadw, order_ok, per
 @nb.njit(cache=True)
-def play(recv, ts, kd, px, sz, tg, z, left, bl, bh, bz, a0, b0, d, usd, exitz, agree, maxage, wait):
+def play(recv, ts, kd, px, sz, tg, z, left, bl, bh, bz, a0, b0, d, usd, exitz, agree, maxage, wait, hold):
     """one buy per window; returns [t, side, seen ask, limit, paid, shares, z, left, sold at, sold shares, left at exit, book age]"""
     out = np.zeros(12); n = len(recv)
     B = np.zeros(1001, np.int64); A = np.zeros(1001, np.int64); VB = np.zeros(1001, np.int64); VA = np.zeros(1001, np.int64)
-    i = 0; j = 0; bb = 0; ba = 1000; have = 0.0; s = 0; got = 0; sold = 0.0; cash = 0.0; tries = 0; last = -10**15; since = -1
+    i = 0; j = 0; bb = 0; ba = 1000; have = 0.0; s = 0; got = 0; sold = 0.0; cash = 0.0; tries = 0; last = -10**15; since = -1; M = len(bl); okd = np.full((2, M), -1, np.int64)
     for g in range(len(tg)):
         t = tg[g]
         while j < n and recv[j] <= t:
@@ -25,6 +25,11 @@ def play(recv, ts, kd, px, sz, tg, z, left, bl, bh, bz, a0, b0, d, usd, exitz, a
                     while ba < 1000 and VA[ba] == 0: ba += 1
             j += 1
         if np.isnan(z[g]) or j == 0: continue
+        for m in range(M):   # since when each side has been sure enough for each band
+            for e in range(2):
+                if (z[g] if e == 0 else -z[g]) >= bz[m]:
+                    if okd[e, m] < 0: okd[e, m] = t
+                else: okd[e, m] = -1
         age = t - ts[j - 1]
         if have == 0 and not (got and exitz <= -90) and sold == 0:
             if left[g] < a0 or left[g] > b0 or not agree[g] or age > maxage or t - last < 1000 or tries >= 5: continue
@@ -32,7 +37,7 @@ def play(recv, ts, kd, px, sz, tg, z, left, bl, bh, bz, a0, b0, d, usd, exitz, a
             if (s == 0 and ba >= 1000) or (s == 1 and bb <= 0): continue
             a = ba / 1000.0 if s == 0 else 1 - bb / 1000.0; az = abs(z[g]); ok = False; L = 0.0
             for m in range(len(bl)):
-                if az >= bz[m]:
+                if az >= bz[m] and t - okd[s, m] >= hold:
                     if a > bl[m] + 1e-9 and a <= bh[m] + 1e-9: ok = True
                     if bh[m] > L: L = bh[m]
             if not ok: continue
@@ -73,13 +78,13 @@ def play(recv, ts, kd, px, sz, tg, z, left, bl, bh, bz, a0, b0, d, usd, exitz, a
                     if have <= 1e-9: break
     out[8] = cash; out[9] = sold
     return out
-def run(W, bands, a=20, b=120, d=145, usd=50., exitz=-99., maxage=2000, wait=0):
+def run(W, bands, a=20, b=120, d=145, usd=50., exitz=-99., maxage=2000, wait=0, hold=0):
     bl,bh,bz=(np.array(v,float) for v in zip(*bands)); rows=[]
     for s,(recv,ts,kd,px,sz) in W.items():
         o=fair01.fair(s,s+5,s+298)
         if o is None or recv[0]>(s+5)*1000 or recv[-1]<(s+290)*1000: continue
         tg,p,z,sd,lead=o; left=s+300-tg/1000; K=fair01.O5.k[s]; ag=(lead>K)==(z>0)
-        r=play(recv.astype(np.int64),order_ok(ts).astype(np.int64),kd.astype(np.int64),px.astype(np.int64),sz.astype(np.int64),tg,z,left,bl,bh,bz,float(a),float(b),d,usd,exitz,ag,maxage,wait)
+        r=play(recv.astype(np.int64),order_ok(ts).astype(np.int64),kd.astype(np.int64),px.astype(np.int64),sz.astype(np.int64),tg,z,left,bl,bh,bz,float(a),float(b),d,usd,exitz,ag,maxage,wait,hold)
         if r[5]>0: rows.append((s,)+tuple(r)+(float(fair01.O5.final[s]>=K),))
     X=pd.DataFrame(rows,columns=["start","ts","side","ask","lim","px","sh","z","left","cash","sold","xleft","age","up"])
     X["won"]=np.where(X.side==0,X.up,1-X.up); X["cost"]=X.px*X.sh+.05*X.px*(1-X.px)*X.sh; X["pnl"]=X.won*(X.sh-X.sold)+X.cash-X.cost; X["per"]=[per(s) for s in X.start]
