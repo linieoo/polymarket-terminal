@@ -1,0 +1,35 @@
+22:54:23 closed 2026-11-01 647
+22:54:32 closed 2026-11-03 1045
+22:54:40 closed 2026-11-05 1443
+22:54:48 closed 2026-11-07 1841
+22:54:56 closed 2026-11-09 2328
+22:55:04 closed 2026-11-11 2734
+22:55:06 http 500 https://gamma-api.polymarket.com/events?limit=100&offset=0&closed=true&tag_slug=crypto-prices&end_date_min=2026-11-13&end_date_max=2026-11-1 retry-after None
+22:55:19 closed 2026-11-13 3132
+22:55:27 closed 2026-11-15 3623
+22:55:35 closed 2026-11-17 3973
+22:55:37 http 500 https://gamma-api.polymarket.com/events?limit=100&offset=0&closed=true&tag_slug=crypto-prices&end_date_min=2026-11-19&end_date_max=2026-11-2 retry-after None
+22:55:50 closed 2026-11-19 4283
+22:55:52 http 500 https://gamma-api.polymarket.com/events?limit=100&offset=0&closed=true&tag_slug=crypto-prices&end_date_min=2026-11-21&end_date_max=2026-11-2 retry-after None
+22:55:59 http 500 https://gamma-api.polymarket.com/events?limit=100&offset=0&closed=true&tag_slug=crypto-prices&end_date_min=2026-11-21&end_date_max=2026-11-2 retry-after None
+22:56:11 http 500 https://gamma-api.polymarket.com/events?limit=100&offset=0&closed=true&tag_slug=crypto-prices&end_date_min=2026-11-21&end_date_max=2026-11-2 retry-after None
+22:56:34 closed 2026-11-21 4593
+22:56:41 closed 2026-11-23 4988
+22:56:47 closed 2026-11-25 5302
+22:56:53 closed 2026-11-27 5616
+22:57:00 closed 2026-11-29 6008
+22:57:06 closed 2026-12-01 6503
+22:57:13 closed 2026-12-03 6817
+22:57:19 closed 2026-12-05 7131
+22:57:25 closed 2026-12-07 7542
+22:57:31 closed 2026-12-09 7856
+22:57:38 closed 2026-12-11 8170
+22:57:44 closed 2026-12-13 8559
+22:57:50 closed 2026-12-15 8873
+22:57:57 closed 2026-12-17 9187
+22:58:03 closed 2026-12-19 9501
+22:58:10 closed 2026-12-21 9805
+22:58:11 closed 9805 markets
+22:58:12 dvol done
+22:58:12 done ['closed', 'dvol']
+23:04:38 trades-above-btc.csv.zst 561 markets
