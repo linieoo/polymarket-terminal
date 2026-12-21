@@ -155,9 +155,18 @@ ssh -i ~/.ssh/weather_vps -o IdentitiesOnly=yes root@<VPS address>
   - the `lag` lines in `data/paper.log` (feed p90 should stay under ~0.8 s).
 
   If they get worse, stop your job.
-- Disk: only ~11 GB free (21 Dec). Keep your own data under 2 GB unless linie
-  adds disk. Check `df -h` before writing large data, and prefer compact formats
-  (`polysim-pack` shows the approach: zstd plus delta encoding).
+- Disk: 200 GB since 21 Dec, shared. Check `df -h` before writing large data.
+- **Compaction is mandatory for recorded order books** (linie's rule). Raw
+  market-channel recordings are ~880 MB per hour as `.jsonl.gz`; `polysim-pack`
+  turns them into `.pack.zst` at ~87 MB per hour (10x smaller, about 2 GB a
+  day), verified frame by frame before the `.gz` is deleted. If you record
+  weather books, write them in `polysim-record`'s format to your own directory
+  (e.g. `data/raw-wx/`) and convert every finished hour with
+  `polysim-pack --dir data/raw-wx --auto --replace` from your own timer
+  (`polysim-wx-pack`, same limits as `deploy/vps/polysim-pack.service`).
+  All readers (`feed.read_records`) accept both formats. For other data
+  (polls, METAR, forecasts), use gzipped JSON lines like `polysim-side` does.
+  Keep your total under ~2 GB a day.
 
 ---
 
