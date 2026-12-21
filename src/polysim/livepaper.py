@@ -34,6 +34,7 @@ from .config import SimSettings
 from .engine import SimExchange
 from .events import PriceTick, WindowInfo
 from .feed import parse_data
+from .health import Health
 from .latency import LatencyModel
 from .prices import SOURCES, PriceRecorder, listen_relay
 from .recorder import Recorder
@@ -96,6 +97,7 @@ class LivePaper(Recorder):
         self.feed_delay_ms = 50
         self.hold_max_ms = 15_000
         self._process_due = False
+        self.health = Health(out / "health.jsonl")  # the lag catcher: one row per 10 s
         for bid, bot in bots.items():
             ctx = BotContext(bid, self.venue)
             ctx.client = PaperClient(self.venue, ctx)
@@ -129,8 +131,13 @@ class LivePaper(Recorder):
 
     def _drain(self) -> None:
         self._drain_scheduled = False  # first: a frame added after this schedules another drain
+        now_ns = time.time_ns()
+        self.health.backlog = len(self._pending)
         while self._pending:
-            self._on_events(self._pending.popleft())
+            evs = self._pending.popleft()
+            ev = evs[0]
+            self.health.frame(getattr(ev, "ts", 0), getattr(ev, "recv_ns", 0) or now_ns, now_ns)
+            self._on_events(evs)
 
     def _on_price(self, evs) -> None:
         """A price record from the relay or a source: held until the market feed catches up."""
@@ -186,8 +193,17 @@ class LivePaper(Recorder):
     async def _ticker(self) -> None:
         """Resolve orders on quiet markets too."""
         while True:
+            t = time.monotonic()
             await asyncio.sleep(0.1)
+            self.health.loop_late((time.monotonic() - t - 0.1) * 1000)
             self._process()
+
+    async def _health(self) -> None:
+        while True:
+            await asyncio.sleep(self.health.every_s)
+            r = self.health.row()
+            if r.get("lag"):
+                log.warning("lag | %s", json.dumps(r))
 
     async def _bot_status(self) -> None:
         while True:
@@ -265,7 +281,7 @@ class LivePaper(Recorder):
             if hasattr(bot, "on_start"):
                 self.venue.spawn(bot.on_start(ctx), ctx.bot_id)
         extra = [asyncio.create_task(self._ticker()), asyncio.create_task(self._bot_status()),
-                 asyncio.create_task(self._mem_status())]
+                 asyncio.create_task(self._mem_status()), asyncio.create_task(self._health())]
         if self.price_sources:
             pr = PriceRecorder(self.archive.out.parent / "prices", self.price_sources, write_files=self.record,
                                on_tick=lambda ev: self._on_price([ev]))

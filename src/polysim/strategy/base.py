@@ -145,7 +145,7 @@ class StrategyBot:
     defaults: dict = {
         "series": "5m",  # comma list of 5m, 15m
         "eval_ms": 250,  # at most one evaluation per window this often
-        "features_ms": 1000,  # features row cadence per window
+        "features_ms": 1000,  # features row cadence per window; 0 = none (bots on one model log the same rows)
         "hold_log_ms": 1000,  # a hold with the same reason is logged at most this often
         "bankroll": 1000.0,  # for Kelly sizing (the demo deposit)
         "kelly_frac": 0.25,
@@ -434,7 +434,7 @@ class StrategyBot:
         f, k_src = self.fair_for(ctx, w)
         w.last_fair = f or w.last_fair
         feats = None
-        if now - w.last_features >= self.p["features_ms"]:
+        if self.p["features_ms"] > 0 and now - w.last_features >= self.p["features_ms"]:
             w.last_features = now
             feats = self.features(ctx, w, f, k_src)
             ctx.log("features", **feats)

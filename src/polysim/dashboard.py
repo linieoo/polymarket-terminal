@@ -555,6 +555,8 @@ td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#161a23}
 <div class="rbar"><span id="spans"></span><span class="sp"></span><label class="meta"><input type="checkbox" id="rebase" checked> from 0 at the left edge</label>
 <label class="meta"><input type="checkbox" id="sync" checked> per-bot charts follow</label><span class="meta" id="vspan"></span></div>
 <canvas id="big"></canvas><div class="meta hint">scroll to stretch the time axis · drag to move · shift+drag to zoom to a span · double-click to reset</div></div>
+<div class="card"><h2>Server · lag catcher <span class="meta">every 10 s: how late the bots' loop woke up, how long frames waited in our process, how late Polymarket's frames reached us · same time range as the chart above (6 h when "All")</span><span class="sp"></span><span id="hnow" class="meta"></span></h2>
+<canvas id="hc" style="height:150px"></canvas><div id="hspikes" class="meta" style="margin-top:6px"></div></div>
 <div class="card"><h2>Bots <span class="meta">click a column to sort · ⓘ for what each bot does · rebates are 0 at our volume tier; "rebate base" is the taker fee our maker fills generated, the amount a rebate tier would pay a share of · liquidity rewards are not modelled</span></h2>
 <div style="overflow:auto"><table id="t"></table></div></div>
 <div class="row" style="margin:4px 0 10px"><b>Per bot</b><span class="sp"></span>
@@ -706,7 +708,26 @@ async function loadTrades(b){const box=document.querySelector(`.tr[data-trb="${C
       h+=`<tr><td class="mute">${new Date(p[0]).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"})}</td><td>${new Date(p[1]).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</td><td class="${p[3]?"pos":"neg"}">${p[3]?"won":"lost"}</td><td>${liq}</td>`+
        `<td>${p[6]}</td><td>${p[7]==null?"–":(p[7]*100).toFixed(1)+"c"}</td><td>${p[8]||"–"}</td><td>${ex}</td><td>${money(p[11])}</td><td class="${cls(p[12])}">${sgn(p[12])}</td><td>${money(p[13])}</td><td class="${cls(p[14])}"><b>${sgn(p[14])}</b></td></tr>`});
     h+=ps.length?"</tbody></table>":"</tbody></table><div class='mute' style='padding:6px'>no settled positions yet</div>";trCache[b]={v:last.updated,h};box.innerHTML=h}catch(e){box.textContent="could not load trades: "+e}}
-function render(){if(!last)return;const d=last;if(!selInit){d.bots.forEach(b=>sel.add(b.bot));selInit=true;save()}kpis(d);chips(d);spanBar();big(d);table(d);grid(d)}
+// ---- lag catcher: /health rows (ts, loop_ms/queue_ms/net_ms = [p50, p99, max], cpu, load, lag, top)
+let HEALTH=[];
+async function healthTick(){const vr=viewRange(),b=vr?vr[1]:Date.now(),a=vr?vr[0]:b-6*36e5;
+  try{HEALTH=await (await fetch(`health?from=${Math.floor(a)}&to=${Math.ceil(b)}`)).json();drawHealth(a,b)}catch(e){}}
+function drawHealth(t0,t1){const c=$("hc"),[g,W,H]=setup(c),L=64,R=14,T=8,B=22,rs=HEALTH;
+  const lr=rs[rs.length-1],bad=lr&&Date.now()-lr.ts<60e3&&lr.lag;
+  $("hnow").innerHTML=lr?`<span class="${bad?"neg":"pos"}">${bad?"LAG NOW":"ok"}</span> · last: loop ${lr.loop_ms[2]??"–"} ms max · our queue ${lr.queue_ms[1]??"–"} ms p99 · Polymarket ${lr.net_ms[1]??"–"} ms p99 · bots CPU ${Math.round(100*lr.cpu)}% · load ${lr.load}`:"no data yet (needs the new paper version)";
+  if(!rs.length){g.fillStyle="#7d8597";g.font="13px system-ui";g.fillText("no lag-catcher rows in this range",W/2-90,H/2);$("hspikes").textContent="";return}
+  const S=[["loop max","#d29922",r=>r.loop_ms[2]],["our queue p99","#f85149",r=>r.queue_ms[1]],["Polymarket p99","#5b8def",r=>r.net_ms[1]]];
+  const cap=3000;let y1=200;rs.forEach(r=>S.forEach(([, ,f])=>{const v=f(r);if(v!=null)y1=Math.max(y1,Math.min(cap,v))}));
+  const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,0,y1*1.08,[]);
+  rs.filter(r=>r.lag).forEach(r=>{g.fillStyle="rgba(248,81,73,.18)";g.fillRect(X(r.ts)-2,T,4,H-T-B)});
+  S.forEach(([n,col,f])=>{g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();let on=false;rs.forEach(r=>{const v=f(r);if(v==null){on=false;return}const x=X(r.ts),y=Y(Math.min(cap,v));on?g.lineTo(x,y):g.moveTo(x,y);on=true});g.stroke()});
+  g.font="11px system-ui";S.forEach(([n,col],i)=>{g.fillStyle=col;g.fillText("— "+n+" (ms)",L+8+i*130,T+12)});
+  const sp=rs.filter(r=>r.lag).slice(-8).reverse(),f=t=>new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  $("hspikes").innerHTML=sp.length?`<b>${rs.filter(r=>r.lag).length} lag spikes in range</b>, newest first:<br>`+sp.map(r=>`${f(r.ts)} · loop ${r.loop_ms[2]} ms · queue ${r.queue_ms[1]} ms · Polymarket ${r.net_ms[1]} ms · load ${r.load} · busiest: ${(r.top||[]).slice(0,3).map(p=>`${p.name} ${Math.round(100*p.cpu)}%`).join(", ")||"–"}`).join("<br>"):"no lag spikes in range";
+  c.onmousemove=e=>{const x=e.clientX-c.getBoundingClientRect().left,t=t0+(x-L)/(W-L-R)*(t1-t0);let best=null;rs.forEach(r=>{if(!best||Math.abs(r.ts-t)<Math.abs(best.ts-t))best=r});
+    if(!best)return;showTip(e,`<b>${f(best.ts)}</b>${best.lag?' <span class="neg">lag</span>':""}<br>loop late ${best.loop_ms.join(" / ")} ms (p50/p99/max)<br>our queue ${best.queue_ms.join(" / ")} ms<br>Polymarket→us ${best.net_ms.join(" / ")} ms<br>frames ${best.frames} · backlog ${best.backlog} · bots CPU ${Math.round(100*best.cpu)}% · load ${best.load}`+((best.top||[]).length?"<br>busiest: "+best.top.map(p=>`${p.name} ${Math.round(100*p.cpu)}%`).join(", "):""))};
+  c.onmouseleave=hideTip}
+function render(){if(!last)return;const d=last;if(!selInit){d.bots.forEach(b=>sel.add(b.bot));selInit=true;save()}kpis(d);chips(d);spanBar();big(d);table(d);grid(d);healthTick()}
 async function tick(){try{const d=await (await fetch("data")).json();last=d;RUNS=d.runs||[];CIDX={};d.bots.forEach((b,i)=>CIDX[b.bot]=i);
   $("sub").innerHTML=`<span class="dot" style="${d.loading?"background:#d29922;box-shadow:0 0 6px #d29922":""}"></span>${d.loading?"loading older runs · ":""}${RUNS.length} runs · ${(d.running||[]).length} bots running · updated ${new Date(d.updated*1000).toLocaleTimeString()}`;
   render();if(viewRange())fetchRange(0)}catch(e){$("sub").textContent="no data: "+e}}
@@ -716,6 +737,28 @@ document.querySelectorAll("button[data-sel]").forEach(bt=>bt.onclick=()=>{const 
 ["showstop","sameaxis","showgrid","combo","rebase","sync"].forEach(i=>$(i).onchange=render);initZoom();
 tick();setInterval(tick,10000);window.onresize=()=>last&&render();
 </script></body></html>"""
+
+
+def health_rows(paper_dir: Path, frm: int, to: int, runs: int = 4) -> list[dict]:
+    """Rows of the lag catcher (health.jsonl, one per 10 s) in [frm, to] ms, from the newest runs."""
+    out = []
+    try:
+        names = sorted(p.name for p in paper_dir.iterdir() if (p / "health.jsonl").exists())[-runs:]
+    except OSError:
+        return out
+    for n in names:
+        try:
+            with open(paper_dir / n / "health.jsonl", "rb") as fh:
+                for line in fh:
+                    try:
+                        r = loads(line)
+                    except ValueError:
+                        continue
+                    if frm <= r.get("ts", 0) <= to:
+                        out.append(r)
+        except OSError:
+            continue
+    return out
 
 
 def make_handler(follower: Follower, user: str = "", password: str = ""):
@@ -738,6 +781,15 @@ def make_handler(follower: Follower, user: str = "", password: str = ""):
                 except (KeyError, ValueError):
                     frm = to = None
                 body = follower.data_json() if frm is None else follower.range_json(frm, to)
+                ctype = "application/json"
+            elif url.path == "/health":
+                q = parse_qs(url.query)
+                now = int(time.time() * 1000)
+                try:
+                    frm, to = int(q["from"][0]), int(q["to"][0])
+                except (KeyError, ValueError):
+                    frm, to = now - 6 * 3600_000, now
+                body = json.dumps(health_rows(follower.paper_dir, frm, to), separators=(",", ":")).encode()
                 ctype = "application/json"
             elif url.path == "/trades":
                 q = parse_qs(url.query)
