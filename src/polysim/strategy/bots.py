@@ -87,6 +87,9 @@ class TwapTaker(StrategyBot):
                 # one buy side per window: holding one token, hold "one_side" for the other (since 17
                 # Dec a1fav lost ~$1,000 in the 126 windows where it ended holding both sides)
                 "one_side": 0,
+                # hold "too_close_to_k" while |model mean - price to beat| < this many USD: 17-21 Dec
+                # 80c+ buys with BTC under $15 past K won 73-85% (Chainlink vs exchange noise); 0 = off
+                "min_k_dist_usd": 0.0,
                 "size_mode": "kelly",
                 "size_lo": 10.0,
                 "size_edge_span": 0.05,
@@ -164,6 +167,8 @@ class TwapTaker(StrategyBot):
             return self.hold(ctx, w, "too_early")
         if p["need_exact_k"] and k_src not in ("official", "chainlink"):
             return self.hold(ctx, w, "k_not_exact", k_src=k_src)
+        if p["min_k_dist_usd"] > 0 and abs(f.mean - f.k) < p["min_k_dist_usd"]:
+            return self.hold(ctx, w, "too_close_to_k", k_dist_usd=round(f.mean - f.k, 2))
         best = None
         for outcome in ("Up", "Down"):
             q = f.p_up if outcome == "Up" else 1.0 - f.p_up
@@ -285,7 +290,8 @@ class LockTaker(StrategyBot):
                 "usd": 50.0,
                 "robust_sigma": 0,
                 "need_nowcast": 1,
-                "max_spot_age_ms": 3000}
+                "max_spot_age_ms": 3000,
+                "min_k_dist_usd": 0.0}  # see TwapTaker
 
     def _z(self, f: Fair, k_src: str) -> float:
         sd = f.sd
@@ -316,6 +322,8 @@ class LockTaker(StrategyBot):
         info = {"outcome": outcome, "z": z, "mean": f.mean, "k": f.k, "sd": f.sd, "k_src": k_src, "spot_age_ms": age}
         if z < p["z_min"]:
             return self.hold(ctx, w, "not_locked", **info)
+        if abs(f.mean - f.k) < p["min_k_dist_usd"]:
+            return self.hold(ctx, w, "too_close_to_k", **info)
         if p["need_nowcast"]:
             lead, _ = self.model.ref.lead_price(now)
             if lead is None or (lead > f.k) != (outcome == "Up"):

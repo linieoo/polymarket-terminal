@@ -42,6 +42,10 @@ DESC = {
     "a1fdl": "a1fav with a daily stop: once the day's settled loss passes $200 it buys nothing more until 00:00 UTC.",
     "a1fx": "Switch: a1fav while BTC is busy (5-minute volatility >= 1e-4); in calmer markets it trades like s1 "
             "instead (last 150 s only, exact price to beat, 80-95c, flat $20, one buy per window).",
+    "s1d": "s1 that skips buys while BTC is under $15 past the price to beat (17-21 Dec: such 80c+ buys won only 73-85%).",
+    "s2d": "s2 that skips buys while BTC is under $15 past the price to beat.",
+    "l3d": "l3 that skips buys while BTC is under $15 past the price to beat.",
+    "a1fxd": "a1fx whose calm-market mode also skips buys while BTC is under $15 past the price to beat (busy mode unchanged).",
     "a1fxm": "a1fx with a1fm8's busy-market setting: while BTC is busy it trusts the order book more (book weight "
              "0.8); in calm markets it trades like s1, exactly as a1fx.",
     "a1x": "a1 (no price filter) with a1fx's calm switch: a1 while BTC is busy, s1-style late buys at 80-95c when calm.",

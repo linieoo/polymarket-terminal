@@ -922,6 +922,10 @@ def test_lock_taker_buys_the_leader_once_only_when_locked():
     lead[0] = 100_050.0
     asyncio.run(b.act(ctx, w, Fair(p_up=0.99, mean=100_040.0, sd=10.0, k=100_000.0, secs_left=60), "own"))
     assert reason() == "k_not_exact"
+    b.p["min_k_dist_usd"] = 50.0  # locked by z, but only $40 past the price to beat
+    asyncio.run(b.act(ctx, w, Fair(p_up=0.99, mean=100_040.0, sd=10.0, k=100_000.0, secs_left=60), "official"))
+    assert reason() == "too_close_to_k" and not sent
+    b.p["min_k_dist_usd"] = 0.0
     asyncio.run(b.act(ctx, w, Fair(p_up=0.99, mean=100_040.0, sd=10.0, k=100_000.0, secs_left=60), "official"))
     assert reason() == "locked" and sent[0]["token_id"] == "U" and sent[0]["amount"] == "50.00"
     assert sent[0]["max_price"] == "0.990"
@@ -1144,3 +1148,17 @@ def test_twap_taker_one_side_never_buys_both_sides_of_a_window(hour, tmp_path):
     base, _ = buys("base")
     if any(len(s) > 1 for s in base.values()):  # the fixture flips somewhere: the option held it
         assert any(r.get("reason") == "one_side" for r in rs)
+
+
+def test_twap_taker_min_k_dist_holds_buys_near_the_price_to_beat(hour, tmp_path):
+    paths, prices = hour
+    def rows(name, **kw):
+        out = tmp_path / f"{name}.jsonl"
+        run(paths, prices, {"a1": TwapTaker(series="5m", max_order_usd=25, max_window_usd=60, **kw)}, sink_path=out)
+        return [json.loads(x) for x in open(out)]
+    base = [r for r in rows("base") if r["type"] == "decision" and r["action"] == "buy"]
+    assert base
+    far = rows("far", min_k_dist_usd=1e9)
+    assert not [r for r in far if r["type"] == "decision" and r["action"] == "buy"]
+    assert any(r.get("reason") == "too_close_to_k" for r in far)
+    assert TwapTaker(calm_s300=1e-4, calm="min_k_dist_usd=15").calm_p["min_k_dist_usd"] == 15.0
