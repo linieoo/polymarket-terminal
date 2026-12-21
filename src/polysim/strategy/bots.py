@@ -301,6 +301,12 @@ class LockTaker(StrategyBot):
     Replayed over the buys of 17-21 Dec a losing trade then cost about 75 %
     instead of all of it; without the wait, one-second spikes sold winners.
     -99 = hold to the end.
+    ``exit_bid``: sell at once when our side's best bid is down to this price
+    (0 = off). The market knows before the model does, so a wrong buy is sold
+    near 0.45 instead of near 0.05: on 463 recorded windows with the exact
+    delay a wrong buy cost 55 % instead of 89 %, 3 of 253 right ones were sold
+    too, and the average stayed the same (+2.0 % a buy). It has to be at once:
+    after half a second of waiting most of the gain was gone.
     ``z_min_95`` / ``z_min_98``: what z has to be for asks above 0.95 / 0.98
     (0: the same as below them). The dearer the share, the less a win pays, so
     the surer it has to be: 1.5 / 1.75 / 2 earned about 1.5 times as much as
@@ -335,7 +341,8 @@ class LockTaker(StrategyBot):
                 "z_for_ms": 0,
                 "skip_us_open": 0,
                 "exit_z": -99.0,
-                "exit_for_ms": 0}
+                "exit_for_ms": 0,
+                "exit_bid": 0.0}
 
     def __init__(self, **params) -> None:
         super().__init__(**params)
@@ -419,7 +426,7 @@ class LockTaker(StrategyBot):
 
     async def _hold_or_exit(self, ctx, w: Window, f: Fair, k_src: str) -> None:
         p = self.p
-        if p["exit_z"] <= -90 or f.sd <= 0 or f.secs_left < 2 or k_src not in ("official", "chainlink"):
+        if (p["exit_z"] <= -90 and p["exit_bid"] <= 0) or f.sd <= 0 or f.secs_left < 2:
             return self.hold(ctx, w, "already_bought")
         for outcome, sign in (("Up", 1.0), ("Down", -1.0)):
             tok = w.token(outcome)
@@ -427,24 +434,31 @@ class LockTaker(StrategyBot):
             if shares < MIN_SHARES:  # the venue's smallest order
                 continue
             z = sign * (f.mean - f.k) / f.sd
-            now = ctx.now_ms()
-            age = self._spot_age(now)
-            if age is None or age > p["max_spot_age_ms"]:
-                return self.hold(ctx, w, "already_bought", z=z)
-            if z >= p["exit_z"]:
-                self.losing_since.pop(tok, None)
-                return self.hold(ctx, w, "already_bought", z=z)
-            if now - self.losing_since.setdefault(tok, now) < p["exit_for_ms"]:
-                return self.hold(ctx, w, "maybe_losing", z=z)
             bid_u = ctx.book(tok).best_bid
+            why = "price_stop" if bid_u is not None and bid_u / 1e6 <= p["exit_bid"] else self._leader_changed(ctx, tok, z, k_src)
+            if why not in ("price_stop", "leader_changed"):
+                return self.hold(ctx, w, why, z=z)
             if bid_u is None:
                 return self.hold(ctx, w, "no_bid", z=z)
             bid = bid_u / 1e6
-            did = self.decide(ctx, w, "sell", "leader_changed", outcome=outcome, z=z, bid=bid, shares=shares,
+            did = self.decide(ctx, w, "sell", why, outcome=outcome, z=z, bid=bid, shares=shares,
                               mean=f.mean, k=f.k, sd=f.sd, k_src=k_src)
             await self.sell_now(ctx, w, tok, shares, max(0.001, 0.7 * bid), did)  # a miss is tried again next time
             return
         self.hold(ctx, w, "already_bought")
+
+    def _leader_changed(self, ctx, tok: str, z: float, k_src: str) -> str:
+        """"leader_changed" once the model has had our side losing for long enough, else the reason to hold."""
+        p, now = self.p, ctx.now_ms()
+        if p["exit_z"] <= -90 or k_src not in ("official", "chainlink"):
+            return "already_bought"
+        age = self._spot_age(now)
+        if age is None or age > p["max_spot_age_ms"]:
+            return "already_bought"
+        if z >= p["exit_z"]:
+            self.losing_since.pop(tok, None)
+            return "already_bought"
+        return "maybe_losing" if now - self.losing_since.setdefault(tok, now) < p["exit_for_ms"] else "leader_changed"
 
 
 class FairMaker(StrategyBot):

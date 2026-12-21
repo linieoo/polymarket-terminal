@@ -94,6 +94,8 @@ DESC = {
     "g7": "g8 that also waits: the leader must have been sure enough for 3 s without a break. Fewer buys, fewest wrong ones.",
     "g8": "g6 that never pays more than 98c, so that a loss costs about 25 wins instead of 75. 10-240 s left, $50.",
     "g8b": "g8 at $250 per buy.",
+    "g9": "g8 with a stop: it sells at once when the price of its share falls to 50c. A wrong buy then costs about half "
+          "of the stake instead of nearly all of it; now and then a right one is sold too.",
     "a1g": "a1fav on the corrected price model: a test of whether any mid-window edge is left once the model is right.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

@@ -1055,6 +1055,13 @@ def test_lock_taker_pays_more_only_when_surer_and_waits_before_it_sells():
     now[0] += 3000
     act(-0.6)
     assert [o["side"] for o in sent] == ["SELL"]
+    # exit_bid: the market's price is enough, whatever the model says and at once
+    b.p["exit_bid"], b.pos, sent[:] = 0.5, {"U": 53.0}, []
+    b.model.ref.last["chainlink"] = (0, 115.0)
+    assert act(2.0, 0.52) == "already_bought" and not sent  # bid 0.51
+    now[0] += 60_000
+    assert act(2.0, 0.51) == "price_stop"  # bid 0.50
+    assert [(o["side"], o["min_price"]) for o in sent] == [("SELL", "0.35")]
 
 
 def test_lock_taker_waits_until_the_certainty_has_lasted():
