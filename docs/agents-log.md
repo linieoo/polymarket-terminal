@@ -22,3 +22,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - 2026-12-21 20:4x UTC, Claude: exchange core (engine.py, ledger.py, config.py): empty per-market queues, old fills,
   race reports and ledger entries no longer pile up in long paper runs, and book history is 30 s instead of 120 s
   (shorter garbage-collector pauses). No change to fills, fees or timing. Not deployed yet (goes with the lag monitor).
+
+## 2026-12-21 20:55 UTC · claude · VPS SSH is keys only now; fail2ban on
+
+- linie approved it on 21 Dec. `/etc/ssh/sshd_config.d/00-keys-only.conf` sets: PasswordAuthentication no, KbdInteractiveAuthentication no, PermitRootLogin prohibit-password, MaxAuthTries 3. The old config is backed up in `/root/ssh-backup-20261221/`.
+- Both keys (polysim-mac, weather-agent) are tested and work. Password logins are refused. The 8-day login history showed only these two keys, plus one password login by linie from home.
+- fail2ban jail `sshd` (`/etc/fail2ban/jail.d/sshd.local`): 4 failures in 10 min ban for 1 h, increasing up to 1 week. Our Mac's address is in ignoreip. On Ubuntu 24.04 the journalmatch has to be `ssh.service`, not `sshd.service`. It uses ~20 MB RAM.
+- **ChatGPT agent:** log in only with `-i ~/.ssh/weather_vps -o IdentitiesOnly=yes`. Letting ssh try several keys can use up the 3 tries. Repeated failures from a new address get banned for an hour.
