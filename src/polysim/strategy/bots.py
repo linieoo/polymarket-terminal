@@ -292,7 +292,11 @@ class LockTaker(StrategyBot):
     ``z_min_95`` / ``z_min_98``: what z has to be for asks above 0.95 / 0.98
     (0: the same as below them). The dearer the share, the less a win pays, so
     the surer it has to be: 1.5 / 1.75 / 2 earned about 1.5 times as much as
-    z >= 2 everywhere on the same days (573 windows, 4 lost)."""
+    z >= 2 everywhere on the same days (573 windows, 4 lost).
+    ``z_for_ms``: the leader must have been that sure for this long without a
+    break (0 = not asked). Most wrong buys come in the first seconds of a
+    spike: with 3000 (10-240 s left) 3 of 506 windows were wrong instead of
+    11 of 715, for 13 % less in total."""
 
     strategy = "L1-lock-taker"
     defaults = {**StrategyBot.defaults,
@@ -308,6 +312,7 @@ class LockTaker(StrategyBot):
                 "min_k_dist_usd": 0.0,  # see TwapTaker
                 "z_min_95": 0.0,
                 "z_min_98": 0.0,
+                "z_for_ms": 0,
                 "exit_z": -99.0,
                 "exit_for_ms": 0}
 
@@ -320,6 +325,17 @@ class LockTaker(StrategyBot):
         p = self.p
         z95 = p["z_min_95"] or p["z_min"]
         return p["max_ask"] if z >= (p["z_min_98"] or z95) else min(p["max_ask"], 0.98 if z >= z95 else 0.95)
+
+    def _lasting_z(self, w: Window, now: int, f: Fair, z: float) -> float | None:
+        """The lowest z of the present leader over the last ``z_for_ms`` (negative if it was behind);
+        None until the window has been watched that long without a gap."""
+        span, sign, q = self.p["z_for_ms"], 1.0 if f.mean > f.k else -1.0, w.recent
+        if q and now - q[-1][0] > 1000:
+            q.clear()
+        q.append((now, sign * z))
+        while len(q) > 1 and q[1][0] <= now - span:
+            q.popleft()
+        return min(sign * v for _, v in q) if q[0][0] <= now - span else None
 
     def _z(self, f: Fair, k_src: str) -> float:
         sd = f.sd
@@ -336,19 +352,25 @@ class LockTaker(StrategyBot):
         p = self.p
         if w.spent_usd > 0:
             return await self._hold_or_exit(ctx, w, f, k_src)
+        now, exact = ctx.now_ms(), k_src in ("official", "chainlink")
+        z = low = self._z(f, k_src)
+        if p["z_for_ms"] and exact:
+            low = self._lasting_z(w, now, f, z)
         if not p["min_secs_left"] <= f.secs_left <= p["max_secs_left"]:
             return self.hold(ctx, w, "outside_slice")
-        if k_src not in ("official", "chainlink"):
+        if not exact:
             return self.hold(ctx, w, "k_not_exact", k_src=k_src)
-        now = ctx.now_ms()
         age = self._spot_age(now)
         if age is None or age > p["max_spot_age_ms"]:
             return self.hold(ctx, w, "spot_stale", spot_age_ms=age)
-        z = self._z(f, k_src)
         outcome = "Up" if f.mean > f.k else "Down"
         info = {"outcome": outcome, "z": z, "mean": f.mean, "k": f.k, "sd": f.sd, "k_src": k_src, "spot_age_ms": age}
         if z < p["z_min"]:
             return self.hold(ctx, w, "not_locked", **info)
+        if p["z_for_ms"]:
+            info["z_low"] = low
+            if low is None or low < p["z_min"]:
+                return self.hold(ctx, w, "not_locked_long_enough", **info)
         if abs(f.mean - f.k) < p["min_k_dist_usd"]:
             return self.hold(ctx, w, "too_close_to_k", **info)
         if p["need_nowcast"]:
@@ -362,7 +384,7 @@ class LockTaker(StrategyBot):
         ask = ask_u / 1e6
         if not p["min_ask"] <= ask <= p["max_ask"]:
             return self.hold(ctx, w, "ask_out_of_range", ask=ask, **info)
-        limit = self._dearest(z)
+        limit = self._dearest(low)
         if ask > limit:
             return self.hold(ctx, w, "too_dear_for_z", ask=ask, limit=limit, **info)
         did = self.decide(ctx, w, "buy", "locked", ask=ask, usd=p["usd"], limit=limit, **info)

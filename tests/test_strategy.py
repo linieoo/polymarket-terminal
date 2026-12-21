@@ -1057,6 +1057,49 @@ def test_lock_taker_pays_more_only_when_surer_and_waits_before_it_sells():
     assert [o["side"] for o in sent] == ["SELL"]
 
 
+def test_lock_taker_waits_until_the_certainty_has_lasted():
+    from types import SimpleNamespace
+
+    from polysim.runner import LocalBook
+    from polysim.strategy import LockTaker
+    from polysim.strategy.base import Window
+    from polysim.strategy.fair import Fair
+    now = [(W5 + 50) * 1000]
+    b = LockTaker(z_min=1.5, z_min_95=1.75, z_min_98=2.0, min_ask=0.80, max_secs_left=240, z_for_ms=3000, hold_log_ms=0)
+    b.model = SimpleNamespace(ref=SimpleNamespace(primary="chainlink", last={}, lead_price=lambda t: (lead[0], "x")))
+    w = Window(slug=f"btc-updown-5m-{W5}", series="5m", start_s=W5, end_s=W5 + 300, market_id="0x05", up="U", down="D")
+    lead, logs, sent, book = [115.0], [], [], LocalBook()
+    book.bids, book.asks = {930_000: 500e6}, {940_000: 500e6}
+
+    async def buy(ctx, w, tok, usd, limit, did):
+        sent.append((tok, limit))
+
+    b.buy_now = buy
+    ctx = SimpleNamespace(bot_id="g7", now_ms=lambda: now[0], seen_ts=0, seen_recv=0, book=lambda tok: book,
+                          log=lambda row_type, **f: logs.append(f["reason"]))
+
+    def act(z, step=500, n=1):
+        for _ in range(n):
+            now[0] += step
+            b.model.ref.last["chainlink"] = (now[0], 100.0)
+            f = Fair(p_up=0.9, mean=100.0 + 10 * z, sd=10.0, k=100.0, secs_left=W5 + 300 - now[0] / 1000)
+            asyncio.run(b.act(ctx, w, f, "official"))
+        return logs[-1]
+
+    assert act(2.5, n=19) == "outside_slice"  # it already watches before its first second (240 s left)
+    assert act(2.5, step=600) == "locked" and sent == [("U", 0.99)]
+    sent.clear()
+    assert act(1.4) == "not_locked"
+    assert act(2.5, n=6) == "not_locked_long_enough" and not sent  # 2.5 s since it was below 1.5
+    assert act(1.8) == "locked" and sent == [("U", 0.98)]  # the lowest z of the last 3 s sets the price
+    sent.clear()
+    lead[0] = 85.0
+    assert act(-2.5, n=6) == "not_locked_long_enough" and not sent  # the other side has to earn it anew
+    assert act(-2.5) == "locked" and sent == [("D", 0.99)]
+    sent.clear()
+    assert act(-2.5, step=1500) == "not_locked_long_enough" and not sent  # not watched for more than a second
+
+
 def test_a_sold_position_settles_at_what_it_fetched(hour, tmp_path):
     from polysim.dashboard import Tracker
     from polysim.strategy import LockTaker

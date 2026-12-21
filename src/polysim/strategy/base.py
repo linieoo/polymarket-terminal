@@ -33,6 +33,7 @@ import json
 import re
 import os
 import subprocess
+from collections import deque
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -100,6 +101,7 @@ class Window:
     spent_usd: float = 0.0
     last_fair: Fair | None = None
     holds: dict = field(default_factory=dict)  # reason -> last log time
+    recent: deque = field(default_factory=deque)  # a bot's own short memory of this window
 
     def token(self, outcome: str) -> str:
         return self.up if outcome == "Up" else self.down

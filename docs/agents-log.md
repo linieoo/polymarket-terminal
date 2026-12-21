@@ -47,5 +47,5 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 
 ## 2026-12-21 22:00 UTC · claude · Safe bots g5 and g6: price bands and a patient exit
 - `LockTaker`: `z_min_95` / `z_min_98` (more certainty for asks above 0.95 / 0.98, 0 = off) and `exit_for_ms` (the exit waits until the model has had the position losing for that long without a break). Defaults change nothing.
-- New paper bots at the next restart: g5 (z >= 1.5 / 1.75 / 2 up to 95 / 98 / 99c, 20-120 s left, $50) and g6 (the same, 10-240 s). All g bots get `exit_for_ms` 3000. Retired: g4 (its prices come up about 3 times a day and do not pay) and s1d, s2d, a1fxd (built on the old, too confident price model).
+- New paper bots at the next restart: g5 (z >= 1.5 / 1.75 / 2 up to 95 / 98 / 99c, 20-120 s left, $50) and g6 (the same, 10-240 s). g7 (g6 that buys only once the leader has been sure enough for 3 s without a break, new `z_for_ms`). All g bots get `exit_for_ms` 3000. Retired: g4 (its prices come up about 3 times a day and do not pay) and s1d, s2d, a1fxd (built on the old, too confident price model).
 - docs/strategies.md has a new list, "Tested on 21 Dec and dropped". Two of its lessons hold for weather markets too: check the age of the quote before believing an edge, and test on prices people really paid.
