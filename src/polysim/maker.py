@@ -13,9 +13,13 @@ what happens to the real book around its price, in exchange-time order:
 - New size at the level joins behind us.
 - A trade print at a worse price than ours means a taker went through our
   level, so we fill (up to that print's size).
-- New real orders on the other side at a price that crosses ours would have
-  matched us (they only rest because our order is not really there), so we
-  fill up to the size added.
+- New real orders on the other side at a price that crosses ours only rest
+  because our order is not really there. Next to it they would be marketable:
+  the exchange holds them for the taker delay (a post-only one it refuses), and
+  a resting order may be cancelled all that time. So they fill us, up to the
+  size added, one taker delay after they appear, if our order is still there.
+  The rest of a taker order printed at the same ms has its delay behind it and
+  fills us at once.
 - Prints and crossing adds that happen while the other side already crosses
   our price belong to that crossing liquidity and are not counted twice.
 - Paper orders at the same level have time priority among themselves: volume
@@ -28,6 +32,7 @@ Taker side on trade prints is not relied on (its meaning is not verified).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from .book import BookHistory, LevelChange
@@ -93,15 +98,19 @@ def _lifts_opposite(hist: BookHistory, asset: str, opp_side: str, p: int, t: int
         return False
     if lv.size_at(t - 1) > 0:
         return True
+    ours = hist.levels.get((asset, BID if opp_side == ASK else ASK, p))
+    if ours is not None and ours.size_at(t - 1) > 0:
+        return False  # it took what rested on our side; what shows on the other side now is the rest of that order
     return any(ch.add_part > 0 for ch in lv.changes_between(t - 1, t))
 
 
 def advance_level(hist: BookHistory, key: tuple[str, str, int], orders: list[Order], until_ts: int,
-                  queue_model: str) -> list[MakerFillEvent]:
+                  queue_model: str, delay_at: Callable[[int], int] = lambda ts: 0) -> list[MakerFillEvent]:
     """Apply real activity up to ``until_ts`` to the paper orders resting at
     one canonical price level ``key`` = (asset, book side, price). Orders may
     be on either outcome token of the market. ``orders`` must be in time
-    priority (first rested first)."""
+    priority (first rested first). ``delay_at`` gives the market's taker delay
+    at an exchange time (ms)."""
     live = [o for o in orders if o.status == "live" and o.remaining_u > 0]
     if not live:
         return []
@@ -122,25 +131,35 @@ def advance_level(hist: BookHistory, key: tuple[str, str, int], orders: list[Ord
     lv = hist.level(asset, rest_side, price)
     for ch in lv.changes_between(start[0] - 1, stop):
         items.append((ch.ts, ch.ingest, "level", ch))
-    for ts, ingest, p, size in hist.mirrored_trades_between(asset, start[0] - 1, stop):
+    # Crossing orders that appeared up to one taker delay ago can still be on their way to us.
+    since = start[0] - 1 - max(delay_at(start[0] - 1000), delay_at(stop))
+    sweeps = set()  # when a taker on the other side traded: what is left of that order hits at once
+    for ts, ingest, p, size in hist.mirrored_trades_between(asset, since, stop):
+        if not _lifts_opposite(hist, asset, opp_side, p, ts):
+            sweeps.add(ts)
+        if ts <= start[0] - 1:
+            continue
         if p == price:
             items.append((ts, ingest, "print", size))
         elif _worse(side, price, p):
             items.append((ts, ingest, "through", (p, size)))
     # new liquidity on the other side at or through our price; by price, then time,
     # the order a walk over the crossing levels would give (ties keep it in the sort below)
-    crossed = [(p, ch) for p, ch in hist.side_changes_between(asset, opp_side, start[0] - 1, stop)
+    crossed = [(p, ch) for p, ch in hist.side_changes_between(asset, opp_side, since, stop)
                if ch.add_part > 0 and _crosses(side, price, p)]
     crossed.sort(key=lambda x: x[0])
     for _, ch in crossed:
-        items.append((ch.ts, ch.ingest, "crossed", ch))
+        at = ch.ts if ch.ts in sweeps else ch.ts + delay_at(ch.ts)
+        if start[0] - 1 < at <= stop:
+            items.append((at, ch.ingest, "crossed", ch))
     # Within one message, the trade (print) comes before the book change it caused.
     order_of = {"print": 0, "through": 0, "crossed": 1, "level": 2}
     items.sort(key=lambda x: (x[0], x[1], order_of[x[2]]))
 
     out: list[MakerFillEvent] = []
     for ts, ingest, kind, payload in items:
-        targets = [o for o in live if o.remaining_u > 0 and (ts, ingest) > o.processed_until and ts <= stop_of(o)]
+        targets = [o for o in live if o.remaining_u > 0 and (ts, ingest) > o.processed_until and ts <= stop_of(o)
+                   and (kind != "crossed" or (o.rested_at or 0) < payload.ts)]
         if not targets:
             continue
         if kind == "level":

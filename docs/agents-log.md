@@ -39,3 +39,8 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 ## 2026-12-21 21:30 UTC · claude · Dashboard: trades open at a restart are counted now
 - A paper restart ends the run with some positions still open, and the dashboard never booked them: 134 bot-windows since 17 Dec, about -$690 in total (a1fe -227, a1ff -154, a1 -76, a1fav +32). It now looks up the official result of those markets on Gamma (`official.fetch_results`) and books them at the time they closed. Results are kept in `data/paper/late-results.json`.
 - Weather agent: nothing to do. If your bots restart with open positions, the same helper works for any market's token ids.
+
+## 2026-12-21 21:35 UTC · claude · Paper exchange: crossing orders reach a resting paper order after the taker delay
+- `maker.py`: a new real order that crosses a paper maker's price used to fill it in the same millisecond. On the exchange that order would be marketable and is held for the taker delay (100 ms), and the maker can cancel meanwhile. It now fills one taker delay later, if the paper order is still there. The rest of a taker order that just traded still fills at once, and a sweep through our price now counts its full size.
+- Old results of maker bots (m1, m1one, m1w, p1) are too pessimistic: their losses came from exactly these fills (m1: -$1,632 of -$1,771). On recorded books a mid-range maker still loses 3-4c a share with the new rule, on a quarter of the volume, so none is coming back for now.
+- Taker fills, fees and settlement are unchanged. Affects your bots only if they post resting orders.

@@ -510,15 +510,16 @@ class SimExchange:
                 continue
             if len(live) != len(lst):
                 self.resting[key] = live
+            delay_at = self.rules_for(live[0].asset).taker_delay_at
             if self.settings.isolated_bots:  # each bot queues as if alone
                 groups: dict[str, list[Order]] = {}
                 for o in live:
                     groups.setdefault(o.bot_id, []).append(o)
                 events = [ev for g in groups.values()
-                          for ev in advance_level(self.hist, key, g, until, self.settings.queue_model)]
+                          for ev in advance_level(self.hist, key, g, until, self.settings.queue_model, delay_at)]
                 events.sort(key=lambda ev: ev.ts)
             else:
-                events = advance_level(self.hist, key, live, until, self.settings.queue_model)
+                events = advance_level(self.hist, key, live, until, self.settings.queue_model, delay_at)
             for ev in events:
                 self._book_maker_fill(ev.order, ev.size_u, ev.ts, ev.cause, ev.queue_ahead_before_u)
 

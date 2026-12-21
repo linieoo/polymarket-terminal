@@ -105,9 +105,15 @@ resting. From then on, in exchange-time order:
   `optimistic`. The queue ahead can never exceed the displayed size.
 - New orders at its price join behind it.
 - A trade at a worse price means a taker went through its level: it fills.
-- A new real order on the other side at a crossing price would have matched
-  it: it fills (cause `crossed`). Trades against that crossing order are not
-  counted again.
+- A new real order on the other side at a crossing price rests only because the
+  paper order is not really there. Next to it, it would be marketable: the
+  exchange holds it for the taker delay (or refuses it, if post-only), and the
+  paper order can still be cancelled in that time. So it fills the paper order
+  (cause `crossed`) one taker delay after it appeared, if the paper order is
+  still there. The rest of a taker order printed at the same millisecond has
+  waited already and fills it at once. Trades against that crossing order are
+  not counted again. (Until 21 Dec every crossing order filled at once, which
+  made maker bots look worse than they are: those fills were all of m1's loss.)
 - Paper orders at the same level keep time priority among bots: volume one
   bot's order absorbs does not reach the bots queued behind it.
 - Changes up to and including the millisecond the cancel lands still hit the

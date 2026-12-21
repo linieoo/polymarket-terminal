@@ -143,7 +143,41 @@ def test_new_ask_crossing_a_paper_bid_fills_it_once():
         ex.on_feed(ev)
     assert o.filled_u == to_u("30")
     f = [x for x in ex.fills if x.order_id == o.order_id][0]
-    assert f.ts == 1300 and f.extra["cause"] == "crossed" and f.price_u == to_u("0.49")
+    # next to our bid that ask is marketable: the exchange holds it 150 ms first
+    assert f.ts == 1450 and f.extra["cause"] == "crossed" and f.price_u == to_u("0.49")
+
+
+def test_a_cancel_in_time_escapes_the_held_crossing_order():
+    for sent, filled in ((1390, "0"), (1405, "30")):  # 50 ms leg: lands before / after 1450
+        ex = exchange()
+        ex.on_feed(snapshot(1000, bids=[("0.48", "100")], asks=[("0.51", "100")]))
+        o = post(ex)
+        ex.on_feed(level(1300, ASK, "0.49", "30"))
+        ex.cancel("m", o.order_id, send_ts=sent)
+        ex.on_feed(tick(2000))
+        assert o.filled_u == to_u(filled)
+
+
+def test_the_rest_of_a_taker_order_fills_at_once():
+    ex = exchange()
+    ex.on_feed(snapshot(1000, bids=[("0.48", "100")], asks=[("0.51", "100")]))
+    o = post(ex)  # best bid 0.49
+    # a seller goes through 0.48 (100 sold) and the rest of the order stays at 0.48
+    for ev in (trade(1300, "0.48", "100", "SELL"), level(1300, BID, "0.48", "0"), level(1300, ASK, "0.48", "20"),
+               tick(2000)):
+        ex.on_feed(ev)
+    fills = [x for x in ex.fills if x.order_id == o.order_id]
+    assert {x.ts for x in fills} == {1300} and o.filled_u == to_u("50")
+
+
+def test_an_order_placed_after_the_crossing_one_is_not_hit_by_it():
+    ex = exchange()
+    ex.on_feed(snapshot(1000, bids=[("0.45", "100")], asks=[("0.51", "100")]))
+    ex.on_feed(level(1080, ASK, "0.49", "30"))
+    ex.on_feed(level(1090, ASK, "0.49", "0"))  # gone before our bid arrives at 1100
+    o = post(ex)
+    ex.on_feed(tick(2000))
+    assert o.status == "live" and o.filled_u == 0
 
 
 def test_paper_makers_keep_time_priority_among_bots():
