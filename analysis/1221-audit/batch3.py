@@ -2,12 +2,16 @@
 
     cd ~/polymarket-terminal
     chrt --idle 0 nice -n 19 ~/polysim-venv/bin/python batch3.py --out /root/audit3 [--days 20261221,20261220,...]
+        [--hours 2,6,10] [--series 5m] [--near 12]
 
 Per hour: every change of the Up token's book (the Down book is its mirror) and every trade, for each
 5m window from 60 s before its start to 60 s after its end, and for each 15m window over its whole life
 from 60 s before its start. Days are done in the order given (newest first by default), the hours of a
 day oldest first (a market's tokens are listed once, when it is first followed). A finished hour is
 skipped, so it can be stopped and started again.
+
+--near 12 writes only the levels within 12 cents of the middle of the newest full book (one comes after every
+trade); a level that comes into that zone is written then. --series 5m leaves the 15m windows out.
 
 File: zstd of 8 bytes header length + json header (columns, n, markets) + the columns' raw bytes.
 Columns: dr = receive ms minus the previous row's, dt = exchange ts minus receive ms, mk = market index,
@@ -68,8 +72,12 @@ class Tape:
 
 
 class Hour:
-    def __init__(self, tok):
+    def __init__(self, tok, near=0, series=("5m", "15m")):
         self.tok = tok  # asset -> [slug, 0 Up / 1 Down]
+        self.near = near  # x 1000; 0 = every level
+        self.series = series
+        self.mids = {}  # market index -> middle of its newest full book
+        self.wr = {}  # market index -> the book as written so far (near > 0)
         self.t = Tape()
         self.idx = {}  # up asset -> market index
         self.books = {}  # market index -> ({px: sz} bids, asks)
@@ -82,7 +90,7 @@ class Hour:
         if not slug or not slug.startswith("btc-updown-"):
             return
         ser = slug.split("-")[2]
-        if ser not in LEN or a in self.live:
+        if ser not in self.series or a in self.live:
             return
         st = int(slug.rsplit("-", 1)[1])
         lo, hi = (st - 60) * 1000, (st + LEN[ser] + 60) * 1000
@@ -127,12 +135,23 @@ class Hour:
                 d[px] = sz
             else:
                 d.pop(px, None)
+            if self.near:
+                mid = self.mids.get(v[0])
+                if mid is None or abs(px - mid) > self.near:
+                    return
+                w = self.wr[v[0]][side]
+                if sz:
+                    w[px] = sz
+                else:
+                    w.pop(px, None)
             self.t.add(recv, ts, v[0], side, px, sz)
 
     def book(self, v, recv, ts, bids, asks):
         """A full book: only what differs from ours is written."""
         if v[3]:
             bids, asks = {1000 - p: s for p, s in asks.items()}, {1000 - p: s for p, s in bids.items()}
+        if self.near:
+            return self.near_book(v, recv, ts, bids, asks)
         bk = self.books.get(v[0])
         if bk is None:
             self.t.add(recv, ts, v[0], 4, 0, 0)
@@ -146,6 +165,25 @@ class Hour:
                 if d.get(p, 0) != s:
                     d[p] = s
                     self.t.add(recv, ts, v[0], side, p, s)
+
+    def near_book(self, v, recv, ts, bids, asks):
+        i = v[0]
+        self.books[i] = (bids, asks)
+        hi, lo = max(bids) if bids else 0, min(asks) if asks else 1000
+        mid = self.mids[i] = (hi + lo) / 2
+        wr = self.wr.get(i)
+        if wr is None:
+            self.t.add(recv, ts, i, 4, 0, 0)
+            wr = self.wr[i] = ({}, {})
+        for side, new in ((0, bids), (1, asks)):
+            w = wr[side]
+            for p in [p for p in w if p not in new]:
+                del w[p]
+                self.t.add(recv, ts, i, side, p, 0)
+            for p, s in new.items():
+                if abs(p - mid) <= self.near and w.get(p, 0) != s:
+                    w[p] = s
+                    self.t.add(recv, ts, i, side, p, s)
 
     def trade(self, m, recv):
         v = self.get(m["asset_id"], recv)
@@ -288,6 +326,9 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--days", default="")
     ap.add_argument("--tokens", default="", help="tokens.json of an earlier extraction to start from")
+    ap.add_argument("--hours", default="", help="only these hours of the day (UTC), e.g. 2,6,10")
+    ap.add_argument("--series", default="5m,15m")
+    ap.add_argument("--near", type=float, default=0, help="only levels this many cents around the middle")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -296,17 +337,20 @@ def main():
     files = {}
     for f in list(Path(a.raw).glob("market-*.jsonl.gz")) + list(Path(a.raw).glob("market-*.pack.zst")):
         files[f.name.split("market-", 1)[1].split(".", 1)[0]] = f  # the pack wins when both are there
+    hours = {int(x) for x in a.hours.split(",") if x}
     days = [d for d in a.days.split(",") if d] or sorted({h[:8] for h in files}, reverse=True)
     for d in days:
         for hr in sorted(h for h in files if h.startswith(d)):
             f = files[hr]
             dst = out / f"tape-{hr}.zst"
+            if hours and int(hr[-2:]) not in hours:
+                continue
             if dst.exists() or not f.exists() or time.time() - f.stat().st_mtime < 120:
                 continue
             t0 = time.time()
-            h = Hour(tok)
+            h = Hour(tok, round(a.near * 10), tuple(a.series.split(",")))
             n = (from_pack if f.name.endswith(".zst") else from_gz)(f, h)
-            h.t.save(dst, {"hour": hr})
+            h.t.save(dst, {"hour": hr, "near": a.near})
             tokf.write_text(json.dumps(tok))
             log(hr, f.suffix, n, "lines ->", len(h.t.dr), "rows,", dst.stat().st_size // 1000, "KB,", len(h.t.markets), "windows,", round(time.time() - t0), "s")
 
