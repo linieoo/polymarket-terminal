@@ -1,0 +1,413 @@
+### A. new on VPS since 21 Dec 11:00
+/root
+/root/dashtime.sh
+/root/a1220b
+/root/a1220b/bots.json
+/root/.config
+/root/.config/procps
+/root/a1218b
+/root/a1218b/runs.json
+/root/a1218b/decisions.csv.gz
+/root/a1218b/features.csv.gz
+/root/a1218b/gaps.csv.gz
+/root/a1218b/fills.csv.gz
+/root/a1218b/holds.csv.gz
+/root/a1218b/windows.csv.gz
+/root/r1217c.err
+/root/r1217b.err
+/root/a1219vol
+/root/a1219vol/buys.csv
+/root/a1219vol/windows_pnl.csv
+/root/.polysim-dash.url
+/root/bookcmp.py
+/root/c3rows.jsonl
+/root/ztest.sh
+/root/winlist.py
+/root/a1220
+/root/a1220/buys.csv
+/root/a1220/windows_pnl.csv
+/root/winlist.json
+/root/paper-prof.txt
+/root/.bashrc
+/root/p1-replay.sh
+/root/pack-test.err
+/root/x223735
+/root/x223735/runs.json
+/root/x223735/gaps.csv
+/root/x223735/fills.csv
+/root/x223735/decisions.csv
+/root/x223735/holds.csv
+/root/x223735/windows.csv
+/root/polymarket-terminal
+/root/polymarket-terminal/pyproject.toml
+no crontab for root
+== /opt/polysim-chatgpt-btc
+total 52
+drwxr-xr-x 4 root root  4096 Dec 21 19:30 .
+drwxr-xr-x 6 root root  4096 Dec 21 16:58 ..
+drwxr-xr-x 2 root root  4096 Dec 21 19:30 before-reserve-20261221
+-rw-r--r-- 1 root root  9253 Dec 21 19:30 models.py
+-rw-r--r-- 1 root root   832 Dec 21 16:57 polysim-chatgpt-btc.service
+drwxr-xr-x 2 root root  4096 Dec 21 19:28 reserve-20261221
+-rw-r--r-- 1 root root 10504 Dec 21 19:30 service.py
+-rw-r--r-- 1 root root  7247 Dec 21 19:30 test_models.py
+== /opt/polysim-wx-daily
+total 32
+drwxr-xr-x 2 root root 4096 Dec 21 12:27 .
+drwxr-xr-x 6 root root 4096 Dec 21 16:58 ..
+-rw-r--r-- 1 root root 6431 Dec 21 12:27 daily.py
+-rw-r--r-- 1 root root  678 Dec 21 12:27 polysim-wx-daily.service
+-rw-r--r-- 1 root root  192 Dec 21 12:27 polysim-wx-daily.timer
+-rw-r--r-- 1 root root 3497 Dec 21 12:25 stations.csv
+-rw-r--r-- 1 root root 3670 Dec 21 12:26 traders.py
+== /opt/polysim-wx-depth
+total 32
+drwxr-xr-x 2 root root 4096 Dec 21 12:56 .
+drwxr-xr-x 6 root root 4096 Dec 21 16:58 ..
+-rw-r--r-- 1 root root 3776 Dec 21 12:15 audit.py
+-rw-r--r-- 1 root root 4850 Dec 21 12:55 close_depth.py
+-rw-r--r-- 1 root root  605 Dec 21 12:55 polysim-wx-depth.service
+-rw-r--r-- 1 root root  169 Dec 21 12:55 polysim-wx-depth.timer
+-rw-r--r-- 1 root root 3355 Dec 21 12:55 station_zones.json
+== /opt/polysim-wx-queue
+total 28
+drwxr-xr-x 2 root root 4096 Dec 21 13:10 .
+drwxr-xr-x 6 root root 4096 Dec 21 16:58 ..
+-rw-r--r-- 1 root root 1756 Dec 21 13:06 check_rules.py
+-rw-r--r-- 1 root root  722 Dec 21 13:10 polysim-wx-queue.service
+-rw-r--r-- 1 root root  161 Dec 21 13:10 polysim-wx-queue.timer
+-rw-r--r-- 1 root root 2702 Dec 21 13:10 queue_daily.py
+-rw-r--r-- 1 root root 2359 Dec 21 13:10 slice_capture.py
+/opt/polysim-chatgpt-btc/before-reserve-20261221/test_models.py
+/opt/polysim-chatgpt-btc/reserve-20261221/test_models.py
+/opt/polysim-chatgpt-btc/test_models.py
+/opt/polysim-wx-daily/stations.csv
+/opt/polysim-wx-daily/daily.py
+    730 root        09:21:39 /usr/sbin/qemu-ga
+    746 root        09:21:39 /usr/libexec/udisks2/udisksd
+    766 root        09:21:38 /usr/bin/python3 /usr/share/unattended-upgrades/unattended-upgrade-shutdown --wait-for-signal
+    773 syslog      09:21:38 /usr/sbin/rsyslogd -n -iNONE
+    837 _chrony     09:21:38 /usr/sbin/chronyd -F 1
+    839 root        09:21:38 /usr/sbin/ModemManager
+    845 _chrony     09:21:38 /usr/sbin/chronyd -F 1
+    915 root        09:21:34 (sd-pam)
+   1018 root        09:20:04 /sbin/agetty -o -p -- \u --noclear - linux
+   1795 root        09:11:44 /usr/libexec/fwupd/fwupd
+   1836 root        09:11:44 /usr/libexec/upowerd
+   1894 polysim+    09:11:39 /usr/local/bin/cloudflared tunnel --no-autoupdate --metrics 127.0.0.1:0 --url http://127.0.0.1:8787
+  38542 polysim+    01:43:45 /usr/bin/python3 -B -u /opt/polysim-chatgpt-btc/service.py
+  44006 root           00:02 sleep 10
+  44074 root           00:00 tail -15
+### B
+  polysim-chatgpt-btc.service loaded active     running       ChatGPT BTC paper shadows and private scoreboard
+  polysim-dash-tunnel.service loaded active     running       Cloudflare quick tunnel to the polysim dashboard (login required)
+  polysim-dashboard.service   loaded active     running       polysim live paper P&L dashboard (127.0.0.1:8787)
+  polysim-lagwatch.service    loaded active     running       /root/lagwatch.sh
+  polysim-pack.service        loaded activating start   start Pack finished market hours into .pack.zst (polysim-pack), deleting each .gz once verified
+  polysim-paper.service       loaded active     running       Live paper trading of the strategy bots (polysim-paper)
+  polysim-prices.service      loaded active     running       BTC reference price recorder (polysim-record-prices: Coinbase, Binance, Gamma, Gravia/Chainlink)
+  polysim-prune.service       loaded inactive   dead          Delete recordings already copied off this server
+  polysim-record.service      loaded active     running       Polymarket market feed recorder (polysim-record)
+  polysim-replays.service     loaded inactive   dead          Replay the finished hours this server recorded (deploy/vps/replay-hours.sh)
+  polysim-side.service        loaded active     running       Data for Elon Musk post-count and temperature markets (polysim-side collect)
+  polysim-wallets.service     loaded active     running       Every trade in the open BTC Up/Down windows from the Data API (polysim-wallets live)
+  polysim-wx-daily.service    loaded inactive   dead          Collect public weather market and station data
+  polysim-wx-depth.service    loaded inactive   dead          Public weather depth at 15:00 station time
+  polysim-wx-queue.service    loaded inactive   dead          Bounded public weather books near 15:00 local
+  polysim-pack.timer          loaded active     running       Hourly packing of finished market hours
+  polysim-prune.timer         loaded active     waiting       Hourly prune of copied recordings
+  polysim-replays.timer       loaded inactive   dead          Hourly replay of finished hours
+  polysim-wx-daily.timer      loaded active     waiting       Weather collection slots and retries for unfinished batches
+  polysim-wx-depth.timer      loaded active     waiting       Check for cities reaching 15:00 local time
+  polysim-wx-queue.timer      loaded active     waiting       Check weather queue sample windows
+Mon 2026-12-21 21:28:25 CET    14min Mon 2026-12-21 20:58:25 CET    15min ago polysim-wx-queue.timer         polysim-wx-queue.service
+Mon 2026-12-21 21:30:03 CET    15min Mon 2026-12-21 21:00:03 CET    14min ago polysim-wx-depth.timer         polysim-wx-depth.service
+Mon 2026-12-21 21:41:32 CET    27min Mon 2026-12-21 21:11:04 CET 3min 11s ago polysim-wx-daily.timer         polysim-wx-daily.service
+Mon 2026-12-21 22:07:00 CET    52min Mon 2026-12-21 21:07:00 CET     7min ago polysim-prune.timer            polysim-prune.service
+-                                  - Mon 2026-12-21 12:03:16 CET       9h ago polysim-pack.timer             polysim-pack.service
+-                                  - Mon 2026-12-21 12:02:36 CET       9h ago polysim-replays.timer          polysim-replays.service
+ 21:14:15 up  9:21,  3 users,  load average: 1.46, 1.44, 1.42
+procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------
+ r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st gu
+ 2  0    268 131680  54940 2789840    0    0  1328   272 4917   23 55  7 37  0  1  0
+ 1  0    268 131676  54948 2790040    0    0     0  1606 4592 4472 45  5 48  0  1  0
+ 0  0    268 131448  54952 2790192    0    0     0    44 3921 3941 42  6 50  1  1  0
+ 5  0    268 132856  54956 2790580    0    0     0    40 4920 4221 60  7 31  0  2  0
+ 1  0    268 131816  54960 2790816    0    0     0    50 5584 5890 54  8 38  0  0  0
+ 1  0    268 131368  54964 2791104    0    0     0    48 4961 4450 55  7 36  1  1  0
+ 0  0    268 131368  54968 2791256    0    0     0    34 4002 4006 42  5 51  0  1  0
+ 1  0    268 131368  54972 2791428    0    0     0    42 4263 4126 45  6 47  1  1  0
+ 1  0    268 131368  54972 2791584    0    0     0   452 4041 3718 40  6 54  1  0  0
+ 0  0    268 131116  54980 2791708    0    0     0    42 4113 4344 40  6 52  1  0  0
+top - 21:14:33 up  9:22,  3 users,  load average: 1.50, 1.45, 1.43
+Tasks: 121 total,   2 running, 119 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  8.7 us,  4.3 sy, 21.7 ni, 60.9 id,  4.3 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem :   3915.8 total,    127.1 free,   1268.2 used,   2780.3 buff/cache     
+MiB Swap:    512.0 total,    511.7 free,      0.3 used.   2647.6 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   2304 root      39  19  180820 170980   8968 R  36.4   4.3 235:40.77 polysim+
+   1382 root      15  -5  209900  55596  13176 S  18.2   1.4 125:25.56 polysim+
+  38917 root      30  10  414276 288948  13204 S  18.2   7.2  41:23.37 polysim+
+      1 root      20   0   22632  13856   9476 S   0.0   0.3   0:34.29 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.02 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+
+      4 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      5 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      6 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      7 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+      9 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+     12 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker+
+     13 root      20   0       0      0      0 I   0.0   0.0   0:00.00 rcu_tas+
+     14 root      20   0       0      0      0 I   0.0   0.0   0:00.00 rcu_tas+
+     15 root      20   0       0      0      0 I   0.0   0.0   0:00.00 rcu_tas+
+     16 root      20   0       0      0      0 S   0.0   0.0   0:11.72 ksoftir+
+     17 root      20   0       0      0      0 I   0.0   0.0   0:23.20 rcu_pre+
+     18 root      rt   0       0      0      0 S   0.0   0.0   0:00.27 migrati+
+               total        used        free      shared  buff/cache   available
+Mem:            3915        1268         127           2        2780        2647
+Swap:            511           0         511
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda2       197G   68G  120G  37% /
+gz: 112 first data/raw/market-20261215-12.jsonl.gz last data/raw/market-20261221-20.jsonl.gz
+pack: 56 first data/raw/market-20261214-21.pack.zst last data/raw/market-20261217-06.pack.zst
+--- pack.log
+{"file": "market-20261216-10.jsonl.gz", "lines": 7781021, "in_mb": 767.9, "out_mb": 76.0, "pack_s": 668, "verify_s": 551, "ratio": 10.1, "replaced": true}
+{"file": "market-20261216-11.jsonl.gz", "lines": 7142172, "in_mb": 706.7, "out_mb": 70.8, "pack_s": 609, "verify_s": 516, "ratio": 9.98, "replaced": true}
+{"file": "market-20261216-13.jsonl.gz", "lines": 9617274, "in_mb": 950.9, "out_mb": 95.2, "pack_s": 809, "verify_s": 704, "ratio": 9.99, "replaced": true}
+{"file": "market-20261216-14.jsonl.gz", "lines": 11139529, "in_mb": 1101.7, "out_mb": 109.6, "pack_s": 963, "verify_s": 816, "ratio": 10.05, "replaced": true}
+{"file": "market-20261216-15.jsonl.gz", "lines": 10520419, "in_mb": 1035.1, "out_mb": 100.9, "pack_s": 867, "verify_s": 744, "ratio": 10.26, "replaced": true}
+{"file": "market-20261216-16.jsonl.gz", "lines": 12302444, "in_mb": 1214.2, "out_mb": 120.6, "pack_s": 1055, "verify_s": 880, "ratio": 10.07, "replaced": true}
+{"file": "market-20261216-17.jsonl.gz", "lines": 9173863, "in_mb": 906.8, "out_mb": 89.6, "pack_s": 732, "verify_s": 669, "ratio": 10.12, "replaced": true}
+{"file": "market-20261216-18.jsonl.gz", "lines": 8666812, "in_mb": 861.7, "out_mb": 85.2, "pack_s": 717, "verify_s": 606, "ratio": 10.11, "replaced": true}
+{"file": "market-20261216-19.jsonl.gz", "lines": 10335705, "in_mb": 1023.0, "out_mb": 102.9, "pack_s": 846, "verify_s": 723, "ratio": 9.94, "replaced": true}
+{"file": "market-20261216-20.jsonl.gz", "lines": 9563339, "in_mb": 940.9, "out_mb": 94.1, "pack_s": 765, "verify_s": 660, "ratio": 10.0, "replaced": true}
+{"file": "market-20261216-21.jsonl.gz", "lines": 8606909, "in_mb": 855.2, "out_mb": 86.2, "pack_s": 700, "verify_s": 605, "ratio": 9.92, "replaced": true}
+{"file": "market-20261216-22.jsonl.gz", "lines": 6018722, "in_mb": 597.6, "out_mb": 59.3, "pack_s": 487, "verify_s": 412, "ratio": 10.08, "replaced": true}
+{"file": "market-20261216-23.jsonl.gz", "lines": 7807107, "in_mb": 768.6, "out_mb": 76.3, "pack_s": 636, "verify_s": 554, "ratio": 10.07, "replaced": true}
+{"file": "market-20261217-00.jsonl.gz", "lines": 7895689, "in_mb": 781.5, "out_mb": 78.8, "pack_s": 671, "verify_s": 551, "ratio": 9.92, "replaced": true}
+{"file": "market-20261217-01.jsonl.gz", "lines": 7320743, "in_mb": 722.0, "out_mb": 72.2, "pack_s": 591, "verify_s": 521, "ratio": 10.0, "replaced": true}
+{"file": "market-20261217-02.jsonl.gz", "lines": 7341968, "in_mb": 726.9, "out_mb": 72.6, "pack_s": 613, "verify_s": 525, "ratio": 10.01, "replaced": true}
+{"file": "market-20261217-03.jsonl.gz", "lines": 6689971, "in_mb": 663.0, "out_mb": 66.5, "pack_s": 563, "verify_s": 454, "ratio": 9.97, "replaced": true}
+{"file": "market-20261217-04.jsonl.gz", "lines": 7175947, "in_mb": 712.4, "out_mb": 71.7, "pack_s": 593, "verify_s": 504, "ratio": 9.94, "replaced": true}
+{"file": "market-20261217-05.jsonl.gz", "lines": 7547672, "in_mb": 750.8, "out_mb": 75.7, "pack_s": 640, "verify_s": 528, "ratio": 9.92, "replaced": true}
+{"file": "market-20261217-06.jsonl.gz", "lines": 7079777, "in_mb": 708.6, "out_mb": 70.9, "pack_s": 588, "verify_s": 495, "ratio": 9.99, "replaced": true}
+--- paper lag
+2026-12-21 20:59:39,340 INFO conn 1 | 12 tokens | last 60s: 51174 frames, 1450 books, 47578 level changes, 1106 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 0 | total frames 3797276 | disk free 128.2 GB | marke
+2026-12-21 21:00:39,367 INFO conn 1 | 14 tokens | last 60s: 58223 frames, 1450 books, 50344 level changes, 1149 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 7 | total frames 3855499 | disk free 128.2 GB | marke
+2026-12-21 21:01:39,417 INFO conn 1 | 14 tokens | last 60s: 44266 frames, 546 books, 42947 level changes, 385 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 0 | total frames 3899772 | disk free 128.2 GB | markets
+2026-12-21 21:02:39,451 INFO conn 1 | 14 tokens | last 60s: 46048 frames, 540 books, 44643 level changes, 350 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 0 | total frames 3945820 | disk free 128.2 GB | markets
+2026-12-21 21:03:39,480 INFO conn 1 | 14 tokens | last 60s: 44318 frames, 786 books, 42523 level changes, 672 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 0 | total frames 3990138 | disk free 128.2 GB | markets
+2026-12-21 21:04:39,502 INFO conn 1 | 14 tokens | last 60s: 31909 frames, 268 books, 31133 level changes, 282 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 0 | total frames 4022047 | disk free 128.2 GB | markets
+2026-12-21 21:05:39,520 INFO conn 1 | 14 tokens | last 60s: 35890 frames, 500 books, 34656 level changes, 379 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 0 | total frames 4057937 | disk free 128.1 GB | markets
+2026-12-21 21:06:39,538 INFO conn 1 | 14 tokens | last 60s: 33854 frames, 326 books, 33094 level changes, 259 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 0 | total frames 4091791 | disk free 128.1 GB | markets
+2026-12-21 21:07:39,570 INFO conn 1 | 14 tokens | last 60s: 35996 frames, 536 books, 34841 level changes, 437 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 0 | total frames 4127787 | disk free 128.1 GB | markets
+2026-12-21 21:08:39,600 INFO conn 1 | 14 tokens | last 60s: 42090 frames, 458 books, 40153 level changes, 479 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 0 | total frames 4169877 | disk free 128.1 GB | markets
+2026-12-21 21:09:39,622 INFO conn 1 | 14 tokens | last 60s: 36011 frames, 158 books, 35338 level changes, 148 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 0 | total frames 4205888 | disk free 128.1 GB | markets
+2026-12-21 21:10:39,706 INFO conn 1 | 12 tokens | last 60s: 37625 frames, 524 books, 36222 level changes, 403 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 53 | total frames 4243513 | disk free 128.1 GB | market
+2026-12-21 21:11:39,736 INFO conn 1 | 12 tokens | last 60s: 39516 frames, 702 books, 37953 level changes, 542 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 0 | total frames 4283029 | disk free 128.1 GB | markets
+2026-12-21 21:12:39,758 INFO conn 1 | 12 tokens | last 60s: 61486 frames, 580 books, 57073 level changes, 443 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 0 | total frames 4344515 | disk free 128.1 GB | markets
+2026-12-21 21:13:39,809 INFO conn 1 | 12 tokens | last 60s: 71767 frames, 1180 books, 65250 level changes, 902 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 4416282 | disk free 128.1 GB | market
+--- paper memory
+2026-12-21 20:32:35,951 INFO memory | {"orders": 36, "fills": 188, "markets": 23, "resting": 0, "open_reports": 0, "hist_levels": 1080, "hist_changes": 402810, "hist_trades": 1101, "hist_gaps": 0, "applied_prints": 1015, "race_takes": 15, "view_books": 14, "held_prices": 0, "bot a1": {}, "bot a1fav"
+2026-12-21 20:42:35,954 INFO memory | {"orders": 39, "fills": 221, "markets": 25, "resting": 0, "open_reports": 0, "hist_levels": 1132, "hist_changes": 479960, "hist_trades": 1441, "hist_gaps": 0, "applied_prints": 1295, "race_takes": 5, "view_books": 12, "held_prices": 0, "bot a1": {}, "bot a1fav":
+2026-12-21 20:52:35,958 INFO memory | {"orders": 49, "fills": 263, "markets": 28, "resting": 0, "open_reports": 0, "hist_levels": 1086, "hist_changes": 497558, "hist_trades": 1153, "hist_gaps": 0, "applied_prints": 1056, "race_takes": 10, "view_books": 14, "held_prices": 0, "bot a1": {}, "bot a1fav"
+2026-12-21 21:02:35,962 INFO memory | {"orders": 33, "fills": 289, "markets": 31, "resting": 0, "open_reports": 0, "hist_levels": 1156, "hist_changes": 463798, "hist_trades": 1076, "hist_gaps": 0, "applied_prints": 995, "race_takes": 10, "view_books": 14, "held_prices": 0, "bot a1": {}, "bot a1fav":
+2026-12-21 21:12:35,967 INFO memory | {"orders": 35, "fills": 318, "markets": 33, "resting": 0, "open_reports": 0, "hist_levels": 1778, "hist_changes": 454880, "hist_trades": 1218, "hist_gaps": 0, "applied_prints": 1079, "race_takes": 7, "view_books": 12, "held_prices": 0, "bot a1": {}, "bot a1fav":
+--- lagwatch
+=== 2026-12-17T20:45:18 recorder median 5317 ms: 2026-12-17 21:45:12,976 
+last 10s: {'n': 11922, 'p50': 13, 'p90': 474, 'max': 788}
+last 10s: {'n': 17054, 'p50': 436, 'p90': 1093, 'max': 1362}
+last 10s: {'n': 18743, 'p50': 313, 'p90': 2622, 'max': 3343}
+2026-12-17 21:45:15 median 928 ms 
+=== 2026-12-18T01:04:34 recorder median 4099 ms: 2026-12-18 02:04:31,479 
+last 10s: {'n': 11176, 'p50': 11, 'p90': 190, 'max': 328}
+last 10s: {'n': 10463, 'p50': 11, 'p90': 116, 'max': 396}
+last 10s: {'n': 19724, 'p50': 152, 'p90': 561, 'max': 953}
+2026-12-18 02:04:34 median 3045 ms 
+=== 2026-12-18T02:17:05 recorder median 5573 ms: 2026-12-18 03:17:01,698 
+last 10s: {'n': 26639, 'p50': 242, 'p90': 546, 'max': 623}
+last 10s: {'n': 22352, 'p50': 47, 'p90': 698, 'max': 927}
+last 10s: {'n': 16281, 'p50': 11, 'p90': 326, 'max': 460}
+2026-12-18 03:16:43 median 263 ms 
+=== 2026-12-18T02:53:06 recorder median 2395 ms: 2026-12-18 03:53:03,594 
+last 10s: {'n': 17712, 'p50': 16, 'p90': 355, 'max': 456}
+last 10s: {'n': 13397, 'p50': 10, 'p90': 92, 'max': 139}
+last 10s: {'n': 19884, 'p50': 23, 'p90': 627, 'max': 754}
+2026-12-18 03:52:47 median 282 ms 
+--- recorder
+2026-12-21 20:55:01,383 INFO conn 3 | 14 tokens | last 60s: 34440 frames, 292 books, 33408 level changes, 273 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 27470157 | disk free 127.6 GB | market
+2026-12-21 20:56:01,398 INFO conn 3 | 12 tokens | last 60s: 43584 frames, 490 books, 42247 level changes, 368 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 27513741 | disk free 127.6 GB | market
+2026-12-21 20:57:01,409 INFO conn 3 | 12 tokens | last 60s: 38432 frames, 356 books, 37511 level changes, 261 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 27552173 | disk free 127.5 GB | market
+2026-12-21 20:58:01,421 INFO conn 3 | 12 tokens | last 60s: 49485 frames, 822 books, 47363 level changes, 640 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 27601658 | disk free 128.2 GB | market
+2026-12-21 20:59:01,455 INFO conn 3 | 12 tokens | last 60s: 55386 frames, 1182 books, 52351 level changes, 915 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 27657044 | disk free 128.2 GB | marke
+2026-12-21 21:00:01,468 INFO conn 3 | 12 tokens | last 60s: 58766 frames, 1964 books, 49476 level changes, 1596 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 27715810 | disk free 128.2 GB | mark
+2026-12-21 21:01:01,490 INFO conn 3 | 14 tokens | last 60s: 49375 frames, 840 books, 47434 level changes, 598 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 27765185 | disk free 128.2 GB | market
+2026-12-21 21:02:01,516 INFO conn 3 | 14 tokens | last 60s: 43280 frames, 526 books, 41991 level changes, 360 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 27808465 | disk free 128.2 GB | market
+2026-12-21 21:03:01,536 INFO conn 3 | 14 tokens | last 60s: 48319 frames, 748 books, 46538 level changes, 515 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 27856784 | disk free 128.2 GB | market
+2026-12-21 21:04:01,557 INFO conn 3 | 14 tokens | last 60s: 39542 frames, 480 books, 38340 level changes, 480 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 27896326 | disk free 128.2 GB | market
+2026-12-21 21:05:01,568 INFO conn 3 | 14 tokens | last 60s: 26520 frames, 268 books, 25704 level changes, 272 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 27922846 | disk free 128.2 GB | market
+2026-12-21 21:06:01,584 INFO conn 3 | 14 tokens | last 60s: 38683 frames, 482 books, 37568 level changes, 365 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 27961529 | disk free 128.1 GB | market
+2026-12-21 21:07:01,602 INFO conn 3 | 14 tokens | last 60s: 34900 frames, 358 books, 34065 level changes, 295 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 27996429 | disk free 128.1 GB | market
+2026-12-21 21:08:01,620 INFO conn 3 | 14 tokens | last 60s: 41517 frames, 614 books, 39728 level changes, 513 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 28037946 | disk free 128.1 GB | market
+2026-12-21 21:09:01,639 INFO conn 3 | 14 tokens | last 60s: 37486 frames, 318 books, 36256 level changes, 346 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 28075432 | disk free 128.1 GB | market
+2026-12-21 21:10:01,655 INFO conn 3 | 14 tokens | last 60s: 32870 frames, 148 books, 32166 level changes, 124 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 7 | total frames 28108302 | disk free 128.1 GB | market
+2026-12-21 21:11:01,682 INFO conn 3 | 12 tokens | last 60s: 42087 frames, 670 books, 40524 level changes, 499 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 28150389 | disk free 128.1 GB | market
+2026-12-21 21:12:01,704 INFO conn 3 | 12 tokens | last 60s: 46455 frames, 652 books, 43810 level changes, 545 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 28196844 | disk free 128.1 GB | market
+2026-12-21 21:13:01,731 INFO conn 3 | 12 tokens | last 60s: 64383 frames, 732 books, 59550 level changes, 525 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 28261227 | disk free 128.1 GB | market
+2026-12-21 21:14:01,751 INFO conn 3 | 12 tokens | last 60s: 73381 frames, 1356 books, 66111 level changes, 1078 trades, 0 resyncs | feed lag (host clock - exchange ts) median 11 ms | write backlog 0 | total frames 28334608 | disk free 128.1 GB | mark
+--- prices
+2026-12-21 20:54:56,666 INFO last 60s: coinbase 1037, binance 379, gamma 0, gravia 119 | disk free 127.6 GB
+2026-12-21 20:55:56,669 INFO last 60s: coinbase 433, binance 258, gamma 5, gravia 120 | disk free 127.6 GB
+2026-12-21 20:56:56,673 INFO last 60s: coinbase 274, binance 182, gamma 0, gravia 121 | disk free 127.5 GB
+2026-12-21 20:57:56,675 INFO last 60s: coinbase 386, binance 358, gamma 0, gravia 119 | disk free 128.2 GB
+2026-12-21 20:58:56,677 INFO last 60s: coinbase 439, binance 188, gamma 0, gravia 120 | disk free 128.2 GB
+2026-12-21 20:59:56,679 INFO last 60s: coinbase 693, binance 481, gamma 0, gravia 120 | disk free 128.2 GB
+2026-12-21 21:00:56,682 INFO last 60s: coinbase 811, binance 571, gamma 13, gravia 120 | disk free 128.2 GB
+2026-12-21 21:01:56,684 INFO last 60s: coinbase 371, binance 334, gamma 0, gravia 120 | disk free 128.2 GB
+2026-12-21 21:02:56,686 INFO last 60s: coinbase 356, binance 356, gamma 0, gravia 120 | disk free 128.2 GB
+2026-12-21 21:03:56,689 INFO last 60s: coinbase 1643, binance 1790, gamma 0, gravia 120 | disk free 128.2 GB
+2026-12-21 21:04:56,690 INFO last 60s: coinbase 635, binance 481, gamma 0, gravia 120 | disk free 128.2 GB
+2026-12-21 21:05:56,692 INFO last 60s: coinbase 548, binance 441, gamma 6, gravia 120 | disk free 128.1 GB
+2026-12-21 21:06:56,694 INFO last 60s: coinbase 437, binance 271, gamma 0, gravia 120 | disk free 128.1 GB
+2026-12-21 21:07:56,697 INFO last 60s: coinbase 695, binance 405, gamma 0, gravia 120 | disk free 128.1 GB
+2026-12-21 21:08:56,699 INFO last 60s: coinbase 673, binance 378, gamma 0, gravia 120 | disk free 128.1 GB
+2026-12-21 21:09:56,702 INFO last 60s: coinbase 495, binance 428, gamma 0, gravia 120 | disk free 128.1 GB
+2026-12-21 21:10:56,704 INFO last 60s: coinbase 488, binance 445, gamma 6, gravia 120 | disk free 128.1 GB
+2026-12-21 21:11:56,707 INFO last 60s: coinbase 664, binance 634, gamma 0, gravia 120 | disk free 128.1 GB
+2026-12-21 21:12:56,710 INFO last 60s: coinbase 473, binance 331, gamma 0, gravia 118 | disk free 128.1 GB
+2026-12-21 21:13:56,712 INFO last 60s: coinbase 485, binance 436, gamma 0, gravia 120 | disk free 128.1 GB
+--- journal warnings
+Dec 21 12:02:11 2135977.xorek.cloud sshd[1667]: error: maximum authentication attempts exceeded for invalid user usuario from 27.117.147.12 port 60972 ssh2 [preauth]
+Dec 21 12:02:16 2135977.xorek.cloud sshd[909]: error: connect_to 127.0.0.1 port 8787: failed.
+Dec 21 12:02:16 2135977.xorek.cloud sshd[909]: error: connect_to 127.0.0.1 port 8787: failed.
+Dec 21 12:02:16 2135977.xorek.cloud sshd[909]: error: connect_to 127.0.0.1 port 8787: failed.
+Dec 21 12:02:16 2135977.xorek.cloud sshd[909]: error: connect_to 127.0.0.1 port 8787: failed.
+Dec 21 12:02:26 2135977.xorek.cloud sshd[909]: error: connect_to 127.0.0.1 port 8787: failed.
+Dec 21 12:02:26 2135977.xorek.cloud sshd[909]: error: connect_to 127.0.0.1 port 8787: failed.
+Dec 21 12:02:26 2135977.xorek.cloud sshd[909]: error: connect_to 127.0.0.1 port 8787: failed.
+Dec 21 12:02:26 2135977.xorek.cloud sshd[909]: error: connect_to 127.0.0.1 port 8787: failed.
+Dec 21 12:02:29 2135977.xorek.cloud sshd[909]: error: connect_to 127.0.0.1 port 8787: failed.
+Dec 21 12:02:33 2135977.xorek.cloud sshd[1708]: error: maximum authentication attempts exceeded for invalid user usuario from 27.117.147.12 port 34440 ssh2 [preauth]
+Dec 21 12:02:35 2135977.xorek.cloud systemd[1]: Configuration file /etc/systemd/system/polysim-dashboard.service.d/login.conf is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceedi
+Dec 21 12:02:35 2135977.xorek.cloud systemd[1]: Configuration file /etc/systemd/system/polysim-dashboard.service.d/login.conf is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceedi
+Dec 21 12:02:36 2135977.xorek.cloud sshd[909]: error: connect_to 127.0.0.1 port 8787: failed.
+Dec 21 12:02:36 2135977.xorek.cloud sshd[909]: error: connect_to 127.0.0.1 port 8787: failed.
+Dec 21 12:02:36 2135977.xorek.cloud sshd[909]: error: connect_to 127.0.0.1 port 8787: failed.
+Dec 21 12:02:36 2135977.xorek.cloud sshd[909]: error: connect_to 127.0.0.1 port 8787: failed.
+Dec 21 12:03:05 2135977.xorek.cloud sshd[2035]: error: maximum authentication attempts exceeded for invalid user ftpuser from 27.117.147.12 port 37602 ssh2 [preauth]
+Dec 21 12:03:15 2135977.xorek.cloud systemd[1]: Configuration file /etc/systemd/system/polysim-dashboard.service.d/login.conf is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceedi
+Dec 21 12:03:27 2135977.xorek.cloud sshd[2200]: error: maximum authentication attempts exceeded for invalid user ftpuser from 27.117.147.12 port 39710 ssh2 [preauth]
+Dec 21 12:04:24 2135977.xorek.cloud sshd[2350]: error: maximum authentication attempts exceeded for invalid user test2 from 27.117.147.12 port 45020 ssh2 [preauth]
+Dec 21 12:04:49 2135977.xorek.cloud sshd[2368]: error: maximum authentication attempts exceeded for invalid user test2 from 27.117.147.12 port 47566 ssh2 [preauth]
+Dec 21 12:05:22 2135977.xorek.cloud sshd[2409]: error: maximum authentication attempts exceeded for invalid user test1 from 27.117.147.12 port 51052 ssh2 [preauth]
+Dec 21 12:05:46 2135977.xorek.cloud sshd[2428]: error: maximum authentication attempts exceeded for invalid user test1 from 27.117.147.12 port 53424 ssh2 [preauth]
+Dec 21 12:09:01 2135977.xorek.cloud systemd[1]: polysim-replays.service: Main process exited, code=killed, status=15/TERM
+Dec 21 12:09:01 2135977.xorek.cloud systemd[1]: polysim-replays.service: Failed with result 'signal'.
+Dec 21 12:27:57 2135977.xorek.cloud systemd[1]: Configuration file /etc/systemd/system/polysim-dashboard.service.d/login.conf is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceedi
+Dec 21 12:28:35 2135977.xorek.cloud systemd[1]: Configuration file /etc/systemd/system/polysim-dashboard.service.d/login.conf is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceedi
+Dec 21 12:56:16 2135977.xorek.cloud systemd[1]: Configuration file /etc/systemd/system/polysim-dashboard.service.d/login.conf is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceedi
+Dec 21 12:56:18 2135977.xorek.cloud systemd[1]: Configuration file /etc/systemd/system/polysim-dashboard.service.d/login.conf is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceedi
+Dec 21 13:12:23 2135977.xorek.cloud systemd[1]: Configuration file /etc/systemd/system/polysim-dashboard.service.d/login.conf is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceedi
+Dec 21 13:12:23 2135977.xorek.cloud systemd[1]: Configuration file /etc/systemd/system/polysim-dashboard.service.d/login.conf is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceedi
+Dec 21 13:21:08 2135977.xorek.cloud sshd[11058]: error: kex_exchange_identification: read: Connection reset by peer
+Dec 21 15:04:30 2135977.xorek.cloud sshd[19271]: error: kex_exchange_identification: read: Connection reset by peer
+Dec 21 15:39:38 2135977.xorek.cloud sshd[21224]: error: kex_exchange_identification: read: Connection reset by peer
+Dec 21 16:58:24 2135977.xorek.cloud systemd[1]: Configuration file /etc/systemd/system/polysim-dashboard.service.d/login.conf is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceedi
+Dec 21 16:58:25 2135977.xorek.cloud systemd[1]: Configuration file /etc/systemd/system/polysim-dashboard.service.d/login.conf is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceedi
+Dec 21 17:48:18 2135977.xorek.cloud sshd[30193]: error: kex_exchange_identification: read: Connection reset by peer
+Dec 21 19:08:45 2135977.xorek.cloud sshd[35902]: error: kex_exchange_identification: read: Connection reset by peer
+Dec 21 19:24:28 2135977.xorek.cloud systemd[1]: Configuration file /etc/systemd/system/polysim-dashboard.service.d/login.conf is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceedi
+--- paper runs
+drwxr-xr-x  3 root root 4096 Dec 15 14:07 20261215-130736
+drwxr-xr-x  3 root root 4096 Dec 15 15:27 20261215-142737
+drwxr-xr-x  3 root root 4096 Dec 15 15:42 20261215-144238
+drwxr-xr-x  3 root root 4096 Dec 15 15:52 20261215-145237
+drwxr-xr-x  3 root root 4096 Dec 15 16:37 20261215-153734
+drwxr-xr-x  3 root root 4096 Dec 16 01:07 20261216-000738
+drwxr-xr-x  3 root root 4096 Dec 19 09:26 20261217-161250
+drwxr-xr-x  3 root root 4096 Dec 19 09:26 20261217-162736
+drwxr-xr-x  3 root root 4096 Dec 19 09:26 20261217-164737
+drwxr-xr-x  3 root root 4096 Dec 19 09:26 20261217-215237
+drwxr-xr-x  3 root root 4096 Dec 19 09:26 20261217-215735
+drwxr-xr-x  3 root root 4096 Dec 19 09:26 20261217-223735
+drwxr-xr-x  3 root root 4096 Dec 19 09:26 20261218-013236
+drwxr-xr-x  3 root root 4096 Dec 19 09:26 20261218-035745
+drwxr-xr-x  3 root root 4096 Dec 19 09:27 20261218-052736
+drwxr-xr-x  3 root root 4096 Dec 19 09:27 20261218-081736
+drwxr-xr-x  3 root root 4096 Dec 19 09:27 20261218-164238
+drwxr-xr-x  3 root root 4096 Dec 19 09:28 20261218-165736
+drwxr-xr-x  3 root root 4096 Dec 19 09:30 20261218-220738
+drwxr-xr-x  3 root root 4096 Dec 19 09:30 20261219-074236
+drwxr-xr-x  3 root root 4096 Dec 19 09:30 20261219-075234
+drwxr-xr-x  3 root root 4096 Dec 19 10:12 20261219-081236
+drwxr-xr-x  3 root root 4096 Dec 19 16:47 20261219-091236
+drwxr-xr-x  3 root root 4096 Dec 20 10:07 20261219-154734
+drwxr-xr-x  3 root root 4096 Dec 20 10:17 20261220-090735
+drwxr-xr-x  3 root root 4096 Dec 20 16:42 20261220-091734
+drwxr-xr-x  3 root root 4096 Dec 21 10:37 20261220-154236
+drwxr-xr-x  3 root root 4096 Dec 21 12:02 20261221-093735
+drwxr-xr-x  3 root root 4096 Dec 21 19:32 20261221-110230
+drwxr-xr-x  3 root root 4096 Dec 21 19:32 20261221-183235
+7.2M	data/paper/20261217-161250
+9.6M	data/paper/20261217-162736
+160M	data/paper/20261217-164737
+2.4M	data/paper/20261217-215237
+30M	data/paper/20261217-215735
+130M	data/paper/20261217-223735
+92M	data/paper/20261218-013236
+57M	data/paper/20261218-035745
+108M	data/paper/20261218-052736
+422M	data/paper/20261218-081736
+16M	data/paper/20261218-164238
+505M	data/paper/20261218-165736
+1.1G	data/paper/20261218-220738
+15M	data/paper/20261219-074236
+34M	data/paper/20261219-075234
+113M	data/paper/20261219-081236
+782M	data/paper/20261219-091236
+2.3G	data/paper/20261219-154734
+19M	data/paper/20261220-090735
+832M	data/paper/20261220-091734
+2.3G	data/paper/20261220-154236
+134M	data/paper/20261221-093735
+986M	data/paper/20261221-110230
+198M	data/paper/20261221-183235
+--- replays
+p1-1216
+p1-1216.log
+vps-v11
+vps-v12
+vps-v7
+vps-v8
+
+227M	data/replays/vps-v12
+--- prices/wallets
+-rw-r--r--  1 root root  5824439 Dec 21 19:00 prices-20261221-17.jsonl.gz
+-rw-r--r--  1 root root  4890320 Dec 21 20:00 prices-20261221-18.jsonl.gz
+-rw-r--r--  1 root root  4104442 Dec 21 21:00 prices-20261221-19.jsonl.gz
+-rw-r--r--  1 root root   924164 Dec 21 21:14 prices-20261221-20.jsonl.gz
+-rw-r--r--  1 root root        4 Dec 21 11:59 .recorder.lock
+-rw-r--r-- 1 root root 3349592 Dec 21 18:00 trades-20261221-16-110238.jsonl.gz
+-rw-r--r-- 1 root root 2263139 Dec 21 19:00 trades-20261221-17-110238.jsonl.gz
+-rw-r--r-- 1 root root 2179120 Dec 21 20:00 trades-20261221-18-110238.jsonl.gz
+-rw-r--r-- 1 root root 1863360 Dec 21 21:00 trades-20261221-19-110238.jsonl.gz
+-rw-r--r-- 1 root root  425798 Dec 21 21:13 trades-20261221-20-110238.jsonl.gz
+{"recv_ns":1797854400084925024,"mono_ns":4052764240606,"run":"1797850793-1383","ingest":119358,"src":"gravia","raw":"{\"type\":\"price\",\"sequence\":8701837,\"source\":\"chainlink_data_streams\",\"feed_id\":\"0x00039d9e45394f473ab1f050a1b963e6b05351e52d71e507509ada0c95ed75b8\",\"symbol\":\"btc/usd\",\"asset\":\"BTC\",\"quote\":\"USD\",\"variant\":\"spot\",\"price\":\"45118.81785634753\",\"valid_from_ms\":1797854399000,\"observed_at_ms\":1797854399000,\"received_at_ms\":1797854400070}"}
+{"recv_ns":1797854400204196191,"mono_ns":4052883511521,"run":"1797850793-1383","ingest":119359,"src":"coinbase","raw":"{\"type\":\"ticker\",\"sequence\":142373664428,\"product_id\":\"BTC-USD\",\"price\":\"45119.85\",\"open_24h\":\"46466.61\",\"volume_24h\":\"8673.04397139\",\"low_24h\":\"44867.39\",\"high_24h\":\"47383.04\",\"volume_30d\":\"576186.97536954\",\"best_bid\":\"45119.85\",\"best_bid_size\":\"0.20022279\",\"best_ask\":\"45119.86\",\"best_ask_size\":\"1.28305441\",\"side\":\"sell\",\"time\":\"2026-12-21T12:00:00.152003Z\",\"trade_id\":1196125332,\"last_size\":\"0.00022279\"}"}
+{"recv_ns":1797854400204375725,"mono_ns":4052883690895,"run":"1797850793-1383","ingest":119360,"src":"coinbase","raw":"{\"type\":\"ticker\",\"sequence\":142373664430,\"product_id\":\"BTC-USD\",\"price\":\"45119.85\",\"open_24h\":\"46466.61\",\"volume_24h\":\"8673.04419418\",\"low_24h\":\"44867.39\",\"high_24h\":\"47383.04\",\"volume_30d\":\"576186.97559233\",\"best_bid\":\"45119.85\",\"best_bid_size\":\"0.20000000\",\"best_ask\":\"45119.86\",\"best_ask_size\":\"1.28305441\",\"side\":\"sell\",\"time\":\"2026-12-21T12:00:00.152003Z\",\"trade_id\":1196125333,\"last_size\":\"0.00022279\"}"}
+{"recv_ns":1797854400204408136,"mono_ns":4052883723275,"run":"1797850793-1383","ingest":119361,"src":"coinbase","raw":"{\"type\":\"ticker\",\"sequence\":142373664432,\"product_id\":\"BTC-USD\",\"price\":\"45119.85\",\"open_24h\":\"46466.61\",\"volume_24h\":\"8673.19965962\",\"low_24h\":\"44867.39\",\"high_24h\":\"47383.04\",\"volume_30d\":\"576187.13105777\",\"best_bid\":\"45119.85\",\"best_bid_size\":\"0.04453456\",\"best_ask\":\"45119.86\",\"best_ask_size\":\"1.28305441\",\"side\":\"sell\",\"time\":\"2026-12-21T12:00:00.152003Z\",\"trade_id\":1196125334,\"last_size\":\"0.15546544\"}"}
+{"recv_ns":1797854400205385845,"mono_ns":4052884701065,"run":"1797850793-1383","ingest":119362,"src":"binance","raw":"{\"e\":\"aggTrade\",\"E\":1797854400092,\"s\":\"BTCUSDT\",\"a\":4176536604,\"p\":\"45159.03000000\",\"q\":\"0.00094000\",\"f\":7059649334,\"l\":7059649334,\"T\":1797854400092,\"m\":true,\"M\":true}"}
+{"recv_ns":1797854400209246079,"mono_ns":4052888561300,"run":"1797850793-1383","ingest":119363,"src":"coinbase","raw":"{\"type\":\"ticker\",\"sequence\":142373664435,\"product_id\":\"BTC-USD\",\"price\":\"45119.85\",\"open_24h\":\"46466.61\",\"volume_24h\":\"8673.20041850\",\"low_24h\":\"44867.39\",\"high_24h\":\"47383.04\",\"volume_30d\":\"576187.13181665\",\"best_bid\":\"45119.85\",\"best_bid_size\":\"0.04377568\",\"best_ask\":\"45119.86\",\"best_ask_size\":\"1.28305441\",\"side\":\"sell\",\"time\":\"2026-12-21T12:00:00.152832Z\",\"trade_id\":1196125335,\"last_size\":\"0.00075888\"}"}
+gzip: data/wallets/live/trades-20261221-12.jsonl.gz: No such file or directory
+
+### Mac
+  analysis-data
+* claude/project-thread-x2nqjs
+  main
+  remotes/origin/HEAD -> origin/main
+  remotes/origin/analysis-data
+  remotes/origin/claude/project-thread-x2nqjs
+  remotes/origin/main
+?? .DS_Store
+(eval):8: no matches found: /Users/m1k0cs/Documents/*poly*
