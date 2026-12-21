@@ -1,0 +1,16 @@
+21 Dec 2026 review (P1 = 17 Dec 16:12 - 19 Dec 09:00 UTC, P2 = after). Safe buys = s1 s2 s3 l1 l1b l2 l3 + a1fx/a1fxm/a1x at ask >= 0.80.
+Per-buy P&L = usd*(won/ask - 1) - taker fee, at the decision ask (not settled window P&L).
+
+1. The model is not badly calibrated: by z bucket realised win% tracks the normal model (fat tail only at z 2-3: 97.2% vs 98.9%).
+   By price: 0.80-0.85 buys win 80.0% (break-even ~82.5%) -> the losing band; 0.97-1.00 win 98.9% (break-even ~98.6%).
+2. The clearest separator is the plain $ distance of BTC from the price to beat: leads under $15 win 73-85% while the
+   model (in sds) says 64-83% at prices of 0.90; at 15-20 $ it wins 93.6%. Small $ leads are inside the Chainlink-vs-exchange
+   noise that the sd model does not include.
+   dist >= $15 backtest P1/P2: s1 +240/-68 -> +252/+164; s2 +127/-204 -> +128/-24; a1fx P2 -110 -> +68; a1x P2 -136 -> +52;
+   l3 +65/+47 -> +60/+90; l1b +165/+161 -> +158/+88 (hurts l1b); s3 -306 in P2 whatever the filter.
+3. Losses in a row: s1 had 12 back-to-back losing windows vs 8.8 expected by chance (587 windows) - mild clustering, explained by
+   calm hours with small leads.
+4. No sign of end-of-window manipulation: |BTC move| in the last 60 s median $15.6 / p99 $126 vs $13.6-16.8 / $102-234 in earlier minutes.
+5. a1 family P2: loses at every price and edge bucket; most buys are in the first minute (240-301 s left, -7.4 per $100);
+   calm s300 < 3e-5 is worst (-16.5 per $100). a1f1 (one side) -682 since 20 Dec 15:42 vs a1fav -417: blocking the second side
+   removed the hedges that softened wrong first buys.

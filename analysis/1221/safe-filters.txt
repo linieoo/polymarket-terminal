@@ -1,0 +1,100 @@
+
+by ask: n | won% | avg ask | normal-model win% (from z) 
+  0.8-0.85:   695 |  80.0% | 0.816 |  83.2%
+  0.85-0.9:   583 |  88.5% | 0.869 |  85.6%
+  0.9-0.95:   572 |  92.0% | 0.920 |  91.5%
+  0.95-0.97:   233 |  94.8% | 0.955 |  95.5%
+  0.97-1.0:  1349 |  98.9% | 0.985 |  95.6%
+
+by z: n | won% | avg ask | normal-model win% (from z) 
+  -9-0.5:    55 |  70.9% | 0.879 |  62.4%
+  0.5-0.75:   221 |  80.5% | 0.855 |  74.0%
+  0.75-1.0:   454 |  85.0% | 0.866 |  81.0%
+  1.0-1.25:   592 |  89.7% | 0.872 |  86.9%
+  1.25-1.5:   430 |  90.9% | 0.907 |  91.3%
+  1.5-2.0:   710 |  96.1% | 0.945 |  95.9%
+  2.0-2.5:   630 |  97.3% | 0.970 |  98.6%
+  2.5-3:   243 |  97.1% | 0.978 |  99.6%
+  3-99:    97 | 100.0% | 0.981 |  99.9%
+
+by lead flips before the buy: n | won% | avg ask | normal-model win% (from z) 
+  0-1:   752 |  92.0% | 0.924 |  93.9%
+  1-2:   574 |  91.1% | 0.926 |  93.4%
+  2-3:   496 |  92.3% | 0.919 |  91.7%
+  3-4:   300 |  94.7% | 0.922 |  91.2%
+  4-6:   533 |  91.6% | 0.909 |  89.2%
+  6-9:   468 |  93.6% | 0.916 |  87.2%
+  9-99:   309 |  87.4% | 0.903 |  84.1%
+
+by opposite best bid: n | won% | avg ask | normal-model win% (from z) 
+  0-0.03:  1172 |  98.8% | 0.985 |  95.6%
+  0.03-0.06:   463 |  96.3% | 0.954 |  95.0%
+  0.06-0.1:   471 |  90.0% | 0.913 |  90.6%
+  0.1-0.15:   499 |  90.8% | 0.873 |  86.3%
+  0.15-0.2:   552 |  80.6% | 0.829 |  84.0%
+  0.2-1:   214 |  79.9% | 0.806 |  81.5%
+
+by $ distance from K: n | won% | avg ask | normal-model win% (from z) 
+  -99-5:    45 |  73.3% | 0.916 |  63.8%
+  5-10:   180 |  80.6% | 0.903 |  77.2%
+  10-15:   283 |  85.2% | 0.901 |  82.6%
+  15-20:   330 |  93.6% | 0.895 |  85.4%
+  20-30:   757 |  89.7% | 0.901 |  90.2%
+  30-50:  1128 |  94.1% | 0.923 |  94.1%
+  50-999:   709 |  96.6% | 0.951 |  96.8%
+
+s1 windows 587, loss rate 0.123, back-to-back losses 12 vs 8.8 expected by chance
+
+F1 z >= 1.2 (robust distance in sds)
+  s1    P1   +240->  +122 (skips 77: 7 losses) | P2    -68->   +27 (skips 251: 43 losses)
+  s2    P1   +127->   +38 (skips 63: 3 losses) | P2   -204->   -48 (skips 199: 28 losses)
+  s3    P1   +144->   +75 (skips 42: 4 losses) | P2   -306->  -223 (skips 80: 17 losses)
+  l1b   P1   +165->  +158 (skips 5: 0 losses) | P2   +161->  +110 (skips 23: 0 losses)
+  l3    P1    +65->   +55 (skips 13: 0 losses) | P2    +47->   +38 (skips 55: 1 losses)
+  a1fx  P1 - | P2   -110->   +71 (skips 132: 28 losses)
+  a1x   P1 - | P2   -136->   +30 (skips 103: 24 losses)
+
+F2 lead flips before buy <= 3
+  s1    P1   +240->  +117 (skips 69: 4 losses) | P2    -68->   -63 (skips 192: 27 losses)
+  s2    P1   +127->   +17 (skips 58: 1 losses) | P2   -204->  -197 (skips 178: 17 losses)
+  s3    P1   +144->   +57 (skips 23: 0 losses) | P2   -306->  -264 (skips 46: 9 losses)
+  l1b   P1   +165->  +113 (skips 31: 0 losses) | P2   +161->  +131 (skips 79: 1 losses)
+  l3    P1    +65->   +31 (skips 45: 0 losses) | P2    +47->   +70 (skips 122: 3 losses)
+  a1fx  P1 - | P2   -110->   +17 (skips 98: 19 losses)
+  a1x   P1 - | P2   -136->   -32 (skips 69: 15 losses)
+
+F3 opposite best bid <= 0.10
+  s1    P1   +240->   +98 (skips 90: 8 losses) | P2    -68->  -101 (skips 296: 46 losses)
+  s2    P1   +127->  +105 (skips 39: 4 losses) | P2   -204->  -182 (skips 121: 16 losses)
+  s3    P1   +144->   +35 (skips 68: 6 losses) | P2   -306->   -90 (skips 150: 33 losses)
+  l1b   P1   +165->  +165 (skips 0: 0 losses) | P2   +161->  +146 (skips 1: 0 losses)
+  l3    P1    +65->   +65 (skips 0: 0 losses) | P2    +47->   +33 (skips 3: 0 losses)
+  a1fx  P1 - | P2   -110->    -9 (skips 150: 28 losses)
+  a1x   P1 - | P2   -136->   -37 (skips 120: 24 losses)
+
+F4 ask >= 0.85
+  s1    P1   +240->  +151 (skips 61: 7 losses) | P2    -68->   -58 (skips 208: 37 losses)
+  s2    P1   +127->  +127 (skips 0: 0 losses) | P2   -204->  -204 (skips 0: 0 losses)
+  s3    P1   +144->   +57 (skips 44: 4 losses) | P2   -306->  -145 (skips 99: 24 losses)
+  l1b   P1   +165->  +165 (skips 0: 0 losses) | P2   +161->  +161 (skips 0: 0 losses)
+  l3    P1    +65->   +65 (skips 0: 0 losses) | P2    +47->   +47 (skips 0: 0 losses)
+  a1fx  P1 - | P2   -110->   +47 (skips 107: 25 losses)
+  a1x   P1 - | P2   -136->   -14 (skips 88: 21 losses)
+
+F1+F2
+  s1    P1   +240->   +96 (skips 101: 8 losses) | P2    -68->   -20 (skips 308: 47 losses)
+  s2    P1   +127->   +15 (skips 78: 3 losses) | P2   -204->   -91 (skips 248: 29 losses)
+  s3    P1   +144->   +54 (skips 48: 4 losses) | P2   -306->  -190 (skips 92: 20 losses)
+  l1b   P1   +165->  +112 (skips 32: 0 losses) | P2   +161->  +106 (skips 88: 1 losses)
+  l3    P1    +65->   +30 (skips 46: 0 losses) | P2    +47->   +44 (skips 144: 3 losses)
+  a1fx  P1 - | P2   -110->   +19 (skips 160: 29 losses)
+  a1x   P1 - | P2   -136->   -10 (skips 118: 24 losses)
+
+$ distance >= 15
+  s1    P1   +240->  +252 (skips 10: 2 losses) | P2    -68->  +164 (skips 96: 24 losses)
+  s2    P1   +127->  +128 (skips 18: 2 losses) | P2   -204->   -24 (skips 124: 21 losses)
+  s3    P1   +144->  +131 (skips 3: 0 losses) | P2   -306->  -264 (skips 8: 3 losses)
+  l1b   P1   +165->  +158 (skips 4: 0 losses) | P2   +161->   +88 (skips 32: 0 losses)
+  l3    P1    +65->   +60 (skips 6: 0 losses) | P2    +47->   +90 (skips 53: 2 losses)
+  a1fx  P1 - | P2   -110->   +68 (skips 37: 13 losses)
+  a1x   P1 - | P2   -136->   +52 (skips 20: 11 losses)
