@@ -88,10 +88,12 @@ DESC = {
     "g2": "g1 with a wider time window: 10-240 s left, so it buys earlier and in more windows.",
     "g3": "g1 with cheaper asks: >= 1.75 sd, ask 90-98c, 20-240 s left. More often wrong than g1, but a win pays more.",
     "g4": "g1 at 70-90c: >= 1.5 sd, 20-240 s left, $25. Rare; a loss costs about 5 wins instead of 70.",
-    "g5": "g1 with price bands: the dearer the share, the surer it has to be (>= 1.5 sd up to 95c, 1.75 up to 98c, 2 up to "
-          "99c; from 80c). 20-120 s left, $50. Sells only after 3 s without a break of the leader being gone.",
-    "g6": "g5 with a wider time window: 10-240 s left. The most buys of the safe bots.",
-    "g7": "g6 that also waits: the leader must have been sure enough for 3 s without a break. Fewer buys, fewer wrong ones.",
+    "g5": "g6 with 20-120 s left. Ran for half an hour on 21 Dec, replaced by g8.",
+    "g6": "g1 with price bands: the dearer the share, the surer it has to be (>= 1.5 sd up to 95c, 1.75 up to 98c, 2 up to "
+          "99c; from 80c). 10-240 s left, $50. The most buys of the safe bots.",
+    "g7": "g8 that also waits: the leader must have been sure enough for 3 s without a break. Fewer buys, fewest wrong ones.",
+    "g8": "g6 that never pays more than 98c, so that a loss costs about 25 wins instead of 75. 10-240 s left, $50.",
+    "g8b": "g8 at $250 per buy.",
     "a1g": "a1fav on the corrected price model: a test of whether any mid-window edge is left once the model is right.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
