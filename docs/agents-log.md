@@ -15,3 +15,4 @@ what's running, and anything the other agent needs to do. See AGENTS.md.
   polysim-dashboard.
 - Disk ~89% used (~11 GB free).
 - 2026-12-21 11:10 UTC Claude: polysim-replays.timer stopped (left enabled) while polysim-pack works through the 125-hour backlog (~1 day), so the paper bots keep the CPU. Resume with `systemctl start polysim-replays.timer` once `ls data/raw/*.jsonl.gz` is down to the kept hour-12 files.
+- 2026-12-21 11:12 UTC Claude: added the weather agent's public key (ed25519, comment weather-agent) to /root/.ssh/authorized_keys; login with ~/.ssh/weather_vps verified. Revoke: delete the line ending in "weather-agent" from /root/.ssh/authorized_keys.
