@@ -29,3 +29,11 @@ Data: branch `audit-data` (audit2/ telemetry, prices, real trades; audit3/ order
 | ETH, SOL, XRP (17-21 Dec, prices really paid 1-3 s later) | altz, altz2 | The volatility formula fits them as it is (error/sd 0.85-0.99). Banded rule: ETH +1.0% a buy (t 1.6), SOL +0.6% (t 0.9), XRP +0.4% (t 0.6), BTC measured the same way +1.3% (t 2.2). Only 11-46 dollars changed hands in those seconds |
 | 90 days of BTC seconds (Binance S3 bucket, `getbin.py`) | b90, b90s, b90f, b90m, b90r, b90fl | 25,900 windows. The leader at z >= 2 is wrong 1.96% of the time over 90 days, 1.17% in the last week (this Binance stand-in is about twice as strict as the real Chainlink setup: 0.57% there). US open 9:30-10:00 New York: 2.1-2.4 times as often. Under 3 bp a minute: twice as often, a floor of 3 bp fixes it. Extra volatility inputs (24 h, 30 min, trend, jumps) do not forecast better on the other half. No trend or reversion inside a window |
 | Final rules on 353 recorded windows (32 hours, exact delay) | bu_all | g6 without the US open 226 buys, 2 lost, +2.3%; up to 98c (g8) 185, 2 lost, +2.7%; with 3 s of waiting (g7) 97, 1 lost, +2.1%; $250 +2.2%, $1,000 +2.0% (g6) |
+
+## Added 22:30 UTC
+
+| Question | Script | Result |
+|---|---|---|
+| The final bots on all 42 recorded hours (463 windows, 15-21 Dec, exact delay, floor 4e-5, US open left out). Ten of the hours (15 Dec, 17 Dec evening) had never been looked at; hour 15 Dec 13 was recorded because a buy lost there and is left out of the averages | fin_all, fin_sum, fin_los | g1 209 buys, 1 lost, +0.9%; g2 259, 2, +0.8%; g6 297, 4, +2.05% (90% range +0.9 to +3.0); g8 252, 4, +2.3% (+1.1 to +3.5); g8b +2.3%; g7 136, 2, +1.8% (-0.1 to +3.2); g8 at $1,000 +2.4%. The ten new hours alone: about zero (g8 73 buys, 3 lost) |
+| Selling when the market price falls (our side's bid <= X) instead of waiting for the model | stop_all, stop2_all | The model exit sells at about 5 cents (a wrong buy costs 89%). A stop at 50-55 cents, at once: 55%, 3 of 253 right buys sold too, same average (+2.0%), spread of results 20% smaller. Waiting 0.5 s loses most of it. With a looser rule (z >= 1.25, 23 wrong) the stop costs 0.2-0.4% a buy, within noise |
+| Price bands on 15-minute windows (299 windows) | m15 | 11 of 214 wrong, -2.0% a buy: no |
