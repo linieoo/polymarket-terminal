@@ -530,7 +530,7 @@ main{padding:18px 22px;max-width:1700px;margin:0 auto}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.chip{cursor:pointer;user-select:none;border:1px solid var(--line);border-radius:20px;padding:2px 10px 2px 8px;font-size:12px;color:var(--mute);display:inline-flex;align-items:center;gap:6px}
 .chip.on{color:var(--txt);border-color:#3a4256;background:#191d27}.chip i{width:9px;height:9px;border-radius:50%;display:inline-block;opacity:.35}.chip.on i{opacity:1}
 button{background:#191d27;color:#cfd5e1;border:1px solid var(--line);border-radius:6px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}button:hover{border-color:#3a4256}button.on{background:#25304a;color:#fff;border-color:#3b4f7a}
-#big{width:100%;height:340px;display:block}
+#big{width:100%;height:340px;display:block}#hc{width:100%;height:150px;display:block}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th{color:var(--mute);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px;cursor:pointer;user-select:none}th:hover{color:var(--txt)}
 td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#161a23}
@@ -556,7 +556,7 @@ td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#161a23}
 <label class="meta"><input type="checkbox" id="sync" checked> per-bot charts follow</label><span class="meta" id="vspan"></span></div>
 <canvas id="big"></canvas><div class="meta hint">scroll to stretch the time axis · drag to move · shift+drag to zoom to a span · double-click to reset</div></div>
 <div class="card"><h2>Server · lag catcher <span class="meta">every 10 s: how long frames waited in our process before the bots saw them, how late Polymarket's frames reached us, and the longest freeze of the process · bots don't order while our delay is over 1 s · same time range as the chart above (6 h when "All")</span><span class="sp"></span><span id="hnow" class="meta"></span></h2>
-<canvas id="hc" style="height:150px"></canvas><div id="hspikes" class="meta" style="margin-top:6px"></div><div id="hbots" class="meta" style="margin-top:4px"></div></div>
+<canvas id="hc"></canvas><div id="hspikes" class="meta" style="margin-top:6px"></div><div id="hbots" class="meta" style="margin-top:4px"></div></div>
 <div class="card"><h2>Bots <span class="meta">click a column to sort · ⓘ for what each bot does · rebates are 0 at our volume tier; "rebate base" is the taker fee our maker fills generated, the amount a rebate tier would pay a share of · liquidity rewards are not modelled</span></h2>
 <div style="overflow:auto"><table id="t"></table></div></div>
 <div class="row" style="margin:4px 0 10px"><b>Per bot</b><span class="sp"></span>
@@ -579,11 +579,11 @@ const cls=x=>x==null?"":x>=0?"pos":"neg";
 function hhmm(t,span){const d=new Date(t),hm=d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});return span>20*3600e3?d.toLocaleDateString([],{month:"short",day:"numeric"})+" "+hm:hm}
 function showTip(e,html){tip.innerHTML=html;tip.style.display="block";tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=Math.min(e.clientY+14,innerHeight-tip.offsetHeight-8)+"px"}
 function hideTip(){tip.style.display="none"}
-function axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks){
+function axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks,unit){
   const X=t=>L+(t-t0)/(t1-t0)*(W-L-R),Y=v=>T+(y1-v)/(y1-y0)*(H-T-B);g.font="11px system-ui";g.lineWidth=1;
   const raw=(y1-y0)/5,m=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,5,10].map(k=>k*m).find(k=>k>=raw);
   for(let v=Math.ceil(y0/st)*st;v<=y1;v+=st){const y=Y(v);g.strokeStyle="#1c212c";g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();
-    g.fillStyle="#7d8597";const lab=(v<0?"−$":"$")+(st<1?Math.abs(v).toFixed(st<0.1?2:1):Math.round(Math.abs(v)));g.fillText(lab,L-6-g.measureText(lab).width,y+4)}
+    g.fillStyle="#7d8597";const n=st<1?Math.abs(v).toFixed(st<0.1?2:1):Math.round(Math.abs(v)),lab=unit?n+" "+unit:(v<0?"−$":"$")+n;g.fillText(lab,L-6-g.measureText(lab).width,y+4)}
   const nx=Math.max(2,Math.floor((W-L-R)/(t1-t0>20*3600e3?150:90)));for(let i=0;i<=nx;i++){const t=t0+(t1-t0)*i/nx,x=X(t);g.strokeStyle="#1c212c";g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();
     g.fillStyle="#7d8597";const lab=hhmm(t,t1-t0),w=g.measureText(lab).width;g.fillText(lab,Math.max(L,Math.min(x-w/2,W-R-w)),H-B+15)}
   let row=0,lastR=-1e9;(marks||[]).forEach(([t,lab])=>{if(t<t0||t>t1)return;const x=X(t);g.strokeStyle="rgba(210,153,34,.7)";g.setLineDash([3,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);
@@ -721,7 +721,7 @@ function drawHealth(t0,t1){const c=$("hc"),[g,W,H]=setup(c),L=64,R=14,T=8,B=22,r
   if(!rs.length){g.fillStyle="#7d8597";g.font="13px system-ui";g.fillText("no lag-catcher rows in this range",W/2-90,H/2);$("hspikes").textContent="";$("hbots").textContent="";return}
   const S=[["our delay p90","#f85149",r=>r.own_ms[1]],["Polymarket→us p90","#5b8def",r=>r.feed_ms[1]],["longest stall","#d29922",r=>r.stall_ms]];
   const cap=3000;let y1=200;rs.forEach(r=>S.forEach(([, ,f])=>{const v=f(r);if(v!=null)y1=Math.max(y1,Math.min(cap,v))}));
-  const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,0,y1*1.08,[]);
+  const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,0,y1*1.08,[],"ms");
   SPIKES.forEach(s=>{g.fillStyle="rgba(248,81,73,.18)";g.fillRect(X(s.start),T,Math.max(3,X(s.end)-X(s.start)),H-T-B)});
   S.forEach(([n,col,f])=>{g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();let on=false;rs.forEach(r=>{const v=f(r);if(v==null){on=false;return}const x=X(r.ts),y=Y(Math.min(cap,v));on?g.lineTo(x,y):g.moveTo(x,y);on=true});g.stroke()});
   g.font="11px system-ui";S.forEach(([n,col],i)=>{g.fillStyle=col;g.fillText("— "+n+" (ms)",L+8+i*150,T+12)});
