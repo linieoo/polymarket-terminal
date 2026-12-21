@@ -41,8 +41,8 @@ def test_live_paper_answers_an_order_once_the_feed_has_moved_on(tmp_path):
     lp.archive.close()
     (resp, waited), = got
     assert resp.ok and resp.status == "matched" and resp.taking_amount == Decimal("10")
-    # send 1 + leg 20 + delay 150 + guard 100 (+ feed step) + leg back 20
-    assert 290 <= waited <= 450
+    # send 1 + leg 20 + delay 100 (real clock: 100 ms since 18 Dec 2026) + guard 100 (+ feed step) + leg back 20
+    assert 240 <= waited <= 450
     assert lp.ex.account("b").cash < Decimal("95")
 
 

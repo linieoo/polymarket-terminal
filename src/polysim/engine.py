@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import heapq
 import itertools
+from collections import Counter, deque
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
@@ -119,7 +120,8 @@ class SimExchange:
         self.markets: dict[str, _Market] = {}
         self.asset_market: dict[str, _Market] = {}
         self.resting: dict[tuple[str, str, int], list[Order]] = {}
-        # One queue per market: (time, kind, seq, order_id); kind 0 arrival, 1 match, 2 cancel
+        # One queue per market with something pending: (time, kind, seq, order_id); kind 0 arrival,
+        # 1 match, 2 cancel. Empty ones are dropped: ``process`` walks them all, up to 100 times a second.
         self._queues: dict[str, list[tuple[int, int, int, str]]] = {}
         self._seq = itertools.count()
         self._ids = itertools.count(1)
@@ -127,8 +129,9 @@ class SimExchange:
         self._listeners: list = []
         self._pending_settle: list[MarketResolved] = []
         self._pruned_at = 0
-        self.reports: list[RaceReport] = []
-        self.fills: list[Fill] = []
+        self.reports: deque[RaceReport] = deque(maxlen=1000)  # the latest; all of them are in the telemetry
+        self.fills: list[Fill] = []  # long runs keep the last ten minutes or so (see _maybe_prune)
+        self.fill_counts: Counter[str] = Counter()  # bot -> fills since the start
 
     # ------------------------------------------------------------ setup
     def register_market(self, market_id: str, assets: tuple[str, ...], rules: MarketRules = BTC_UPDOWN,
@@ -334,6 +337,9 @@ class SimExchange:
                     if o.status in ("matched", "cancelled", "rejected", "expired", "invalid")
                     and max(o.seen_ts, o.arrival_ts) < done_before and id(o) not in reported]:
             del self.orders[oid]
+        n = next((i for i, f in enumerate(self.fills) if f.ts >= done_before), len(self.fills))
+        if n:
+            del self.fills[:n]
         # Markets resolved over ten minutes ago: their book history goes too
         # (a 5m/15m run adds ~16 markets an hour).
         for m in self.markets.values():
@@ -357,6 +363,8 @@ class SimExchange:
                 self._on_match(order)
             elif kind == 2:
                 self._on_cancel_arrival(order)
+        if not q:
+            self._queues.pop(mkey, None)
         self._advance_makers(ready, mkey)
         self._expire_gtd(ready, mkey)
 
@@ -456,6 +464,7 @@ class SimExchange:
                         extra={"fill_no": i})
             order.filled_u += p.size_u
             order.spent_u += -(-p.size_u * p.price_u // MICRO) if order.side == BUY else p.size_u * p.price_u // MICRO
+            order.fill_cost += notional(p.price_u, p.size_u)
             # A spend order reserved its budget at 1.0 per unit: release what this fill cost.
             acc.apply_fill(fill, p.price_u if order.amount_u is not None else order.price_u,
                            rules.fee, self.settings.fee_in_pusd)
@@ -562,9 +571,7 @@ class SimExchange:
         acc = self.account(order.bot_id)
         if order.amount_u is not None:
             # the fills released their exact cost; release the rest of the budget
-            spent = sum((notional(f.price_u, f.size_u) for f in self.fills
-                         if f.order_id == order.order_id), Decimal(0))
-            acc.release_cash(from_u(order.amount_u) - spent, order.order_id, t)
+            acc.release_cash(from_u(order.amount_u) - order.fill_cost, order.order_id, t)
         else:
             acc.release(order.side, order.asset, order.price_u, order.remaining_u, order.order_id, t)
 
@@ -618,6 +625,7 @@ class SimExchange:
     # -------------------------------------------------------- telemetry
     def _record_fill(self, fill: Fill) -> None:
         self.fills.append(fill)
+        self.fill_counts[fill.bot_id] += 1
         self._emit("fill", **fill.__dict__)
 
     def _record_report(self, order: Order, report: RaceReport) -> None:

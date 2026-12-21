@@ -146,6 +146,9 @@ class SimSettings:
     # messages (a seq gap or a dropped connection, until the next full book):
     # the book they would meet is unknown.
     reject_in_feed_holes: bool = True
-    # Book history kept behind the newest feed time (ms); None keeps it all.
-    history_keep_ms: int | None = 120_000
+    # Book history kept behind the newest feed time (ms); None keeps it all. Orders and race
+    # reports still open keep what they need. 30 s: at 5k level changes a second the 120 s of
+    # before were ~450k objects, and every full garbage collection stopped the paper process
+    # for ~0.1-0.2 s to walk them (21 Dec).
+    history_keep_ms: int | None = 30_000
     extra: dict = field(default_factory=dict)

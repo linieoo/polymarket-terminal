@@ -37,6 +37,7 @@ class Order:
     reject_reason: str = ""
     filled_u: int = 0
     spent_u: int = 0  # pUSD paid (BUY) or received (SELL) on fills, micro units, before fees
+    fill_cost: Decimal = Decimal(0)  # exact price x size of its taker fills (what they released)
     trade_ids: list[str] = field(default_factory=list)  # settlement groups created at placement
     reply: dict | None = None  # the POST /order answer, once decided
 

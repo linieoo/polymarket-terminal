@@ -1,11 +1,14 @@
 """Per-bot demo accounts.
 
-Balances are always derived from an append-only list of entries, so any rule
-change (fee rounding, rebate tiers) can be replayed over history.
+Every balance change is an entry. An account keeps its latest entries only
+(a paper run lasts days); the full history is the telemetry's fills and
+settlements, from which a rule change (fee rounding, rebate tiers) can be
+replayed.
 """
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -43,7 +46,7 @@ class Account:
     taker_wv_30d: Decimal = ZERO
     pinned_maker_tier: str | None = None
     pinned_taker_tier: str | None = None
-    entries: list[LedgerEntry] = field(default_factory=list)
+    entries: deque[LedgerEntry] = field(default_factory=lambda: deque(maxlen=1000))
 
     # ------------------------------------------------------------- balances
     @property

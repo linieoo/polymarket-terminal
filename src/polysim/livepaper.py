@@ -200,7 +200,7 @@ class LivePaper(Recorder):
                 orders = [o for o in self.ex.orders.values() if o.bot_id == bid]
                 log.info("bot %s | orders %d (open %d) | fills %d | cash %s | fees %s | errors %d", bid,
                          len(orders), len(self.ex.open_orders(bid)),
-                         sum(1 for f in self.ex.fills if f.bot_id == bid), acc.cash.quantize(Decimal("0.01")),
+                         self.ex.fill_counts[bid], acc.cash.quantize(Decimal("0.01")),
                          acc.fees_paid, sum(1 for b, _ in self.venue.errors if b == bid))
             self.sink.flush()
 

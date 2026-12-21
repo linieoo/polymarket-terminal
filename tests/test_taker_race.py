@@ -277,3 +277,31 @@ def test_pruned_history_gives_the_same_answers():
     full, pruned = scenario(None), scenario(120_000)
     assert full[0] == pruned[0] == to_u("150")
     assert pruned[1] < full[1] / 2
+
+
+def test_a_long_run_keeps_no_empty_queues_and_only_recent_fills():
+    """``process`` walks every queue up to 100 times a second: a market that is done must leave none behind."""
+    ex = exchange(history_keep_ms=30_000)
+    ex.on_feed(snapshot(1000, asks=[("0.50", "100")]))
+    o = buy(ex)
+    assert ex._queues
+    run(ex)
+    assert o.filled_u == to_u("50") and not ex._queues
+    assert ex.fill_counts["a"] == 1 and len(ex.fills) == 1
+    ex.on_feed(tick(4000 + 700_000))  # eleven minutes later
+    ex.on_feed(tick(4000 + 800_000))
+    assert ex.fills == [] and ex.fill_counts["a"] == 1  # still counted
+    assert ex.account("a").reserved_cash == 0
+
+
+def test_a_spend_order_releases_exactly_what_its_fills_left_over():
+    ex = exchange()
+    ex.on_feed(snapshot(1000, asks=[("0.333", "10"), ("0.34", "7"), ("0.35", "100")]))
+    ex.account("a").deposit(Decimal("1000"))
+    o = make_order("a", UP, "BUY", "0.34", "30", order_type="FAK", seen_ts=1000, send_ts=1010)
+    o.amount_u = to_u("20")  # 10 x 0.333 + 7 x 0.34 = 5.71 fill, the rest of the budget goes back
+    ex.submit(o)
+    run(ex)
+    acc = ex.account("a")
+    assert o.filled_u == to_u("17") and o.fill_cost == Decimal("5.71")
+    assert acc.reserved_cash == 0 and acc.cash == Decimal("1000") - Decimal("5.71") - acc.fees_paid
