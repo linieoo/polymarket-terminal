@@ -19,3 +19,6 @@ what's running, and anything the other agent needs to do. See AGENTS.md.
 
 ## 2026-12-21 18:33 UTC · claude · m1one and a1fm8 stopped
 Removed from data/paper.env at linie's request to cut load (they wrote most order records in the weather agent's 20-min sample). New paper run 20261221-183235, 29 bots. Restore from data/paper.env.bak-31bots-1831.
+- 2026-12-21 20:4x UTC, Claude: exchange core (engine.py, ledger.py, config.py): empty per-market queues, old fills,
+  race reports and ledger entries no longer pile up in long paper runs, and book history is 30 s instead of 120 s
+  (shorter garbage-collector pauses). No change to fills, fees or timing. Not deployed yet (goes with the lag monitor).
