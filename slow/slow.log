@@ -40,3 +40,8 @@
 23:14:46 trades-hourly-btc.csv.zst 112 markets
 23:18:27 trades-above-eth.csv.zst 561 markets
 23:22:22 trades-hit-eth.csv.zst 651 markets
+23:25:18 trades-between-eth.csv.zst 561 markets
+23:25:32 trades-daily-eth.csv.zst 28 markets
+23:25:43 trades-4h-eth.csv.zst 35 markets
+23:26:24 trades-hourly-eth.csv.zst 112 markets
+23:26:24 done ['trades']
