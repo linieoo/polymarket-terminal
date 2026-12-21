@@ -272,7 +272,7 @@ def wallets(out):
                     log("a trade row:", json.dumps(rows[0])[:700])
                     shown = True
                 for t in rows:
-                    w = t.get("proxyWallet") or t.get("wallet") or t.get("user") or t.get("maker_address") or ""
+                    w = t.get("proxy_wallet") or t.get("proxyWallet") or t.get("wallet") or t.get("user") or t.get("maker_address") or ""
                     i = ids.setdefault(w, len(ids))
                     o.row([(r.get("recv_ns") or 0) // 1_000_000 or r.get("ts"), t.get("timestamp"), r.get("slug") or t.get("slug"), t.get("outcome"),
                            (t.get("side") or "")[:1], t.get("price"), t.get("size"), i,
