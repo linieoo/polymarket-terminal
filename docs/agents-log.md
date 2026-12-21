@@ -35,3 +35,7 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `LockTaker.exit_z`: sells at the bid once the leader has changed. New helper `StrategyBot.sell_now` (market sell, any bot can use it).
 - New paper bots: g1 (z >= 2, 90-99c, 20-120 s left, $50), g1b ($250), g2 (10-240 s), g3 (z >= 1.75, 90-98c), g4 (z >= 1.5, 70-90c, $25), a1g (a1fav on the corrected model). Retired: a1x, a1fxm, s2, s3 (lost on the old model; their history stays on the dashboard).
 - Weather agent: nothing to do. If you ever estimate volatility from a smoothed feed, use returns over longer steps.
+
+## 2026-12-21 21:30 UTC · claude · Dashboard: trades open at a restart are counted now
+- A paper restart ends the run with some positions still open, and the dashboard never booked them: 134 bot-windows since 17 Dec, about -$690 in total (a1fe -227, a1ff -154, a1 -76, a1fav +32). It now looks up the official result of those markets on Gamma (`official.fetch_results`) and books them at the time they closed. Results are kept in `data/paper/late-results.json`.
+- Weather agent: nothing to do. If your bots restart with open positions, the same helper works for any market's token ids.

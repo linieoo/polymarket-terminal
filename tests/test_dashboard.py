@@ -151,3 +151,52 @@ def test_health_rows_come_from_the_newest_runs_in_range(tmp_path):
     with open(tmp_path / "20261221-110000" / "health.jsonl", "a") as fh:
         fh.write(json.dumps({"type": "spike", "start": 3500, "end": 3900}) + "\n")
     assert [r.get("type") for r in health_rows(tmp_path, 3600, 3700)] == ["spike"]
+
+
+def test_trades_open_at_a_restart_are_booked_with_the_official_result(tmp_path):
+    import json
+    import time
+
+    from polysim.dashboard import Follower
+    fill = {"type": "fill", "bot_id": "a", "side": "BUY", "price_u": 500_000, "size_u": 10_000_000, "fee": "0.1"}
+    for run, asset, ts in (("20261218-000000", "U", 2), ("20261218-000000", "L", 3), ("20261218-010000", "N", 9)):
+        (tmp_path / run).mkdir(exist_ok=True)
+        with open(tmp_path / run / "telemetry.jsonl", "a") as fh:
+            fh.write(json.dumps({**fill, "asset": asset, "ts": ts}) + "\n")
+    asked = []
+
+    def results(assets):
+        asked.append(assets)
+        return {"U": ["m1", True, 5], "L": ["m2", False, 6]}
+
+    def load():
+        f = Follower(tmp_path, None, "2026", results)
+        f.start()
+        for _ in range(100):
+            if not f.loading and f.data()["bots"][0]["windows"]:
+                break
+            time.sleep(0.02)
+        return f.data()
+
+    snap = load()
+    (b,) = snap["bots"]
+    assert snap["series"]["a"] == [[5, 4.9], [6, -0.2]] and b["windows"] == 2 and b["pnl"] == -0.2
+    assert b["open_cost"] == 5.1  # the running run's position stays open
+    assert load()["series"] == snap["series"] and asked == [["L", "U"]]  # known results are kept on disk
+
+
+def test_official_results_name_the_winner_and_skip_what_is_not_resolved():
+    from polysim.official import fetch_results
+    seen = []
+
+    def get(url):
+        seen.append(url)
+        if len(seen) == 2:
+            raise OSError("down")
+        return [{"conditionId": "0x1", "clobTokenIds": '["1", "2"]', "outcomePrices": '["0", "1"]',
+                 "closedTime": "2026-12-18 21:05:41+00"},
+                {"conditionId": "0x2", "clobTokenIds": '["3", "4"]', "outcomePrices": '["0.5", "0.5"]'}]
+
+    out = fetch_results([str(i) for i in range(1, 30)], get=get)
+    assert out == {"1": ["0x1", False, 1797627941000], "2": ["0x1", True, 1797627941000]}
+    assert len(seen) == 2 and seen[0].count("clob_token_ids=") == 20 and "closed=true" in seen[0]

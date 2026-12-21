@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .prices import fetch_event, gamma_compact
-from .recorder import SERIES
+from .recorder import GAMMA, SERIES
 
 log = logging.getLogger("polysim.official")
 
@@ -54,6 +54,37 @@ def _closed_ns(closed_time: str | None) -> int | None:
     if t.tzinfo is None:
         t = t.replace(tzinfo=timezone.utc)
     return int(t.timestamp() * 1e9)
+
+
+def fetch_results(assets: list[str], timeout: float = 10.0, get=None) -> dict[str, list]:
+    """asset id -> [condition id, won, closed ms] for those of ``assets`` whose market has resolved.
+    When a request fails, the ones found before it."""
+    import urllib.request
+
+    def _get(url: str):
+        req = urllib.request.Request(url, headers={"User-Agent": "polysim-recorder"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode())
+
+    out: dict[str, list] = {}
+    for i in range(0, len(assets), 20):  # token ids are ~77 digits: keep the URLs short
+        q = "&".join(f"clob_token_ids={a}" for a in assets[i:i + 20])
+        try:
+            markets = (get or _get)(f"{GAMMA}/markets?closed=true&limit=100&{q}")
+        except (OSError, ValueError) as e:
+            log.warning("results of %d assets: %s", len(assets) - i, e)
+            break
+        for m in markets:
+            ids, prices = m.get("clobTokenIds"), m.get("outcomePrices")
+            ids = json.loads(ids) if isinstance(ids, str) else ids or []
+            prices = json.loads(prices) if isinstance(prices, str) else prices or []
+            pays = [float(x) for x in prices]
+            if len(ids) != len(pays) or sorted(pays) != [0.0] * (len(pays) - 1) + [1.0]:
+                continue  # not resolved to one winner (yet)
+            ns = _closed_ns(m.get("closedTime")) or _closed_ns(m.get("endDate"))
+            for a, x in zip(ids, pays):
+                out[str(a)] = [m.get("conditionId") or "", x == 1.0, (ns or 0) // 1_000_000]
+    return {a: out[a] for a in assets if a in out}
 
 
 def backfill_lines(c: dict, start: int, step: int, k_delay_s: float, final_delay_s: float) -> list[dict]:
@@ -127,4 +158,4 @@ def main(argv: list[str] | None = None) -> None:
         print(p)
 
 
-__all__ = ["backfill_lines", "main", "run"]
+__all__ = ["backfill_lines", "fetch_results", "main", "run"]

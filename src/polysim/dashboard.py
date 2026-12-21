@@ -214,6 +214,19 @@ class Tracker:
             else:
                 self._last_market[key] = r.get("ts")
 
+    def settle_late(self, results: dict[str, list]) -> int:
+        """Book open positions whose market resolved after the run had ended (``results``: asset ->
+        [market, won, closed ms]). Returns how many were booked."""
+        n = 0
+        for (bot, asset), fills in list(self.open_fills.items()):
+            if asset in results:
+                market, won, ts = results[asset]
+                held = sum(f[3] if f[1] == "BUY" else -f[3] for f in fills)
+                self.row({"type": "settlement", "bot_id": bot, "market": market, "asset": asset, "winner": won,
+                          "payout": held if won else 0.0, "ts": max(ts, fills[-1][0])})
+                n += 1
+        return n
+
     @staticmethod
     def _position(r: dict, fills: list, payout: float, pnl: float, fees: float) -> list:
         """[open ts, settle ts, market, won, maker shares, taker shares, bought, avg buy, sold, avg sell,
@@ -293,7 +306,8 @@ class Tracker:
 def merged(trackers: list[Tracker]) -> Tracker:
     """One view of several runs in run order: each bot id continues its line
     through restarts. Unsettled fills and open cost count from the newest run
-    only (a restart drops the old run's open positions)."""
+    only (a restart drops the old run's open positions; the Follower books
+    them with the official result)."""
     m = Tracker()
     for t in trackers:
         t.flush_single()
@@ -359,9 +373,12 @@ class Follower(threading.Thread):
 
     CHUNK = 64 << 20
 
-    def __init__(self, paper_dir: Path, run: str | None, since: str = "") -> None:
+    def __init__(self, paper_dir: Path, run: str | None, since: str = "", results=None) -> None:
         super().__init__(daemon=True)
         self.paper_dir, self.run_name, self.since = paper_dir, run, since
+        self.results = results  # looks up asset -> [market, won, closed ms] (official.fetch_results)
+        self.late: dict[str, list] | None = None  # results found so far, kept in LATE
+        self.late_next, self.late_wait, self.late_miss = 0.0, 60.0, []
         self.lock = threading.Lock()
         self.trackers: dict[str, Tracker] = {}  # run name -> tracker, in run order
         self.pos: dict[str, int] = {}
@@ -400,6 +417,43 @@ class Follower(threading.Thread):
             self.trackers[run] = t
             self.version += 1
         return True
+
+    LATE = "late-results.json"  # official results of markets that were still open when their run ended
+
+    def _settle_late(self) -> None:
+        """A restart cuts a run's open positions off before they settle: book them with the official
+        result, so the charts lose no trade. Looks up once a minute, less often while nothing new comes."""
+        if self.results is None:
+            return
+        with self.lock:
+            old = [self.trackers[r] for r in list(self.trackers)[:-1]]
+            want = {a for t in old for _, a in t.open_fills}
+        if not want:
+            return
+        path = self.paper_dir / self.LATE
+        if self.late is None:
+            try:
+                self.late = json.loads(path.read_text())
+            except (OSError, ValueError):
+                self.late = {}
+        miss = sorted(want - set(self.late))
+        if set(miss) - set(self.late_miss):  # a new restart
+            self.late_next, self.late_wait = 0.0, 60.0
+        self.late_miss = miss
+        if miss and time.time() >= self.late_next:
+            got = self.results(miss)
+            self.late_wait = 60.0 if got else min(2 * self.late_wait, 3600.0)
+            self.late_next = time.time() + self.late_wait
+            if got:
+                self.late.update(got)
+                try:
+                    tmp = path.with_suffix(".tmp")
+                    tmp.write_text(json.dumps(self.late))
+                    tmp.replace(path)
+                except OSError:
+                    pass
+        with self.lock:
+            self.version += sum(t.settle_late(self.late) for t in old)
 
     def _write_sidecar(self, run: str) -> None:
         lines = self.kept.pop(run, None)
@@ -463,6 +517,7 @@ class Follower(threading.Thread):
                     self.trackers = {r: self.trackers.setdefault(r, Tracker()) for r in runs}
                     self.loading = False
                     self.updated = time.time()
+                self._settle_late()
             except OSError:
                 pass
             time.sleep(5)
@@ -833,7 +888,8 @@ def main(argv: list[str] | None = None) -> None:
                     help="show runs whose folder name sorts at or after this (default: today, UTC)")
     ap.add_argument("--port", type=int, default=8787)
     args = ap.parse_args(argv)
-    f = Follower(Path(args.paper_dir), args.run, args.since)
+    from .official import fetch_results
+    f = Follower(Path(args.paper_dir), args.run, args.since, fetch_results)
     f.start()
     auth = os.environ.get("POLYSIM_DASH_USER", ""), os.environ.get("POLYSIM_DASH_PASS", "")
     ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(f, *auth)).serve_forever()
