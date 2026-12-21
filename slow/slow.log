@@ -33,3 +33,10 @@
 22:58:12 dvol done
 22:58:12 done ['closed', 'dvol']
 23:04:38 trades-above-btc.csv.zst 561 markets
+23:10:04 trades-hit-btc.csv.zst 742 markets
+23:13:28 trades-between-btc.csv.zst 561 markets
+23:13:42 trades-daily-btc.csv.zst 28 markets
+23:14:03 trades-4h-btc.csv.zst 35 markets
+23:14:46 trades-hourly-btc.csv.zst 112 markets
+23:18:27 trades-above-eth.csv.zst 561 markets
+23:22:22 trades-hit-eth.csv.zst 651 markets
