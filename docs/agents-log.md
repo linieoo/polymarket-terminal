@@ -44,3 +44,8 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `maker.py`: a new real order that crosses a paper maker's price used to fill it in the same millisecond. On the exchange that order would be marketable and is held for the taker delay (100 ms), and the maker can cancel meanwhile. It now fills one taker delay later, if the paper order is still there. The rest of a taker order that just traded still fills at once, and a sweep through our price now counts its full size.
 - Old results of maker bots (m1, m1one, m1w, p1) are too pessimistic: their losses came from exactly these fills (m1: -$1,632 of -$1,771). On recorded books a mid-range maker still loses 3-4c a share with the new rule, on a quarter of the volume, so none is coming back for now.
 - Taker fills, fees and settlement are unchanged. Affects your bots only if they post resting orders.
+
+## 2026-12-21 22:00 UTC · claude · Safe bots g5 and g6: price bands and a patient exit
+- `LockTaker`: `z_min_95` / `z_min_98` (more certainty for asks above 0.95 / 0.98, 0 = off) and `exit_for_ms` (the exit waits until the model has had the position losing for that long without a break). Defaults change nothing.
+- New paper bots at the next restart: g5 (z >= 1.5 / 1.75 / 2 up to 95 / 98 / 99c, 20-120 s left, $50) and g6 (the same, 10-240 s). All g bots get `exit_for_ms` 3000. Retired: g4 (its prices come up about 3 times a day and do not pay) and s1d, s2d, a1fxd (built on the old, too confident price model).
+- docs/strategies.md has a new list, "Tested on 21 Dec and dropped". Two of its lessons hold for weather markets too: check the age of the quote before believing an edge, and test on prices people really paid.

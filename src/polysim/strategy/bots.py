@@ -285,9 +285,14 @@ class LockTaker(StrategyBot):
     bought in 519 windows and lost none (z >= 3.5 on the old model: 430
     windows, 4 lost); on every price real takers paid, 2 of 426.
     ``exit_z``: sell the position when the model has it losing by this many
-    sds (-0.5: the leader has changed). Replayed over the buys of 17-21 Dec a
-    losing trade then cost about 75 % instead of all of it, and the average
-    trade did not get worse; -99 = hold to the end."""
+    sds (-0.5: the leader has changed) for ``exit_for_ms`` without a break.
+    Replayed over the buys of 17-21 Dec a losing trade then cost about 75 %
+    instead of all of it; without the wait, one-second spikes sold winners.
+    -99 = hold to the end.
+    ``z_min_95`` / ``z_min_98``: what z has to be for asks above 0.95 / 0.98
+    (0: the same as below them). The dearer the share, the less a win pays, so
+    the surer it has to be: 1.5 / 1.75 / 2 earned about 1.5 times as much as
+    z >= 2 everywhere on the same days (573 windows, 4 lost)."""
 
     strategy = "L1-lock-taker"
     defaults = {**StrategyBot.defaults,
@@ -301,7 +306,20 @@ class LockTaker(StrategyBot):
                 "need_nowcast": 1,
                 "max_spot_age_ms": 3000,
                 "min_k_dist_usd": 0.0,  # see TwapTaker
-                "exit_z": -99.0}
+                "z_min_95": 0.0,
+                "z_min_98": 0.0,
+                "exit_z": -99.0,
+                "exit_for_ms": 0}
+
+    def __init__(self, **params) -> None:
+        super().__init__(**params)
+        self.losing_since: dict[str, int] = {}  # token -> when our side's z last fell below exit_z
+
+    def _dearest(self, z: float) -> float:
+        """The highest price this z is sure enough for."""
+        p = self.p
+        z95 = p["z_min_95"] or p["z_min"]
+        return p["max_ask"] if z >= (p["z_min_98"] or z95) else min(p["max_ask"], 0.98 if z >= z95 else 0.95)
 
     def _z(self, f: Fair, k_src: str) -> float:
         sd = f.sd
@@ -344,8 +362,11 @@ class LockTaker(StrategyBot):
         ask = ask_u / 1e6
         if not p["min_ask"] <= ask <= p["max_ask"]:
             return self.hold(ctx, w, "ask_out_of_range", ask=ask, **info)
-        did = self.decide(ctx, w, "buy", "locked", ask=ask, usd=p["usd"], limit=p["max_ask"], **info)
-        await self.buy_now(ctx, w, tok, p["usd"], p["max_ask"], did)
+        limit = self._dearest(z)
+        if ask > limit:
+            return self.hold(ctx, w, "too_dear_for_z", ask=ask, limit=limit, **info)
+        did = self.decide(ctx, w, "buy", "locked", ask=ask, usd=p["usd"], limit=limit, **info)
+        await self.buy_now(ctx, w, tok, p["usd"], limit, did)
 
     def _spot_age(self, now: int) -> int | None:
         prim = self.model.ref.last.get(self.model.ref.primary)
@@ -361,9 +382,15 @@ class LockTaker(StrategyBot):
             if shares < MIN_SHARES:  # the venue's smallest order
                 continue
             z = sign * (f.mean - f.k) / f.sd
-            age = self._spot_age(ctx.now_ms())
-            if z >= p["exit_z"] or age is None or age > p["max_spot_age_ms"]:
+            now = ctx.now_ms()
+            age = self._spot_age(now)
+            if age is None or age > p["max_spot_age_ms"]:
                 return self.hold(ctx, w, "already_bought", z=z)
+            if z >= p["exit_z"]:
+                self.losing_since.pop(tok, None)
+                return self.hold(ctx, w, "already_bought", z=z)
+            if now - self.losing_since.setdefault(tok, now) < p["exit_for_ms"]:
+                return self.hold(ctx, w, "maybe_losing", z=z)
             bid_u = ctx.book(tok).best_bid
             if bid_u is None:
                 return self.hold(ctx, w, "no_bid", z=z)

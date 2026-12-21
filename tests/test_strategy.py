@@ -1003,6 +1003,60 @@ def test_lock_taker_sells_once_the_leader_has_changed():
     assert len(sent) == 2 and w.spent_usd == 50.0  # nothing left to sell, and the window is not entered again
 
 
+def test_lock_taker_pays_more_only_when_surer_and_waits_before_it_sells():
+    from decimal import Decimal
+    from types import SimpleNamespace
+
+    from polysim.runner import LocalBook
+    from polysim.strategy import LockTaker
+    from polysim.strategy.base import Window
+    from polysim.strategy.fair import Fair
+    now = [(W5 + 240) * 1000]
+    b = LockTaker(z_min=1.5, z_min_95=1.75, z_min_98=2.0, min_ask=0.80, max_ask=0.99, exit_z=-0.5, exit_for_ms=3000,
+                  hold_log_ms=0)
+    b.model = SimpleNamespace(ref=SimpleNamespace(primary="chainlink", last={"chainlink": (now[0], 115.0)},
+                                                  lead_price=lambda t: (115.0, "x")))
+    w = Window(slug=f"btc-updown-5m-{W5}", series="5m", start_s=W5, end_s=W5 + 300, market_id="0x05", up="U", down="D")
+    b.by_asset = {"U": w, "D": w}
+    up = LocalBook()
+    logs, sent = [], []
+
+    async def place_market_order(**kw):
+        sent.append(kw)
+        return SimpleNamespace(ok=True, status="matched", making_amount=Decimal("50"), taking_amount=Decimal("53"),
+                               order_id=f"o{len(sent)}", message="")
+
+    ctx = SimpleNamespace(bot_id="g5", now_ms=lambda: now[0], seen_ts=now[0], seen_recv=now[0],
+                          book=lambda tok: up if tok == "U" else LocalBook(),
+                          log=lambda row_type, **f: logs.append((row_type, f)),
+                          client=SimpleNamespace(place_market_order=place_market_order))
+
+    def act(z, ask=None):
+        if ask:
+            up.bids, up.asks = {int(ask * 1e6) - 10_000: 500e6}, {int(ask * 1e6): 500e6}
+        ctx.seen_ts = ctx.seen_recv = now[0]
+        b.model.ref.last["chainlink"] = (now[0], 115.0)
+        asyncio.run(b.act(ctx, w, Fair(p_up=0.9, mean=100.0 + 10 * z, sd=10.0, k=100.0, secs_left=60), "official"))
+        return [f for t, f in logs if t == "decision"][-1]["reason"]
+
+    assert act(1.4, 0.90) == "not_locked"
+    assert act(1.6, 0.96) == "too_dear_for_z" and act(1.9, 0.985) == "too_dear_for_z" and not sent
+    for z, limit in ((1.6, "0.95"), (1.8, "0.98"), (2.0, "0.990")):  # the order never pays more than its z allows
+        w.spent_usd, b.pos = 0.0, {}
+        assert act(z, 0.94) == "locked" and sent[-1]["max_price"] == limit
+    w.spent_usd, b.pos, sent[:] = 50.0, {"U": 53.0}, []
+    assert act(-0.6) == "maybe_losing"
+    now[0] += 2000
+    assert act(-0.6) == "maybe_losing" and not sent
+    now[0] += 500
+    assert act(-0.2) == "already_bought"  # it was a spike: the wait starts again
+    now[0] += 1000
+    assert act(-0.6) == "maybe_losing" and not sent
+    now[0] += 3000
+    act(-0.6)
+    assert [o["side"] for o in sent] == ["SELL"]
+
+
 def test_a_sold_position_settles_at_what_it_fetched(hour, tmp_path):
     from polysim.dashboard import Tracker
     from polysim.strategy import LockTaker
