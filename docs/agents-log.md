@@ -67,3 +67,8 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `LockTaker.slow_fair`: uses it from four minutes before the end back to the start. New paper bots h3, h3b, h4 on hourly windows. Why: docs/strategies.md, "Earlier in the hour".
 - `slow.Spot` takes an optional fair-price object; the slow bots behave as before.
 - For the weather agent: the test that made this visible works for any market with a model. Count each trade with the model's hedge taken out (its delta times the move of the underlying), and test with inputs a few seconds older than the trade.
+
+## 2026-12-22 02:30 UTC · claude · Slow bots v4 and v4b: the last two hours before noon
+- `minutes.LeadFair.p_above`: fair price of a fixed strike in the last three hours, with the moves of the last 5 and 15 minutes in it. `polysim-slow` uses it for all its bots; earlier than three hours before the end nothing changes.
+- `SlowBot.sweep` 1: buys through the book for as long as the edge holds (0, the default: only at the best ask it saw). New bots v4 ($20) and v4b ($200, `sweep` 1): favourites at 60-98c, 2c or more under fair, 15 minutes to 2 hours before the end. Why: docs/slow-markets.md.
+- For the weather agent: favourites were cheapest in the last two hours in every Bitcoin and Ether market I could test with a model (hourly windows, above, between). Worth a look in temperature markets too: compare what takers paid for the favourite in the last hours with how often it won.

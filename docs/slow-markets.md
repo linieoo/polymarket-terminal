@@ -17,6 +17,8 @@ Research of 21/22 December 2026 on all trades since 1 November (about 900,000 in
 `slowfair.py`: a volatility forecast from the last hour, 6 hours, day, week and month, times the rhythm of the
 week in New York time, and the measured frequency of moves of that many standard deviations. No trend is assumed.
 It is as good as the market's price on average, not better; it only finds the trades where the market strays.
+In the last three hours `minutes.LeadFair` takes over: the same idea with the moves of the last 5 and 15 minutes in
+it. There it is a little better than the price takers pay (log loss 0.1437 against 0.1483).
 
 ## What pays and what does not
 
@@ -30,10 +32,15 @@ It is as good as the market's price on average, not better; it only finds the tr
 | v1: 1-7 days left, edge ≥ 2c, 60-95c | 590 | +$297 | +2.5 % | +2.7 % | $132 |
 | v3-like: 2-7 days left, edge ≥ 4c | 343 | +$75 | +1.1 % | +3.5 % | $252 |
 | 1-3 days left, edge ≥ 3c, cap $5 | 491 | −$274 | −2.8 % | +3.1 % | $404 |
+| **v4: 15 min - 2 h left, edge ≥ 2c, 60-98c, cap $10** | 232 | +$392 | +8.4 % | +5.6 % (t 3.4) | $56 |
 | no exposure cap | 450 | −$440 | −4.9 % | +4 % | $736 |
 
   So the edge is about 2-3 % a buy, $3-6 a day on $1,000, and one week's luck is several times larger. The column
   "without Bitcoin's direction" subtracts a perfect hedge; counted by weeks it is only 1-2 standard errors from zero.
+* The last two hours before noon are the best part (v4): all four kinds (BTC and Ether, above and between) and both
+  halves gained, and a taker 30, 60 or 120 seconds later still got the same result. Between 3 and 24 hours before the
+  end there is nothing. Takers spent $7,500 a day at such prices, a median of $360 per market, so v4b tries $200 a buy.
+  It is one moment a day: 48 days, five buys on a normal day, one loss in ten.
 * A real hedge does not rescue it. Polymarket's own BTC and ETH perpetuals cost 0.04 % per trade, and near the end
   the hedge has to turn over $100 for every $1 bought: hedging tightly loses everything to fees, a wide band
   (rebalance at $8 per 1 %) keeps +3.7 % a buy, but with worst days as bad as without a hedge.

@@ -6,17 +6,19 @@ Every day Polymarket opens eleven strikes and eleven buckets for the price at
 noon New York time (Binance's one-minute close), a week ahead. Their prices
 move slowly, takers pay a quarter of a cent at most, and nothing here is won
 by speed: the bot looks twice a minute, compares each ask with the fair price
-of ``slowfair.py`` and buys when it is cheap enough.
+of ``slowfair.py`` (last three hours: ``minutes.py``) and buys when it is
+cheap enough.
 
 What it lives from (real trades of 1 Nov - 20 Dec, see docs/slow-markets.md):
 buyers of long shots pay too much, so favourites at 60-95 cents are 2-3 % too
-cheap days before the end. That gain is small next to the luck of where
-Bitcoin goes, so the bots keep their total exposure (dollars gained or lost
+cheap days before the end and about 5 % in the last two hours. That gain is
+small next to the luck of where Bitcoin goes, so the bots keep their total exposure (dollars gained or lost
 per 1 % move) near zero by buying on both sides of the price. What stays is
 the risk of big moves in either direction.
 
 Paper fills: an order is decided on one book and filled ``delay_s`` later on a
-newly fetched one, never dearer than the ask it saw. All bots see the whole
+newly fetched one, never dearer than the ask it saw (``sweep``: than what
+the edge allows). All bots see the whole
 book. One process, one telemetry file that continues over restarts:
 positions and cash are read back from it.
 """
@@ -35,6 +37,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from .minutes import LeadFair
 from .official import fetch_results
 from .recorder import GAMMA
 from .slowfair import SlowFair
@@ -130,9 +133,9 @@ def discover(get=fetch) -> dict[str, Market]:
 class Spot:
     """Binance minute candles of one coin, and the fair prices made from them."""
 
-    def __init__(self, coin: str, get=fetch, fair: SlowFair | None = None) -> None:
+    def __init__(self, coin: str, get=fetch) -> None:
         self.coin, self.symbol, self.get = coin, COINS[coin][1], get
-        self.fair = fair or SlowFair(coin)
+        self.fair = LeadFair(coin)
         self.price = 0.0
         self.at = 0.0  # when the price was fetched
 
@@ -157,6 +160,7 @@ class Spot:
             if not done or len(rows) < 1000:
                 break
             ts = int(done[-1][0] // 1000) + 60
+        self.fair.refresh()
 
     def update(self, now: float) -> None:
         if self.fair.last_ts is None or now - self.fair.last_ts > 600:
@@ -165,6 +169,7 @@ class Spot:
         for r in rows:
             if r[0] / 1000 + 60 <= now:
                 self.fair.add(int(r[0] // 1000), float(r[4]))
+        self.fair.refresh()
         self.price, self.at = float(rows[-1][4]), now
 
     def p_yes(self, m: Market, now: float, spot: float | None = None) -> float:
@@ -195,6 +200,14 @@ def fetch_books(tokens: list[str], get=fetch, chunk: int = 200) -> dict[str, dic
 
 def fee_of(p: float, rate: float) -> float:
     return rate * p * (1.0 - p)
+
+
+def dearest(fair: float, edge: float, rate: float, top: float) -> float:
+    """The highest whole-cent price, up to ``top``, that is still ``edge`` under the fair price after the fee."""
+    c = int(min(fair, top) * 100 + 1e-9)
+    while c > 0 and fair - c / 100 - fee_of(c / 100, rate) < edge - 1e-9:
+        c -= 1
+    return c / 100
 
 
 # --------------------------------------------------------------------- bots
@@ -230,6 +243,7 @@ class SlowBot:
         "usd": 20.0,  # per buy; one buy per market
         "max_end_usd": 160.0,  # into one coin's markets of one day
         "max_exposure": 2.0,  # dollars per 1 % move of a coin, over all open positions
+        "sweep": 0.0,  # 1: buy through the book for as long as edge_min holds; 0: only at the best ask it saw
         "exit_edge": -1.0,  # sell when the bid, less the fee, is this much over the fair price (-1: hold to the end)
         "coins": "btc,eth",
     }
@@ -264,7 +278,8 @@ class SlowBot:
                 f = fair[m.slug] if yes else 1.0 - fair[m.slug]
                 edge = f - ask - fee_of(ask, m.fee_rate)
                 if edge >= p["edge_min"] and p["min_price"] <= ask <= p["max_price"]:
-                    found.append({"market": m, "yes": yes, "ask": ask, "fair": f, "edge": edge, "left_h": left})
+                    limit = max(ask, dearest(f, p["edge_min"], m.fee_rate, p["max_price"])) if p["sweep"] else ask
+                    found.append({"market": m, "yes": yes, "ask": ask, "limit": limit, "fair": f, "edge": edge, "left_h": left})
         found.sort(key=lambda o: -o["edge"])
         out, cash = [], self.cash
         by_end: dict[tuple[str, float], float] = {}
@@ -424,7 +439,7 @@ class SlowPaper:
             books = fetch_books(sorted(toks), self.get)
             for b, o in todo:
                 m = o["market"]
-                self._fill(b, m, o["yes"], True, books.get(m.yes if o["yes"] else m.no), o["ask"], usd=o["usd"],
+                self._fill(b, m, o["yes"], True, books.get(m.yes if o["yes"] else m.no), o["limit"], usd=o["usd"],
                            fair=round(o["fair"], 4), edge=round(o["edge"], 4), left_h=round(o["left_h"], 2),
                            spot=self.spots[m.coin].price, exposure=round(o["exposure"], 3),
                            exposure_after=round(o["exposure_after"], 3))

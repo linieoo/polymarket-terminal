@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from polysim.slow import SlowBot, SlowPaper, dollars, parse_market
+from polysim.slow import SlowBot, SlowPaper, dearest, dollars, parse_market
 from polysim.slowfair import SlowFair, half_hour
 
 NOW = 1797872400.0  # 21 Dec 2026 17:00 UTC, noon in New York
@@ -142,3 +142,37 @@ def test_it_can_sell_when_the_market_pays_the_fair_price(tmp_path):
     f = rows(tmp_path, "fill")
     assert [x["side"] for x in f] == ["BUY", "SELL"] and f[1]["price_u"] == 999_000 and not sp.bots["v2"].held
     assert sp.bots["v2"].cash == pytest.approx(1000 - 20 - 0.04 + 24.975 - 0.01 * 0.999 * 0.001 * 25, abs=1e-4)
+
+
+def test_in_the_last_two_hours_it_takes_every_offer_that_is_cheap_enough(tmp_path):
+    assert dearest(0.90, 0.02, 0.01, 0.98) == 0.87 and dearest(0.999, 0.01, 0.01, 0.95) == 0.95
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $46,900 on December 24?")]}])
+    net.t = END - 3600
+    kw = dict(min_hours=0.25, max_hours=2, max_price=0.98, usd=200, max_exposure=1000, max_end_usd=600)
+    sp = service(tmp_path, net, SlowBot.make("v4", **kw), SlowBot.make("v4b", sweep=1, **kw))
+    net.book("a-N", 0.05, 0.99)
+    sp.look()
+    m = sp.markets["a"]
+    f = sp.spots["btc"].p_yes(m, net.t)
+    assert 0.6 < f < 0.95 and not rows(tmp_path, "fill")
+    top = dearest(f, 0.02, 0.01, 0.98)
+    asks = [(top - 0.03, 50), (top - 0.01, 60), (top, 40), (round(top + 0.01, 2), 5000)]
+    net.books["a-Y"] = {"bids": [], "asks": [{"price": f"{p:.2f}", "size": str(n)} for p, n in asks]}
+    net.t += 30
+    sp.look()
+    got = {x["bot_id"]: x for x in rows(tmp_path, "fill")}
+    assert got["v4"]["size_u"] == 50e6 and got["v4b"]["size_u"] == 150e6  # the best offer, and all three cheap ones
+    assert got["v4b"]["price_u"] == round(sum(p * n for p, n in asks[:3]) / 150 * 1e6)
+    assert got["v4b"]["left_h"] == pytest.approx(0.99, abs=0.01)
+
+
+def test_the_strike_chance_changes_smoothly_into_the_last_hours():
+    from polysim.minutes import LeadFair
+    f = LeadFair("btc")
+    for i in range(43400):
+        f.add(NOW - (43400 - i) * 60, 47000.0 * (1.0005 if i % 2 else 1.0))
+    f.refresh()
+    near = f.p_above(NOW, NOW + 179 * 60, 47300, 47000)
+    assert near == pytest.approx(f.p_above(NOW, NOW + 182 * 60, 47300, 47000), abs=0.03)
+    assert f.p_above(NOW, NOW + 1800, 47300, 47000) < near < 0.5  # less time, less chance
+    assert f.p_above(NOW, NOW + 1800, 47000 ** 2 / 47300, 47000) == pytest.approx(1 - f.p_above(NOW, NOW + 1800, 47300, 47000), abs=1e-9)

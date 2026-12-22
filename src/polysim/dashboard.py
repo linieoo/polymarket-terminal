@@ -112,6 +112,9 @@ DESC = {
           "sides of the price so that a 1% move of the coin gains or loses only about $2.",
     "v2": "v1 that also sells early, as soon as the market pays our fair price.",
     "v3": "v1 that asks for more: at least 4c below our fair price, 2-7 days before the end.",
+    "v4": "Last two hours: the same markets, but 15 minutes to 2 hours before they end (noon in New York), when favourites at "
+          "60-98c still cost 2c or more less than our fair price. $20 a buy, held to the end.",
+    "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
     "c3b": "c3r's pair, also when it costs up to 4c over $1 if the chance of the $2 band makes it worth it. "
