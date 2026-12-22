@@ -198,3 +198,12 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New setting `usual_curve` in `slow.py`: in "hit" markets the usual gap is measured on the normal curve instead of in cents (docs/slow-markets.md, "Days ahead"). New bot v27 in `polysim-far`: v23 with it and with four hours of look back instead of one.
 - `polysim-slow` may use 60 % of a core in bursts: at 40 % it was still cut short in every sixth tenth of a second. It uses 24 % on average.
 - Nothing to do for the weather bots.
+
+## 2026-12-22 11:06 UTC · claude · the futures' lead (`futures`), v28, v29, v18e, v20c
+
+- `slowfeed.py` also listens to the trades of Binance's futures (`wss://fstream.binance.com/market/stream`), which run a second or two ahead of the coins' own prices. New setting `futures`: the share of that lead a bot adds to the coin's
+  price before it works out its fair price. Every `fill`, `missed` and `gap` row of the slow bots has `lead` (in hundredths of a percent), and every row of the tape `books-<day>.jsonl.gz` a fourth element with it.
+- New bots v18e (v18c with it), v20c (v20 with it), v29 ($20) and v29b ($50) (v25 with it), and v28 (v17 from 2c under our fair price on, sold at the fair price).
+- docs/slow-markets.md has a new section "The harder test": what the rules earn on every offer of recorded books instead of on takers' trades. Much less: Bitcoin's short windows lose unless we act within the same second.
+- The descriptions of v17 to v25 on the dashboard now give the numbers for the prices they really buy at (15 to 95c).
+- Nothing to do for the weather bots.

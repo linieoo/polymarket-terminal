@@ -80,6 +80,7 @@ USUAL_S, USUAL_LOOKS, USUAL_SKIP_S = 300.0, 60, 3.0  # our usual gap to the mark
 USUAL_LEAST, USUAL_WIDE = 6, 0.08  # from this many looks on, only at books not wider than this
 BUSY_S, BUSY_TRADES = 300.0, 20  # a market with more trades than this in the last seconds is a busy one (busy_edge)
 COIN_S, COIN_SLACK_S = 5.0, 5.0  # coin_min looks at the coin's price this long ago, or this much longer at most
+LEAD_MIN = 1e-5  # a smaller lead of the futures than this (0.1 basis points) changes nothing
 NEW_YORK = ZoneInfo("America/New_York")
 NORMAL = NormalDist()
 
@@ -351,6 +352,7 @@ class SlowBot:
         "busy_edge": 0.0,  # ... while the market is busy, or not watched for long enough to know (0: edge_min there too)
         "coin_min": -9.0,  # what the coin's last seconds must have added to the fair price, in dollars a share:
         # -0.01 = no buy when it just fell by a cent or more (the market is right then), 0.01 = only gaps the coin just opened
+        "futures": 0.0,  # move the coin's price by this share of its futures' lead (SlowFeed.lead) before working out the fair price
         "usual": 0.0,  # take this share of our usual gap to the market (last 5 minutes) out of the fair price first
         "usual_s": 0.0,  # ... of these last seconds instead, and no trade where it is not known yet
         "usual_curve": 0.0,  # 1: measure it on the normal curve in "hit" markets, where we are far off: in cents it changes with the price
@@ -578,6 +580,7 @@ class SlowPaper:
         self.past: dict[tuple[str, float, bool, bool], deque[tuple[float, float]]] = {}
         self.deals: dict[str, tuple[float, deque[int]]] = {}  # market -> since when its trades are counted, exchange ms of the last ones
         self.ticks: dict[str, deque[tuple[float, float]]] = {}  # coin -> time, price of the last looks
+        self.leads: dict[str, float] = {}  # coin -> how far its futures are ahead of its price (natural logarithm)
         self.n, self.out = 0, out
         path = out / "telemetry.jsonl"
         self.restore(path)
@@ -706,14 +709,26 @@ class SlowPaper:
                 out[k] = len(times)
         return out
 
+    def ahead(self, now: float, live: dict[str, Market], fair: dict[str, float], share: float) -> dict[str, float]:
+        """The fair prices with each coin's price moved by this share of its futures' lead, in markets near their end."""
+        moved = {c: s.price * math.exp(share * lead) for c, s in self.spots.items() if abs(lead := self.leads.get(c, 0.0)) >= LEAD_MIN}
+        if not share or not moved:
+            return fair
+        return {k: self.spots[m.coin].p_yes(m, now, moved[m.coin]) if m.coin in moved and 0 < m.end - now <= NEAR_H * 3600 else fair[k]
+                for k, m in live.items()}
+
+    def lead_bp(self, coin: str) -> float:
+        """How far the coin's futures are ahead of its price, in hundredths of a percent, for the logs."""
+        return round(1e4 * self.leads.get(coin, 0.0), 2)
+
     def coin_move(self, m: Market, now: float) -> float | None:
         """What the coin's last COIN_S seconds did to the fair price of Yes; None if its price then is not known."""
         old = next((p for at, p in reversed(self.ticks.get(m.coin, ())) if at <= now - COIN_S), None)
         return None if old is None or m.end <= now else self.spots[m.coin].p_yes(m, now) - self.spots[m.coin].p_yes(m, now, old)
 
     def tend(self, now: float, live: dict[str, Market], books: dict[str, Book], fair: dict[str, float],
-             usual: dict[tuple[float, bool], dict[str, float]], prints: list[Print]) -> None:
-        """The resting orders: what hit them since the last look, and where they go now."""
+             own, prints: list[Print]) -> None:
+        """The resting orders: what hit them since the last look, and where they go now (``own``: the fair prices a bot goes by)."""
         def levels(slug: str, yes: bool, buy: bool) -> list[tuple[float, float]]:
             return side_levels(books.get(live[slug].yes if yes else live[slug].no), "bids" if buy else "asks")
 
@@ -733,7 +748,7 @@ class SlowPaper:
 
         for b in self.bots.values():
             if b.rests:
-                want = b.quotes(now, live, books, b.own(fair, usual), move)
+                want = b.quotes(now, live, books, own(b), move)
                 for k in live:
                     if k in want or k in self.desk.orders:
                         self.desk.place(now, b.bot_id, k, want.get(k, {}), b.p["rebuy_min"] * 60)
@@ -822,6 +837,7 @@ class SlowPaper:
                 list(pool.map(lambda c: self.spots[c].update(now), coins))
             books = fetch_books([t for m in live.values() for t in (m.yes, m.no)], self.get)
         now = self.clock()
+        self.leads = {c: self.feed.lead(c, self.spots[c].price) for c in coins} if self.feed and self.feed.alive() else {}
         for c in coins:
             ticks = self.ticks.setdefault(c, deque())
             ticks.append((now, self.spots[c].price))
@@ -835,6 +851,8 @@ class SlowPaper:
             if at:
                 fair[k] = f
         live = {k: m for k, m in live.items() if k in fair}
+        ahead = {share: self.ahead(now, live, fair, share) for share in {b.p["futures"] for b in self.bots.values()}}
+        own = lambda b: b.own(ahead[b.p["futures"]], usual)
         self.fair = {**self.fair, **fair} if near else fair
         if self.feed and not near:
             self.feed.follow({t for m in self.followed(now, near=True).values() for t in (m.yes, m.no)})
@@ -851,7 +869,7 @@ class SlowPaper:
             prints = self.feed.new_prints()
             trades = self.count(live, prints, now)
             if any(b.rests for b in self.bots.values()):
-                self.tend(now, live, books, fair, usual, prints)
+                self.tend(now, live, books, fair, own, prints)
         elif near:  # blind: no resting orders, and nobody knows how busy a market is
             self.desk.clear()
             self.deals.clear()
@@ -863,8 +881,8 @@ class SlowPaper:
 
         since = {k: g["from"] for k, g in self.gaps.items()}
         todo = [(b, o) for b in self.bots.values()
-                for o in b.wants(now, live, books, self.spots, b.own(fair, usual), since, trades, coin)]
-        out = [(b, o) for b in self.bots.values() for o in b.exits(now, books, b.own(fair, usual))]
+                for o in b.wants(now, live, books, self.spots, own(b), since, trades, coin)]
+        out = [(b, o) for b in self.bots.values() for o in b.exits(now, books, own(b))]
         if todo or out:
             self.sleep(self.delay_s)
             toks = {(o["market"].yes if o["yes"] else o["market"].no) for _, o in todo} | {o["position"].token for _, o in out}
@@ -875,12 +893,12 @@ class SlowPaper:
                 self._fill(b, m, o["yes"], True, books.get(m.yes if o["yes"] else m.no), o["limit"], usd=o["usd"],
                            trades=trades.get(m.slug), coin_moved=None if d is None else round(d if o["yes"] else -d, 4),
                            fair=round(o["fair"], 4), edge=round(o["edge"], 4), left_h=round(o["left_h"], 2),
-                           spot=self.spots[m.coin].price, exposure=round(o["exposure"], 3),
+                           spot=self.spots[m.coin].price, lead=self.lead_bp(m.coin), exposure=round(o["exposure"], 3),
                            exposure_after=round(o["exposure_after"], 3))
             for b, o in out:
                 x = o["position"]
                 self._fill(b, x.market, x.yes, False, books.get(x.token), o["bid"], shares=x.shares, fair=round(o["fair"], 4),
-                           edge=round(o["edge"], 4), spot=self.spots[x.market.coin].price)
+                           edge=round(o["edge"], 4), spot=self.spots[x.market.coin].price, lead=self.lead_bp(x.market.coin))
         if now >= self.next_settle:
             self.next_settle = now + 60
             self.settle(now)
@@ -915,7 +933,8 @@ class SlowPaper:
                 if (k, yes) not in self.gaps:
                     g = {"slug": k, "yes": yes, "from": round(now, 1), "ask": ask, "fair": round(f, 4),
                          "left_h": round((m.end - now) / 3600, 3), "usd": round(usd, 2), "edge": round(edge, 4),
-                         "edge_top": 0.0, "usd_top": 0.0, "looks": 0, "lasted": None, "after": [], "token": m.yes if yes else m.no}
+                         "lead": self.lead_bp(m.coin), "edge_top": 0.0, "usd_top": 0.0, "looks": 0, "lasted": None, "after": [],
+                         "token": m.yes if yes else m.no}
                     self.gaps[k, yes] = g
                     self.cheap.append(g)
                 g = self.gaps[k, yes]
@@ -937,7 +956,8 @@ class SlowPaper:
     def keep_books(self, now: float, live: dict[str, Market], books: dict[str, Book], fair: dict[str, float]) -> None:
         """Our fair price, the best bid and the best offer (price, dollars) of every market near its end: a tape to test rules on.
 
-        ``books-<day>.jsonl.gz``: [time, {coin: price}, {market: [fair price of Yes, bid, dollars, ask, dollars]}]."""
+        ``books-<day>.jsonl.gz``: [time, {coin: price}, {market: [fair price of Yes, bid, dollars, ask, dollars]},
+        {coin: how far its futures are ahead, in hundredths of a percent}]."""
         row = {}
         for k, m in live.items():
             if m.end - now > NEAR_H * 3600 and now % TAPE_FAR_S >= TAPE_S:
@@ -945,7 +965,8 @@ class SlowPaper:
             book = books.get(m.yes)
             row[k] = [round(fair[k], 4)] + [x for side in ("bids", "asks") for p, size in (side_levels(book, side) or [(None, 0)])[:1]
                                             for x in (p, round((p or 0) * size, 1))]
-        self.tape.append(json.dumps([round(now, 2), {c: s.price for c, s in self.spots.items()}, row], separators=(",", ":")))
+        self.tape.append(json.dumps([round(now, 2), {c: s.price for c, s in self.spots.items()}, row, {c: self.lead_bp(c) for c in self.leads}],
+                                    separators=(",", ":")))
         if now >= self.next_write:
             self.next_write = now + TAPE_WRITE_S
             with open(self.out / f"books-{time.strftime('%Y%m%d', time.gmtime(now))}.jsonl.gz", "ab") as f:

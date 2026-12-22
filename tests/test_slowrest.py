@@ -103,6 +103,9 @@ class Feed:
     def price(self, coin):
         return self.px
 
+    def lead(self, coin, price):
+        return 0.0
+
     def new_prints(self):
         out, self.prints = self.prints, []
         return out

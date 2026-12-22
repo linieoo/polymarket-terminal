@@ -294,6 +294,72 @@ without costing anything (2c, $20, price one second old, $ a day and its swing):
 +$81, 67), against the last trader +$223 (119; +$210, 115), worst day when late -$56 instead of -$113. Since the new exchange, when late, +$61 instead of +$31.
 Bots v25 ($20) and v25b ($50). How far the usual gap looks back (5 minutes to an hour) makes no difference here.
 
+The tests above buy from 30c on, the bots from 15c on. At the bots' own settings (15 to 95c, $20 an order, price one second old, 95 days, `livecfg.sh`), dollars a day:
+
+| bot | first at every offer | always 2 s late | against the last trader, a cent over his price |
+| --- | --- | --- | --- |
+| v17 | +187 | +79 | +250 |
+| v19 | +204 | +92 | +288 |
+| v22 | +202, no losing day | +118, 91 % of days up, worst -138 | +332 |
+| v25 | +215, no losing day | +109, 94 %, -98 | +345, 95 %, -107 |
+| v25b ($50) | +274 | +149 | +784 |
+
+A cent is not the spread everywhere. In the live books it is 1c in Bitcoin's and 2c in Ether's hourly windows, 3 to 4c in those of Solana and XRP, 2c in the noon strikes and
+6 to 12c in the hourly strikes (`spreads.py`). With those spreads the last column is +$171, +$187, +$202 and +$206 a day (v17, v19, v22, v25), and only +$37 to +$55 when also two seconds late
+(`oppreal.py`). A quarter to a third of the day's profit falls between 9 and 12 in the morning in New York (`hours.py`).
+
+## The harder test: every offer in the live books
+
+Past trades of takers contain only the moments in which somebody wanted an offer, and those traders pick their moments well. The harder test takes every offer that stood in a
+recorded book, wanted or not.
+
+**Bitcoin's short windows, once a second** (our own recording of 17 to 21 December, 1,502 windows, `books15.py` and `books16.py`). On past trades the calm rule earned about $520 a day in the 5-minute
+windows. On every offer it loses, at every setting. Dollars a day, 4c, one $20 order a side, the coin's price of the second before:
+
+| 5-minute windows | bought in the same second | 1 s later | 2 s later |
+| --- | --- | --- | --- |
+| sold at the fair price less 1c (the fee of 0.05 a second time) | -546 | -783 | -690 |
+| ... with the futures' lead (`futures=1`) | -128 | -463 | -415 |
+| held to the end | +4 | -322 | -161 |
+| ... with the futures' lead | +114 | -267 | -321 |
+| ... with the futures' lead and the usual gap out | +288 (t 2.8) | -89 | -247 |
+
+So only somebody who acts within the second earns there, and he has to win the race for the good offers: those that are still there a second later are the bad ones. The
+middle of the book is 1 to 1.5c below what was paid five seconds after a buy that came one second late.
+
+**The futures' lead.** Binance's futures run a second or two ahead of the coin's own price. In the night of 22 December the coin followed 34 to 46 % of the futures' lead (ln(future / coin) less its mean of the last five minutes) within a second and 66 to 80 %
+within five (Bitcoin and Ether; Solana and XRP half of that). `futures=1` moves the coin's price by all of it before the fair price is worked out. On every live offer of that night (tape, 04:33 to 11:00 UTC, `tapefut2.py`; profit
+without the coin's direction, taken out with the futures' price of the moment after the buy, because the move the futures announce is not luck), % of the money:
+
+| | our price alone | with the futures' lead |
+| --- | --- | --- |
+| 5- and 15-minute windows, 4c, usual gap out (v18c, v20) | +2.9 (± 1.0) | +5.8 (± 1.4) |
+| ... five seconds later | +3.6 (± 1.8) | +6.7 (± 2.7) |
+| 5- and 15-minute windows, 4c, plain price (v18) | +3.8 (± 1.6) | +4.9 (± 1.9) |
+| slower markets, v17 / v22 / v25 | +4.0 / +0.1 / +0.1 | +6.7 / +0.8 / -1.3 (each ± 1.5 to 6) |
+
+On past trades of the slower markets since 18 November (`pastfut.py`, `pastfut2.py`, Bitcoin and Ether) five rules together earn 6 % more dollars with it when first at every offer, the same when two seconds late and 7 % more against
+the last trader. The lead is worth only half a cent there. Bots v18e and v20c (v18c and v20 with it), v29 and v29b (v25 and v25b with it).
+
+**The slower markets, every five seconds** (tape of the live bots, 22 December 04:33 to 11:02 UTC, `tapekinds.py`), $20 an order, without the coin's direction, % of the money:
+
+| | v17 | v28 (v17 from 2c on, sold at the fair price) | v19 | v22 | v25 |
+| --- | --- | --- | --- | --- | --- |
+| at once | +5.5 (± 6.6) | +6.1 (± 4.9) | +2.6 (± 4.8) | +1.8 (± 2.8) | +0.1 (± 1.3) |
+| five seconds later | -0.7 (± 6.8) | +5.2 (± 7.5) | -3.5 (± 5.7) | -0.3 (± 4.9) | -2.7 (± 2.3) |
+
+Too little to decide. For the same six hours of a night the past trades of the last month promise only +$28 (v17), +$34 (v19) and +$36 (v25) first at every offer, +$13, +$18 and +$27 two seconds late, with a swing of $36 to
+$117 from night to night (`nighthours.py`); the tape gives +$45, +$25 and +$1. So v17 and v19 are in line with the past trades and v25 is worse. Most of it comes from the hourly strikes of Ether.
+
+From closer up, 1,703 offers of 3c or more that the bots saw (`gap` rows, bought half a second later at the price then asked, `gapstudy.py`): the middle of the book is 2.6c below the cost five seconds later, our own price is 0.5c
+above it after five minutes, and one offer in six was gone within the half second. In tight books (2c or less) these offers were worth 4.5 to 5c more than they cost at the end, in wide ones (over 4c) 3.2c less, but asking for a tight
+book does not help the rule (`tapespread.py`).
+
+**Days ahead, once a minute** (books recorded from 22:57 to 10:33 UTC, `bookfair.py`, `bookrule.py`): v27 -1.4 % and v23 -2.3 % of the money without the direction, not the +4 to +5 % of the past trades.
+
+So the tables on past trades in this file are the upper end of what to expect. The bots' own fills and a longer tape decide: after about three days the tape alone tells +5 % from nothing. v28 is new: the best rule here, but the
+weakest in the hardest test on past trades (against the last trader, two seconds late, with the spreads of the live books, since 18 November: -$11 a day; v17 +$10, v19 +$33, v22 +$36, v25 +$39).
+
 ## Short windows: only for the fast
 
 The calm rule (one $20 order a side, 4c, 15 to 95c, sold from 1c under the fair price on) in 5- and 15-minute windows on all trades of takers, dollars a day,
@@ -321,8 +387,8 @@ Two warnings about numbers without the coin's direction in short windows. After 
 within a minute on our own scale: the market already knows something our price does not (`revert.py`). A hedge booked at the coin's price of the trade earns that
 move, a bot does not, so those numbers were about twice too high; in the slower markets there is no such drift (`drift.py`: within two standard errors of
 nothing in every market). And part of what the market knows is the futures price: Binance's futures run ahead of its spot price, which follows 50 to 90 % of the
-gap within 15 seconds (`futlead.py`). With it our price gets closer to the results in every test (t 3 to 7), but the rule earns about the same (`seqfut.py`), so
-it is not built in.
+gap within 15 seconds (`futlead.py`). With it our price gets closer to the results in every test (t 3 to 7). On past trades the rule earns about the same with it
+(`seqfut.py`), on every offer of the live books it helps ("The harder test"). Bots v18e (v18c with it) and v20c (v20 with it) try it out.
 
 Here too it helps to take only gaps the coin has just opened (its last five seconds moved our price by 1c or more towards the buy, `short2.py`; since the new
 exchange, usual gap out). 15-minute windows of all three coins: +$153 a day instead of +$165 with a quarter fewer buys and a smaller swing in each, two seconds late
@@ -369,7 +435,7 @@ z-values), and look back four hours instead of one. All markets of the table and
 | --- | --- | --- | --- |
 | v23 (cents, one hour) | +113 a day, 98 % of days up, worst -20 | +45, 75 %, -32 | +111, 80 %, -96 |
 | **v27 (curve in "hit" markets, four hours)** | **+159, 94 %, -18** | **+68, 75 %, -80** | **+150, 84 %, -74** |
-| only the curve in "hit" markets, one hour | +123 | +54 | +120 |
+| only the curve in "hit" markets, one hour | +123 | +53 | +120 |
 | October's monthly "hit" markets, not used for choosing: v23 / v27 | +16 / +24 | +5 / +11 | +3 / +9 |
 
 In noon strikes and in the last hours of the slower markets the curve is no better than cents. v27 binds $360 on average and less than $710 for 95 % of the time. Dead ends on the way: a limit on what all
@@ -391,6 +457,6 @@ say how long and how many dollars were offered 3c or more under the fair price a
 fair price, the bid and the ask 0.5, 1, 5, 30 and 300 seconds after it turned cheap), `later` rows what a bought share was worth
 1, 5 and 30 seconds after the buy: a price of ours that was only late shows there at once. `books-<day>.jsonl.gz` in the same folder is a tape for
 testing rules on every offer, not only on those a real taker wanted: every 5 seconds our fair price, the best bid and the
-best offer of all markets in their last 3 hours, every 30 seconds of the others that are watched. `wait_s` makes a bot wait until
+best offer of all markets in their last 3 hours, every 30 seconds of the others that are watched, and how far each coin's futures are ahead of its price. `wait_s` makes a bot wait until
 an offer has been cheap for that long (v9s, v10s). `rest_buy` and `rest_sell` make a bot rest orders (v12, v13); `order_changes` in its
 `open_value` rows counts the orders sent and cancelled.

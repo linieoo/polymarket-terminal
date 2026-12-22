@@ -378,7 +378,8 @@ def test_a_tape_of_the_markets_near_their_end(tmp_path):
         sp.look(near=True)
     (path,) = tmp_path.glob("books-*.jsonl.gz")
     tape = [json.loads(line) for line in gzip.open(path, "rt")]
-    t, spot, markets = tape[-1]
+    t, spot, markets, leads = tape[-1]
+    assert leads == {}  # no feed, no futures
     assert len(tape) == 11 and tape[1][0] - tape[0][0] == 6 and set(spot) == {"btc", "eth"}
     assert markets["a"] == [round(sp.fair["a"], 4), 0.40, 40.0, 0.42, 42.0]
 
@@ -547,7 +548,7 @@ class Feed:
     """The live feed, by hand: every book has 50 shares on both sides."""
 
     def __init__(self, px=47000.0):
-        self.px, self.books, self.prints, self.up = px, {}, [], True
+        self.px, self.books, self.prints, self.up, self.ahead = px, {}, [], True, 0.0
 
     def quote(self, slug, bid, ask):
         """The market in Yes; No is its mirror."""
@@ -566,6 +567,9 @@ class Feed:
 
     def price(self, coin):
         return self.px
+
+    def lead(self, coin, price):
+        return self.ahead
 
     def new_prints(self):
         out, self.prints = self.prints, []
@@ -742,6 +746,51 @@ def test_the_feed_keeps_books_and_prices_and_knows_when_it_is_blind(tmp_path):
     assert f.book("Y").asks == [(0.45, 9.0)]
     t[0] += SILENT_S + 1
     assert not f.alive()
+
+
+def test_the_feed_knows_how_far_the_futures_are_ahead(tmp_path):
+    from polysim.slowfeed import LEAD_LEAST, SILENT_S, SlowFeed
+
+    t = [1000.0]
+    f = SlowFeed({"btc": "BTCUSDT"}, tmp_path, clock=lambda: t[0])
+    future = lambda price: f.on_future(json.dumps({"stream": "btcusdt@aggTrade", "data": {"s": "BTCUSDT", "p": str(price)}}))
+    assert f.lead("btc", 50000.0) == 0  # nothing heard yet
+    for i in range(LEAD_LEAST):
+        future(49980)  # futures usually cost 4 basis points less
+        assert f.lead("btc", 50000.0) == 0
+        t[0] += 0.5
+        f.lead("btc", 50000.0)  # twice a second changes nothing
+        t[0] += 0.5
+    future(49990)
+    lead = f.lead("btc", 50000.0)
+    assert lead == pytest.approx(2e-4 * LEAD_LEAST / (LEAD_LEAST + 1), rel=0.01)
+    assert f.lead("btc", 50010.0) == pytest.approx(lead - 2e-4, abs=1e-6)  # the coin has followed
+    t[0] += SILENT_S + 1
+    assert f.lead("btc", 50000.0) == 0
+
+
+def test_a_bot_can_go_by_the_futures_when_they_run_ahead(tmp_path):
+    net, feed = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}]), Feed()
+    net.t = END - 3600
+    kw = dict(min_hours=0.2, max_hours=3, min_price=0.2, max_price=0.9, max_exposure=999, edge_min=0.04, max_buys=9, rebuy_min=0)
+    sp = service(tmp_path, net, SlowBot.make("spot", **kw), SlowBot.make("ahead", **kw, futures=1), feed=feed)
+    net.book("a-Y", 0.4, 0.6)
+    net.book("a-N", 0.4, 0.6)
+    sp.look()
+    f = sp.fair["a"]
+    feed.quote("a", f - 0.08, f - 0.05)
+    net.book("a-Y", round(f - 0.08, 3), round(f - 0.05, 3))
+    feed.ahead = -5e-4  # the futures have fallen by 5 basis points already: Yes only looks cheap
+    sp.look(near=True)
+    (b,) = rows(tmp_path, "fill")
+    assert (b["bot_id"], b["asset"], b["lead"]) == ("spot", "a-Y", -5.0) and sp.fair["a"] == pytest.approx(f, abs=1e-3)
+    net.t += 60
+    feed.quote("a", f - 0.02, f)
+    net.book("a-Y", round(f - 0.02, 3), round(f, 3))
+    feed.ahead = 5e-4  # now they have risen: Yes is cheap although the coin's own price does not say so yet
+    sp.look(near=True)
+    assert [(b["bot_id"], b["asset"], b["lead"]) for b in rows(tmp_path, "fill")[1:]] == [("ahead", "a-Y", 5.0)]
+    assert sp.ahead(net.t, {"a": sp.markets["a"]}, {"a": 0.5}, 0.0) == {"a": 0.5}
 
 
 def test_with_a_feed_markets_near_their_end_are_watched_all_the_time(tmp_path):

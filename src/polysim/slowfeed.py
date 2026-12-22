@@ -5,12 +5,15 @@ books instead of asking for them again and again. The books come over the
 recorder's connection (its subscriptions, sequence checks and reconnects) and
 are kept in memory only; the prices are Binance's trades. Whenever either is
 silent for a few seconds ``alive`` is False and the bots go back to asking.
+A third websocket brings the trades of Binance's futures, which run ahead of
+the coins' own prices by a second or two (``lead``); the bots can do without it.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import threading
 import time
 from collections import deque
@@ -23,7 +26,9 @@ from .recorder import Recorder
 from .runner import LocalBook
 
 PRICES = "wss://data-stream.binance.vision/stream?streams="
+FUTURES = "wss://fstream.binance.com/market/stream?streams="
 SILENT_S = 5.0
+LEAD_S, LEAD_LEAST = 300.0, 60  # the futures' usual distance from the coin's price: over these last seconds, once a second, from this many on
 STATUS_S = 900
 
 log = logging.getLogger("polysim.slowfeed")
@@ -53,6 +58,8 @@ class SlowFeed(Recorder):
         self.ready: dict[str, Book] = {}  # books handed out since their last change
         self.changes = 0
         self.trades: dict[str, float] = {}  # coin -> last trade's price
+        self.futures: dict[str, tuple[float, float]] = {}  # coin -> when its future last traded, at what price
+        self.apart: dict[str, deque[tuple[float, float]]] = {}  # coin -> time, ln(future / coin), once a second
         self.prints: deque[tuple[float, int, str, float, float]] = deque(maxlen=50_000)  # trades in these markets, see slowrest.Print
         self.heard = {"books": 0.0, "prices": 0.0}  # when each socket last said something
 
@@ -83,6 +90,19 @@ class SlowFeed(Recorder):
 
     def price(self, coin: str) -> float:
         return self.trades[coin]
+
+    def lead(self, coin: str, price: float) -> float:
+        """How far the coin's future is ahead of ``price``: ln(future / price) less what that usually is; 0 if not known."""
+        now = self.clock()
+        at, future = self.futures.get(coin, (-math.inf, 0.0))
+        if now - at > SILENT_S:
+            return 0.0
+        d, past = math.log(future / price), self.apart.setdefault(coin, deque())
+        if not past or now - past[-1][0] >= 1.0:
+            past.append((now, d))
+        while past[0][0] < now - LEAD_S:
+            past.popleft()
+        return d - sum(x for _, x in past) / len(past) if len(past) >= LEAD_LEAST else 0.0
 
     def new_prints(self) -> list[tuple[float, int, str, float, float]]:
         """The trades since the last call."""
@@ -134,24 +154,32 @@ class SlowFeed(Recorder):
             self.trades[coin] = float(d["p"])
         self.heard["prices"] = self.clock()
 
-    async def _prices(self) -> None:
+    def on_future(self, frame: str | bytes) -> None:
+        d = loads(frame)["data"]
+        coin = next((c for c, s in self.symbols.items() if s == d["s"]), None)
+        if coin is not None:
+            self.futures[coin] = self.clock(), float(d["p"])
+
+    async def _listen(self, name: str, base: str, on_frame) -> None:
+        """Every coin's trades from one of Binance's websockets."""
         import websockets
 
-        url, backoff = PRICES + "/".join(f"{s.lower()}@aggTrade" for s in self.symbols.values()), 1.0
+        url, backoff = base + "/".join(f"{s.lower()}@aggTrade" for s in self.symbols.values()), 1.0
         while True:
             started = time.monotonic()
             try:
                 async with websockets.connect(url, max_size=None, ping_interval=20) as ws:
                     async for frame in ws:
-                        self.on_trade(frame)
+                        on_frame(frame)
             except Exception as e:  # not CancelledError
-                log.warning("prices ended: %s", e)
+                log.warning("%s ended: %s", name, e)
             backoff = 1.0 if time.monotonic() - started > 60 else min(backoff * 2, 30.0)
             await asyncio.sleep(backoff)
 
     async def _main(self) -> None:
         self.loop = asyncio.get_running_loop()
-        await asyncio.gather(self._run_forever(), self._prices())
+        await asyncio.gather(self._run_forever(), self._listen("prices", PRICES, self.on_trade),
+                             self._listen("futures", FUTURES, self.on_future))
 
 
 __all__ = ["Book", "SlowFeed"]

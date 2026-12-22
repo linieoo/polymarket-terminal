@@ -167,41 +167,48 @@ DESC = {
     "v16b": "v16 with $50 an order: +$37 to +$66 a day in the tests.",
     "v16c": "v16 with $100 an order: +$50 to +$97 a day in the tests.",
     "v17": "The calm all-in-one: v9's rule in every slower market and v16's limit orders at noon, one balance, never more than one $20 order on a "
-           "side of a market. In the tests of September to December: +$65 to +$109 a day, 85 to 96% of days up, worst day -$45 to -$70.",
-    "v17b": "v17 with $50 an order: +$105 to +$161 a day in the tests.",
+           "side of a market. On past trades (17 September to 20 December): +$79 a day when always two seconds late, +$187 when first at every offer.",
+    "v17b": "v17 with $50 an order: +$126 to +$265 a day on past trades.",
     "v18": "The calm rule in the 15-minute windows of Ether, Solana and XRP: 4c or more under our fair price, one $20 order on a side, sold from "
            "1c under the fair price on. It needs speed: on the trades since the new exchange it earned $138 a day with prices one second old and "
            "lost $106 a day with prices three seconds old.",
     "v18b": "v18 from 6c under our fair price: half the trades.",
     "v18c": "v18 that buys only when a gap has just opened: what it has disagreed on with the market for the last five minutes is taken out of its "
             "fair price first. In the tests nearly every day was up, but it needs speed too.",
-    "v19": "v17 with half of its usual disagreement with the market (last five minutes) taken out of its fair price, from 3c on. In the tests of "
-           "September to December about the same money as v17 with a fifth less swing: +$43 to +$110 a day, worst day -$20 to -$90.",
-    "v19b": "v19 with $50 an order: +$67 to +$147 a day in the tests.",
+    "v19": "v17 with half of its usual disagreement with the market (last five minutes) taken out of its fair price, from 3c on. On past trades "
+           "(17 September to 20 December) a little more money than v17 with less swing: +$92 to +$204 a day.",
+    "v19b": "v19 with $50 an order: +$132 to +$269 a day on past trades.",
     "v20": "v18c in the 5-minute windows of Ether, Solana and XRP. The biggest gain of all in the tests with prices one second old, nothing with "
            "prices three seconds old: this bot shows how fast we are.",
     "v18d": "v18c that only takes gaps the coin itself has just opened (its last five seconds moved the fair price by 1c or more towards the buy). "
             "A quarter fewer buys for about the same profit in the tests, and a little more when it is two seconds late.",
     "v20b": "v20 that only takes gaps the coin itself has just opened, like v18d.",
     "v21": "v19 from 2c under our fair price on, made to survive an old price: it asks for 4c in busy markets and never buys right after the coin moved "
-           "against the buy. $20 an order: +$51 to +$168 a day on the trades of 17 September to 20 December.",
-    "v21b": "v21 with $50 an order: +$77 to +$227 a day in the tests.",
-    "v22": "v19 from 2c under our fair price on, everywhere. The best of the calm rules in the tests if our price is no older than a second: +$81 to +$173 a day with "
-           "$20 an order, not one losing day in 95. If v21 does better than this one, our price is late.",
-    "v22b": "v22 with $50 an order: +$116 to +$233 a day in the tests.",
+           "against the buy. $20 an order: +$99 to +$202 a day on the trades of 17 September to 20 December.",
+    "v21b": "v21 with $50 an order: +$143 to +$269 a day on past trades.",
+    "v22": "v19 from 2c under our fair price on, everywhere: +$118 to +$202 a day with $20 an order on the trades of 17 September to 20 December, if our price is "
+           "no older than a second. If v21 does better than this one, our price is late.",
+    "v22b": "v22 with $50 an order: +$170 to +$270 a day on past trades.",
     "v23": "The same idea days ahead: strikes that end at noon, 3 to 72 hours before, and \"will Bitcoin (Ether) hit $X\" markets. Our price alone is not good "
            "enough there, so it takes out what we disagreed on over the last hour and buys only when the market has just moved 2c away from that. One $20 "
            "order on a side, sold as soon as somebody pays our fair price again, half an hour later on average. +$44 to +$109 a day on past trades.",
     "v23b": "v23 with $50 an order: +$87 to +$272 a day in the tests.",
     "v24": "v23 that waits for 4c instead of 2c: a third of the buys, half as much again on each.",
     "v25": "v22 that listens to the market more: everything we disagreed on over the last five minutes is taken out of our price (v22: half), and it sells at our "
-           "fair price instead of 1c under it. The calmest version in the tests: +$80 to +$223 a day with $20 an order, a fifth less swing than v22 when it comes late.",
-    "v25b": "v25 with $50 an order: +$111 to +$501 a day in the tests.",
+           "fair price instead of 1c under it. The calmest version on past trades: +$109 to +$215 a day with $20 an order.",
+    "v25b": "v25 with $50 an order: +$149 to +$274 a day on past trades.",
     "v26": "v23 that holds out for 1c more than our fair price before it sells, an hour on average. A little more money in the tests (+$56 to +$147 a day), but its worst "
            "day was -$208 instead of -$20.",
     "v27": "v23 that compares with the last four hours instead of one, and in \"will Bitcoin hit $X\" markets takes out what we disagree on in a way that fits their "
            "prices (we are far off there, and by a different number of cents at every price). The best of the days-ahead bots in the tests: +$68 to +$159 a day with "
            "$20 an order, also better in October, which was not used for choosing. Binds twice as much money as v23.",
+    "v28": "v17 that buys from 2c under our fair price on instead of 4c and sells at the fair price. The best rule on every live offer of the night of 22 December, "
+           "but not in the hardest tests on past trades: this bot shows which of them is right. +$130 to +$223 a day on past trades.",
+    "v29": "v25 with Binance's futures price built in: the futures run a second or two ahead of the coin's own price, so some offers that look cheap to v25 are not. "
+           "About 5% more profit on the trades of 18 November to 20 December.",
+    "v29b": "v29 with $50 an order.",
+    "v18e": "v18c with Binance's futures price built in, like v29. On the live offers of the night of 22 December that made the short windows better.",
+    "v20c": "v20 with Binance's futures price built in, like v18e.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
