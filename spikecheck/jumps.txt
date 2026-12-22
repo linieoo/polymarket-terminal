@@ -1,0 +1,250 @@
+6325 positions, 26666 fills, 1447 outcomes; 1842 of them have an official result
+winners checked against Polymarket: 1772, wrong: 0
+v8w   counted again  +862.31 | our record  +862.31 | dashboard  +862.31 (closed), open 0.06 | still open 10
+g2    counted again  +639.59 | our record  +639.59 | dashboard  +639.59 (closed), open None | still open 0
+g1    counted again  +620.72 | our record  +620.72 | dashboard  +620.72 (closed), open None | still open 0
+g7    counted again  +579.17 | our record  +579.17 | dashboard  +579.17 (closed), open None | still open 0
+v12b  counted again  +468.85 | our record  +468.85 | dashboard  +468.85 (closed), open None | still open 0
+v10   counted again  +459.29 | our record  +459.29 | dashboard  +459.29 (closed), open 0.0 | still open 2
+v10s  counted again  +423.63 | our record  +423.63 | dashboard  +423.63 (closed), open 0.0 | still open 2
+v12   counted again  +319.84 | our record  +319.84 | dashboard  +319.84 (closed), open None | still open 0
+v11   counted again  +243.16 | our record  +243.16 | dashboard  +243.16 (closed), open None | still open 0
+v14   counted again  +228.90 | our record  +228.90 | dashboard  +228.90 (closed), open None | still open 0
+v9s   counted again  +204.84 | our record  +204.84 | dashboard  +204.84 (closed), open -0.07 | still open 9
+v9    counted again  +194.67 | our record  +194.67 | dashboard  +194.67 (closed), open 0.06 | still open 10
+v14b  counted again  +188.75 | our record  +188.75 | dashboard  +188.75 (closed), open None | still open 0
+v13   counted again  +172.32 | our record  +172.32 | dashboard  +172.32 (closed), open None | still open 0
+v8    counted again  +168.56 | our record  +168.56 | dashboard  +168.56 (closed), open -2.94 | still open 16
+v29b  counted again  +105.77 | our record  +105.77 | dashboard  +105.77 (closed), open None | still open 0
+v27   counted again   +81.94 | our record   +81.94 | dashboard   +81.94 (closed), open -66.83 | still open 37
+v16c  counted again   +80.65 | our record   +80.65 | dashboard   +80.65 (closed), open None | still open 0
+v4b   counted again   +80.65 | our record   +80.65 | dashboard   +80.65 (closed), open None | still open 0
+v5h   counted again   +80.30 | our record   +80.30 | dashboard   +80.30 (closed), open None | still open 0
+v26   counted again   +59.73 | our record   +59.73 | dashboard   +59.73 (closed), open -3.82 | still open 36
+v23b  counted again   +43.03 | our record   +43.03 | dashboard   +43.89 (closed), open -51.42 | still open 20
+v16b  counted again   +41.03 | our record   +41.03 | dashboard   +41.03 (closed), open None | still open 0
+v5s   counted again   +32.55 | our record   +32.55 | dashboard   +32.55 (closed), open None | still open 0
+g9    counted again   +30.41 | our record   +30.41 | dashboard   +30.42 (closed), open None | still open 0
+v4    counted again   +29.42 | our record   +29.42 | dashboard   +29.42 (closed), open None | still open 0
+v23   counted again   +28.17 | our record   +28.17 | dashboard   +28.51 (closed), open -34.02 | still open 21
+v5    counted again   +25.53 | our record   +25.53 | dashboard   +25.53 (closed), open None | still open 0
+v15b  counted again   +24.69 | our record   +24.69 | dashboard   +24.69 (closed), open 0.06 | still open 11
+g10   counted again   +24.56 | our record   +24.56 | dashboard   +24.56 (closed), open None | still open 0
+g1b   counted again   +14.65 | our record   +14.65 | dashboard   +14.65 (closed), open None | still open 0
+v16   counted again   +14.63 | our record   +14.63 | dashboard   +14.63 (closed), open None | still open 0
+v9b   counted again   +12.36 | our record   +12.36 | dashboard   +12.36 (closed), open 0.06 | still open 11
+v15   counted again    +8.34 | our record    +8.34 | dashboard    +8.34 (closed), open 0.06 | still open 10
+v4c   counted again    +4.56 | our record    +4.56 | dashboard    +4.56 (closed), open None | still open 0
+g5    counted again    +0.97 | our record    +0.97 | dashboard    +0.97 (closed), open None | still open 0
+g3    counted again    +0.97 | our record    +0.97 | dashboard    +0.97 (closed), open None | still open 0
+v24   counted again    +0.54 | our record    +0.54 | dashboard    +0.54 (closed), open -0.53 | still open 3
+v1    counted again    +0.00 | our record    +0.00 | dashboard    +0.00 (closed), open 2.14 | still open 27
+v3    counted again    +0.00 | our record    +0.00 | dashboard    +0.00 (closed), open -1.53 | still open 21
+v28   counted again    -2.78 | our record    -2.78 | dashboard    -2.78 (closed), open -1.96 | still open 19
+v2    counted again    -3.48 | our record    -3.48 | dashboard    -3.48 (closed), open -11.67 | still open 24
+g8    counted again    -3.55 | our record    -3.55 | dashboard    -3.54 (closed), open None | still open 0
+v29   counted again   -15.05 | our record   -15.05 | dashboard   -15.05 (closed), open None | still open 0
+g6    counted again   -20.52 | our record   -20.52 | dashboard   -20.52 (closed), open None | still open 0
+v7    counted again   -22.62 | our record   -22.62 | dashboard   -22.62 (closed), open None | still open 0
+v12w  counted again   -22.96 | our record   -22.96 | dashboard   -22.96 (closed), open None | still open 0
+v6    counted again   -25.46 | our record   -25.46 | dashboard   -25.46 (closed), open None | still open 0
+v12s  counted again   -32.78 | our record   -32.78 | dashboard   -32.78 (closed), open None | still open 0
+v32   counted again   -42.14 | our record   -42.14 | dashboard   -42.14 (closed), open -2.34 | still open 14
+v30   counted again   -46.14 | our record   -46.14 | dashboard   -46.14 (closed), open -0.41 | still open 6
+v25b  counted again   -60.87 | our record   -60.87 | dashboard   -60.87 (closed), open None | still open 0
+g8b   counted again   -82.51 | our record   -82.51 | dashboard   -82.50 (closed), open None | still open 0
+v25   counted again   -82.69 | our record   -82.69 | dashboard   -82.69 (closed), open None | still open 0
+v33   counted again   -83.76 | our record   -83.76 | dashboard   -83.76 (closed), open -2.34 | still open 14
+v31   counted again   -90.70 | our record   -90.70 | dashboard   -90.70 (closed), open -4.34 | still open 10
+v17   counted again  -105.01 | our record  -105.01 | dashboard  -105.01 (closed), open 0.06 | still open 7
+v21   counted again  -175.71 | our record  -175.71 | dashboard  -175.71 (closed), open None | still open 0
+v18b  counted again  -182.61 | our record  -182.61 | dashboard  -182.61 (closed), open None | still open 0
+v22   counted again  -197.16 | our record  -197.16 | dashboard  -197.16 (closed), open None | still open 0
+v19   counted again  -209.03 | our record  -209.03 | dashboard  -209.03 (closed), open None | still open 0
+v18e  counted again  -286.57 | our record  -286.57 | dashboard  -286.57 (closed), open None | still open 0
+v21b  counted again  -308.96 | our record  -308.96 | dashboard  -308.96 (closed), open None | still open 0
+v20b  counted again  -327.30 | our record  -327.30 | dashboard  -327.30 (closed), open None | still open 0
+v18d  counted again  -351.56 | our record  -351.56 | dashboard  -351.56 (closed), open None | still open 0
+v17b  counted again  -352.06 | our record  -352.06 | dashboard  -352.06 (closed), open 0.06 | still open 9
+v18   counted again  -355.88 | our record  -355.88 | dashboard  -355.88 (closed), open None | still open 0
+v18c  counted again  -356.32 | our record  -356.32 | dashboard  -356.32 (closed), open None | still open 0
+v22b  counted again  -356.63 | our record  -356.63 | dashboard  -356.63 (closed), open None | still open 0
+v19b  counted again  -443.31 | our record  -443.31 | dashboard  -443.31 (closed), open None | still open 0
+v20   counted again  -694.86 | our record  -694.86 | dashboard  -694.86 (closed), open None | still open 0
+v20c  counted again  -723.67 | our record  -723.67 | dashboard  -723.67 (closed), open None | still open 0
+
+jumps (UTC, ten minutes):
+  22 15:20 g7       +641 from 2 positions: btc-updown-5m-1797952500 +639, btc-updown-5m-1797952800 +3
+  22 15:20 g1       +641 from 2 positions: btc-updown-5m-1797952500 +640, btc-updown-5m-1797952800 +1
+  22 15:20 g2       +639 from 2 positions: btc-updown-5m-1797952500 +639, btc-updown-5m-1797952800 +1
+  22 17:10 v12b     +469 from 4 positions: will-the-price-of-bitcoin-be-between-44000-4 +291, ethereum-above-1500-on-december-22-2026 +84, will-the-price-of-ethereum-be-between-1400-1 +64
+  22 17:10 v12      +324 from 8 positions: will-the-price-of-bitcoin-be-between-44000-4 +112, will-the-price-of-ethereum-be-between-1400-1 +81, ethereum-above-1500-on-december-22-2026 +75
+  22 10:20 v10s     +289 from 3 positions: eth-updown-15m-1797934500 +239, sol-updown-15m-1797934500 +54, xrp-updown-15m-1797934500 -4
+  22 14:20 v25b     +274 from 6 positions: bitcoin-above-44k-on-december-22-2026 +270, will-the-price-of-bitcoin-be-between-44000-4 +9, bitcoin-above-45200-on-december-22-2026-9am- -8
+  22 14:20 v29b     +274 from 6 positions: bitcoin-above-44k-on-december-22-2026 +270, will-the-price-of-bitcoin-be-between-44000-4 +8, bitcoin-above-45200-on-december-22-2026-9am- -8
+  22 10:20 v10      +262 from 4 positions: eth-updown-15m-1797934500 +217, sol-updown-15m-1797934500 +49, xrp-updown-15m-1797934500 -5
+  22 02:40 g8b      -248 from 2 positions: btc-updown-5m-1797906900 -250, btc-updown-5m-1797907200 +2
+  22 17:10 v14      +245 from 8 positions: will-the-price-of-bitcoin-be-between-44000-4 +57, ethereum-above-1500-on-december-22-2026 +46, will-the-price-of-ethereum-be-between-1400-1 +46
+  22 18:40 g8b      -235 from 2 positions: btc-updown-5m-1797964500 -240, btc-updown-5m-1797964800 +5
+  22 09:10 v8w      +225 from 4 positions: ethereum-above-1460-on-december-22-2026-4am- +176, bitcoin-above-45400-on-december-22-2026-4am- +48, ethereum-above-1470-on-december-22-2026-4am- +18
+  22 00:50 g8b      -221 from 2 positions: btc-updown-5m-1797900300 -228, btc-updown-5m-1797900600 +7
+  22 20:40 g8b      -208 from 2 positions: btc-updown-5m-1797971700 -226, btc-updown-5m-1797972000 +18
+  22 20:20 v8w      +204 from 7 positions: bitcoin-above-45600-on-december-22-2026-4pm- +102, bitcoin-above-45800-on-december-22-2026-4pm- +92, ethereum-above-1490-on-december-22-2026-4pm- +27
+  22 12:20 g8b      -200 from 1 positions: btc-updown-5m-1797941700 -200
+  22 17:10 v13      +190 from 7 positions: will-the-price-of-bitcoin-be-between-44000-4 +46, will-the-price-of-ethereum-be-between-1400-1 +37, ethereum-above-1500-on-december-22-2026 +34
+  22 17:10 v14b     +189 from 2 positions: will-the-price-of-bitcoin-be-between-44000-4 +105, bitcoin-above-44k-on-december-22-2026 +84
+  22 19:50 v8w      +182 from 3 positions: ethereum-above-1480-on-december-22-2026-3pm- +169, bitcoin-above-45400-on-december-22-2026-3pm- +14, ethereum-above-1490-on-december-22-2026-3pm- -1
+  22 14:30 v25b     +181 from 7 positions: will-the-price-of-bitcoin-be-between-44000-4 +193, eth-updown-1d-1797872400 -7, btc-updown-1h-1797948000 -6
+  22 17:10 g8b      -180 from 2 positions: btc-updown-5m-1797959400 -185, btc-updown-5m-1797959100 +5
+  22 18:30 v10      -179 from 7 positions: sol-updown-15m-1797963300 -115, eth-updown-15m-1797963300 -45, eth-updown-15m-1797964200 -8
+  22 14:30 v29b     +171 from 7 positions: will-the-price-of-bitcoin-be-between-44000-4 +182, btc-updown-1h-1797948000 -6, btc-updown-1h-1797948000 -3
+
+btc-updown-5m-1797952500 | Down WON | closed 22 15:20
+   g1 +640, g7 +639, g2 +639, g8b +13, g10 +3, g6 +3, g8 +3, g9 -24
+   g1: 3 buys 22 15:18 to 22 15:18, 692 shares at 7.2c, 0 of 3 fills by waiting orders, 0 sales
+   all bots: 20 fills, 20 with a real trade at our price or better within 60 s; 2603 shares of ours, 371177 real ones there; 3000 real trades read
+
+will-the-price-of-bitcoin-be-between-44000-46000-on-december-22-2026 | Yes WON | closed 22 17:18
+   v12b +291, v25b +202, v29b +190, v9b +119, v12 +112, v14b +105, v25 +88, v29 +82, v15b +61, v14 +57, v13 +46, v16c +38, v9 +30, v9s +30, v5h +30, v5s +28, v15 +24, v19b +22, v5 +21, v16b +19, v22b +18, v17b +16, v21b +15, v28 +11, v19 +11, v30 +9, v21 +8, v22 +8, v16 +8, v17 +6, v23b +5, v27 +2, v23 +2, v4 +2, v4b +2, v4c +1, v26 -3
+   v12b: 17 buys 22 06:51 to 22 09:06, 791 shares at 63.2c, 17 of 17 fills by waiting orders, 0 sales
+   all bots: 735 fills, 145 with a real trade at our price or better within 60 s; 39723 shares of ours, 13488 real ones there; 536 real trades read
+
+bitcoin-above-44k-on-december-22-2026 | No lost | closed 22 14:24
+   v25b +274, v29b +273, v25 +115, v29 +114, v14b +84, v15b +44, v12 +33, v12b +30, v14 +29, v13 +27, v16c +26, v19b +24, v9b +22, v21b +18, v15 +18, v22b +18, v16b +13, v17b +10, v19 +10, v21 +9, v22 +9, v16 +5, v9 +5, v9s +5, v17 +4, v28 +2, v30 +2, v5 +1, v5h +1, v5s +1, v26 +1, v27 +1, v23b +0, v23 +0
+   v25b: 9 buys 22 11:58 to 22 14:24, 6630 shares at 6.7c, 9 of 114 fills by waiting orders, 105 sales
+   all bots: 610 fills, 155 with a real trade at our price or better within 60 s; 44974 shares of ours, 38932 real ones there; 1000 real trades read
+
+btc-updown-5m-1797906900 | Down lost | closed 22 02:40
+   g9 -34, g1 -50, g2 -50, g8 -50, g6 -50, g7 -50, g8b -250
+   g8b: 1 buys 22 02:37 to 22 02:39, 255 shares at 98.0c, 0 of 3 fills by waiting orders, 2 sales
+   all bots: 15 fills, 15 with a real trade at our price or better within 60 s; 1121 shares of ours, 324106 real ones there; 2000 real trades read
+
+btc-updown-5m-1797964500 | Down lost | closed 22 18:40
+   g9 -14, g10 -48, g7 -48, g8 -48, g6 -48, g8b -240
+   g8b: 1 buys 22 18:39 to 22 18:39, 391 shares at 64.0c, 0 of 3 fills by waiting orders, 2 sales
+   all bots: 16 fills, 16 with a real trade at our price or better within 60 s; 1559 shares of ours, 351255 real ones there; 2000 real trades read
+
+eth-updown-15m-1797934500 | Up WON | closed 22 10:27
+   v10s +239, v10 +217, v18b +45, v18 +30, v18c +9, v18d -9
+   v10s: 5 buys 22 10:20 to 22 10:27, 363 shares at 27.1c, 0 of 6 fills by waiting orders, 1 sales
+   all bots: 34 fills, 34 with a real trade at our price or better within 60 s; 2654 shares of ours, 6224 real ones there; 139 real trades read
+
+btc-updown-5m-1797900300 | Down lost | closed 22 00:50
+   g9 -31, g8 -45, g6 -45, g7 -45, g8b -228
+   g8b: 1 buys 22 00:46 to 22 00:49, 263 shares at 95.0c, 0 of 7 fills by waiting orders, 6 sales
+   all bots: 15 fills, 15 with a real trade at our price or better within 60 s; 947 shares of ours, 142430 real ones there; 1642 real trades read
+
+btc-updown-5m-1797971700 | Down lost | closed 22 20:40
+   g9 -25, g8 -45, g10 -45, g1 -45, g2 -45, g6 -45, g7 -45, g8b -226
+   g8b: 1 buys 22 20:38 to 22 20:39, 258 shares at 97.0c, 0 of 4 fills by waiting orders, 3 sales
+   all bots: 19 fills, 19 with a real trade at our price or better within 60 s; 1236 shares of ours, 256053 real ones there; 3000 real trades read
+
+btc-updown-5m-1797941700 | Down lost | closed 22 12:20
+   g9 -29, g7 -39, g10 -39, g8 -40, g6 -40, g8b -200
+   g8b: 1 buys 22 12:17 to 22 12:18, 255 shares at 98.0c, 0 of 3 fills by waiting orders, 2 sales
+   all bots: 13 fills, 13 with a real trade at our price or better within 60 s; 1029 shares of ours, 194524 real ones there; 2000 real trades read
+
+btc-updown-5m-1797959400 | Down lost | closed 22 17:15
+   g9 -26, g8 -37, g6 -37, g10 -37, g8b -185
+   g8b: 1 buys 22 17:13 to 22 17:14, 263 shares at 95.0c, 0 of 2 fills by waiting orders, 1 sales
+   all bots: 10 fills, 10 with a real trade at our price or better within 60 s; 947 shares of ours, 179035 real ones there; 2000 real trades read
+
+ethereum-above-1460-on-december-22-2026-4am-et | Yes WON | closed 22 09:18
+   v8w +176, v17b +70, v17 +54
+   v8w: 5 buys 22 08:02 to 22 08:38, 231 shares at 15.4c, 0 of 45 fills by waiting orders, 40 sales
+   all bots: 56 fills, 8 with a real trade at our price or better within 60 s; 907 shares of ours, 1530 real ones there; 23 real trades read
+
+btc-updown-5m-1797903600 | Up lost | closed 22 01:45
+   g9 +8, g8 -33, g6 -33, g8b -170
+   g8b: 4 buys 22 01:44 to 22 01:44, 483 shares at 51.8c, 0 of 6 fills by waiting orders, 2 sales
+   all bots: 14 fills, 14 with a real trade at our price or better within 60 s; 1573 shares of ours, 340691 real ones there; 2000 real trades read
+
+ethereum-above-1480-on-december-22-2026-3pm-et | Yes WON | closed 22 19:54
+   v8w +169, v28 +56
+   v8w: 2 buys 22 19:11 to 22 19:54, 196 shares at 8.1c, 0 of 11 fills by waiting orders, 9 sales
+   all bots: 16 fills, 2 with a real trade at our price or better within 60 s; 537 shares of ours, 323 real ones there; 19 real trades read
+
+eth-updown-1h-1797926400 | Down lost | closed 22 09:03
+   v17 -19, v6 -26, v9 -40, v15 -40, v9s -40, v17b -46, v15b -90, v9b -166
+   v9b: 2 buys 22 08:12 to 22 08:24, 436 shares at 37.8c, 0 of 2 fills by waiting orders, 0 sales
+   all bots: 19 fills, 11 with a real trade at our price or better within 60 s; 1407 shares of ours, 2022 real ones there; 313 real trades read
+
+btc-updown-5m-1797915900 | Up WON | closed 22 05:10
+   g10 -30, g6 -30, g7 -30, g8 -30, g9 -32, g8b -152
+   g8b: 1 buys 22 05:07 to 22 05:09, 266 shares at 94.0c, 0 of 4 fills by waiting orders, 3 sales
+   all bots: 14 fills, 14 with a real trade at our price or better within 60 s; 1064 shares of ours, 193978 real ones there; 2000 real trades read
+
+btc-updown-15m-1797932700 | Up lost | closed 22 09:58
+   v11 +136
+   v11: 1 buys 22 09:57 to 22 09:58, 279 shares at 17.0c, 0 of 3 fills by waiting orders, 2 sales
+   all bots: 3 fills, 3 with a real trade at our price or better within 60 s; 559 shares of ours, 309 real ones there; 879 real trades read
+
+sol-updown-15m-1797963300 | Down lost | closed 22 18:33
+   v10 -115, v10s -123
+   v10s: 5 buys 22 18:16 to 22 18:21, 273 shares at 44.7c, 0 of 5 fills by waiting orders, 0 sales
+   all bots: 10 fills, 8 with a real trade at our price or better within 60 s; 528 shares of ours, 438 real ones there; 62 real trades read
+
+btc-updown-1h-1797966000 | Down lost | closed 22 19:53
+   v31 -12, v33 -13, v32 -15, v17 -22, v28 -26, v30 -26, v9s -27, v9 -27, v15 -27, v17b -47, v15b -61, v9b -115
+   v9b: 2 buys 22 19:44 to 22 19:53, 453 shares at 33.4c, 0 of 4 fills by waiting orders, 2 sales
+   all bots: 86 fills, 79 with a real trade at our price or better within 60 s; 4924 shares of ours, 32667 real ones there; 884 real trades read
+
+xrp-updown-1h-1797912000 | Down WON | closed 22 05:03
+   v9b +112, v9s +46, v9 +46, v6 +17
+   v9b: 4 buys 22 04:34 to 22 04:56, 300 shares at 57.0c, 0 of 12 fills by waiting orders, 8 sales
+   all bots: 44 fills, 15 with a real trade at our price or better within 60 s; 1087 shares of ours, 347 real ones there; 39 real trades read
+
+ethereum-above-1490-on-december-22-2026-1am-et | No WON | closed 22 05:24
+   v9b +109, v8 +105, v8w +87, v9 +87, v9s +87
+   v9b: 5 buys 22 05:00 to 22 05:24, 218 shares at 40.3c, 0 of 8 fills by waiting orders, 3 sales
+   all bots: 37 fills, 5 with a real trade at our price or better within 60 s; 1932 shares of ours, 30 real ones there; 5 real trades read
+
+btc-updown-5m-1797899100 | Up WON | closed 22 00:30
+   g8b +108, g7 +22, g8 +22, g9 +22, g1 +0, g6 +0, g2 +0
+   g8b: 1 buys 22 00:28 to 22 00:28, 362 shares at 69.0c, 0 of 1 fills by waiting orders, 0 sales
+   all bots: 7 fills, 7 with a real trade at our price or better within 60 s; 731 shares of ours, 58429 real ones there; 1387 real trades read
+
+bitcoin-above-45600-on-december-22-2026-4pm-et | Yes WON | closed 22 20:26
+   v8w +102, v17b +99, v8 +62, v17 +53, v30 +53, v28 +51, v9b +49, v15b +42, v32 +41, v9s +37, v9 +33, v15 +33, v31 +7, v33 -1
+   v8w: 5 buys 22 19:59 to 22 20:26, 180 shares at 33.8c, 0 of 14 fills by waiting orders, 9 sales
+   all bots: 117 fills, 16 with a real trade at our price or better within 60 s; 2933 shares of ours, 545 real ones there; 16 real trades read
+
+eth-updown-15m-1797961500 | Down WON | closed 22 17:58
+   v10s +98, v10 +47
+   v10s: 5 buys 22 17:48 to 22 17:58, 466 shares at 36.6c, 0 of 10 fills by waiting orders, 5 sales
+   all bots: 19 fills, 19 with a real trade at our price or better within 60 s; 1565 shares of ours, 7440 real ones there; 433 real trades read
+
+ethereum-above-1530-on-december-22-2026-5pm-et | Yes sold/open | closed 22 21:47
+   v9b +95, v15b +86, v8 +46, v17b +40, v8w +34, v9 +34, v15 +34, v9s +18, v17 +16, v28 +15, v31 +15, v32 +15, v33 +9
+   v9b: 2 buys 22 21:05 to 22 21:47, 240 shares at 58.0c, 0 of 8 fills by waiting orders, 6 sales
+   all bots: 51 fills, 17 with a real trade at our price or better within 60 s; 2311 shares of ours, 470 real ones there; 7 real trades read
+
+sol-updown-15m-1797954300 | Down lost | closed 22 15:57
+   v10s +92, v10 +89, v18 +45, v18c +30, v18b +7, v18e -2, v18d -5
+   v10s: 5 buys 22 15:51 to 22 15:57, 368 shares at 31.4c, 0 of 16 fills by waiting orders, 11 sales
+   all bots: 77 fills, 73 with a real trade at our price or better within 60 s; 3198 shares of ours, 8564 real ones there; 169 real trades read
+
+bitcoin-above-45800-on-december-22-2026-4pm-et | Yes WON | closed 22 20:26
+   v8w +88, v17 -4, v17b -4, v31 -4, v32 -4, v8 -4, v9 -4, v9b -4, v15 -4, v15b -4, v28 -4, v9s -7, v33 -12
+   v8w: 2 buys 22 20:00 to 22 20:26, 186 shares at 6.4c, 0 of 20 fills by waiting orders, 18 sales
+   all bots: 38 fills, 3 with a real trade at our price or better within 60 s; 559 shares of ours, 287 real ones there; 14 real trades read
+
+btc-updown-1h-1797940800 | Down WON | closed 22 12:57
+   v17b +34, v28 +28, v30 +28, v17 +20, v22b +2, v22 +0, v21 -1, v19 -3, v21b -6, v9s -8, v25 -8, v19b -9, v9 -10, v15 -10, v29 -20, v25b -23, v29b -37, v9b -79
+   v9b: 2 buys 22 12:46 to 22 12:57, 336 shares at 59.1c, 0 of 4 fills by waiting orders, 2 sales
+   all bots: 179 fills, 175 with a real trade at our price or better within 60 s; 9007 shares of ours, 132096 real ones there; 1000 real trades read
+
+xrp-updown-15m-1797959700 | Down WON | closed 22 17:25
+   v10 +86, v10s +78, v18b -1, v18e -1, v18d -3, v18c -4, v18 -17
+   v10: 5 buys 22 17:16 to 22 17:25, 231 shares at 56.9c, 0 of 10 fills by waiting orders, 5 sales
+   all bots: 69 fills, 63 with a real trade at our price or better within 60 s; 2085 shares of ours, 3115 real ones there; 80 real trades read
+
+btc-updown-15m-1797970500 | Up WON | closed 22 20:25
+   v11 +85
+   v11: 5 buys 22 20:16 to 22 20:25, 214 shares at 53.9c, 0 of 6 fills by waiting orders, 1 sales
+   all bots: 6 fills, 6 with a real trade at our price or better within 60 s; 428 shares of ours, 2602 real ones there; 514 real trades read
+
+ethereum-above-1500-on-december-22-2026 | No WON | closed 22 17:18
+   v12b +84, v12 +75, v14 +46, v13 +34, v15b +26, v16c +15, v15 +9, v16b +9, v19b +9, v21b +5, v28 +4, v22b +4, v25b +4, v19 +4, v30 +4, v17b +3, v16 +3, v29b +3, v21 +3, v22 +2, v25 +2, v17 +2, v29 +1, v27 -1
+   v12b: 5 buys 22 08:45 to 22 09:18, 313 shares at 73.2c, 5 of 5 fills by waiting orders, 0 sales
+   all bots: 172 fills, 33 with a real trade at our price or better within 60 s; 6337 shares of ours, 1946 real ones there; 526 real trades read
