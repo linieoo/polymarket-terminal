@@ -37,11 +37,12 @@ from .events import PriceTick, WindowInfo
 from .feed import parse_data
 from .health import Health
 from .latency import LatencyModel
-from .prices import SOURCES, PriceRecorder, listen_relay
+from .prices import SOURCES, PriceRecorder, fetch_event, gamma_compact, listen_relay, parse_price
 from .recorder import Recorder
 from .replaycli import expand_variants, make_bot
 from .runner import BotContext, PaperVenue, _register
 from .telemetry import JsonlSink
+from .windows import SERIES, window_start
 
 log = logging.getLogger("polysim.paper")
 
@@ -153,6 +154,32 @@ class LivePaper(Recorder):
             self._release()
         else:
             self._on_events(evs)
+
+    async def _running_windows(self, fetch=fetch_event, every_s: float = 20.0) -> None:
+        """The official price to beat of the windows already running at the start. The relay sends
+        each number once, when it comes out: without this the bots of hourly windows sat out the
+        rest of the hour after every restart."""
+        ends = {}
+        for name in self.series:
+            prefix, step = SERIES[name]
+            start = window_start(time.time(), step)
+            ends[f"{prefix}-{start}"] = start + step
+        while ends:
+            for slug, end in list(ends.items()):
+                if time.time() >= end:
+                    del ends[slug]
+                    continue
+                try:
+                    ev = await asyncio.to_thread(fetch, slug)
+                except Exception as e:  # asked again in the next round
+                    log.warning("price to beat of %s: %s", slug, e)
+                    continue
+                c = gamma_compact(ev) if ev else {}
+                if c.get("priceToBeat") is not None:
+                    del ends[slug]
+                    self._on_price(parse_price("gamma", json.dumps(c), time.time_ns()))
+            if ends:
+                await asyncio.sleep(every_s)
 
     def _release(self) -> None:
         now = None
@@ -313,7 +340,9 @@ class LivePaper(Recorder):
             pr = PriceRecorder(self.archive.out.parent / "prices", self.price_sources, write_files=self.record,
                                on_tick=lambda ev: self._on_price([ev]))
             extra += [asyncio.create_task(pr._source(s)) for s in self.price_sources]
-        self.relay = await listen_relay(self.price_relay, lambda ev: self._on_price([ev])) if self.price_relay else None
+        if self.price_relay:
+            self.relay = await listen_relay(self.price_relay, lambda ev: self._on_price([ev]))
+            extra.append(asyncio.create_task(self._running_windows()))
         try:
             await super().run()
         finally:

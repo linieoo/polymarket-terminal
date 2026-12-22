@@ -111,3 +111,25 @@ def test_price_ticks_wait_for_a_late_market_feed(tmp_path):
     now[0] = 30_000  # never caught up: released after hold_max_ms
     lp._release()
     assert got[-1] == "PriceTick"
+
+
+def test_the_price_to_beat_of_running_windows_is_asked_for_at_the_start(tmp_path):
+    import time
+
+    lp = LivePaper(tmp_path, ["5m", "1h"], {}, Decimal("100"), record=False)
+    got, asked = [], []
+    lp._on_price = got.extend
+    hour = int(time.time()) // 3600 * 3600
+
+    def fetch(slug):
+        asked.append(slug)
+        if len(asked) == 1:
+            raise OSError("no network yet")
+        known = "1h" in slug or len(asked) > 3  # the 5-minute number is not out in the first rounds
+        return {"slug": slug, "eventMetadata": {"priceToBeat": 88123.5} if known else {}}
+
+    asyncio.run(asyncio.wait_for(lp._running_windows(fetch, every_s=0.01), 5))
+    lp.archive.close()
+    assert sorted(ev.asset.split("-")[2] for ev in got) == ["1h", "5m"]
+    assert {ev.price_to_beat for ev in got} == {"88123.5"}
+    assert f"btc-updown-1h-{hour}" in asked
