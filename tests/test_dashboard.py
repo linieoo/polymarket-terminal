@@ -200,3 +200,35 @@ def test_official_results_name_the_winner_and_skip_what_is_not_resolved():
     out = fetch_results([str(i) for i in range(1, 30)], get=get)
     assert out == {"1": ["0x1", False, 1797627941000], "2": ["0x1", True, 1797627941000]}
     assert len(seen) == 2 and seen[0].count("clob_token_ids=") == 20 and "closed=true" in seen[0]
+
+
+def test_a_steady_service_keeps_its_open_positions_next_to_the_newest_run(tmp_path):
+    import json
+    import time
+
+    from polysim.dashboard import Follower
+    run, slow = tmp_path / "paper" / "20261222-000000", tmp_path / "slow"
+    fill = {"type": "fill", "side": "BUY", "price_u": 800_000, "size_u": 25_000_000, "fee": "0.04"}
+    rows = {run: [{"type": "bot_run", "bot_id": "a", "ts": 1, "params": {"bankroll": 1000}},
+                  {**fill, "bot_id": "a", "asset": "U", "ts": 2}],
+            slow: [{"type": "bot_run", "bot_id": "old", "ts": 1, "start": 1, "params": {"bankroll": 1000}},
+                   {"type": "bot_run", "bot_id": "v1", "ts": 1, "start": 1, "params": {"bankroll": 1000}},
+                   {**fill, "bot_id": "v1", "asset": "X", "ts": 2}, {**fill, "bot_id": "v1", "asset": "Y", "ts": 3},
+                   {"type": "bot_run", "bot_id": "v1", "ts": 4, "start": 4, "params": {"bankroll": 1000}},  # restarted without "old"
+                   {"type": "settlement", "bot_id": "v1", "market": "m", "asset": "X", "payout": "25", "winner": True, "ts": 5},
+                   {"type": "open_value", "bot_id": "v1", "value": 21.0, "cost": 20.04, "ts": 6}]}
+    for d, rs in rows.items():
+        d.mkdir(parents=True)
+        (d / "telemetry.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rs))
+    f = Follower(tmp_path / "paper", None, "2026", steady=[slow, tmp_path / "missing"])
+    f.start()
+    for _ in range(100):
+        if not f.loading:
+            break
+        time.sleep(0.02)
+    d = f.data()
+    bots = {b["bot"]: b for b in d["bots"]}
+    assert d["running"] == ["a", "v1"] and set(bots) == {"a", "old", "v1"}
+    assert (bots["v1"]["pnl"], bots["v1"]["open_cost"], bots["v1"]["open_pnl"]) == (4.96, 20.04, 0.96)
+    assert bots["v1"]["balance"] == 984.92 and bots["a"]["open_cost"] == 20.04 and bots["a"]["open_pnl"] is None
+    assert not (slow / Follower.SIDECAR).exists()

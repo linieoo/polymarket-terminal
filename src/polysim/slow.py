@@ -1,0 +1,499 @@
+"""Paper bots for slow Bitcoin and Ether markets: "above $K at noon" and "between $K1 and $K2".
+
+    polysim-slow --out data/paper-slow --bot v1 --bot v2 --param v2.exit_edge=0
+
+Every day Polymarket opens eleven strikes and eleven buckets for the price at
+noon New York time (Binance's one-minute close), a week ahead. Their prices
+move slowly, takers pay a quarter of a cent at most, and nothing here is won
+by speed: the bot looks twice a minute, compares each ask with the fair price
+of ``slowfair.py`` and buys when it is cheap enough.
+
+What it lives from (real trades of 1 Nov - 20 Dec, see docs/slow-markets.md):
+buyers of long shots pay too much, so favourites at 60-95 cents are 2-3 % too
+cheap days before the end. That gain is small next to the luck of where
+Bitcoin goes, so the bots keep their total exposure (dollars gained or lost
+per 1 % move) near zero by buying on both sides of the price. What stays is
+the risk of big moves in either direction.
+
+Paper fills: an order is decided on one book and filled ``delay_s`` later on a
+newly fetched one, never dearer than the ask it saw. All bots see the whole
+book. One process, one telemetry file that continues over restarts:
+positions and cash are read back from it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import logging
+import math
+import re
+import time
+import urllib.request
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+from .official import fetch_results
+from .recorder import GAMMA
+from .slowfair import SlowFair
+from .telemetry import JsonlSink
+
+CLOB = "https://clob.polymarket.com"
+BINANCE = ("https://data-api.binance.vision", "https://api.binance.com")
+COINS = {"btc": ("bitcoin", "BTCUSDT"), "eth": ("ethereum", "ETHUSDT")}
+DISCOVER_S = 1800
+MARKS_S = 600  # log every market's fair price, bid and ask this often
+SETTLE_AFTER_S = 180  # ask for results this long after a market's end
+MIN_SHARES = 5.0
+
+log = logging.getLogger("polysim.slow")
+
+
+def fetch(url: str, body=None, timeout: float = 15.0):
+    req = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(),
+                                 headers={"User-Agent": "polysim-slow", "Accept-Encoding": "gzip",
+                                          "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        raw = r.read()
+        return json.loads(gzip.decompress(raw) if r.headers.get("Content-Encoding") == "gzip" else raw)
+
+
+# ------------------------------------------------------------------ markets
+@dataclass
+class Market:
+    slug: str
+    condition: str
+    event: str
+    coin: str
+    lo: float  # Yes pays when the closing price is above lo ...
+    hi: float  # ... and not above hi
+    end: float
+    yes: str
+    no: str
+    fee_rate: float
+
+
+def dollars(text: str) -> list[float]:
+    out = []
+    for a, k in re.findall(r"\$\s?([\d,]*\.?\d+)\s?([kKmM]?)\b", text):
+        out.append(float(a.replace(",", "")) * {"": 1.0, "k": 1e3, "m": 1e6}[k.lower()])
+    return out
+
+
+def parse_market(m: dict, event: str) -> Market | None:
+    """A Gamma market as strikes, or None when it is not one of ours."""
+    q = (m.get("question") or "").lower()
+    coin = next((c for c, (name, _) in COINS.items() if f"price of {name} " in q), None)
+    k = dollars(q)
+    if coin is None or not k or " on " not in q or "noon" not in (m.get("description") or "").lower():
+        return None
+    if " above $" in q:
+        lo, hi = k[0], math.inf
+    elif " between $" in q and len(k) == 2:
+        lo, hi = k
+    elif " less than $" in q:
+        lo, hi = 0.0, k[0]
+    elif " greater than $" in q:
+        lo, hi = k[0], math.inf
+    else:
+        return None
+    ids = m.get("clobTokenIds")
+    ids = json.loads(ids) if isinstance(ids, str) else ids or []
+    outs = m.get("outcomes")
+    outs = json.loads(outs) if isinstance(outs, str) else outs or []
+    if len(ids) != 2 or outs != ["Yes", "No"] or not m.get("endDate"):
+        return None
+    fee = m.get("feeSchedule") or {}
+    return Market(slug=m.get("slug", ""), condition=m.get("conditionId", ""), event=event, coin=coin, lo=lo, hi=hi,
+                  end=datetime.fromisoformat(m["endDate"].replace("Z", "+00:00")).timestamp(), yes=str(ids[0]),
+                  no=str(ids[1]), fee_rate=float(fee.get("rate", 0.05)) if m.get("feesEnabled", True) else 0.0)
+
+
+def discover(get=fetch) -> dict[str, Market]:
+    """The open markets by slug."""
+    out: dict[str, Market] = {}
+    for off in range(0, 2000, 100):
+        events = get(f"{GAMMA}/events?closed=false&tag_slug=crypto-prices&limit=100&offset={off}")
+        for e in events:
+            for m in e.get("markets") or []:
+                got = parse_market(m, e.get("slug", "")) if not m.get("closed") else None
+                if got is not None:
+                    out[got.slug] = got
+        if len(events) < 100:
+            break
+    return out
+
+
+# ------------------------------------------------------------------- prices
+class Spot:
+    """Binance minute candles of one coin, and the fair prices made from them."""
+
+    def __init__(self, coin: str, get=fetch) -> None:
+        self.coin, self.symbol, self.get = coin, COINS[coin][1], get
+        self.fair = SlowFair(coin)
+        self.price = 0.0
+        self.at = 0.0  # when the price was fetched
+
+    def _klines(self, query: str) -> list:
+        err: Exception | None = None
+        for host in BINANCE:
+            try:
+                return self.get(f"{host}/api/v3/klines?symbol={self.symbol}&interval=1m&{query}")
+            except (OSError, ValueError) as e:
+                err = e
+        raise err  # type: ignore[misc]
+
+    def load(self, now: float) -> None:
+        """Catch up on finished minutes: a month of them at the start."""
+        first = int(now) // 60 * 60 - (SlowFair.KEEP - 5) * 60
+        ts = first if self.fair.last_ts is None else self.fair.last_ts + 60
+        while ts < now - 60:
+            rows = self._klines(f"startTime={ts * 1000}&limit=1000")
+            done = [r for r in rows if r[0] / 1000 + 60 <= now]
+            for r in done:
+                self.fair.add(int(r[0] // 1000), float(r[4]))
+            if not done or len(rows) < 1000:
+                break
+            ts = int(done[-1][0] // 1000) + 60
+
+    def update(self, now: float) -> None:
+        if self.fair.last_ts is None or now - self.fair.last_ts > 600:
+            self.load(now)
+        rows = self._klines("limit=12")
+        for r in rows:
+            if r[0] / 1000 + 60 <= now:
+                self.fair.add(int(r[0] // 1000), float(r[4]))
+        self.price, self.at = float(rows[-1][4]), now
+
+    def p_yes(self, m: Market, now: float, spot: float | None = None) -> float:
+        s = spot or self.price
+        p = self.fair.p_above(now, m.end, m.lo, s)
+        return p if math.isinf(m.hi) else max(0.0, p - self.fair.p_above(now, m.end, m.hi, s))
+
+    def exposure(self, m: Market, now: float) -> float:
+        """What one Yes share gains, in dollars, when the coin rises by 1 %."""
+        e = 0.002
+        return (self.p_yes(m, now, self.price * (1 + e)) - self.p_yes(m, now, self.price * (1 - e))) / (2 * e) * 0.01
+
+
+# -------------------------------------------------------------------- books
+def side_levels(book: dict | None, side: str) -> list[tuple[float, float]]:
+    """(price, size) of one side, best first."""
+    rows = [(float(x["price"]), float(x["size"])) for x in (book or {}).get(side) or []]
+    return sorted(rows, reverse=side == "bids")
+
+
+def fetch_books(tokens: list[str], get=fetch, chunk: int = 200) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for i in range(0, len(tokens), chunk):
+        for b in get(f"{CLOB}/books", [{"token_id": t} for t in tokens[i:i + chunk]]):
+            out[str(b.get("asset_id"))] = b
+    return out
+
+
+def fee_of(p: float, rate: float) -> float:
+    return rate * p * (1.0 - p)
+
+
+# --------------------------------------------------------------------- bots
+@dataclass
+class Position:
+    market: Market
+    yes: bool
+    shares: float
+    cost: float  # paid, fees included
+
+    @property
+    def token(self) -> str:
+        return self.market.yes if self.yes else self.market.no
+
+
+@dataclass
+class SlowBot:
+    """One set of rules with its own demo balance."""
+
+    bot_id: str
+    p: dict
+    cash: float = 0.0
+    held: dict[str, Position] = field(default_factory=dict)  # token -> position
+    traded: set[str] = field(default_factory=set)  # markets bought in once, however it ended
+
+    defaults = {
+        "bankroll": 1000.0,
+        "edge_min": 0.02,  # fair price minus ask minus fee, per share
+        "min_price": 0.60,
+        "max_price": 0.95,
+        "min_hours": 24.0,  # time left
+        "max_hours": 168.0,
+        "usd": 20.0,  # per buy; one buy per market
+        "max_end_usd": 160.0,  # into one coin's markets of one day
+        "max_exposure": 2.0,  # dollars per 1 % move of a coin, over all open positions
+        "exit_edge": -1.0,  # sell when the bid, less the fee, is this much over the fair price (-1: hold to the end)
+        "coins": "btc,eth",
+    }
+
+    @classmethod
+    def make(cls, bot_id: str, **kw) -> "SlowBot":
+        p = dict(cls.defaults)
+        for k, v in kw.items():
+            if k not in p:
+                raise ValueError(f"{bot_id}: unknown parameter {k!r} (known: {', '.join(p)})")
+            p[k] = str(v) if isinstance(p[k], str) else float(v)
+        return cls(bot_id, p, cash=p["bankroll"])
+
+    def exposure(self, coin: str, now: float, spots: dict[str, Spot]) -> float:
+        return sum((1 if x.yes else -1) * x.shares * spots[coin].exposure(x.market, now)
+                   for x in self.held.values() if x.market.coin == coin and x.market.end > now)
+
+    def wants(self, now: float, markets: dict[str, Market], books: dict[str, dict], spots: dict[str, Spot],
+              fair: dict[str, float]) -> list[dict]:
+        """The orders of this look, best edge first, within every limit."""
+        p, found = self.p, []
+        coins = set(p["coins"].split(","))
+        for m in markets.values():
+            left = (m.end - now) / 3600
+            if m.coin not in coins or m.slug in self.traded or not p["min_hours"] <= left <= p["max_hours"]:
+                continue
+            for yes in (True, False):
+                asks = side_levels(books.get(m.yes if yes else m.no), "asks")
+                if not asks:
+                    continue
+                ask = asks[0][0]
+                f = fair[m.slug] if yes else 1.0 - fair[m.slug]
+                edge = f - ask - fee_of(ask, m.fee_rate)
+                if edge >= p["edge_min"] and p["min_price"] <= ask <= p["max_price"]:
+                    found.append({"market": m, "yes": yes, "ask": ask, "fair": f, "edge": edge, "left_h": left})
+        found.sort(key=lambda o: -o["edge"])
+        out, cash = [], self.cash
+        by_end: dict[tuple[str, float], float] = {}
+        for x in self.held.values():
+            key = (x.market.coin, x.market.end)
+            by_end[key] = by_end.get(key, 0.0) + x.cost
+        net = {c: self.exposure(c, now, spots) for c in coins}
+        for o in found:
+            m, usd = o["market"], p["usd"]
+            key = (m.coin, m.end)
+            if any(q["market"].slug == m.slug for q in out) or cash < usd or by_end.get(key, 0.0) + usd > p["max_end_usd"]:
+                continue
+            d = spots[m.coin].exposure(m, now) * (1 if o["yes"] else -1) * usd / o["ask"]
+            after = net[m.coin] + d
+            if abs(after) > p["max_exposure"] and abs(after) >= abs(net[m.coin]):
+                continue
+            net[m.coin], cash = after, cash - usd
+            by_end[key] = by_end.get(key, 0.0) + usd
+            out.append({**o, "usd": usd, "exposure": d, "exposure_after": after})
+        return out
+
+    def exits(self, now: float, books: dict[str, dict], fair: dict[str, float]) -> list[dict]:
+        if self.p["exit_edge"] <= -1:
+            return []
+        out = []
+        for x in self.held.values():
+            bids = side_levels(books.get(x.token), "bids")
+            if x.market.end - now < 60 or x.market.slug not in fair or not bids or x.shares < MIN_SHARES:
+                continue
+            bid = bids[0][0]
+            f = fair[x.market.slug] if x.yes else 1.0 - fair[x.market.slug]
+            edge = bid - fee_of(bid, x.market.fee_rate) - f
+            if edge >= self.p["exit_edge"]:
+                out.append({"position": x, "bid": bid, "fair": f, "edge": edge})
+        return out
+
+
+# ------------------------------------------------------------------ service
+class SlowPaper:
+    def __init__(self, out: Path, bots: list[SlowBot], delay_s: float = 1.0, get=fetch, results=fetch_results,
+                 clock=time.time, sleep=time.sleep) -> None:
+        self.bots = {b.bot_id: b for b in bots}
+        self.delay_s, self.get, self.results, self.clock, self.sleep = delay_s, get, results, clock, sleep
+        self.markets: dict[str, Market] = {}
+        self.spots: dict[str, Spot] = {c: Spot(c, get) for c in COINS}
+        self.next_discover = self.next_settle = self.next_marks = 0.0
+        self.n = 0
+        path = out / "telemetry.jsonl"
+        self.restore(path)
+        self.sink = JsonlSink(path)
+        start = int(clock() * 1000)
+        for b in bots:
+            self.write({"type": "bot_run", "bot_id": b.bot_id, "strategy": "V-slow-value", "params": b.p, "start": start})
+
+    def write(self, row: dict) -> None:
+        self.sink.write({"mode": "paper-live", "ts": int(self.clock() * 1000), **row})
+        self.sink.flush()
+
+    def restore(self, path: Path) -> None:
+        """Positions and cash from the rows of earlier runs."""
+        if not path.exists():
+            return
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue  # the last line of a killed process
+                b = self.bots.get(r.get("bot_id"))
+                if b is None:
+                    continue
+                if r["type"] == "fill":
+                    self.n = max(self.n, int(r["trade_id"].rsplit("-", 1)[-1]))
+                    m = Market(**r["market_info"])
+                    m.hi = math.inf if m.hi is None else m.hi  # JSON has no infinity
+                    self._book(b, m, r["asset"] == m.yes, r["side"] == "BUY", r["size_u"] / 1e6, r["price_u"] / 1e6, float(r["fee"]))
+                elif r["type"] == "settlement":
+                    b.cash += float(r["payout"])
+                    b.held.pop(r["asset"], None)
+
+    def _book(self, b: SlowBot, m: Market, yes: bool, buy: bool, shares: float, price: float, fee: float) -> None:
+        tok = m.yes if yes else m.no
+        x = b.held.get(tok)
+        if buy:
+            b.cash -= shares * price + fee
+            b.traded.add(m.slug)
+            if x is None:
+                x = b.held[tok] = Position(m, yes, 0.0, 0.0)
+            x.shares, x.cost = x.shares + shares, x.cost + shares * price + fee
+        else:
+            b.cash += shares * price - fee
+            if x is not None:
+                x.cost *= max(0.0, 1 - shares / x.shares) if x.shares else 0.0
+                x.shares -= shares
+                if x.shares < 0.01:
+                    del b.held[tok]
+
+    def _fill(self, b: SlowBot, m: Market, yes: bool, buy: bool, book: dict | None, limit: float, usd: float = 0.0,
+              shares: float = 0.0, **why) -> None:
+        """Fill or kill what the new book offers at the limit or better, level by level."""
+        got = paid = 0.0
+        for level, size in side_levels(book, "asks" if buy else "bids"):
+            if (level > limit + 1e-9) if buy else (level < limit - 1e-9):
+                break
+            take = min(size, (usd - paid) / level if buy else shares - got)
+            if take <= 1e-9:
+                break
+            got, paid = got + take, paid + take * level
+        price = paid / got if got else limit
+        got = math.floor(got * 100 + 1e-6) / 100
+        info = {"bot_id": b.bot_id, "asset": m.yes if yes else m.no, "market": m.condition, "slug": m.slug,
+                "side": "BUY" if buy else "SELL", "limit": limit, **why}
+        if got < MIN_SHARES:
+            self.write({"type": "missed", **info, "offered": round(got, 2)})
+            return
+        fee = round(fee_of(price, m.fee_rate) * got, 5)
+        self.n += 1
+        self._book(b, m, yes, buy, got, price, fee)
+        self.write({"type": "fill", "trade_id": f"s-{self.n}", "order_id": f"slow-{self.n}", **info,
+                    "liquidity": "taker", "price_u": round(price * 1e6), "size_u": round(got * 1e6), "source": "book",
+                    "fee": str(fee), "fee_equivalent": "0", "market_info": m.__dict__, "cash": round(b.cash, 2)})
+
+    def settle(self, now: float) -> None:
+        due = sorted({t for b in self.bots.values() for t, x in b.held.items() if now > x.market.end + SETTLE_AFTER_S})
+        if not due:
+            return
+        got = self.results(due)
+        for b in self.bots.values():
+            for tok in [t for t in b.held if t in got]:
+                market, won, _ = got[tok]
+                x = b.held.pop(tok)
+                b.cash += x.shares if won else 0.0
+                self.write({"type": "settlement", "bot_id": b.bot_id, "asset": tok, "market": market, "slug": x.market.slug,
+                            "winner": won, "payout": str(round(x.shares, 6) if won else 0.0), "cost": round(x.cost, 4)})
+
+    def look(self) -> None:
+        """One round: prices, books, decisions, fills."""
+        now = self.clock()
+        if now >= self.next_discover:
+            self.markets = discover(self.get)
+            self.next_discover = now + DISCOVER_S
+        for s in self.spots.values():
+            s.update(now)
+        live = {k: m for k, m in self.markets.items() if m.end > now + 60}
+        books = fetch_books([t for m in live.values() for t in (m.yes, m.no)], self.get)
+        now = self.clock()
+        fair = {k: self.spots[m.coin].p_yes(m, now) for k, m in live.items() if self.spots[m.coin].fair.ready}
+        live = {k: m for k, m in live.items() if k in fair}
+        if now >= self.next_marks:
+            self.next_marks = now + MARKS_S
+            self.marks(now, live, books, fair)
+        todo = [(b, o) for b in self.bots.values() for o in b.wants(now, live, books, self.spots, fair)]
+        out = [(b, o) for b in self.bots.values() for o in b.exits(now, books, fair)]
+        if todo or out:
+            self.sleep(self.delay_s)
+            toks = {(o["market"].yes if o["yes"] else o["market"].no) for _, o in todo} | {o["position"].token for _, o in out}
+            books = fetch_books(sorted(toks), self.get)
+            for b, o in todo:
+                m = o["market"]
+                self._fill(b, m, o["yes"], True, books.get(m.yes if o["yes"] else m.no), o["ask"], usd=o["usd"],
+                           fair=round(o["fair"], 4), edge=round(o["edge"], 4), left_h=round(o["left_h"], 2),
+                           spot=self.spots[m.coin].price, exposure=round(o["exposure"], 3),
+                           exposure_after=round(o["exposure_after"], 3))
+            for b, o in out:
+                x = o["position"]
+                self._fill(b, x.market, x.yes, False, books.get(x.token), o["bid"], shares=x.shares, fair=round(o["fair"], 4),
+                           edge=round(o["edge"], 4), spot=self.spots[x.market.coin].price)
+        if now >= self.next_settle:
+            self.next_settle = now + 60
+            self.settle(now)
+
+    def marks(self, now: float, live: dict[str, Market], books: dict[str, dict], fair: dict[str, float]) -> None:
+        """Every market's fair price, bid and ask, and what each bot's open shares are worth."""
+        top = lambda tok, side: next(iter(side_levels(books.get(tok), side)), (None,))[0]
+        self.write({"type": "marks", "spot": {c: s.price for c, s in self.spots.items()},
+                    "markets": {k: [round(fair[k], 4), top(m.yes, "bids"), top(m.yes, "asks")] for k, m in live.items()}})
+        for b in self.bots.values():
+            value = fairly = 0.0
+            for x in b.held.values():
+                f = fair.get(x.market.slug)
+                at_fair = x.shares * ((f if x.yes else 1 - f) if f is not None else x.cost / x.shares)
+                fairly += at_fair
+                bid = top(x.token, "bids")
+                value += at_fair if bid is None else x.shares * bid
+            self.write({"type": "open_value", "bot_id": b.bot_id, "value": round(value, 2), "fair": round(fairly, 2),
+                        "cost": round(sum(x.cost for x in b.held.values()), 2), "cash": round(b.cash, 2),
+                        "exposure": {c: round(b.exposure(c, now, self.spots), 2) for c in COINS}})
+
+    def status(self) -> str:
+        now = self.clock()
+        return " | ".join(f"{b.bot_id} cash {b.cash:.0f}, {len(b.held)} open, exposure " + " ".join(
+            f"{c} {b.exposure(c, now, self.spots):+.1f}" for c in COINS) for b in self.bots.values())
+
+    def run(self, every_s: float = 30.0) -> None:
+        next_status, wait = 0.0, every_s
+        while True:
+            t0 = self.clock()
+            try:
+                self.look()
+                wait = every_s
+                if t0 >= next_status:
+                    next_status = t0 + 900
+                    log.info("%d markets | %s", len(self.markets), self.status())
+            except OSError as e:  # network trouble: try again, slower
+                wait = min(2 * wait, 300.0)
+                log.warning("%s: %s; next look in %.0f s", type(e).__name__, str(e)[:200], wait)
+            except Exception:  # an odd answer must not stop the bots for good
+                wait = min(2 * wait, 300.0)
+                log.exception("next look in %.0f s", wait)
+            self.sleep(max(1.0, wait - (self.clock() - t0)))
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Paper bots for slow Bitcoin and Ether markets")
+    ap.add_argument("--bot", action="append", required=True, help="bot id")
+    ap.add_argument("--param", action="append", default=[], help="bot parameter: id.key=value")
+    ap.add_argument("--out", default="data/paper-slow")
+    ap.add_argument("--every", type=float, default=30.0, help="seconds between looks")
+    ap.add_argument("--delay", type=float, default=1.0, help="seconds between a decision and its fill")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    kw: dict[str, dict] = {b: {} for b in args.bot}
+    for s in args.param:
+        head, _, v = s.partition("=")
+        bid, _, k = head.partition(".")
+        if bid not in kw:
+            raise SystemExit(f"--param {s}: no bot {bid!r}")
+        kw[bid][k] = v
+    SlowPaper(Path(args.out), [SlowBot.make(b, **k) for b, k in kw.items()], args.delay).run(args.every)
+
+
+__all__ = ["Market", "SlowBot", "SlowPaper", "Spot", "discover", "main", "parse_market"]

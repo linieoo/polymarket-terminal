@@ -1,0 +1,144 @@
+import json
+import math
+
+import pytest
+
+from polysim.slow import SlowBot, SlowPaper, dollars, parse_market
+from polysim.slowfair import SlowFair, half_hour
+
+NOW = 1797872400.0  # 21 Dec 2026 17:00 UTC, noon in New York
+END = NOW + 3 * 86400
+
+
+def gamma(slug, question, end=END, coin="Bitcoin", ids=None):
+    return {"slug": slug, "conditionId": "0x" + slug, "question": question, "outcomes": '["Yes", "No"]',
+            "clobTokenIds": json.dumps(ids or [f"{slug}-Y", f"{slug}-N"]), "feesEnabled": True,
+            "feeSchedule": {"rate": 0.01, "takerOnly": True},
+            "endDate": f"2026-12-{21 + round((end - NOW) / 86400)}T17:00:00Z",
+            "description": 'Resolves "Yes" if the candle closing at 12:00 in the ET timezone (noon) closes higher'}
+
+
+class Net:
+    """Gamma, Binance and the order books, by hand."""
+
+    def __init__(self, events):
+        self.t = NOW
+        self.events, self.books, self.price, self.posts = events, {}, {"BTCUSDT": 47000.0, "ETHUSDT": 1700.0}, 0
+
+    def get(self, url, body=None, timeout=0):
+        if "gamma" in url:
+            return self.events
+        if "/klines" in url:
+            q = dict(x.split("=") for x in url.split("?")[1].split("&"))
+            n, last = int(q["limit"]), int(self.t) // 60 * 60
+            t0 = int(q["startTime"]) // 1000 if "startTime" in q else last - (n - 1) * 60
+            px = self.price[q["symbol"]]
+            # a quiet zigzag of 4 bp a minute, ending at the present price
+            return [[t * 1000, 0, 0, 0, str(px * (1.0004 if (last - t) // 60 % 2 else 1.0))] for t in range(t0, last + 1, 60)][:n]
+        self.posts += 1
+        return [{"asset_id": b["token_id"], **self.books[b["token_id"]]} for b in body if b["token_id"] in self.books]
+
+    def book(self, tok, bid, ask, size=1000):
+        self.books[tok] = {"bids": [{"price": str(bid), "size": str(size)}], "asks": [{"price": str(ask), "size": str(size)}]}
+
+
+def service(tmp_path, net, *bots, **kw):
+    return SlowPaper(tmp_path, list(bots), get=net.get, clock=lambda: net.t, sleep=lambda s: None, **kw)
+
+
+def rows(tmp_path, kind):
+    return [r for r in map(json.loads, open(tmp_path / "telemetry.jsonl")) if r["type"] == kind]
+
+
+def test_markets_are_read_from_their_questions():
+    assert dollars("between $36,000 and $38,500 on march 3") == [36000.0, 38500.0] and dollars("above $1.5m") == [1.5e6]
+    m = parse_market(gamma("a", "Will the price of Bitcoin be above $46,000 on December 24?"), "ev")
+    assert (m.coin, m.lo, m.hi, m.end, m.yes, m.no, m.fee_rate) == ("btc", 46000.0, math.inf, END, "a-Y", "a-N", 0.01)
+    m = parse_market(gamma("b", "Will the price of Ethereum be between $1,600 and $1,700 on December 24?"), "ev")
+    assert (m.coin, m.lo, m.hi) == ("eth", 1600.0, 1700.0)
+    assert parse_market(gamma("c", "Will the price of Bitcoin be less than $36,000 on December 24?"), "ev").lo == 0.0
+    assert parse_market(gamma("d", "Will Bitcoin reach $60,000 in December?"), "ev") is None
+    assert parse_market(gamma("e", "Will the price of Solana be above $90 on December 24?"), "ev") is None
+
+
+def test_fair_price_is_a_sane_chance():
+    f = SlowFair("btc")
+    for i in range(43400):
+        f.add(NOW - (43400 - i) * 60, 47000.0 * (1.0005 if i % 2 else 1.0))
+    assert f.ready
+    day, week = NOW + 86400, NOW + 7 * 86400
+    assert f.p_above(NOW, day, 47000 * 1.00025, 47000 * 1.00025) == pytest.approx(0.5, abs=0.01)
+    up, down = f.p_above(NOW, day, 48000, 47000), f.p_above(NOW, day, 47000 ** 2 / 48000, 47000)
+    assert up == pytest.approx(1 - down, abs=1e-9) and 0.02 < up < 0.5  # both directions alike
+    assert f.p_above(NOW, week, 48000, 47000) > up  # more time, more chance
+    assert f.p_touch(NOW, day, 48000, True, 47000) > up and f.p_touch(NOW, day, 46900, True, 47000) == 1.0
+    assert f.p_above(NOW, day, 0.0, 47000) == 1.0
+    assert half_hour(NOW) == 24 and half_hour(NOW + 86400 + 1800) == 48 + 25  # Monday noon, Tuesday 12:30
+
+
+def test_a_cheap_favourite_is_bought_once_and_settled(tmp_path):
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $44,000 on December 24?")]}])
+    net.book("a-Y", 0.78, 0.80)
+    net.book("a-N", 0.20, 0.22)
+    sp = service(tmp_path, net, SlowBot.make("v1", max_exposure=50), results=lambda toks: {t: ["0xa", t == "a-Y", 5] for t in toks})
+    sp.look()
+    (f,) = rows(tmp_path, "fill")
+    assert f["asset"] == "a-Y" and f["price_u"] == 800_000 and f["size_u"] == 25_000_000 and f["edge"] > 0.02
+    assert float(f["fee"]) == pytest.approx(0.01 * 0.8 * 0.2 * 25) and sp.bots["v1"].cash == pytest.approx(980 - 0.04)
+    net.t += 30
+    sp.look()
+    assert len(rows(tmp_path, "fill")) == 1  # one buy per market
+    again = service(tmp_path, net, SlowBot.make("v1"), results=sp.results)  # a restart keeps what it holds
+    assert again.bots["v1"].cash == pytest.approx(980 - 0.04) and again.bots["v1"].held["a-Y"].shares == 25
+    assert again.bots["v1"].held["a-Y"].market.hi == math.inf and "a" in again.bots["v1"].traded
+    net.t = END + 200
+    again.look()
+    (s,) = rows(tmp_path, "settlement")
+    assert s["winner"] is True and s["payout"] == "25.0" and again.bots["v1"].cash == pytest.approx(1005 - 0.04)
+    assert not again.bots["v1"].held
+
+
+def test_the_fill_uses_the_book_after_the_delay(tmp_path):
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $44,000 on December 24?")]}])
+    net.book("a-Y", 0.78, 0.80)
+    net.book("a-N", 0.20, 0.22)
+    sp = service(tmp_path, net, SlowBot.make("v1", max_exposure=50))
+    sp.sleep = lambda s: net.book("a-Y", 0.80, 0.83)  # somebody else took it
+    sp.look()
+    assert not rows(tmp_path, "fill") and rows(tmp_path, "missed")[0]["limit"] == 0.8 and sp.bots["v1"].cash == 1000
+
+
+def test_exposure_stays_near_zero_and_limits_hold(tmp_path):
+    ms = [gamma(f"u{k}", f"Will the price of Bitcoin be above ${k},000 on December 24?") for k in (43, 44, 45)]
+    ms += [gamma(f"o{k}", f"Will the price of Bitcoin be above ${k},000 on December 24?") for k in (49, 50, 51)]
+    net = Net([{"slug": "btc-above", "markets": ms}])
+    for m in ms:
+        up = m["slug"][0] == "u"  # favourites on both sides of the price, all at 80c
+        net.book(m["slug"] + "-Y", *((0.78, 0.80) if up else (0.20, 0.22)))
+        net.book(m["slug"] + "-N", *((0.20, 0.22) if up else (0.78, 0.80)))
+    free = service(tmp_path / "free", net, SlowBot.make("v", max_exposure=99, max_end_usd=1000, edge_min=-1))
+    free.look()
+    assert len(rows(tmp_path / "free", "fill")) == 6
+    sp = service(tmp_path / "a", net, SlowBot.make("v", max_exposure=1.5, max_end_usd=1000, edge_min=-1))
+    for _ in range(4):
+        sp.look()
+        net.t += 30
+    got = rows(tmp_path / "a", "fill")
+    assert all(abs(f["exposure_after"]) <= 1.5 for f in got) and {f["slug"][0] for f in got} == {"u", "o"}
+    sp = service(tmp_path / "b", net, SlowBot.make("v", max_exposure=99, max_end_usd=40, edge_min=-1))
+    sp.look()
+    assert len(rows(tmp_path / "b", "fill")) == 2
+
+
+def test_it_can_sell_when_the_market_pays_the_fair_price(tmp_path):
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $44,000 on December 24?")]}])
+    net.book("a-Y", 0.78, 0.80)
+    net.book("a-N", 0.20, 0.22)
+    sp = service(tmp_path, net, SlowBot.make("v2", max_exposure=50, exit_edge=0))
+    sp.look()
+    net.t += 30
+    net.book("a-Y", 0.999, 1.0)
+    sp.look()
+    f = rows(tmp_path, "fill")
+    assert [x["side"] for x in f] == ["BUY", "SELL"] and f[1]["price_u"] == 999_000 and not sp.bots["v2"].held
+    assert sp.bots["v2"].cash == pytest.approx(1000 - 20 - 0.04 + 24.975 - 0.01 * 0.999 * 0.001 * 25, abs=1e-4)

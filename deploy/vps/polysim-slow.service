@@ -1,0 +1,21 @@
+[Unit]
+Description=Paper bots for slow Bitcoin/Ether markets, above and between (polysim-slow)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=-__REPO__/data/slow.env
+ExecStart=__VENV__/bin/polysim-slow --out data/paper-slow $SLOW_ARGS
+Restart=on-failure
+RestartSec=60
+# light: one look every 30 s; the 5-minute bots come first
+Nice=10
+CPUQuota=20%
+MemoryMax=300M
+StandardOutput=append:__REPO__/data/slow.log
+StandardError=append:__REPO__/data/slow.log
+
+[Install]
+WantedBy=multi-user.target

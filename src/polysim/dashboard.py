@@ -97,6 +97,11 @@ DESC = {
     "g9": "g8 with a stop: it sells at once when the price of its share falls to 50c. A wrong buy then costs about half "
           "of the stake instead of nearly all of it; now and then a right one is sold too.",
     "a1g": "a1fav on the corrected price model: a test of whether any mid-window edge is left once the model is right.",
+    "v1": "Slow value: buys favourites at 60-95c in \"Bitcoin/Ether above\" and \"between\" markets 1-7 days before their "
+          "end, when they cost 2c or more less than our fair price, and holds them to the end. $20 a buy, and buys on both "
+          "sides of the price so that a 1% move of the coin gains or loses only about $2.",
+    "v2": "v1 that also sells early, as soon as the market pays our fair price.",
+    "v3": "v1 that asks for more: at least 4c below our fair price, 2-7 days before the end.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
     "c3b": "c3r's pair, also when it costs up to 4c over $1 if the chance of the $2 band makes it worth it. "
@@ -176,12 +181,14 @@ class Tracker:
         self.open_fills: dict[tuple[str, str], list] = defaultdict(list)  # (bot, asset) -> [ts, side, px, sh, fee, liq]
         self.trades: dict[str, list] = defaultdict(list)  # bot -> [ts, pnl, side, price, shares, won]
         self.positions: dict[str, list] = defaultdict(list)  # bot -> settled positions (see _position)
+        self.open_pnl: dict[str, float] = {}  # bot -> what its open shares would fetch now, less their cost
 
     def row(self, r: dict) -> None:
         t = r.get("type")
         if t == "bot_run":
             self.known.add(r["bot_id"])
-            self.runs[r["bot_id"]] = {"strategy": r.get("strategy", ""), "params": r.get("params") or {}}
+            self.runs[r["bot_id"]] = {"strategy": r.get("strategy", ""), "params": r.get("params") or {},
+                                      "start": r.get("start")}
             self.bankroll[r["bot_id"]] = float((r.get("params") or {}).get("bankroll") or 0)
         elif t == "fill":
             bot, asset = r["bot_id"], r["asset"]
@@ -223,6 +230,14 @@ class Tracker:
                 self._close(bot, key, r["ts"])
             else:
                 self._last_market[key] = r.get("ts")
+
+        elif t == "open_value":
+            self.open_pnl[r["bot_id"]] = round(r["value"] - r["cost"], 2)
+
+    def started(self) -> set[str]:
+        """The bots of the newest start, for a run that continues through restarts."""
+        new = max((x["start"] or 0 for x in self.runs.values()), default=0)
+        return {b for b, x in self.runs.items() if (x["start"] or 0) == new}
 
     def settle_late(self, results: dict[str, list]) -> int:
         """Book open positions whose market resolved after the run had ended (``results``: asset ->
@@ -295,7 +310,7 @@ class Tracker:
                           "fees": round(self.fees.get(b, 0.0), 2), "rebates": 0.0,
                           "rebate_base": round(self.rebate_base.get(b, 0.0), 2), "capital": round(cap, 2),
                           "roi": round(cum / cap, 4) if cap > 0 else None,
-                          "open_cost": round(open_cost, 2),
+                          "open_cost": round(open_cost, 2), "open_pnl": self.open_pnl.get(b) if open_cost > 0 else None,
                           "balance": round(bank + run_pnl - open_cost, 2) if bank else None,
                           "strategy": (self.runs.get(b) or {}).get("strategy", ""),
                           "desc": describe(b, self.runs.get(b))})
@@ -313,13 +328,14 @@ class Tracker:
         return {"bots": table, "series": series, "trades": trades}
 
 
-def merged(trackers: list[Tracker]) -> Tracker:
+def merged(trackers: list[Tracker], steady: list[Tracker] = []) -> Tracker:
     """One view of several runs in run order: each bot id continues its line
     through restarts. Unsettled fills and open cost count from the newest run
     only (a restart drops the old run's open positions; the Follower books
-    them with the official result)."""
+    them with the official result) and from the ``steady`` ones, which keep
+    their positions through restarts."""
     m = Tracker()
-    for t in trackers:
+    for t in [*trackers, *steady]:
         t.flush_single()
         for b, ws in t.windows.items():
             m.windows[b].extend(ws)
@@ -337,9 +353,13 @@ def merged(trackers: list[Tracker]) -> Tracker:
         m.runs.update(t.runs)
         m.bankroll.update(t.bankroll)
         m.known |= t.known
-    if trackers:
-        m.open_fills, m.cost = trackers[-1].open_fills, trackers[-1].cost
-        m.run_pnl = {b: sum(x for _, x in ws) for b, ws in trackers[-1].windows.items()}
+    if trackers or steady:
+        m.run_pnl = {}
+    for t in [*trackers[-1:], *steady]:
+        m.open_fills.update(t.open_fills)
+        m.cost.update(t.cost)
+        m.open_pnl.update(t.open_pnl)
+        m.run_pnl.update({b: sum(x for _, x in ws) for b, ws in t.windows.items()})
     return m
 
 
@@ -382,10 +402,13 @@ class Follower(threading.Thread):
     """Reads every run since ``since`` (finished runs once, the newest as it grows)."""
 
     CHUNK = 64 << 20
+    ROWS = (b'"fill"', b'"settlement"', b'"bot_run"', b'"open_value"')  # the row types a tracker reads
 
-    def __init__(self, paper_dir: Path, run: str | None, since: str = "", results=None) -> None:
+    def __init__(self, paper_dir: Path, run: str | None, since: str = "", results=None, steady=()) -> None:
         super().__init__(daemon=True)
         self.paper_dir, self.run_name, self.since = paper_dir, run, since
+        # folders of services that keep one run through restarts (polysim-slow): folder -> tracker
+        self.steady: dict[str, Tracker] = {str(p): Tracker() for p in steady}
         self.results = results  # looks up asset -> [market, won, closed ms] (official.fetch_results)
         self.late: dict[str, list] | None = None  # results found so far, kept in LATE
         self.late_next, self.late_wait, self.late_miss = 0.0, 60.0, []
@@ -481,8 +504,9 @@ class Follower(threading.Thread):
             pass
 
     def _read(self, run: str) -> None:
-        path = self.paper_dir / run / "telemetry.jsonl"
-        keep = self.kept.setdefault(run, []) if self.pos.get(run, 0) == 0 or run in self.kept else None
+        steady = run in self.steady
+        path = (Path(run) if steady else self.paper_dir / run) / "telemetry.jsonl"
+        keep = self.kept.setdefault(run, []) if not steady and (self.pos.get(run, 0) == 0 or run in self.kept) else None
         with open(path, "rb") as fh:
             fh.seek(self.pos.get(run, 0))
             while True:
@@ -491,9 +515,9 @@ class Follower(threading.Thread):
                 if end == 0:
                     break
                 with self.lock:
-                    t = self.trackers.setdefault(run, Tracker())
+                    t = self.steady[run] if steady else self.trackers.setdefault(run, Tracker())
                     for line in chunk[:end].splitlines():
-                        if b'"fill"' not in line and b'"settlement"' not in line and b'"bot_run"' not in line:
+                        if not any(k in line for k in self.ROWS):
                             continue
                         try:
                             t.row(loads(line))
@@ -523,6 +547,9 @@ class Follower(threading.Thread):
                     if finished:
                         self._write_sidecar(run)
                         done.add(run)
+                for path in self.steady:
+                    if (Path(path) / "telemetry.jsonl").exists():
+                        self._read(path)
                 with self.lock:
                     self.trackers = {r: self.trackers.setdefault(r, Tracker()) for r in runs}
                     self.loading = False
@@ -536,7 +563,7 @@ class Follower(threading.Thread):
         """The merged view, rebuilt only when new rows came in (callers hold the lock)."""
         v, body, m = self._cache
         if m is None or v != self.version:
-            m = merged(list(self.trackers.values()))
+            m = merged(list(self.trackers.values()), list(self.steady.values()))
             self._cache = (self.version, b"", m)
         return self._cache[2]
 
@@ -549,7 +576,8 @@ class Follower(threading.Thread):
             m = self._merged()
             runs = list(self.trackers)
             snap = m.snapshot(500)
-            snap["running"] = sorted(self.trackers[runs[-1]].known) if runs else []
+            snap["running"] = sorted((self.trackers[runs[-1]].known if runs else set()).union(
+                *(t.started() for t in self.steady.values())))
             snap["runs"] = [[r, run_start_ms(r)] for r in runs]
             snap["refills"], snap["broke"] = refills([(run_start_ms(r), self.trackers[r]) for r in runs])
             snap["run"] = runs[-1] if runs else None
@@ -751,7 +779,7 @@ function table(d){const run=new Set(d.running||[]);const bs=[...shown(d)].sort((
   bs.forEach(b=>{h+=`<tr><td><input type="checkbox" data-b="${esc(b.bot)}" ${sel.has(b.bot)?"checked":""}> <span class="sw" style="background:${col(b.bot)}"></span>${esc(b.bot)}<span class="info" data-d="${esc(b.desc||b.strategy||"")}">i</span>${run.has(b.bot)?"":'<span class="stop">stopped</span>'}</td>`+
    `<td class="${cls(b.pnl)}"><b>${sgn(b.pnl)}</b></td><td class="${cls(b.trading)}">${sgn(b.trading)}</td><td>${money(b.fees)}</td><td class="mute">${money(b.rebate_base)}</td><td>${b.fills}</td><td>${b.maker}</td><td>${b.taker}</td>`+
    `<td>${money(b.capital,0)}</td><td class="${cls(b.roi)}">${b.roi==null?"–":(b.roi*100).toFixed(1)+"%"}</td><td>${b.windows}</td><td>${b.win_rate==null?"–":(b.win_rate*100).toFixed(0)+"%"}</td>`+
-   `<td class="${cls(b.worst)}">${sgn(b.worst)}</td><td>${money(b.max_drawdown)}</td><td>${money(b.open_cost)}</td><td class="${b.balance!=null&&b.balance<50?"neg":""}">${b.balance==null?"–":money(b.balance,0)}</td></tr>`});
+   `<td class="${cls(b.worst)}">${sgn(b.worst)}</td><td>${money(b.max_drawdown)}</td><td title="${b.open_pnl==null?"":"money in open shares, and what selling them now would gain or lose"}">${money(b.open_cost)}${b.open_pnl==null?"":` <span class="${cls(b.open_pnl)}">${sgn(b.open_pnl)}</span>`}</td><td class="${b.balance!=null&&b.balance<50?"neg":""}">${b.balance==null?"–":money(b.balance,0)}</td></tr>`});
   const t=$("t");t.innerHTML=h+"</tbody>";
   t.querySelectorAll("th").forEach(e=>e.onclick=()=>{const k=e.dataset.k;sortD=sortK==k?-sortD:(k=="bot"?1:-1);sortK=k;table(d)});
   t.querySelectorAll("input").forEach(e=>e.onchange=()=>{e.checked?sel.add(e.dataset.b):sel.delete(e.dataset.b);save();render()});
@@ -896,10 +924,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--run", default=None, help="run folder name (default: the newest)")
     ap.add_argument("--since", default=time.strftime("%Y%m%d", time.gmtime()),
                     help="show runs whose folder name sorts at or after this (default: today, UTC)")
+    ap.add_argument("--steady", action="append", default=[],
+                    help="folder of a service that keeps one run through restarts (polysim-slow); repeatable")
     ap.add_argument("--port", type=int, default=8787)
     args = ap.parse_args(argv)
     from .official import fetch_results
-    f = Follower(Path(args.paper_dir), args.run, args.since, fetch_results)
+    f = Follower(Path(args.paper_dir), args.run, args.since, fetch_results, [Path(p) for p in args.steady])
     f.start()
     auth = os.environ.get("POLYSIM_DASH_USER", ""), os.environ.get("POLYSIM_DASH_PASS", "")
     ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(f, *auth)).serve_forever()

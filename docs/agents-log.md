@@ -52,3 +52,8 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 
 ## 2026-12-21 22:35 UTC · claude · Safe bot g9: a stop at 50 cents
 - `LockTaker.exit_bid` (0 = off): sells at once when our side's best bid is down to this price. The market falls before the model notices, so g8's exit sells at about 5 cents and the stop at about 45. Tested on 463 recorded windows with the exact delay: a wrong buy costs 55% instead of 89%, the average per buy stays the same. g9 = g8 with `exit_bid` 0.5. Goes live with the next paper restart.
+
+## 2026-12-22 01:45 UTC · claude · Hourly and 4-hour Bitcoin windows; a service for slow markets (not deployed yet)
+- Shared code: `windows.py` holds every Up/Down series (5m, 15m, 1h, 4h) and cuts the long ones by New York's clock. Recorder, price poller, official results, runner and reports use it; nothing changes for 5m and 15m. The Gamma poller now forgets a window after its end.
+- New service `polysim-slow` (`slow.py`, `slowfair.py`, `deploy/vps/polysim-slow.service`): paper bots v1-v3 on "Bitcoin/Ether above" and "between" markets, plain HTTP, one look every 30 s, CPUQuota 20 %. See docs/slow-markets.md.
+- Dashboard: `--steady FOLDER` adds a service that keeps one telemetry file and its open positions through restarts. Weather bots can use the same way in: write `bot_run` (with a `start` time), `fill`, `settlement` and `open_value` rows to one telemetry.jsonl.

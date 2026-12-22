@@ -1,0 +1,48 @@
+# Slow Bitcoin and Ether markets
+
+Research of 21/22 December 2026 on all trades since 1 November (about 900,000 in the BTC and ETH markets
+"above $K at noon", "between $K1 and $K2" and "will it hit $K"). Scripts: branch `analysis-data`,
+`analysis/1221-night/slow`. The bots are `polysim-slow` (`src/polysim/slow.py`, fair prices `slowfair.py`).
+
+## The markets
+
+| Kind | How it settles | Open for | Taker fee | Liquidity rewards |
+|---|---|---|---|---|
+| above, between | Binance 1-minute close at 12:00 New York (550 of 550 checked) | 7 days, 11 strikes / buckets a day per coin | 0.01·p·(1−p), at most 0.25c a share | none |
+| hit | Binance 1-minute high or low touches the strike | week, month, year | same | $1-5 a day on a few |
+| hourly, 4-hour, daily Up/Down | Chainlink 60 s average, start against end, like 5m | the window | same | none |
+
+## The fair price
+
+`slowfair.py`: a volatility forecast from the last hour, 6 hours, day, week and month, times the rhythm of the
+week in New York time, and the measured frequency of moves of that many standard deviations. No trend is assumed.
+It is as good as the market's price on average, not better; it only finds the trades where the market strays.
+
+## What pays and what does not
+
+* Buyers of long shots (5-40c) lose 2-5c a share; favourites at 60-95c are 2-4c too cheap, most of all days before
+  the end. Known elsewhere as "the market overprices volatility".
+* The bots of `polysim-slow` replayed on real trades ($1,000 each, $20 a buy, one buy per market, exposure cap $2 per
+  1 % move), 1 Nov - 20 Dec, 49 days:
+
+| Rule | Buys | Result | Per buy | Per buy without Bitcoin's direction | Deepest fall |
+|---|---|---|---|---|---|
+| v1: 1-7 days left, edge ≥ 2c, 60-95c | 590 | +$297 | +2.5 % | +2.7 % | $132 |
+| v3-like: 2-7 days left, edge ≥ 4c | 343 | +$75 | +1.1 % | +3.5 % | $252 |
+| 1-3 days left, edge ≥ 3c, cap $5 | 491 | −$274 | −2.8 % | +3.1 % | $404 |
+| no exposure cap | 450 | −$440 | −4.9 % | +4 % | $736 |
+
+  So the edge is about 2-3 % a buy, $3-6 a day on $1,000, and one week's luck is several times larger. The column
+  "without Bitcoin's direction" subtracts a perfect hedge; counted by weeks it is only 1-2 standard errors from zero.
+* A real hedge does not rescue it. Polymarket's own BTC and ETH perpetuals cost 0.04 % per trade, and near the end
+  the hedge has to turn over $100 for every $1 bought: hedging tightly loses everything to fees, a wide band
+  (rebalance at $8 per 1 %) keeps +3.7 % a buy, but with worst days as bad as without a hedge.
+* "hit" markets: the market knows better than this model. No bot.
+* Resting orders around the fair price lose 0.5-0.7c a share; combinations of strikes that cannot lose: cents.
+
+## Running
+
+`deploy/vps/polysim-slow.service`, bots in `data/slow.env` (example: `slow.env.example`), one look every 30 s,
+one telemetry file `data/paper-slow/telemetry.jsonl` that keeps positions over restarts. The dashboard reads it with
+`--steady data/paper-slow`. `marks` rows (every 10 minutes: fair price, bid, ask of every market) and `open_value`
+rows (exposure per coin) are there to judge the bots without the luck: subtract the exposure times the coin's move.
