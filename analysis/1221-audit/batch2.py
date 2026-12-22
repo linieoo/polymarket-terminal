@@ -118,11 +118,11 @@ def telemetry(out, since, feat_bots, paths):
                     x = (r.get(side) or [])[:5]
                     for i in range(5):
                         lv += [x[i][0], round(x[i][1], 1)] if i < len(x) else [None, None]
-                fe.row([r["ts"], r.get("exch_ts"), int(r["window"].rsplit("-", 1)[1]), r["series"], slim(r["secs_left"], 3), slim(r["k"], 3),
-                        r["k_src"], slim(r["k_official"], 3), slim(r.get("own_k"), 3), slim(r["twap_err"], 2), slim(r["basis"], 2),
-                        slim(r["spot"], 3), r["spot_src"], r["spot_age_ms"], slim(r["spot_lead"], 3), slim(r["cl_twap"], 3),
-                        slim(r["s10"], 8), slim(r["s60"], 8), slim(r["s300"], 8), slim(r["sigma"], 8), slim(r["p_up"], 5),
-                        slim(r["p_model"], 5), slim(r["mean"], 3), slim(r["sd"], 3), r["book_age_ms"]] + lv)
+                fe.row([r["ts"], r.get("exch_ts"), int(r["window"].rsplit("-", 1)[1]), r.get("series"), slim(r.get("secs_left"), 3), slim(r.get("k"), 3),
+                        r.get("k_src"), slim(r.get("k_official"), 3), slim(r.get("own_k"), 3), slim(r.get("twap_err"), 2), slim(r.get("basis"), 2),
+                        slim(r.get("spot"), 3), r.get("spot_src"), r.get("spot_age_ms"), slim(r.get("spot_lead"), 3), slim(r.get("cl_twap"), 3),
+                        slim(r.get("s10"), 8), slim(r.get("s60"), 8), slim(r.get("s300"), 8), slim(r.get("sigma"), 8), slim(r.get("p_up"), 5),
+                        slim(r.get("p_model"), 5), slim(r.get("mean"), 3), slim(r.get("sd"), 3), r.get("book_age_ms")] + lv)
             elif t == "decision":
                 if b'"action":"hold"' in line:
                     r = re.search(rb'"reason":"([^"]*)"', line)
@@ -150,8 +150,8 @@ def telemetry(out, since, feat_bots, paths):
             elif t == "race":
                 r = loads(line)
                 u = lambda k: None if r.get(k) is None else r[k] / 1e6
-                ra.row([r["bot_id"], r["order_id"], r["outcome"], r["seen_ts"], r["send_ts"], r["arrival_ts"], r["match_ts"],
-                        r["feed_delay_ms"], r["decision_ms"], r["order_leg_ms"], r["race_window_ms"], u("seen_best_price_u"),
+                ra.row([r["bot_id"], r["order_id"], r.get("outcome"), r.get("seen_ts"), r.get("send_ts"), r.get("arrival_ts"), r.get("match_ts"),
+                        r.get("feed_delay_ms"), r.get("decision_ms"), r.get("order_leg_ms"), r.get("race_window_ms"), u("seen_best_price_u"),
                         u("avg_fill_price_u"), u("slippage_u"), u("wanted_u"), u("seen_available_u"), u("match_available_u"),
                         u("filled_u"), r.get("slack_ms"), r.get("required_lead_ms")])
             elif t == "window_end":
