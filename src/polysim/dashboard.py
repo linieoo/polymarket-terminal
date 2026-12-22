@@ -189,6 +189,11 @@ DESC = {
     "v22": "v19 from 2c under our fair price on, everywhere. The best of the calm rules in the tests if our price is no older than a second: +$81 to +$173 a day with "
            "$20 an order, not one losing day in 95. If v21 does better than this one, our price is late.",
     "v22b": "v22 with $50 an order: +$116 to +$233 a day in the tests.",
+    "v23": "The same idea days ahead: strikes that end at noon, 3 to 72 hours before, and \"will Bitcoin (Ether) hit $X\" markets. Our price alone is not good "
+           "enough there, so it takes out what we disagreed on over the last hour and buys only when the market has just moved 2c away from that. One $20 "
+           "order on a side, sold as soon as somebody pays our fair price again, half an hour later on average. +$44 to +$109 a day on past trades.",
+    "v23b": "v23 with $50 an order: +$87 to +$272 a day in the tests.",
+    "v24": "v23 that waits for 4c instead of 2c: a third of the buys, half as much again on each.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

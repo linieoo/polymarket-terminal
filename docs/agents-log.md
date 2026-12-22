@@ -180,3 +180,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - The tests of the slower markets so far used a coin price three seconds old. With one a second old, like the live bots have, the calm rule earns +$164 a day instead of +$117 ($20 an order), and the two weak spots v21 avoids are gone: they came from the old price (docs/slow-markets.md, "How old our price may be").
 - New bots v22 ($20) and v22b ($50): v19 from 2c on, without v21's safety net.
 - Nothing to do for the weather bots.
+
+## 2026-12-22 10:01 UTC · claude · far-ahead bots v23, v23b, v24 in a new service
+
+- New service `polysim-far` (`deploy/vps/polysim-far.service`, bots in `data/far.env`, data in `data/paper-far`): the same program as `polysim-slow` for noon strikes 3 to 72 hours before their end and "will Bitcoin/Ether hit $K" markets. CPUQuota 20 %, MemoryMax 300 MB. The dashboard needs `--steady data/paper-far` too.
+- `slow.py`: new market kind `hit`, settings `usual_s` (how far the usual gap looks back) and `watch` (watch markets live long before their end), option `--look` (seconds between looks).
+- `polysim-slow` may use 40 % of a core instead of 20 %: with 42 bots and a live feed it was close to its limit.
+- Nothing to do for the weather bots.

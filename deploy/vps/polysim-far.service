@@ -1,0 +1,21 @@
+[Unit]
+Description=Paper bots for coin markets days before their end (polysim-slow, second process)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=-__REPO__/data/far.env
+ExecStart=__VENV__/bin/polysim-slow --out data/paper-far --every 60 --look 0.5 $FAR_ARGS
+Restart=on-failure
+RestartSec=60
+# apart from polysim-slow, whose bots need every look: here a second more or less costs little
+Nice=12
+CPUQuota=20%
+MemoryMax=300M
+StandardOutput=append:__REPO__/data/far.log
+StandardError=append:__REPO__/data/far.log
+
+[Install]
+WantedBy=multi-user.target

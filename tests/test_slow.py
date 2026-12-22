@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from polysim.slow import Market, SlowBot, SlowPaper, dearest, dollars, parse_market, short_window
+from polysim.slow import Market, SlowBot, SlowPaper, dearest, dollars, parse_hit, parse_market, short_window
 from polysim.slowfair import SlowFair, half_hour
 
 NOW = 1797872400.0  # 21 Dec 2026 17:00 UTC, noon in New York
@@ -540,7 +540,7 @@ def test_a_share_of_the_usual_gap_can_be_taken_out_of_the_fair_price(tmp_path):
     sp.look(near=True)
     (first, second) = rows(tmp_path, "fill")
     assert second["bot_id"] == "half" and second["fair"] == pytest.approx(sp.fair["a"] - 0.011, abs=0.002)
-    assert len(sp.past["a"]) == 15
+    assert len(sp.past["a", 300.0, False]) == 15
 
 
 class Feed:
@@ -629,6 +629,75 @@ def test_no_buy_right_after_the_coin_moved_against_it(tmp_path):
     assert set(got) == {"any", "calm"} and got["calm"] == ("a-Y", 0.0)
     got = step(1, 47060.0, 0.40, 0.43)  # the coin jumps, the offer stays behind
     assert set(got) == {"any", "calm", "fresh"} and got["fresh"][0] == "a-Y" and got["fresh"][1] > 0.02
+
+
+def hit(slug, question, end=END, says="High"):
+    return {**gamma(slug, question, end), "description": f'"Yes" if any Binance 1 minute candle for BTC/USDT has a final {says} price equal to or ...'}
+
+
+def test_hit_markets_are_read_from_their_questions():
+    read = lambda q, **kw: parse_hit(hit("a", q, **kw), "ev")
+    m = read("Will Bitcoin reach $54,000 on December 24?")
+    assert (m.coin, m.kind, m.lo, m.touch, m.end) == ("btc", "hit", 54000.0, 1, END)
+    m = read("Will Ethereum dip to $1,200 December 21-27?", says="Low")
+    assert (m.coin, m.lo, m.touch) == ("eth", 1200.0, -1)
+    assert read("Will Bitcoin hit $150k by December 31, 2026?").lo == 150_000 and read("Will XRP reach $1.00 on December 24?").coin == "xrp"
+    assert read("Will Ethereum hit $1,000 or $3,000 first?") is None and read("Will the Bitcoin Volatility Index hit 80 in 2026?") is None
+    assert parse_hit(gamma("a", "Will Bitcoin reach $54,000 on December 24?"), "ev") is None  # settles on something else
+    assert parse_market(hit("a", "Will Bitcoin reach $54,000 on December 24?"), "ev") is None
+
+
+def test_a_hit_market_is_worth_the_chance_of_a_touch_and_can_be_decided_early(tmp_path):
+    net = Net([{"slug": "hit", "markets": [hit("up", "Will Bitcoin reach $47,200 on December 24?"), hit("down", "Will Bitcoin dip to $46,800 on December 24?")]}])
+    net.book("up-Y", 0.50, 0.52)
+    net.book("up-N", 0.48, 0.50)
+    done = {}
+    bot = lambda: SlowBot.make("v", kinds="hit", min_hours=0.1, max_hours=2000, min_price=0.1, max_exposure=999)
+    sp = service(tmp_path, net, bot(), SlowBot.make("noon", min_price=0.1, max_exposure=999), results=lambda toks: {t: done[t] for t in toks if t in done})
+    sp.look()
+    assert sp.fair == {"up": pytest.approx(sp.spots["btc"].fair.p_touch(NOW, END, 47200, True, 47000)), "down": pytest.approx(sp.fair["up"], abs=0.01)}
+    assert sp.fair["up"] > 0.7  # a price half a percent away, with three days to go
+    (f,) = rows(tmp_path, "fill")
+    assert (f["bot_id"], f["asset"], f["market_info"]["touch"]) == ("v", "up-Y", 1)
+    done["up-Y"] = ["0xup", True, 5]  # touched and paid out two days before the end
+    sp.events = net.events = []
+    net.t += 300
+    sp.look()
+    assert not rows(tmp_path, "settlement")  # asked for every ten minutes only
+    net.t += 301
+    sp.look()
+    assert rows(tmp_path, "settlement")[0]["winner"] is True and not sp.bots["v"].held
+    assert service(tmp_path, net, bot()).bots["v"].cash == pytest.approx(sp.bots["v"].cash)
+
+
+def test_far_ahead_only_gaps_that_just_opened_are_bought(tmp_path):
+    net, feed = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}]), Feed()
+    kw = dict(min_hours=3, max_hours=72, min_price=0.1, edge_min=0.02, max_exposure=999, max_buys=99, rebuy_min=0)
+    sp = service(tmp_path, net, SlowBot.make("v23", **kw, usual=1, usual_s=3600, watch=1), feed=feed)
+
+    def market(gap, seconds):
+        """The middle of the market ``gap`` under our price of Yes, two cents wide; then a look, live if possible."""
+        net.t += seconds
+        f = sp.fair.get("a", 0.5)
+        for name, ask in (("a-Y", f - gap + 0.01), ("a-N", 1 - f + gap + 0.01)):
+            net.book(name, round(ask - 0.02, 3), round(ask, 3))
+        feed.quote("a", f - gap - 0.01, f - gap + 0.01)
+        sp.look(near=bool(sp.fair))
+
+    net.t = END - 40 * 3600
+    for _ in range(7):
+        market(0.06, 61)  # 5c cheap by our price from the first minute on: not known yet whether that is usual here
+    assert not rows(tmp_path, "fill") and len(sp.past["a", 3600.0, True]) == 7
+    market(0.06, 61)
+    assert not rows(tmp_path, "fill")  # it is
+    market(0.10, 1)  # 4c more than usual, 3c of them after half the spread
+    (f,) = rows(tmp_path, "fill")
+    assert f["asset"] == "a-Y" and f["fair"] == pytest.approx(sp.fair["a"] - 0.06, abs=0.005) and f["edge"] == pytest.approx(0.027, abs=0.005)
+
+    net.t = END - 11 * 3600  # the other price model from here on: the usual gap to it has to be learned first
+    market(0.0, 1)
+    market(0.10, 1)
+    assert len(rows(tmp_path, "fill")) == 1 and ("a", 3600.0, False) in sp.past
 
 
 def test_the_feed_keeps_books_and_prices_and_knows_when_it_is_blind(tmp_path):

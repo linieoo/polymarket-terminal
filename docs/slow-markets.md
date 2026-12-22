@@ -278,7 +278,8 @@ slower markets together, one $20 order a side, 17 Sep - 20 Dec, sold from 1c und
 
 "Against the last trader" is the hardest test: buy when somebody has just *sold* that side, a cent over his price, so no clever trader picks the moment for us. With
 a price one second old v19 and v22 (first in line) had no losing day in the 95. Every second of age costs about $23 a day, so a fresh price matters here too, but
-unlike in the short windows the rule still earns with an old one. $50 an order with a price one second old: v19 +$218, v22 +$233 a day, two seconds late +$93 and +$116.
+unlike in the short windows the rule still earns with an old one. The live bots' price is 0.1 to 0.2 seconds old (`age.py`: the price in the tape against Binance's
+seconds), plus a quarter of a second between looks and 0.3 seconds for the order, so the column "1 s" is the one that counts for them. $50 an order with a price one second old: v19 +$218, v22 +$233 a day, two seconds late +$93 and +$116.
 
 With the old price the rule seemed to have two weak spots: buys right after the coin had moved against them (+1.8 % of the money, first at every offer, and -1.6 %
 against the last trader) and markets with more than 20 trades in five minutes (+5 % and +1 %). Both were the old price, not the market. With a price one second
@@ -323,6 +324,31 @@ Here too it helps to take only gaps the coin has just opened (its last five seco
 exchange, usual gap out). 15-minute windows of all three coins: +$153 a day instead of +$165 with a quarter fewer buys and a smaller swing in each, two seconds late
 +$43 instead of +$33. 5-minute windows: +$559 instead of +$629, late +$59 instead of +$94. Bots v18d (15m) and v20b (5m).
 
+## Days ahead, and "will it hit $K"
+
+Our price is worth less than the market's more than twelve hours before the end, and "will Bitcoin hit $K this week" markets were a dead end with it. But that
+is about the level. What the market usually thinks of a strike is known from its own last hour, and our model only has to say how much the coin's last moves
+should have changed it: take all of the usual gap of the last hour out of our price (`usual=1`, `usual_s=3600`), and the calm rule works there too. One $20
+order a side, 2c, 10 to 95c, sold into any bid from 1c under the corrected price on; all trades of takers, 31 October to 20 December (51 days), Bitcoin and Ether,
+plain dollars a day (t over events; `far1.py`, `far3.py`, `far4.py`):
+
+| markets | first at every offer | always 2 s late | against the last trader |
+| --- | --- | --- | --- |
+| noon strikes, 3 to 72 hours before the end | +50 (6.7) | +20 (4.3) | +43 (5.0) |
+| "hit" markets, any time | +58 (3.6) | +24 (2.3) | +66 (4.4) |
+| both at $50 an order | +183 | +87 | +272 |
+| both with a coin price three seconds old | +86 | +35 | +94 |
+
+Positive in every week without the coin's direction, in both coins and for nearly every distance to the end (not in "between" markets 12 to 48 hours ahead when
+late). A buy is sold after half an hour in the middle of the cases, so little money is bound and little depends on where Bitcoin goes. The bigger the gap, the more
+a buy earns: first in line 2c 4 to 5 %, 4c 6 to 8 %, 7c 9 to 11 % of the money (two seconds late that is so in the "hit" markets only). Looking back four hours
+instead of one buys more, holds twice as long and earns a little less per dollar. More than three days before noon there is little to get. Not proven: that offers a cent above the last bid really are there ("against the last trader") in books
+as wide as these. The tape of the live bots will show it.
+
+Bots v23 ($20), v23b ($50) and v24 (4c), in a process of their own (`polysim-far.service`, `data/far.env`, `data/paper-far`): two looks a second instead of four,
+so that its hundreds of books never slow down the bots near the end. A bot with `usual_s` does not trade a market before it has watched it for six minutes, also
+after a restart and when the price model changes twelve hours before the end.
+
 ## Running
 
 `deploy/vps/polysim-slow.service`, bots in `data/slow.env` (example: `slow.env.example`), one look every 30 s,
@@ -334,6 +360,6 @@ say how long and how many dollars were offered 3c or more under the fair price a
 fair price, the bid and the ask 0.5, 1, 5, 30 and 300 seconds after it turned cheap), `later` rows what a bought share was worth
 1, 5 and 30 seconds after the buy: a price of ours that was only late shows there at once. `books-<day>.jsonl.gz` in the same folder is a tape for
 testing rules on every offer, not only on those a real taker wanted: every 5 seconds our fair price, the best bid and the
-best offer of all markets in their last 3 hours. `wait_s` makes a bot wait until
+best offer of all markets in their last 3 hours, every 30 seconds of the others that are watched. `wait_s` makes a bot wait until
 an offer has been cheap for that long (v9s, v10s). `rest_buy` and `rest_sell` make a bot rest orders (v12, v13); `order_changes` in its
 `open_value` rows counts the orders sent and cancelled.
