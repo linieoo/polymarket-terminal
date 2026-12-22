@@ -491,6 +491,58 @@ def test_a_new_quarter_hour_window_is_found_and_traded(tmp_path):
     assert b["asset"] == f"U{int(NOW + 900)}" and b["fair"] - b["edge"] == pytest.approx(0.4024, abs=1e-3)
 
 
+def test_five_minute_windows_are_found_every_five_minutes(tmp_path):
+    def window(start):
+        slug = f"eth-updown-5m-{int(start)}"
+        return slug, [{"slug": slug, "markets": [
+            {"slug": slug, "conditionId": "0x" + slug, "outcomes": '["Up", "Down"]', "feesEnabled": True,
+             "clobTokenIds": json.dumps([f"U{int(start)}", f"D{int(start)}"]), "feeSchedule": {"rate": 0.01}}]}]
+
+    net = Net([])
+    net.t = NOW + 100
+    net.by_slug |= dict([window(NOW), window(NOW + 300)])
+    sp = service(tmp_path, net, SlowBot.make("v20", kinds="5m", coins="eth", min_hours=0.028, max_hours=0.083, max_exposure=2000))
+    sp.look()
+    m = sp.markets[window(NOW)[0]]
+    assert (m.coin, m.kind, m.end, m.avg_s) == ("eth", "5m", NOW + 300, 60.0) and window(NOW + 300)[0] not in sp.markets
+    net.t = NOW + 306
+    sp.look()
+    assert sp.markets[window(NOW + 300)[0]].end == NOW + 600
+
+
+def test_a_share_of_the_usual_gap_can_be_taken_out_of_the_fair_price(tmp_path):
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}])
+    net.t = END - 3600
+    kw = dict(min_hours=0.2, max_hours=3, min_price=0.2, max_price=0.9, edge_min=0.03, max_exposure=99)
+    sp = service(tmp_path, net, SlowBot.make("plain", **kw, max_buys=2, rebuy_min=0.7), SlowBot.make("half", **kw, usual=0.5))
+    net.book("a-Y", 0.47, 0.48)  # nothing cheap: our price is close to 50c
+    net.book("a-N", 0.52, 0.53)
+    sp.look()
+    f = sp.fair["a"]
+    assert f == pytest.approx(0.50, abs=0.005) and not rows(tmp_path, "fill")
+
+    def market(gap):
+        """The middle of the market ``gap`` under our price of Yes, a cent wide."""
+        net.book("a-Y", round(f - gap - 0.005, 3), round(f - gap + 0.005, 3))
+        net.book("a-N", round(1 - f + gap - 0.005, 3), round(1 - f + gap + 0.005, 3))
+
+    market(0.02)
+    for _ in range(12):  # a minute with the market 2c lower than we
+        net.t += 5
+        sp.look(near=True)
+    assert not rows(tmp_path, "fill")
+    market(0.043)  # 3.6c under our price after the fee: with half of 2c taken out that is not enough
+    net.t += 5
+    sp.look(near=True)
+    assert [r["bot_id"] for r in rows(tmp_path, "fill")] == ["plain"]
+    market(0.053)
+    net.t += 5
+    sp.look(near=True)
+    (first, second) = rows(tmp_path, "fill")
+    assert second["bot_id"] == "half" and second["fair"] == pytest.approx(sp.fair["a"] - 0.011, abs=0.002)
+    assert len(sp.past["a"]) == 15
+
+
 def test_the_feed_keeps_books_and_prices_and_knows_when_it_is_blind(tmp_path):
     from polysim.slowfeed import SILENT_S, SlowFeed
 

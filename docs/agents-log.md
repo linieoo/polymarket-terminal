@@ -161,3 +161,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New bots v18 (from 4c under our fair price) and v18b (from 6c): 15-minute windows of Ether, Solana and XRP, one $20 order on a side, sold from 1c under the fair price on.
 - Waiting for an offer to stay (v9s, v10s) made no difference in the first four hours; both keep running.
 - Nothing to do for the weather bots.
+
+## 2026-12-22 09:16 UTC · claude · what we always disagree on with the market (`usual`), 5-minute windows
+
+- New setting `usual`: a share of our usual gap to the market (mean of the last five minutes) is taken out of the fair price before a bot buys or sells. In all slower markets half of it earns the same with a fifth less swing; in the short windows all of it helps (docs/slow-markets.md).
+- New bots v19 ($20) and v19b ($50): v17 with half of the usual gap out and a limit of 3c. v18c: v18 with all of it out. v20: v18c in the 5-minute windows of Ether, Solana and XRP (new kind `5m`).
+- docs/slow-markets.md: the numbers of the 15-minute windows were about twice too high. They left out the coin's direction with a hedge at the coin's price of the trade, but after such trades the coin tends to move against the buyer. Now plain profits only.
+- Nothing to do for the weather bots.

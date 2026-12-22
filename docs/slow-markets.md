@@ -240,20 +240,51 @@ On paper (`slowrest.py`) a resting order is filled by a real trade at a worse pr
 before us is served, or by an offer that appears at our bid; and it is taken whole when our fair price moves past it before we could cancel
 (`source` of the fill: `through`, `queue`, `crossed`, `late`). It needs the live feed: without it no orders rest.
 
-## 15-minute windows of the other coins
+## The usual gap
 
-Their fee is a fifth of Bitcoin's. The calm rule (one $20 order a side, buys at 15 to 95c, sold from 1c under the fair price on) on all trades since the new
-exchange started, a day, without the coins' direction:
+What we always disagree on with a market, the market is usually right about; what pays is a gap that has just opened. So `usual` takes a share of our usual gap
+(our price less the middle of the book, mean of the last five minutes without the newest three seconds) out of the fair price before a bot looks for bargains and
+for sales. All slower markets together, one $20 order a side, 17 Sep - 20 Dec, sold from 1c under the fair price on (`seqadj.py`; past trades instead of the middle):
 
-| coin | days | 4c, price 1 s old | 4c, 3 s old | 6c, 1 s old | 6c, 3 s old | next trade 2 s later, 1 s old |
-| --- | --- | --- | --- | --- | --- | --- |
-| Solana | 14 - 21 Dec | +$136 (t 9.0) | +$51 (t 3.9) | +$108 | +$49 | +$40 (t 3.0) |
-| XRP | 14 - 21 Dec | +$56 (t 4.2) | +$11 (t 0.7) | +$37 | +$20 | +$1 |
-| Ether | 19 - 21 Dec | +$132 (t 3.9) | +$29 (t 0.8) | +$118 | +$32 | +$11 |
+| our price less | limit | first at every offer: a day, swing, days up, worst day | always 2 s late (price 3 s old) |
+| --- | --- | --- | --- |
+| nothing | 4c | +$107, 75, 98 %, -$70 | +$45, 63, 78 %, -$128 |
+| half of the usual gap | 3c | +$110, 61, 96 %, -$20 | +$43, 56, 81 %, -$90 |
+| half, $50 an order | 3c | +$147, 96, 98 %, -$74 | +$67, 94, 78 %, -$111 |
+| nothing, $50 an order | 4c | +$156, 131, 91 %, -$116 | +$74, 110, 80 %, -$218 |
 
-So here speed decides. The tape of all live offers of the first four hours (`tapeseq.py`, one look every five seconds) says +10 % a buy for Solana (t 3.0) and XRP
-(t 2.6) and +14 % for Ether, and +6 to +10 % when we act one look later. Bots v18 (from 4c) and v18b (from 6c) show what we get. Bitcoin's own 15-minute windows
-stay out: there the market is right (see above).
+About the same money with a fifth less swing. The whole gap taken out costs money here (+$88), in short windows it helps (next section). At noon with limit orders
+it changes little. Bots v19 ($20) and v19b ($50) are v17 with half of the usual gap out and a limit of 3c.
+
+## Short windows: only for the fast
+
+The calm rule (one $20 order a side, 4c, 15 to 95c, sold from 1c under the fair price on) in 5- and 15-minute windows on all trades of takers, dollars a day,
+nothing taken out for the coin's direction; in brackets t. First our plain price, then with the usual gap taken out (`adjb.py`, `adjbtc2.py`):
+
+| windows | days | price 1 s old | acting 2 s later | price 3 s old |
+| --- | --- | --- | --- | --- |
+| Ether 15m | 18 Nov - 14 Dec | +173 (8.9), +176 (15.5) | +36, +36 | +31, +24 |
+| Ether 15m | since the new exchange, 8 days | +87 (2.4), +105 (4.8) | -1, +15 | -35, -3 |
+| Solana 15m | 18 Nov - 14 Dec | +88 (6.7), +103 (11.9) | +13, +19 | +27, +31 |
+| Solana 15m | since, 8 days | +40 (1.6), +52 (3.1) | -9, +12 | -29, -24 |
+| XRP 15m | 18 Nov - 14 Dec | +71 (5.5), +69 (8.2) | +11, +16 | +10, +12 |
+| XRP 15m | since, 8 days | +11 (0.5), +15 (1.0) | -12, +1 | -43, -40 |
+| XRP 5m | 27 Nov - 14 Dec | +137 (6.8), +129 (8.3) | +36, +22 | -27, -29 |
+| XRP 5m | since, 8 days | +251 (6.5), +255 (8.6) | +18, +78 | +35, +52 |
+| Ether 5m | 17 - 21 Dec | +295 (3.9), +227 (5.7) | +103, +19 | -56, -17 |
+| Solana 5m | 17 - 21 Dec | +93 (1.6), +97 (2.3) | -25, +74 | -85, +16 |
+| Bitcoin 5m (fee 0.05) | 14 - 17 Dec | +536, +518 (6.6 and 9.0) | -39, -6 | -268, -208 |
+
+A second decides everything: with the coin's price of the second before the trade the same rule earns 5 to 13 % a buy, with a price three seconds old it earns
+nothing or, in Bitcoin, loses 5 %. Bots v18 and v18b (15m, plain price), v18c (15m, usual gap out) and v20 (5m, usual gap out; Ether, Solana, XRP) show what a bot
+in Germany gets that looks four times a second.
+
+Two warnings about numbers without the coin's direction in short windows. After such a buy the coin tends to move against us, by 1c within five seconds and 2 to 3c
+within a minute on our own scale: the market already knows something our price does not (`revert.py`). A hedge booked at the coin's price of the trade earns that
+move, a bot does not, so those numbers were about twice too high; in the slower markets there is no such drift (`drift.py`: within two standard errors of
+nothing in every market). And part of what the market knows is the futures price: Binance's futures run ahead of its spot price, which follows 50 to 90 % of the
+gap within 15 seconds (`futlead.py`). With it our price gets closer to the results in every test (t 3 to 7), but the rule earns about the same (`seqfut.py`), so
+it is not built in.
 
 ## Running
 

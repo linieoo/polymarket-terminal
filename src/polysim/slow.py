@@ -38,6 +38,7 @@ import math
 import re
 import time
 import urllib.request
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -66,11 +67,13 @@ LATER_S = (1, 5, 30)  # log what a bought share is worth this long after the buy
 TAPE_S, TAPE_FAR_S = 5.0, 30.0  # keep the prices of the watched markets this often, before NEAR_H this often
 TAPE_WRITE_S = 60.0  # and write them this often
 AFTER_GAP_S = (0.5, 1, 5, 30, 300)  # log an offer's fair price, bid and ask this long after it turned cheap
-SHORT = {k: LENGTHS[k] for k in ("15m", "1h", "4h")}  # Up/Down windows by length
+SHORT = {k: LENGTHS[k] for k in ("5m", "15m", "1h", "4h")}  # Up/Down windows by length
 MARKS_S = 600  # log every market's fair price, bid and ask this often
 SETTLE_AFTER_S = 180  # ask for results this long after a market's end
 REST_PRICES = (0.05, 0.93)  # no resting bids outside
 MOVE_S = 5.0  # how old a market's exposure may be for the limits of resting bids
+USUAL_S, USUAL_STEP_S, USUAL_SKIP_S = 300.0, 5.0, 3.0  # our usual gap to the market: over these last seconds, one look every step, without the newest
+USUAL_LEAST, USUAL_WIDE = 6, 0.08  # from this many looks on, only at books not wider than this
 NEW_YORK = ZoneInfo("America/New_York")
 
 log = logging.getLogger("polysim.slow")
@@ -98,7 +101,7 @@ class Market:
     yes: str
     no: str
     fee_rate: float
-    kind: str = "noon"  # "noon" (strikes and the daily window), "strikes" (at every full hour), "15m", "1h" or "4h" windows
+    kind: str = "noon"  # "noon" (strikes and the daily window), "strikes" (at every full hour), "5m", "15m", "1h" or "4h" windows
     avg_s: float = 0.0  # the final price is an average over this many seconds
 
 
@@ -181,7 +184,7 @@ def daily_window(coin: str, now: float, spot: "Spot", get=fetch) -> Market | Non
 
 
 def short_window(coin: str, kind: str, now: float, spot: "Spot", get=fetch) -> Market | None:
-    """The running 15-minute, hourly or 4-hour window, the same way."""
+    """The running window of this length, the same way."""
     start = window_start(now, SHORT[kind])
     return up_down(f"{coin}-updown-{kind}-{start}", coin, spot.average_before(start), start + SHORT[kind], get, kind, 60.0)
 
@@ -314,6 +317,7 @@ class SlowBot:
     defaults = {
         "bankroll": 1000.0,
         "edge_min": 0.02,  # fair price minus ask minus fee, per share
+        "usual": 0.0,  # take this share of our usual gap to the market (last 5 minutes) out of the fair price first
         "min_price": 0.60,
         "max_price": 0.95,
         "min_hours": 24.0,  # time left
@@ -333,7 +337,7 @@ class SlowBot:
         "rest_sell": -1.0,  # keep what is held on offer this much over the fair price (-1: not)
         "rest_kinds": "",  # resting orders only in these kinds of market (empty: in all of the bot's)
         "coins": "btc,eth",
-        # noon: strikes and the daily window, which end at noon; strikes: those at every full hour; 15m, 1h, 4h: Up/Down windows
+        # noon: strikes and the daily window, which end at noon; strikes: those at every full hour; 5m, 15m, 1h, 4h: Up/Down windows
         "kinds": "noon",
     }
 
@@ -370,6 +374,11 @@ class SlowBot:
         """Dollars for a buy with this edge."""
         usd, top = self.p["usd"], self.p["usd_top"]
         return min(usd * max(edge / self.p["edge_min"], 1.0), top) if top > usd else usd
+
+    def own(self, fair: dict[str, float], usual: dict[str, float]) -> dict[str, float]:
+        """The fair prices this bot goes by, less its share of the usual gaps."""
+        share = self.p["usual"]
+        return {k: min(max(f - share * usual.get(k, 0.0), 0.001), 0.999) for k, f in fair.items()} if share else fair
 
     def side_room(self, token: str) -> float:
         """Dollars that may still be put into this side of a market."""
@@ -513,6 +522,7 @@ class SlowPaper:
                         for c in COINS for k in ("noon", "strikes", *SHORT)}
         self.priced: dict[str, tuple[float, float]] = {}  # market -> when worked out, its fair price
         self.moves: dict[str, tuple[float, float]] = {}  # market -> when worked out, its dollars per 1 % move
+        self.past: dict[str, deque[tuple[float, float]]] = {}  # market -> time, our fair price less the middle of the book
         self.n, self.out = 0, out
         path = out / "telemetry.jsonl"
         self.restore(path)
@@ -600,7 +610,25 @@ class SlowPaper:
                     "liquidity": liquidity, "price_u": round(price * 1e6), "size_u": round(got * 1e6), "source": source,
                     "fee": str(fee), "fee_equivalent": "0", "market_info": m.__dict__, "cash": round(b.cash, 2)})
 
-    def tend(self, now: float, live: dict[str, Market], books: dict[str, Book], fair: dict[str, float]) -> None:
+    def usual(self, now: float, live: dict[str, Market], books: dict[str, Book], fair: dict[str, float]) -> dict[str, float]:
+        """How far our fair price of Yes has been over the middle of the book lately, by market."""
+        out = {}
+        if any(b.p["usual"] for b in self.bots.values()):
+            for k, m in live.items():
+                past, book = self.past.setdefault(k, deque()), books.get(m.yes)
+                if (not past or now - past[-1][0] >= USUAL_STEP_S) and book and book.bids and book.asks:
+                    bid, ask = book.bids[0][0], book.asks[0][0]
+                    if ask - bid <= USUAL_WIDE + 1e-9:
+                        past.append((now, fair[k] - (bid + ask) / 2))
+                while past and past[0][0] < now - USUAL_S:
+                    past.popleft()
+                gaps = [g for at, g in past if at <= now - USUAL_SKIP_S]
+                if len(gaps) >= USUAL_LEAST:
+                    out[k] = sum(gaps) / len(gaps)
+        return out
+
+    def tend(self, now: float, live: dict[str, Market], books: dict[str, Book], fair: dict[str, float],
+             usual: dict[str, float]) -> None:
         """The resting orders: what hit them since the last look, and where they go now."""
         def levels(slug: str, yes: bool, buy: bool) -> list[tuple[float, float]]:
             return side_levels(books.get(live[slug].yes if yes else live[slug].no), "bids" if buy else "asks")
@@ -621,7 +649,7 @@ class SlowPaper:
 
         for b in self.bots.values():
             if b.rests:
-                want = b.quotes(now, live, books, fair, move)
+                want = b.quotes(now, live, books, b.own(fair, usual), move)
                 for k in live:
                     if k in want or k in self.desk.orders:
                         self.desk.place(now, b.bot_id, k, want.get(k, {}), b.p["rebuy_min"] * 60)
@@ -651,7 +679,7 @@ class SlowPaper:
                             "winner": won, "payout": str(round(x.shares, 6) if won else 0.0), "cost": round(x.cost, 4)})
 
     def find(self, now: float) -> None:
-        """New markets: those of the days ahead every half hour, the short ones at every quarter of an hour."""
+        """New markets: those of the days ahead every half hour, the short ones at every quarter of an hour (5m: every five minutes)."""
         if now >= self.next_discover:
             found = discover(self.get)
             for c, s in self.spots.items():
@@ -662,8 +690,10 @@ class SlowPaper:
             self.markets, self.next_discover = found, now + DISCOVER_S
             self.moves.clear()
             self.priced.clear()
+            self.past = {k: x for k, x in self.past.items() if k in found}
         if now >= self.next_windows:
-            self.next_windows = now // 900 * 900 + 905
+            every = 300 if any("5m" in b.p["kinds"].split(",") for b in self.bots.values()) else 900
+            self.next_windows = now // every * every + every + 5
             have = {(m.coin, m.kind, m.end) for m in self.markets.values()}
             for c, k in sorted({(c, k) for b in self.bots.values() for k in b.p["kinds"].split(",") if k != "noon"
                                 for c in b.coins(k)}):
@@ -723,13 +753,14 @@ class SlowPaper:
         if near and now >= self.next_tape:
             self.next_tape = now + TAPE_S
             self.keep_books(now, live, books, fair)
+        usual = self.usual(now, live, books, fair)
         if watched and any(b.rests for b in self.bots.values()):
-            self.tend(now, live, books, fair)
+            self.tend(now, live, books, fair, usual)
         elif near:
             self.desk.clear()  # blind: no resting orders
         since = {k: g["from"] for k, g in self.gaps.items()}
-        todo = [(b, o) for b in self.bots.values() for o in b.wants(now, live, books, self.spots, fair, since)]
-        out = [(b, o) for b in self.bots.values() for o in b.exits(now, books, fair)]
+        todo = [(b, o) for b in self.bots.values() for o in b.wants(now, live, books, self.spots, b.own(fair, usual), since)]
+        out = [(b, o) for b in self.bots.values() for o in b.exits(now, books, b.own(fair, usual))]
         if todo or out:
             self.sleep(self.delay_s)
             toks = {(o["market"].yes if o["yes"] else o["market"].no) for _, o in todo} | {o["position"].token for _, o in out}

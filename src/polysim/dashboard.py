@@ -170,9 +170,16 @@ DESC = {
            "side of a market. In the tests of September to December: +$65 to +$109 a day, 85 to 96% of days up, worst day -$45 to -$70.",
     "v17b": "v17 with $50 an order: +$105 to +$161 a day in the tests.",
     "v18": "The calm rule in the 15-minute windows of Ether, Solana and XRP: 4c or more under our fair price, one $20 order on a side, sold from "
-           "1c under the fair price on. It needs speed: on the trades since the new exchange it earned $325 a day (without the coins' direction) with "
-           "prices one second old and $90 with prices three seconds old.",
-    "v18b": "v18 from 6c under our fair price: half the trades, less harmed by slow prices.",
+           "1c under the fair price on. It needs speed: on the trades since the new exchange it earned $138 a day with prices one second old and "
+           "lost $106 a day with prices three seconds old.",
+    "v18b": "v18 from 6c under our fair price: half the trades.",
+    "v18c": "v18 that buys only when a gap has just opened: what it has disagreed on with the market for the last five minutes is taken out of its "
+            "fair price first. In the tests nearly every day was up, but it needs speed too.",
+    "v19": "v17 with half of its usual disagreement with the market (last five minutes) taken out of its fair price, from 3c on. In the tests of "
+           "September to December about the same money as v17 with a fifth less swing: +$43 to +$110 a day, worst day -$20 to -$90.",
+    "v19b": "v19 with $50 an order: +$67 to +$147 a day in the tests.",
+    "v20": "v18c in the 5-minute windows of Ether, Solana and XRP. The biggest gain of all in the tests with prices one second old, nothing with "
+           "prices three seconds old: this bot shows how fast we are.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
