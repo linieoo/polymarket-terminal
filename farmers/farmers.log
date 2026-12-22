@@ -1,0 +1,22 @@
+18:12:49 Counter({'keeps': 50, 'loses': 25})
+18:12:52 1 wallets | 0x88d9152e keeps 1295 trades, 436 as taker | value {'data': {'proxy_wallet': '0x88d9152ebea621540ac6ea9a90e118d7c6f935c7', 'value': 232170.2657}} | open [['0xe3962d8f54767d3485a541e44b9668f2bbd4788dbc4a3403d1d8f281ff4d12a6', 1, None, 0.8021, 43792.5271], ['0xf3420d84a59fddd31dc17a887bca3e962efb20994e18a6793a6cda 
+18:12:54 2 wallets | 0x4b8ae011 keeps 1787 trades, 557 as taker | value {'data': {'proxy_wallet': '0x4b8ae011176b76888949476d7fb7a56985faf4a4', 'value': 50499.4114}} | open [['0x018782462046122347362409956cedb983000000000000000000000000000000', 1, None, 0.7834, 2481.7486], ['0x0153f36bfa13719a279b99d3212b6d500f000000000000000000000 
+18:13:29 15 wallets | 0x29efb149 keeps 4780 trades, 1669 as taker | value {'data': {'proxy_wallet': '0x29efb149c85a53729c266b7918bfa921a70dddda', 'value': 543.2767}} | open [['0x7ce1d04d706d4fb3f5bfd6dcbbf173fe54ec922c64b2c9362bcb3c5e8358c878', 0, None, 0.3504, 37.89], ['0xf2447952276c81576a4645b9d8b379b830afdb11d57d57f77baad1c1a39 
+18:14:21 30 wallets | 0x52ebca45 keeps 5000 trades, 2105 as taker | value {'data': {'proxy_wallet': '0x52ebca459280966f4a56240a05e38df8527067ac', 'value': 21500.7929}} | open [['0x5cde9ca3d47969240e64adadc49a21c419c778ec04b200497305307d39f0e053', 1, None, 0.84, 446.985], ['0x48be24f9a37efbac990fe0f2a48776904107dd6503782853980378173b0 
+18:15:02 45 wallets | 0x9dc50d2b keeps 1648 trades, 786 as taker | value {'data': {'proxy_wallet': '0x9dc50d2b311a77f565e615612289a03c85e4d8b9', 'value': 352.3208}} | open [['0x01b3b439de8da32d8899d0e575613e7ded000000000000000000000000000000', 0, None, 0.24, 54.7869], ['0x45880e151d44ab5e831f5b5e6b51a5283b4ea02dedcdbccf3bc5481d850 
+18:15:52 60 wallets | 0xf035b772 loses 523 trades, 217 as taker | value {'data': {'proxy_wallet': '0xf035b7726ec81494ed254a2ff8bf3d517c64052a', 'value': 0.0}} | open [['0x010a70fd44fdc6915865556aefd60cf986000000000000000000000000000000', 1, None, 0.4799, 0.0], ['0x019415ca59d1cefa15bbd4933abb4dfdbd000000000000000000000000000 
+18:16:27 75 wallets | 0x9d97c0b9 loses 580 trades, 192 as taker | value {'data': {'proxy_wallet': '0x9d97c0b9ec70923314925fab89d4c64a0b9ae319', 'value': 15.9657}} | open [['0x022f2d4a8137096a7252f3260888a8690d008000000000000000000000000200', 0, None, 0.41, 6.2045], ['0x0214a122922cde54bcd26c78026b8132cf00800000000000000000000000 
+18:16:27 12550 markets traded; prices of the 2600 with most money
+18:18:52 500 price series, 500 with prices []
+18:21:16 1000 price series, 1000 with prices []
+18:23:42 1500 price series, 1500 with prices []
+18:26:06 2000 price series, 2000 with prices []
+18:28:27 2500 price series, 2500 with prices []
+18:28:55 DONE 2600 price series []
+total 14656
+drwxr-xr-x  2 root root    4096 Dec 22 19:16 .
+drwx------ 39 root root    4096 Dec 22 19:27 ..
+-rw-r--r--  1 root root  825798 Dec 22 19:16 markets.json.gz
+-rw-r--r--  1 root root 9844366 Dec 22 19:28 prices.jsonl.gz
+-rw-r--r--  1 root root 4323910 Dec 22 19:16 wallets.jsonl.gz
+load 2.15 3.17 3.18, free memory 2071 MB

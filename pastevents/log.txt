@@ -24,3 +24,6 @@
 17:41:39 50 markets, 19391 trades, 0 errors; last: will-talk-win-canadas-choice-2027 124 prices, 133 trades
 17:51:10 500 markets, 202184 trades, 0 errors; last: will-spider-man-brand-new-day-overtake-star-wars-the-force-awakens-by-september-19-2026 64 prices, 11 trades
 18:01:09 1000 markets, 374915 trades, 0 errors; last: nvda-close-above-195-on-july-6-2026 13 prices, 20 trades
+18:11:38 1500 markets, 570176 trades, 0 errors; last: will-charles-melton-beef-win-emmys-2026-outstanding-supporting-actor-in-a-limited-or-anthology-series-or-movie-20260710152129716 233 prices, 151 trades
+18:21:46 2000 markets, 737626 trades, 0 errors; last: will-the-democrats-win-the-idaho-senate-race-in-2026 61 prices, 156 trades
+18:32:21 2500 markets, 936969 trades, 0 errors; last: will-european-serbia-marinika-tepic-zdravko-ponos-win-the-most-seats-in-the-2026-serbian-parliamentary-election 240 prices, 35 trades
