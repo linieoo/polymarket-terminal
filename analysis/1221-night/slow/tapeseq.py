@@ -1,7 +1,7 @@
 """The calm rule (v16, v17) on every offer of the live tape, not only on those somebody took: buy 4c+ under our price, one $20 order a side, sell into a bid that pays our price less 1c. One look every 5 s; 'late' acts one look later and only if it is still good. tapeseq.py [EDGE] [EXIT] [USD]"""
 import sys, numpy as np, pandas as pd, tape
 from tape import kind, fee, deltas, end_of
-LIM={"1h":(4,50),"4h":(8,180),"15m":(1.5,13),"strikes":(4,114),"noon":(15,720),"daily":(15,720),"1d":(15,175)}
+LIM={"5m":(1.7,4.8),"1h":(4,50),"4h":(8,180),"15m":(1.5,13),"strikes":(4,114),"noon":(15,720),"daily":(15,720),"1d":(15,175)}
 def sim(M,m=.04,x=-.01,usd=20.,late=0,q0=.15,q1=.95,gap=300.,nmax=10):
     out=[]
     for k,A in M.items():
