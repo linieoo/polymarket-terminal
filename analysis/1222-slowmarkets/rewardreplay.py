@@ -3,12 +3,12 @@
 The tape holds the books of the 180 to 270 markets that looked best or were drawn at random, not all of them. Trading is counted at the middle of the book at the end (and at the price somebody would really pay: `out`)."""
 import bisect
 import collections
-import gzip
 import json
 import shutil
 import sys
 from pathlib import Path
 
+import gzrows
 import pandas as pd
 
 from polysim.rewards import RewardBot, RewardPaper
@@ -18,15 +18,7 @@ D, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 
 def rows(pattern):
     for f in sorted(D.glob(pattern)):
-        with gzip.open(f, "rt") as fh:
-            try:
-                for line in fh:
-                    try:
-                        yield json.loads(line)
-                    except ValueError:
-                        pass
-            except EOFError:  # still being written
-                pass
+        yield from gzrows.rows(f)
 
 
 class Tape:
@@ -103,7 +95,7 @@ for b in paper.bots.values():
     pay = sum(r["usd"] for r in map(json.loads, open(OUT / "telemetry.jsonl")) if r["type"] == "reward" and r["bot_id"] == b.bot_id)
     trading = b.cash - b.p["bankroll"] - pay
     f = fills[b.bot_id]
-    table.append(dict(bot=b.bot_id, **{k: b.p[k] for k in kw[b.bot_id]}, markets=len(b.chosen), promised=sum(b.chosen.values()), pay=(pay + sum(b.earned.values())) / hours * 24, trading=(trading + mid) / hours * 24, out=(trading + out) / hours * 24,
+    table.append(dict(bot=b.bot_id, **{k: b.p[k] for k in kw[b.bot_id]}, now=len(b.chosen), promised=sum(b.chosen.values()), pay=(pay + sum(b.earned.values())) / hours * 24, trading=(trading + mid) / hours * 24, out=(trading + out) / hours * 24,
                       net=(pay + sum(b.earned.values()) + trading + mid) / hours * 24, fills=len(f), dollars=sum(r["price_u"] * r["size_u"] / 1e12 for r in f), held=sum(x.cost for x in b.held.values()), cash=b.cash))
 pd.set_option("display.width", 250, "display.max_columns", 40)
 print("dollars a day: pay, trading (held shares at the middle), out (at what somebody pays), net = pay + trading")

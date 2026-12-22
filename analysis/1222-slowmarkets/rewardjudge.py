@@ -4,11 +4,10 @@ Minute by minute on the tape of rewardtape.py. Our quote is set from the book of
 the mean of their two sides (pessimistic) or the smaller one (optimistic). Fills: a real trade beyond our price fills us up to its size; a trade at our price first serves what lay there before us.
 Shares of both sides together are worth a dollar; what is left over is valued at the middle at the end."""
 import collections
-import gzip
-import json
 import sys
 from pathlib import Path
 
+import gzrows
 import numpy as np
 import pandas as pd
 
@@ -17,15 +16,7 @@ D, USD = Path(sys.argv[1]), float(sys.argv[2]) if len(sys.argv) > 2 else 100.0
 
 def rows(pattern):
     for f in sorted(D.glob(pattern)):
-        with gzip.open(f, "rt") as fh:
-            try:
-                for line in fh:
-                    try:
-                        yield json.loads(line)
-                    except ValueError:
-                        pass
-            except EOFError:  # still being written
-                pass
+        yield from gzrows.rows(f)
 
 
 def middle(b, a, least=0.0):
