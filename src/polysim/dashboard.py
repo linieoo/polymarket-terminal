@@ -180,6 +180,12 @@ DESC = {
     "v19b": "v19 with $50 an order: +$67 to +$147 a day in the tests.",
     "v20": "v18c in the 5-minute windows of Ether, Solana and XRP. The biggest gain of all in the tests with prices one second old, nothing with "
            "prices three seconds old: this bot shows how fast we are.",
+    "v18d": "v18c that only takes gaps the coin itself has just opened (its last five seconds moved the fair price by 1c or more towards the buy). "
+            "A quarter fewer buys for about the same profit in the tests, and a little more when it is two seconds late.",
+    "v20b": "v20 that only takes gaps the coin itself has just opened, like v18d.",
+    "v21": "v19 without its two weak spots. It never buys right after the coin moved against the buy (the market is right then), and it asks for 4c in "
+           "busy markets, where only the fastest win, but takes 2c in quiet ones. $20 an order: +$51 to +$130 a day on the trades of 17 September to 20 December.",
+    "v21b": "v21 with $50 an order: +$77 to +$184 a day in the tests.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

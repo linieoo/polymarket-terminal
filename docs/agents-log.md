@@ -168,3 +168,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New bots v19 ($20) and v19b ($50): v17 with half of the usual gap out and a limit of 3c. v18c: v18 with all of it out. v20: v18c in the 5-minute windows of Ether, Solana and XRP (new kind `5m`).
 - docs/slow-markets.md: the numbers of the 15-minute windows were about twice too high. They left out the coin's direction with a hedge at the coin's price of the trade, but after such trades the coin tends to move against the buyer. Now plain profits only.
 - Nothing to do for the weather bots.
+
+## 2026-12-22 09:42 UTC · claude · v21, the calm rule without its two weak spots
+
+- New settings `coin_min` (no buy right after the coin moved against it, or only gaps the coin just opened) and `busy_edge` (a bigger gap in markets with more than 20 trades in five minutes). Every `fill` row of the slow bots now says how many trades the market had (`trades`) and what the coin's last five seconds did (`coin_moved`).
+- New bots v21 ($20) and v21b ($50): v19 with 2c in quiet and 4c in busy markets and no buys against the coin's last move. v18d and v20b: v18c and v20 that only take gaps the coin has just opened.
+- docs/slow-markets.md: where the rule wins and where it loses.
+- Nothing to do for the weather bots.

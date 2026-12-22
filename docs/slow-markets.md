@@ -256,6 +256,45 @@ for sales. All slower markets together, one $20 order a side, 17 Sep - 20 Dec, s
 About the same money with a fifth less swing. The whole gap taken out costs money here (+$88), in short windows it helps (next section). At noon with limit orders
 it changes little. Bots v19 ($20) and v19b ($50) are v17 with half of the usual gap out and a limit of 3c.
 
+## Where the rule wins and where it loses
+
+Every buy of the calm rule (half of the usual gap out, 3c, $20 an order, 17 Sep - 20 Dec, all slower markets), split by what the coin did just before and by how
+busy the market was; percent of the money put in (`cutopp.py`, prices known one second after the fact are left out: the first version of this table had that
+mistake). "Against the last trader" is the hardest test: buy when somebody has just *sold* that side, a cent over his price, so no clever trader picks the moment.
+
+| the coin's last 5 s moved our price | first at every offer | always 2 s late | against the last trader |
+| --- | --- | --- | --- |
+| against the buy, 3c or more | +1.8 % | -1.0 % | -1.6 % |
+| against it, 1 to 3c | +2.8 % | +2.7 % | +2.2 % |
+| hardly | +5.7 % | +2.7 % | +3.9 % |
+| towards it, 1 to 3c | +7.1 % | +9.3 % | +5.9 % |
+| towards it, 6c or more | +13.6 % | +10.7 % | +10.6 % |
+
+| trades in this market in the last 5 minutes | first at every offer | always 2 s late | against the last trader |
+| --- | --- | --- | --- |
+| none | +8.5 % | +9.8 % | +7.8 % |
+| 1 or 2 | +10.3 % | +10.0 % | +5.5 % |
+| 3 to 10 | +7.5 % | +9.7 % | +5.4 % |
+| 11 to 20 | +6.3 % | +4.6 % | +2.9 % |
+| 21 to 50 | +5.3 % | +2.6 % | +1.1 % |
+| 51 to 100 | +4.8 % | +3.0 % | +1.4 % |
+| more | +2.4 % | -0.7 % | +1.0 % |
+
+When the coin has just moved against the buy, the market has overshot our price for a reason. In busy markets only the fastest win. So `coin_min` (what the coin's
+last five seconds must have added to the fair price; -0.01: no buy right after a move of 1c or more against it) and `busy_edge` (the gap asked for while a market had
+more than 20 trades in five minutes, or has not been watched that long). With 2c in quiet markets and 4c in busy ones (`calm2.py`):
+
+| $20 an order, a day, swing, days up, worst day | before (v19) | with both (v21) |
+| --- | --- | --- |
+| first at every offer | +$117, 64, 98 %, -$20 | +$130, 65, 98 %, -$50 |
+| always 2 s late | +$43, 57, 81 %, -$84 | +$51, 53, 85 %, -$75 |
+| against the last trader | +$86, 111, 79 %, -$188 | +$116, 116, 84 %, -$174 |
+| against the last trader, 2 s late | +$16, 90, 61 %, -$386 | +$31, 71, 68 %, -$332 |
+
+$50 an order (v21b): +$184 and +$77 (2 s late). Hourly strikes long before their hour (60 minutes left and more) and Bitcoin's hourly windows are the weakest
+parts, the 4-hour windows and the noon markets the strongest: they earn the same whether we are late or not. A limit on the net bet on all coins together
+(`portall.py`) does nothing that smaller orders don't do.
+
 ## Short windows: only for the fast
 
 The calm rule (one $20 order a side, 4c, 15 to 95c, sold from 1c under the fair price on) in 5- and 15-minute windows on all trades of takers, dollars a day,
@@ -285,6 +324,10 @@ move, a bot does not, so those numbers were about twice too high; in the slower 
 nothing in every market). And part of what the market knows is the futures price: Binance's futures run ahead of its spot price, which follows 50 to 90 % of the
 gap within 15 seconds (`futlead.py`). With it our price gets closer to the results in every test (t 3 to 7), but the rule earns about the same (`seqfut.py`), so
 it is not built in.
+
+Here too it helps to take only gaps the coin has just opened (its last five seconds moved our price by 1c or more towards the buy, `short2.py`; since the new
+exchange, usual gap out). 15-minute windows of all three coins: +$153 a day instead of +$165 with a quarter fewer buys and a smaller swing in each, two seconds late
++$43 instead of +$33. 5-minute windows: +$559 instead of +$629, late +$59 instead of +$94. Bots v18d (15m) and v20b (5m).
 
 ## Running
 

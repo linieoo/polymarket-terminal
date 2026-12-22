@@ -543,6 +543,94 @@ def test_a_share_of_the_usual_gap_can_be_taken_out_of_the_fair_price(tmp_path):
     assert len(sp.past["a"]) == 15
 
 
+class Feed:
+    """The live feed, by hand: every book has 50 shares on both sides."""
+
+    def __init__(self, px=47000.0):
+        self.px, self.books, self.prints, self.up = px, {}, [], True
+
+    def quote(self, slug, bid, ask):
+        """The market in Yes; No is its mirror."""
+        from polysim.slowfeed import Book
+        for tok, b, a in ((f"{slug}-Y", bid, ask), (f"{slug}-N", 1 - ask, 1 - bid)):
+            self.books[tok] = Book([(round(b, 3), 50.0)], [(round(a, 3), 50.0)])
+
+    def alive(self):
+        return self.up
+
+    def follow(self, tokens):
+        self.wanted = tokens
+
+    def book(self, token):
+        return self.books.get(token)
+
+    def price(self, coin):
+        return self.px
+
+    def new_prints(self):
+        out, self.prints = self.prints, []
+        return out
+
+
+def test_a_busy_market_needs_a_bigger_gap(tmp_path):
+    net, feed = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}]), Feed()
+    net.t = END - 3600
+    kw = dict(min_hours=0.2, max_hours=3, min_price=0.2, max_price=0.9, max_exposure=999, max_buys=9, rebuy_min=0)
+    sp = service(tmp_path, net, SlowBot.make("quiet", **kw, edge_min=0.02, busy_edge=0.04), feed=feed)
+
+    def step(seconds, gap, trades=0):
+        """Yes is offered ``gap`` under our fair price; that many trades came in since the last look, each printed on both tokens."""
+        net.t += seconds
+        net.book("a-Y", round(sp.fair["a"] - gap - 0.03, 3), round(sp.fair["a"] - gap, 3))
+        net.book("a-N", 0.40, 0.70)
+        feed.quote("a", sp.fair["a"] - gap - 0.03, sp.fair["a"] - gap)
+        feed.prints = [(net.t, round(net.t * 1000) - 200 * i + j, t, 0.5, 9.0) for i in range(trades) for j, t in enumerate(("a-Y", "a-N"))]
+        sp.look(near=True)
+        return len(rows(tmp_path, "fill"))
+
+    net.book("a-Y", 0.40, 0.70)
+    net.book("a-N", 0.40, 0.70)
+    sp.look()
+    assert step(1, 0.03) == 0  # nobody knows yet how busy it is
+    assert step(200, 0.03, trades=20) == 0
+    assert step(101, 0.03) == 1 and rows(tmp_path, "fill")[0]["trades"] == 20  # watched for five minutes, 20 trades: quiet
+    assert step(1, 0.03, trades=1) == 1  # one more
+    assert step(1, 0.05) == 2
+    assert step(300, 0.03) == 3  # five minutes without a trade
+    feed.up = False
+    step(1, 0.03)
+    feed.up = True
+    assert step(1, 0.03) == 3  # it was blind: the count starts again
+
+
+def test_no_buy_right_after_the_coin_moved_against_it(tmp_path):
+    net, feed = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}]), Feed()
+    net.t = END - 3600
+    kw = dict(min_hours=0.2, max_hours=3, min_price=0.2, max_price=0.9, max_exposure=99, edge_min=0.03)
+    sp = service(tmp_path, net, SlowBot.make("any", **kw), SlowBot.make("calm", **kw, coin_min=-0.01), SlowBot.make("fresh", **kw, coin_min=0.01), feed=feed)
+    net.book("a-Y", 0.40, 0.70)
+    net.book("a-N", 0.40, 0.70)
+    sp.look()
+
+    def step(seconds, px, bid, ask):
+        net.t += seconds
+        feed.px = px
+        feed.quote("a", bid, ask)
+        net.book("a-Y", bid, ask)
+        net.book("a-N", round(1 - ask, 3), round(1 - bid, 3))
+        sp.look(near=True)
+        return {r["bot_id"]: (r["asset"], r["coin_moved"]) for r in rows(tmp_path, "fill")}
+
+    for _ in range(6):
+        assert step(1, 47000.0, 0.48, 0.51) == {}
+    got = step(1, 46960.0, 0.30, 0.33)  # the coin falls, the market falls further: only the careless one buys
+    assert sp.fair["a"] > 0.38 and set(got) == {"any"} and got["any"][0] == "a-Y" and got["any"][1] < -0.02
+    got = step(6, 46960.0, 0.30, 0.33)  # six seconds later it is still that cheap
+    assert set(got) == {"any", "calm"} and got["calm"] == ("a-Y", 0.0)
+    got = step(1, 47060.0, 0.40, 0.43)  # the coin jumps, the offer stays behind
+    assert set(got) == {"any", "calm", "fresh"} and got["fresh"][0] == "a-Y" and got["fresh"][1] > 0.02
+
+
 def test_the_feed_keeps_books_and_prices_and_knows_when_it_is_blind(tmp_path):
     from polysim.slowfeed import SILENT_S, SlowFeed
 
@@ -571,21 +659,6 @@ def test_the_feed_keeps_books_and_prices_and_knows_when_it_is_blind(tmp_path):
 
 def test_with_a_feed_markets_near_their_end_are_watched_all_the_time(tmp_path):
     from polysim.slowfeed import Book
-
-    class Feed:
-        up, books, wanted, px = True, {}, set(), 47000.0
-
-        def alive(self):
-            return self.up
-
-        def follow(self, tokens):
-            self.wanted = tokens
-
-        def book(self, token):
-            return self.books.get(token)
-
-        def price(self, coin):
-            return self.px
 
     net, feed = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}]), Feed()
     net.t = END - 3600
