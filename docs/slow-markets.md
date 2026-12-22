@@ -43,8 +43,23 @@ it. There it is a little better than the price takers pay (log loss 0.1437 again
   It is one moment a day: 48 days, five buys on a normal day, one loss in ten. The gain is the same with a Bitcoin price
   that is 2 minutes old (+6 %, t 3.8). The daily Up/Down windows (noon to noon) show the same pattern (25 buys, +4 %, t 2.4),
   so v4 trades them too.
-* Out of sample: BTC markets of 21 Sep - 31 Oct, 98 buys, +7.1 % with the direction taken out (t 3.1), 3c or more under
-  fair +8.1 % (t 3.4), both halves up.
+* Out of sample, 1 Sep - 31 Oct, direction taken out: BTC 141 buys +4.5 % (t 2.3), Ether 110 buys +5.3 % (t 2.8), both
+  months up for both.
+* **Either side, sold at fair (v5).** 15 to 175 minutes before noon, asks of 0.30-0.95 that are 4c or more under fair, up to
+  five buys per market 10 minutes apart, sold at the next price somebody got 2 s or more after the market pays our fair
+  price. $50 a buy, BTC and Ether together, 1 Sep - 20 Dec (109 days, four sets of 34-61 days, each of them up):
+
+  | | Buys | Direction-free | t | Raw a day / standard deviation |
+  |---|---|---|---|---|
+  | v5 | 1,083 | +5.9 % | 7.6 | +$47 / $101 |
+  | one buy per market, sold at fair | 348 | +5.9 % | 7.0 | +$18 / $43 |
+  | one buy per market, held | 348 | +7.5 % | 4.7 | +$39 / $99 |
+  | favourites only, 2c, held (v4) | 526 | +5.7 % | 5.1 | +$22 / $84 |
+
+  By month: +6.4 %, +7.0 %, +4.8 %, +6.0 %. With a Bitcoin price 5 s old and the sale 15 s after the signal still +5.1 %
+  (t 4.4). Two thirds of the buys are sold early, after 47 minutes on average; the rest is held to the end.
+* The limit on dollars per 1 % move costs trades: near the end one $20 buy moves $5 to $20 per 1 %. At 10 a third of v4's
+  buys fell away, so v4 and v4c got 40, v5 60.
 * Selling at our fair price (v4c) halves the gain (+3 % to +4.5 % a buy instead of +7 %) and cuts the swings of a day to a
   third. Up to five buys 10 minutes apart pay the same per buy as one.
 * The hedge itself is about 14 % too big (regressing results on the hedge gives a slope of 0.86, not 1), which matters for

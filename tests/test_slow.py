@@ -202,3 +202,58 @@ def test_the_daily_up_down_window_is_traded_like_an_above_market(tmp_path):
     s.next_discover = 0
     s.look()
     assert f"btc-updown-1d-{start + 86400}" not in s.markets  # the next window is not on Gamma yet
+
+
+def test_a_bot_may_buy_again_after_a_while_also_after_a_restart(tmp_path):
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $44,000 on December 24?")]}])
+    net.book("a-Y", 0.78, 0.80)
+    net.book("a-N", 0.20, 0.22)
+    make = lambda: [SlowBot.make("v1", max_exposure=99), SlowBot.make("v5", max_exposure=99, max_buys=2, rebuy_min=10)]
+    sp = service(tmp_path, net, *make())
+    count = lambda: {b: sum(f["bot_id"] == b for f in rows(tmp_path, "fill")) for b in ("v1", "v5")}
+    sp.look()
+    net.t += 300
+    sp.look()
+    assert count() == {"v1": 1, "v5": 1}
+    sp = service(tmp_path, net, *make())
+    sp.look()  # the restart remembers when the last buy was
+    assert count() == {"v1": 1, "v5": 1}
+    net.t += 330
+    sp.look()
+    assert count() == {"v1": 1, "v5": 2} and sp.bots["v5"].held["a-Y"].shares == 50
+    net.t += 900
+    sp.look()
+    assert count() == {"v1": 1, "v5": 2}
+
+
+def test_markets_in_their_last_hours_are_looked_at_more_often(tmp_path):
+    far = gamma("b", "Will the price of Bitcoin be above $44,000 on December 25?", end=END + 86400)
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $44,000 on December 24?"), far]}])
+    for t in ("a-Y", "a-N", "b-Y", "b-N"):
+        net.book(t, 0.49, 0.51)
+    asked, get = [], net.get
+
+    def spy(url, body=None, timeout=0):
+        if body:
+            asked.append((net.t, sorted(b["token_id"] for b in body)))
+        return get(url, body, timeout)
+
+    class Stop(Exception):
+        pass
+
+    def sleep(s):
+        net.t += s
+        if net.t > start + 59:
+            raise Stop
+
+    def pace():
+        asked.clear()
+        sp = SlowPaper(tmp_path, [SlowBot.make("v1")], get=spy, clock=lambda: net.t, sleep=sleep)
+        with pytest.raises(Stop):
+            sp.run(30.0)
+        return [(round(t - start), len(toks)) for t, toks in asked]
+
+    start = net.t = END - 86400
+    assert pace() == [(0, 4), (30, 4)]
+    start = net.t = END - 3600
+    assert pace() == [(0, 4), (8, 2), (16, 2), (24, 2), (30, 4), (38, 2), (46, 2), (54, 2)]

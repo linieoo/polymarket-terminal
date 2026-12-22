@@ -86,3 +86,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - h7 = h5 sold at fair, h8 = either side 5c under fair, sold at fair, v4c = v4 with `exit_edge` 0. In the tests about the same gain as holding, with half the daily swings (docs/strategies.md, "Selling early makes it calm").
 - g10, h5 and h6 run since 02:50 UTC (run 20261222-025006, 35 bots).
 
+## 2026-12-22 03:40 UTC · claude · v5: either side in the last three hours, sold at the fair price
+- `polysim-slow`: `max_buys` / `rebuy_min` (more than one buy per market), and markets in their last three hours are looked at every 8 s instead of every 30 s. New bots v5 (either side 4c under fair, sold at fair) and v5h (the same, held).
+- v4 and v4c may now lean $40 per 1% instead of $10, v4b $200 instead of $100: the old limit blocked a third of their buys. None of them had traded yet.
+- Tests and numbers: docs/slow-markets.md.
+- h7, h8 and v4c run since 03:00 UTC (run 20261222-030006, 36 bots); a1g is retired (no edge in the middle of a window, once the price model is right).
+

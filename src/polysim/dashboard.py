@@ -124,6 +124,10 @@ DESC = {
     "v4": "Last two hours: the same markets and the daily Up/Down, but 15 minutes to 2 hours before they end (noon in New "
           "York), when favourites at 60-98c still cost 2c or more less than our fair price. $20 a buy, held to the end.",
     "v4c": "v4 that sells as soon as the market pays our fair price. Half the gain of v4 in the tests, a third of its swings.",
+    "v5": "Last three hours, either side: 15 minutes to 3 hours before noon in New York it buys whatever costs 4c or more less than "
+          "our fair price (30-95c), up to five $20 buys a market 10 minutes apart, and sells as soon as the market pays our "
+          "fair price. 1,083 buys from September to December: +6% each, every month up.",
+    "v5h": "v5 that holds everything to the end: a bit more per buy, twice the swings.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

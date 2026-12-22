@@ -5,16 +5,18 @@
 Every day Polymarket opens eleven strikes and eleven buckets for the price at
 noon New York time (Binance's one-minute close), a week ahead. Their prices
 move slowly, takers pay a quarter of a cent at most, and nothing here is won
-by speed: the bot looks twice a minute, compares each ask with the fair price
-of ``slowfair.py`` (last three hours: ``minutes.py``) and buys when it is
-cheap enough.
+by speed: the bot looks twice a minute (every 8 seconds at markets in their
+last three hours), compares each ask with the fair price of ``slowfair.py``
+(last three hours: ``minutes.py``) and buys when it is cheap enough.
 
 What it lives from (real trades of 1 Nov - 20 Dec, see docs/slow-markets.md):
 buyers of long shots pay too much, so favourites at 60-95 cents are 2-3 % too
-cheap days before the end and about 5 % in the last two hours. That gain is
-small next to the luck of where Bitcoin goes, so the bots keep their total exposure (dollars gained or lost
-per 1 % move) near zero by buying on both sides of the price. What stays is
-the risk of big moves in either direction.
+cheap days before the end and about 5 % in the last two hours. In the last
+three hours either side can be 4 cents or more off, and comes back: bought
+there and sold at the fair price it made 6 % a buy. Days ahead the gain is
+small next to the luck of where Bitcoin goes, so those bots keep their total
+exposure (dollars gained or lost per 1 % move) near zero by buying on both
+sides of the price. What stays is the risk of big moves in either direction.
 
 Paper fills: an order is decided on one book and filled ``delay_s`` later on a
 newly fetched one, never dearer than the ask it saw (``sweep``: than what
@@ -48,6 +50,7 @@ CLOB = "https://clob.polymarket.com"
 BINANCE = ("https://data-api.binance.vision", "https://api.binance.com")
 COINS = {"btc": ("bitcoin", "BTCUSDT"), "eth": ("ethereum", "ETHUSDT")}
 DISCOVER_S = 1800
+NEAR_H, NEAR_EVERY_S = 3.0, 8.0  # markets this close to their end are looked at this often
 MARKS_S = 600  # log every market's fair price, bid and ask this often
 SETTLE_AFTER_S = 180  # ask for results this long after a market's end
 MIN_SHARES = 5.0
@@ -259,7 +262,7 @@ class SlowBot:
     p: dict
     cash: float = 0.0
     held: dict[str, Position] = field(default_factory=dict)  # token -> position
-    traded: set[str] = field(default_factory=set)  # markets bought in once, however it ended
+    traded: dict[str, tuple[int, float]] = field(default_factory=dict)  # market -> (buys so far, time of the last one)
 
     defaults = {
         "bankroll": 1000.0,
@@ -268,7 +271,9 @@ class SlowBot:
         "max_price": 0.95,
         "min_hours": 24.0,  # time left
         "max_hours": 168.0,
-        "usd": 20.0,  # per buy; one buy per market
+        "usd": 20.0,  # per buy
+        "max_buys": 1.0,  # per market, counting sold ones
+        "rebuy_min": 10.0,  # minutes between two buys in one market
         "max_end_usd": 160.0,  # into one coin's markets of one day
         "max_exposure": 2.0,  # dollars per 1 % move of a coin, over all open positions
         "sweep": 0.0,  # 1: buy through the book for as long as edge_min holds; 0: only at the best ask it saw
@@ -296,7 +301,10 @@ class SlowBot:
         coins = set(p["coins"].split(","))
         for m in markets.values():
             left = (m.end - now) / 3600
-            if m.coin not in coins or m.slug in self.traded or not p["min_hours"] <= left <= p["max_hours"]:
+            n, last = self.traded.get(m.slug, (0, -math.inf))
+            if m.coin not in coins or not p["min_hours"] <= left <= p["max_hours"]:
+                continue
+            if n >= p["max_buys"] or now - last < p["rebuy_min"] * 60:
                 continue
             for yes in (True, False):
                 asks = side_levels(books.get(m.yes if yes else m.no), "asks")
@@ -383,17 +391,18 @@ class SlowPaper:
                     self.n = max(self.n, int(r["trade_id"].rsplit("-", 1)[-1]))
                     m = Market(**r["market_info"])
                     m.hi = math.inf if m.hi is None else m.hi  # JSON has no infinity
-                    self._book(b, m, r["asset"] == m.yes, r["side"] == "BUY", r["size_u"] / 1e6, r["price_u"] / 1e6, float(r["fee"]))
+                    self._book(b, m, r["asset"] == m.yes, r["side"] == "BUY", r["size_u"] / 1e6, r["price_u"] / 1e6,
+                               float(r["fee"]), r["ts"] / 1000)
                 elif r["type"] == "settlement":
                     b.cash += float(r["payout"])
                     b.held.pop(r["asset"], None)
 
-    def _book(self, b: SlowBot, m: Market, yes: bool, buy: bool, shares: float, price: float, fee: float) -> None:
+    def _book(self, b: SlowBot, m: Market, yes: bool, buy: bool, shares: float, price: float, fee: float, at: float) -> None:
         tok = m.yes if yes else m.no
         x = b.held.get(tok)
         if buy:
             b.cash -= shares * price + fee
-            b.traded.add(m.slug)
+            b.traded[m.slug] = (b.traded.get(m.slug, (0, 0.0))[0] + 1, at)
             if x is None:
                 x = b.held[tok] = Position(m, yes, 0.0, 0.0)
             x.shares, x.cost = x.shares + shares, x.cost + shares * price + fee
@@ -425,7 +434,7 @@ class SlowPaper:
             return
         fee = round(fee_of(price, m.fee_rate) * got, 5)
         self.n += 1
-        self._book(b, m, yes, buy, got, price, fee)
+        self._book(b, m, yes, buy, got, price, fee, self.clock())
         self.write({"type": "fill", "trade_id": f"s-{self.n}", "order_id": f"slow-{self.n}", **info,
                     "liquidity": "taker", "price_u": round(price * 1e6), "size_u": round(got * 1e6), "source": "book",
                     "fee": str(fee), "fee_equivalent": "0", "market_info": m.__dict__, "cash": round(b.cash, 2)})
@@ -443,10 +452,15 @@ class SlowPaper:
                 self.write({"type": "settlement", "bot_id": b.bot_id, "asset": tok, "market": market, "slug": x.market.slug,
                             "winner": won, "payout": str(round(x.shares, 6) if won else 0.0), "cost": round(x.cost, 4)})
 
-    def look(self) -> None:
-        """One round: prices, books, decisions, fills."""
+    def ending(self) -> bool:
+        """Whether a market is in its last hours, where prices move fast."""
         now = self.clock()
-        if now >= self.next_discover:
+        return any(now + 60 < m.end < now + NEAR_H * 3600 for m in self.markets.values())
+
+    def look(self, near: bool = False) -> None:
+        """One round: prices, books, decisions, fills. ``near``: only the markets that end within NEAR_H hours."""
+        now = self.clock()
+        if now >= self.next_discover and not near:
             self.markets = discover(self.get)
             for c, s in self.spots.items():
                 m = daily_window(c, now, s, self.get)
@@ -455,12 +469,12 @@ class SlowPaper:
             self.next_discover = now + DISCOVER_S
         for s in self.spots.values():
             s.update(now)
-        live = {k: m for k, m in self.markets.items() if m.end > now + 60}
+        live = {k: m for k, m in self.markets.items() if m.end > now + 60 and (not near or m.end < now + NEAR_H * 3600)}
         books = fetch_books([t for m in live.values() for t in (m.yes, m.no)], self.get)
         now = self.clock()
         fair = {k: self.spots[m.coin].p_yes(m, now) for k, m in live.items() if self.spots[m.coin].fair.ready}
         live = {k: m for k, m in live.items() if k in fair}
-        if now >= self.next_marks:
+        if now >= self.next_marks and not near:
             self.next_marks = now + MARKS_S
             self.marks(now, live, books, fair)
         todo = [(b, o) for b in self.bots.values() for o in b.wants(now, live, books, self.spots, fair)]
@@ -515,6 +529,9 @@ class SlowPaper:
                 if t0 >= next_status:
                     next_status = t0 + 900
                     log.info("%d markets | %s", len(self.markets), self.status())
+                while self.ending() and self.clock() + NEAR_EVERY_S < t0 + every_s:
+                    self.sleep(NEAR_EVERY_S)
+                    self.look(near=True)
             except OSError as e:  # network trouble: try again, slower
                 wait = min(2 * wait, 300.0)
                 log.warning("%s: %s; next look in %.0f s", type(e).__name__, str(e)[:200], wait)
