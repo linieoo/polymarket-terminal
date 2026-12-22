@@ -101,6 +101,7 @@ def test_a_cheap_favourite_is_bought_once_and_settled(tmp_path):
     again = service(tmp_path, net, SlowBot.make("v1"), results=sp.results)  # a restart keeps what it holds
     assert again.bots["v1"].cash == pytest.approx(980 - 0.04) and again.bots["v1"].held["a-Y"].shares == 25
     assert again.bots["v1"].held["a-Y"].market.hi == math.inf and "a" in again.bots["v1"].traded
+    assert service(tmp_path, net, SlowBot.make("v2"), results=sp.results).n == 1  # trade numbers go on when the bot is taken out
     net.t = END + 200
     again.look()
     (s,) = rows(tmp_path, "settlement")

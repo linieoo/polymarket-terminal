@@ -609,11 +609,12 @@ class SlowPaper:
                     r = json.loads(line)
                 except ValueError:
                     continue  # the last line of a killed process
+                if r["type"] == "fill":  # also of a bot that was taken out: a number is used once
+                    self.n = max(self.n, int(r["trade_id"].rsplit("-", 1)[-1]))
                 b = self.bots.get(r.get("bot_id"))
                 if b is None:
                     continue
                 if r["type"] == "fill":
-                    self.n = max(self.n, int(r["trade_id"].rsplit("-", 1)[-1]))
                     m = Market(**r["market_info"])
                     m.hi = math.inf if m.hi is None else m.hi  # JSON has no infinity
                     self._book(b, m, r["asset"] == m.yes, r["side"] == "BUY", r["size_u"] / 1e6, r["price_u"] / 1e6,
