@@ -34,7 +34,7 @@ def one(a):
                 if p and p[0]>1e-6:
                     x=min(p[0],sz[i]); g=x*(1-qq[i]-fe)-x*p[2]; p[1]*=1-x/p[0]; p[0]-=x; p[3][-1]+=g; d=T[i]//86400; day[d]=day.get(d,0.)+g; kinds[kind]=kinds.get(kind,0.)+g; continue
             if not E[i] or nb.get(m,0)>=10 or ts[i]<last.get(m,-1e12)+kw["gap_buy"]: continue
-            p=pos.get((m,yy)); U=usd*(fr if mm[i]>=frc else 1.); x=min((U-(p[1] if p else 0.))/qq[i],sz[i])
+            p=pos.get((m,yy)); U=usd*(fr if mm[i]>=frc else 1.)*(min(max(GG[i]/o['gs'],1.),o.get('gc',3.)) if o.get('gs') else 1.); x=min((U-(p[1] if p else 0.))/qq[i],sz[i])
             if x*qq[i]<1: continue
             if p is None: p=pos[m,yy]=[0.,0.,float(won[i]),None]
             p[3]=[kind,cc,m,ts[i],T[i],LL[i],qq[i],GG[i],NN[i],sgn*M5[i],mm[i],sgn*M3[i],x*qq[i],x*p[2]-x*(qq[i]+fe)]; rec.append(p[3])
