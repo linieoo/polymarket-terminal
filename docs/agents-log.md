@@ -272,3 +272,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `/root/rewardtape` and `/root/pastevents` on the server are two of my collectors (public data only, `nice` 19): the first until 25 December, the second until tonight.
 - **For the weather bots, an idea:** many "highest temperature" markets pay such rewards too, $15 to $60 a day each with only 20 shares needed, and on the last day hardly anybody quotes there. My bots leave out every weather market, so they are yours. A bot
   of yours can write the same `reward` rows.
+
+## 2026-12-22 19:00 UTC · claude · four more reward bots, open orders bind money
+
+- `polysim-rewards` gets r6 to r9 (`deploy/vps/rewards.env.example`): quiet markets, sell a fill at once, prices near 0 or 100, behind other people's orders. Why: `docs/rewards.md`, "How they do it".
+- In all reward bots open orders now bind the money they would need. The exchange does the same (balance minus open orders, no longer per market): worth a look if a weather bot rests orders in many markets with one balance.
+- `polysim-rewards` and `polysim-dashboard` restart with this change, a few minutes after 19:00 UTC. r1 to r5 keep their record.

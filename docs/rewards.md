@@ -29,6 +29,10 @@ of our markets was paid $974,000 since November 2024 and keeps $512,000.
   shares. Others hold for days and need far more money.
 - How far from the middle? On our own tape (463 takers) the score an order gets, divided by its chance to be hit, is about the same between 10% and 50% of `v`, best at 20 to 40%, and half of that at 70%.
 - Yes or No makes no difference.
+- With how much money? Cash and shares together, the best small ones are paid 11 to 18 % of it a day. With $5,000 to $20,000 it is 2 % a day, above that half a percent. Most wallets with less than $2,000 lose, as they trade more than they
+  are paid.
+- `pastfarm.py` and `pastfarmsim.py` put our 25 shares into the past week of 1,200 paying markets: a share filled lost 1.1 to 1.6c, like theirs. Orders at 10 to 20 % of `v` did best. Markets with less than $500 of trading a day paid about
+  as much as busy ones and were hardly ever hit. The profit itself is too good to be true there: a price that jumps over our order without a trade is not seen, and today's thin books don't stay thin.
 
 ## The rules of the exchange
 
@@ -57,7 +61,7 @@ from the middle. It holds at most `most` × `usd` shares of a side, stays away f
 
 ## The bots
 
-All start with $1,000 on 22 December 2026.
+All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the others. Open orders bind the bot's money.
 
 | Bot | A side | Markets | Distance from the middle | Only |
 |---|---|---|---|---|
@@ -66,5 +70,9 @@ All start with $1,000 on 22 December 2026.
 | r3 | $50 | 18 | 40 % | |
 | r4 | $50 | 18 | 70 % | |
 | r5 | $50 | 18 | 40 % | two weeks or more to the end, less than $5,000 a day traded |
+| r6 | $25 | 36 | 20 % | less than $500 a day traded |
+| r7 | $25 | 36 | 20 % | sells a fill at once to the best bids, as a taker with the market's fee |
+| r8 | $25 | 36 | 20 % | one side costs 3c to 15c |
+| r9 | $25 | 36 | 20 % | never better than the price where 50 shares of others lie before it |
 
 `rewardreplay.py` (branch `analysis-data`, `analysis/1222-slowmarkets`) runs the same bots on the tape of `rewardtape.py`: 240 and more reward markets, every minute, with all trades.

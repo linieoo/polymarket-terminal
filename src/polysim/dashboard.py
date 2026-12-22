@@ -226,6 +226,11 @@ DESC = {
     "r3": "r1 with $50 in up to 18 markets.",
     "r4": "r3 with orders further from the middle: less reward, fewer trades against it.",
     "r5": "r3 only in the calmest markets: at least two weeks to the end and less than $5,000 traded a day.",
+    "r6": "r1 with orders closer to the middle, only in markets where less than $500 is traded a day: they pay about as much, and hardly anybody trades there.",
+    "r7": "Like the best small reward farmers: r1 with orders closer to the middle, and whatever gets filled is sold again at once to the best bid. That costs 1 to 2 cents a share, "
+          "but the money is free for new orders.",
+    "r8": "r1 with orders closer to the middle, only in markets where one side costs 3 to 15 cents: a filled order hurts least there.",
+    "r9": "r1 with orders closer to the middle, but always behind at least 50 shares of other people, so they are hit first. Its paper result should be the closest to the real one.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
