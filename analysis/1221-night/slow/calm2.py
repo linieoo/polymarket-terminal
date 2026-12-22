@@ -16,7 +16,7 @@ def later(mk,yes,ts,e,late=2.,within=900.):
 def one(a):
     c,o=a; lam,mq,mb,nq,ag,fr,usd,yt,late,w=[o.get(k,d) for k,d in (("lam",.5),("quiet",.03),("busy",.03),("nq",21),("ag",9.),("fresh",1.),("usd",20.),("yt",-.01),("late",0),("w","m10"))]; frc=o.get("frc",.03); skip=o.get("skip",0); rec=[]; day={}; put=0.; n=0; kinds={}; held=[]
     for kind,cc,A,kw in pickle.load(open(f"seqtabm{o.get('lag',1)}-{c}.pkl","rb")):
-        f=A.f.values-lam*A.b.values; q=A.q.values; fee=.01*q*(1-q); left=A.left.values; mv=A[w].values; need=np.where(A.nn.values>=nq,mb,mq)
+        f=A.f.values+(A.d13.values if o.get('new') else 0.)-lam*A.b.values+o.get('k5',0.)*A.m5.values+o.get('k10',0.)*A.m10.values+o.get('k30',0.)*A.m30.values; q=A.q.values; fee=.01*q*(1-q); left=A.left.values; mv=A[w].values; need=np.where(A.nn.values>=nq,mb,mq)
         eb=(f-q-fee>=need)&(left>=kw["lo"])&(left<=kw["hi"])&(q>=kw["q0"])&(q<=kw["q1"])&(mv>-ag); ex=(1-q-fee-(1-f)>=yt)&(left>=kw["sell_until"])
         if o.get("opp"):  # buy when the taker did the opposite: the other side of his trade, a cent or more above his price
             qo=1-q+o["opp"]; fo=1-f; feo=.01*qo*(1-qo); eb=(fo-qo-feo>=need)&(left>=kw["lo"])&(left<=kw["hi"])&(qo>=kw["q0"])&(qo<=kw["q1"])&(-mv>-ag)
@@ -26,7 +26,7 @@ def one(a):
         if o.get("opp"):
             Z=A.assign(yes=~A.yes.astype(bool),q=qo,won=1-A.won.astype(float),size=1e6); B=pd.concat([Z[eb].assign(E=True,X=False,mv=-mv[eb]),A[ex].assign(E=False,X=True,mv=mv[ex])]).sort_values("ts",kind="stable")
         else: k=eb|ex; B=A[k].assign(E=eb[k],X=ex[k],mv=mv[k]).sort_values("ts",kind="stable")
-        B=B.assign(gg=np.where(B.E,(B.f-lam*B.b if not o.get('opp') else 1-(B.f-lam*B.b))-B.q-.01*B.q*(1-B.q),0.)); M,ts,yes,qq,sz,won,T,E,X,mm,GG,LL,NN,M5,M3=[B[x].values for x in ("market","ts","yes","q","size","won","T","E","X","mv","gg","left","nn","m5","m30")]; sgn=-1. if o.get('opp') else 1.; pos={}; last={}; nb={}
+        B=B.assign(gg=np.where(B.E,(B.f+(B.d13 if o.get("new") else 0.)-lam*B.b if not o.get("opp") else 1-(B.f+(B.d13 if o.get("new") else 0.)-lam*B.b))-B.q-.01*B.q*(1-B.q),0.)); M,ts,yes,qq,sz,won,T,E,X,mm,GG,LL,NN,M5,M3=[B[x].values for x in ("market","ts","yes","q","size","won","T","E","X","mv","gg","left","nn","m5","m30")]; sgn=-1. if o.get('opp') else 1.; pos={}; last={}; nb={}
         for i in range(len(ts)):
             m,yy=M[i],bool(yes[i]); fe=.01*qq[i]*(1-qq[i])
             if X[i]:

@@ -6,5 +6,6 @@ def busy(A,W=300,skip=0):
 for kind,cc,A,kw in pickle.load(open(f"seqtabd-{c0}.pkl","rb")):
     A=A.copy(); A["nn"]=busy(A); A["b"]=np.nan_to_num(adjb.base(A,300.)); t=A.ts.values.astype(float); p=x(t-LAG); s=np.where(A.yes,1.,-1.)*A.dyes.values
     for w in (5,10,30): A[f"m{w}"]=s*np.log(p/x(t-LAG-w))*100
+    A['d13']=s*np.log(x(t-LAG)/x(t-3))*100  # from the price 3 s old (in f) to the one LAG s old
     out.append((kind,cc,A,kw))
 pickle.dump(out,open(f"seqtabm{LAG}-{c0}.pkl","wb"),protocol=5); print(c0,"ok")
