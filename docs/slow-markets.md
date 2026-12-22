@@ -83,6 +83,27 @@ it. There it is a little better than the price takers pay (log loss 0.1437 again
 * "hit" markets: the market knows better than this model. No bot.
 * Resting orders around the fair price lose 0.5-0.7c a share; combinations of strikes that cannot lose: cents.
 
+## Strikes at every full hour
+
+"Bitcoin above 45,800 on December 21, 10PM ET?": 24 events a day with about 20 strikes for Bitcoin and 16 for Ether, open for
+the two hours before, settled on the close of Binance's hourly candle, fee 0.01. About $43,000 a day is traded on Bitcoin's and
+$17,000 on Ether's. The same fair price finds bargains here more often than anywhere else. Ten days (12 to 21 December, 886
+strikes, 9,800 trades), prices real takers paid, up to five buys a strike 5 minutes apart, sold as soon as somebody sold at our
+fair price or more (the sale is booked at the next print, at least 2 seconds later), Bitcoin price 1 to 5 s old, Bitcoin's
+direction taken out:
+
+| gap to the fair price | buys | a buy earns |
+| --- | --- | --- |
+| 0 to 1c | 107 | -2.3 % (t -1.3) |
+| 1 to 2c | 112 | +1.3 % (t 1.0) |
+| 2 to 3c | 113 | +2.1 % (t 1.9) |
+| 3 to 4c | 99 | +4.8 % (t 3.7) |
+| 4c and more | 205 | +10.3 % (t 4.9) |
+
+It works at 5 to 15 and at 50 to 110 minutes before the end, at every time of day and on 8 of 9 days, and as well with prices 5
+seconds old (+10.2 %) as with fresh ones (+9.7 %). Only the amounts are small: takers spent $1,300 a day at gaps of 4c and more, a
+typical trade is $15. Bot v8 ($20 to $60, all offers at 3c and more), v8w also buys long shots from 5c.
+
 ## Running
 
 `deploy/vps/polysim-slow.service`, bots in `data/slow.env` (example: `slow.env.example`), one look every 30 s,

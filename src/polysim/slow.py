@@ -85,7 +85,7 @@ class Market:
     yes: str
     no: str
     fee_rate: float
-    kind: str = "noon"  # "noon" (strikes and the daily window), "1h" or "4h"
+    kind: str = "noon"  # "noon" (strikes and the daily window), "strikes" (at every full hour), "1h" or "4h" windows
     avg_s: float = 0.0  # the final price is an average over this many seconds
 
 
@@ -94,6 +94,16 @@ def dollars(text: str) -> list[float]:
     for a, k in re.findall(r"\$\s?([\d,]*\.?\d+)\s?([kKmM]?)\b", text):
         out.append(float(a.replace(",", "")) * {"": 1.0, "k": 1e3, "m": 1e6}[k.lower()])
     return out
+
+
+def shares_of(m: dict, names: list[str]) -> dict | None:
+    """Tokens and fee of an open two-sided Gamma market whose sides are called ``names``, as arguments for Market."""
+    ids, outs = (json.loads(x) if isinstance(x, str) else x or [] for x in (m.get("clobTokenIds"), m.get("outcomes")))
+    if m.get("closed") or len(ids) != 2 or outs != names:
+        return None
+    fee = m.get("feeSchedule") or {}
+    return {"slug": m.get("slug", ""), "condition": m.get("conditionId", ""), "yes": str(ids[0]), "no": str(ids[1]),
+            "fee_rate": float(fee.get("rate", 0.05)) if m.get("feesEnabled", True) else 0.0}
 
 
 def parse_market(m: dict, event: str) -> Market | None:
@@ -113,16 +123,11 @@ def parse_market(m: dict, event: str) -> Market | None:
         lo, hi = k[0], math.inf
     else:
         return None
-    ids = m.get("clobTokenIds")
-    ids = json.loads(ids) if isinstance(ids, str) else ids or []
-    outs = m.get("outcomes")
-    outs = json.loads(outs) if isinstance(outs, str) else outs or []
-    if len(ids) != 2 or outs != ["Yes", "No"] or not m.get("endDate"):
+    got = shares_of(m, ["Yes", "No"])
+    if got is None or not m.get("endDate"):
         return None
-    fee = m.get("feeSchedule") or {}
-    return Market(slug=m.get("slug", ""), condition=m.get("conditionId", ""), event=event, coin=coin, lo=lo, hi=hi,
-                  end=datetime.fromisoformat(m["endDate"].replace("Z", "+00:00")).timestamp(), yes=str(ids[0]),
-                  no=str(ids[1]), fee_rate=float(fee.get("rate", 0.05)) if m.get("feesEnabled", True) else 0.0)
+    return Market(event=event, coin=coin, lo=lo, hi=hi,
+                  end=datetime.fromisoformat(m["endDate"].replace("Z", "+00:00")).timestamp(), **got)
 
 
 def discover(get=fetch) -> dict[str, Market]:
@@ -132,7 +137,7 @@ def discover(get=fetch) -> dict[str, Market]:
         events = get(f"{GAMMA}/events?closed=false&tag_slug=crypto-prices&limit=100&offset={off}")
         for e in events:
             for m in e.get("markets") or []:
-                got = parse_market(m, e.get("slug", "")) if not m.get("closed") else None
+                got = parse_market(m, e.get("slug", ""))
                 if got is not None:
                     out[got.slug] = got
         if len(events) < 100:
@@ -144,13 +149,10 @@ def up_down(slug: str, coin: str, lo: float, end: float, get=fetch, kind: str = 
     """An open Up/Down window as an "above" market with the strike ``lo``."""
     events = get(f"{GAMMA}/events?slug={slug}")
     for m in (events[0].get("markets") or []) if events else []:
-        ids, outs = (json.loads(x) if isinstance(x, str) else x or [] for x in (m.get("clobTokenIds"), m.get("outcomes")))
-        if m.get("closed") or len(ids) != 2 or outs != ["Up", "Down"]:
-            continue
-        fee = m.get("feeSchedule") or {}
-        return Market(slug=m.get("slug", ""), condition=m.get("conditionId", ""), event=events[0].get("slug", ""),
-                      coin=coin, lo=lo, hi=math.inf, end=float(end), yes=str(ids[0]), no=str(ids[1]),
-                      fee_rate=float(fee.get("rate", 0.05)) if m.get("feesEnabled", True) else 0.0, kind=kind, avg_s=avg_s)
+        got = shares_of(m, ["Up", "Down"])
+        if got is not None:
+            return Market(event=events[0].get("slug", ""), coin=coin, lo=lo, hi=math.inf, end=float(end), kind=kind,
+                          avg_s=avg_s, **got)
     return None
 
 
@@ -169,6 +171,21 @@ def short_window(coin: str, kind: str, now: float, spot: "Spot", get=fetch) -> M
     """The running hourly or 4-hour window, the same way."""
     start = window_start(now, SHORT[kind])
     return up_down(f"{coin}-updown-{kind}-{start}", coin, spot.average_before(start), start + SHORT[kind], get, kind, 60.0)
+
+
+def hour_strikes(coin: str, end: int, get=fetch) -> list[Market]:
+    """The strikes that end at a full hour ("Bitcoin above 45,800 on December 21, 10PM ET?"). They open about two hours
+    earlier and settle on the close of Binance's candle of that hour."""
+    d = datetime.fromtimestamp(end, NEW_YORK)
+    slug = f"{COINS[coin][0]}-above-on-{d:%B}-{d.day}-{d.year}-{d.hour % 12 or 12}{d:%p}-et".lower()
+    out = []
+    for e in get(f"{GAMMA}/events?slug={slug}"):
+        for m in e.get("markets") or []:
+            k, got = re.search(r" above \$?([\d,]*\.?\d+) on ", m.get("question") or ""), shares_of(m, ["Yes", "No"])
+            if k and got:
+                out.append(Market(event=slug, coin=coin, lo=float(k[1].replace(",", "")), hi=math.inf, end=float(end),
+                                  kind="strikes", **got))
+    return out
 
 
 # ------------------------------------------------------------------- prices
@@ -297,7 +314,8 @@ class SlowBot:
         "sweep": 0.0,  # 1: buy through the book for as long as edge_min holds; 0: only at the best ask it saw
         "exit_edge": -1.0,  # sell when the bid, less the fee, is this much over the fair price (-1: hold to the end)
         "coins": "btc,eth",
-        "kinds": "noon",  # markets that end at noon (strikes and the daily window); "1h", "4h": Up/Down windows
+        # noon: strikes and the daily window, which end at noon; strikes: those at every full hour; 1h, 4h: Up/Down windows
+        "kinds": "noon",
     }
 
     @classmethod
@@ -485,7 +503,7 @@ class SlowPaper:
                             "winner": won, "payout": str(round(x.shares, 6) if won else 0.0), "cost": round(x.cost, 4)})
 
     def find(self, now: float) -> None:
-        """New markets: strikes every half hour, Up/Down windows at every full hour."""
+        """New markets: those of the days ahead every half hour, the short ones at every full hour."""
         if now >= self.next_discover:
             found = discover(self.get)
             for c, s in self.spots.items():
@@ -495,16 +513,19 @@ class SlowPaper:
             found.update((k, m) for k, m in self.markets.items() if m.kind != "noon" and m.end > now)
             self.markets, self.next_discover = found, now + DISCOVER_S
         if now >= self.next_windows:
-            self.next_windows, wanted = now // 3600 * 3600 + 3605, {
-                (c, k) for b in self.bots.values() for c in b.p["coins"].split(",") for k in b.p["kinds"].split(",") if k in SHORT}
-            for c, k in sorted(wanted):
-                if any(m.coin == c and m.kind == k and m.end > now for m in self.markets.values()):
-                    continue
-                m = short_window(c, k, now, self.spots[c], self.get)
-                if m is None:
-                    self.next_windows = now + 60  # not listed yet
-                else:
-                    self.markets[m.slug] = m
+            self.next_windows = now // 3600 * 3600 + 3605
+            have = {(m.coin, m.kind, m.end) for m in self.markets.values()}
+            for c, k in sorted({(c, k) for b in self.bots.values() for c in b.p["coins"].split(",")
+                                for k in b.p["kinds"].split(",") if k != "noon"}):
+                step = 3600 if k == "strikes" else SHORT[k]
+                end = window_start(now, step) + step
+                for end in (end, end + step) if k == "strikes" else (end,):  # the next hour's strikes are listed by now
+                    if (c, k, end) in have:
+                        continue
+                    got = hour_strikes(c, end, self.get) if k == "strikes" else [short_window(c, k, now, self.spots[c], self.get)]
+                    self.markets.update((m.slug, m) for m in got if m is not None)
+                    if not any(got):
+                        self.next_windows = now + 60  # not listed yet
 
     def followed(self, now: float, near: bool = False) -> dict[str, Market]:
         """The markets some bot needs now (``near``: of those that end within NEAR_H hours)."""

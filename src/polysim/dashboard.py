@@ -132,6 +132,10 @@ DESC = {
     "v6": "h8's rule in the hourly windows of Ether, Solana and XRP: buys either side at 30-90c when it costs 4c or more less than "
           "our fair price, up to five $20 buys 5 minutes apart, and sells at the fair price.",
     "v7": "The same rule in Bitcoin's 4-hour windows, from 3 hours to 8 minutes before the end.",
+    "v8": "Strikes at every full hour (\"Bitcoin above 45,800 at 10 PM\", also Ether), open for two hours: buys either side at "
+          "30-95c when it costs 3c or more less than our fair price ($20, up to $60 on bigger gaps), and sells at the fair "
+          "price. In ten days of real takers' prices: 265 buys, +9% each.",
+    "v8w": "v8 that also buys long shots from 5c up, when they cost 4c less than our fair price.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

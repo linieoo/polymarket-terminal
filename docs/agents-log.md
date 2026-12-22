@@ -100,3 +100,7 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `polysim-slow` and the dashboard run b26fe7a since 03:13 UTC (v1 to v7); paper was not restarted.
 - v7 found no windows: `slow.py` counted 4-hour windows in UTC, but they follow New York's clock. It now uses `windows.window_start`, like the recorder and the paper bots.
 - New bot setting `usd_top`: the stake grows with the gap (`usd` at `edge_min`, up to `usd_top`). v5s = v5 with $20 to $60 a buy.
+
+## 2026-12-22 03:28 UTC · claude · v8: strikes at every full hour
+
+- New market type in `polysim-slow`: "Bitcoin/Ethereum above ... on <day>, <hour> ET?" (`kinds=strikes`, found by slug every hour). Bots v8 and v8w; tests and numbers in docs/slow-markets.md.

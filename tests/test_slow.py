@@ -336,6 +336,37 @@ def test_markets_in_their_last_hours_are_looked_at_more_often(tmp_path):
     assert pace() == [(0, 4), (8, 2), (16, 2), (24, 2), (30, 4), (38, 2), (46, 2), (54, 2)]
 
 
+def test_strikes_at_every_full_hour(tmp_path):
+    def event(name, hour, day, strikes):
+        slug = f"{name.lower()}-above-on-december-{day}-2026-{hour.lower()}-et"
+        return slug, [{"slug": slug, "markets": [
+            {"slug": f"{slug}-{k}", "conditionId": f"0x{slug}{k}", "outcomes": '["Yes", "No"]', "feesEnabled": True,
+             "question": f"{name} above {k:,} on December {day}, {hour} ET?", "feeSchedule": {"rate": 0.01},
+             "clobTokenIds": json.dumps([f"{hour}{k}Y", f"{hour}{k}N"])} for k in strikes]}]
+
+    net = Net([])
+    net.t = NOW + 1200  # 12:20 in New York: the strikes of 1 PM are open, those of 2 PM too
+    net.by_slug |= dict([event("Bitcoin", "1PM", 21, (46900, 47000)), event("Ethereum", "1PM", 21, (1700,))])
+    sp = service(tmp_path, net, SlowBot.make("v8", kinds="strikes", min_hours=0.07, max_hours=1.9, min_price=0.3, edge_min=0.03,
+                                             exit_edge=0, max_exposure=500, usd_top=60, sweep=1))
+    sp.look()
+    assert {(m.coin, m.kind, m.lo, m.end) for m in sp.markets.values()} == {
+        ("btc", "strikes", 46900.0, NOW + 3600), ("btc", "strikes", 47000.0, NOW + 3600), ("eth", "strikes", 1700.0, NOW + 3600)}
+    m = next(m for m in sp.markets.values() if m.lo == 46900)
+    f = sp.spots["btc"].p_yes(m, net.t)
+    net.books["1PM46900Y"] = {"bids": [], "asks": [{"price": f"{f - 0.12:.2f}", "size": "10"}, {"price": f"{f - 0.08:.2f}", "size": "900"}]}
+    net.by_slug |= dict([event("Bitcoin", "2PM", 21, (47200,))])
+    net.t += 61
+    sp.look()
+    assert {m.end for m in sp.markets.values()} == {NOW + 3600, NOW + 7200}
+    (b,) = rows(tmp_path, "fill")
+    assert (b["asset"], b["side"]) == ("1PM46900Y", "BUY") and b["price_u"] * b["size_u"] / 1e12 == pytest.approx(60, abs=0.1)
+    net.book("1PM46900Y", f + 0.03, f + 0.05)
+    net.t += 30
+    sp.look(near=True)
+    assert [x["side"] for x in rows(tmp_path, "fill")] == ["BUY", "SELL"]
+
+
 def test_four_hour_windows_follow_new_yorks_clock():
     asked = []
     spot = type("S", (), {"average_before": lambda self, t: 45000.0})()
