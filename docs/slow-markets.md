@@ -365,7 +365,7 @@ worth 1 to 2c less than its cost five minutes later that night, just like every 
 Three hints for later, from this one night only:
 
 * **The more a rule listens to the market, the worse it does on live offers** (`tight.py`, books at most 2c wide, 2c): our own price +2.8 (± 4.6), half of the usual gap out -2.4 (± 2.4), all of it -2.6 (± 0.8). With all of it out the rule sells at
-  about the middle of the book and pays the spread each time. On past trades it was the other way round.
+  about the middle of the book and pays the spread each time. On past trades there is little between them, and in December the listening rules did better (hardest test: v19 +$37, v25 +$36, v17 -$12, v28 -$43 a day).
 * **Wide books and big gaps lose** (1,893 offers of 3c or more that could be bought half a second later, `gapstudy.py`): in books up to 4c wide they were worth 3.5 to 5c more than their cost at the end, in wider ones (the hourly strikes) 3c less; gaps of 6 to 10c
   lost 9c (t -5). Bot v30 (v28 with `spread_max=0.02`) leaves the wide books out: +2.8 (± 4.6) at once in that night. No limit on the gap: on the past trades of 95 days leaving out gaps over 6c costs v28 a sixth of its profit when first ($223 to $185 a
   day) and a quarter in the late and hardest tests (`calm3.py`); leaving out the hourly strikes costs $20 a day.
