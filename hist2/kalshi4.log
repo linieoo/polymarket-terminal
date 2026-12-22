@@ -1,0 +1,4 @@
+11:00:23 cutoff {'market_positions_last_updated_ts': '2026-10-30T00:00:00Z', 'market_settled_ts': '2026-10-30T00:00:00Z', 'orders_updated_ts': '2026-12-07T00:00:00Z', 'trades_created_ts': '2026-10-30T00:00:00Z'}
+11:03:27 k-KXBTCD-2026-12-22.csv.zst 2068 strikes, 218 traded, contracts 15852031 trades in the last two hours 254493
+11:04:11 k-KXETHD-2026-12-22.csv.zst 3600 strikes, 114 traded, contracts 635192 trades in the last two hours 21104
+11:04:11 done
