@@ -1,0 +1,33 @@
+04:32:07 cutoff {'market_positions_last_updated_ts': '2026-10-30T00:00:00Z', 'market_settled_ts': '2026-10-30T00:00:00Z', 'orders_updated_ts': '2026-12-07T00:00:00Z', 'trades_created_ts': '2026-10-30T00:00:00Z'}
+04:32:17 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXSOL15M-26DEC212215-15&min_ts=1797902100&max_ts=1797909300&limit=1000&cursor=EhIKEAco9VhYuae
+04:32:21 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXSOL15M-26DEC212145-45&min_ts=1797900300&max_ts=1797907500&limit=1000&cursor=EhIKEAco9fQbYY
+04:32:45 k-KXSOL15M-2026-12-22.csv.zst 19 strikes, 19 traded, contracts 1968659 trades in the last two hours 57090
+04:33:13 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXXRP15M-26DEC212030-30&min_ts=1797895800&max_ts=1797903000&limit=1000
+04:33:17 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXXRP15M-26DEC212015-15&min_ts=1797894900&max_ts=1797902100&limit=1000
+04:33:34 k-KXXRP15M-2026-12-22.csv.zst 19 strikes, 19 traded, contracts 2716799 trades in the last two hours 82396
+04:33:59 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXETH15M-26DEC212045-45&min_ts=1797896700&max_ts=1797903900&limit=1000&cursor=EhIKEAco9u9zaZz
+04:34:03 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXETH15M-26DEC212015-15&min_ts=1797894900&max_ts=1797902100&limit=1000&cursor=EhIKEAco9lRaqY
+04:34:20 k-KXETH15M-2026-12-22.csv.zst 19 strikes, 19 traded, contracts 3409118 trades in the last two hours 76931
+04:34:55 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXSOL15M-26DEC211500-00&min_ts=1797876000&max_ts=1797883200&limit=1000&cursor=EhIKEAco8qn28Y9
+04:35:04 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXSOL15M-26DEC211330-30&min_ts=1797870600&max_ts=1797877800&limit=1000&cursor=EhIKEAco_pL4CZ
+04:35:20 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXSOL15M-26DEC211200-00&min_ts=1797865200&max_ts=1797872400&limit=1000&cursor=EhIKEAco_5Rtib1
+04:35:25 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXSOL15M-26DEC211115-15&min_ts=1797862500&max_ts=1797869700&limit=1000&cursor=EhIKEAco_OQNuY
+04:35:37 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXSOL15M-26DEC211015-15&min_ts=1797858900&max_ts=1797866100&limit=1000&cursor=EhIKEAco_YFMQYF
+04:35:41 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXSOL15M-26DEC210930-30&min_ts=1797856200&max_ts=1797863400&limit=1000
+04:36:00 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXSOL15M-26DEC210700-00&min_ts=1797847200&max_ts=1797854400&limit=1000&cursor=EhIKEAco-aI1oYB
+04:36:04 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXSOL15M-26DEC210630-30&min_ts=1797845400&max_ts=1797852600&limit=1000&cursor=EhIKEAco-TYGIZ
+04:36:19 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXSOL15M-26DEC210430-30&min_ts=1797838200&max_ts=1797845400&limit=1000&cursor=EhIKEAcoyEePabZ
+04:36:25 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXSOL15M-26DEC210330-30&min_ts=1797834600&max_ts=1797841800&limit=1000&cursor=EhIKEAcoyQWxAa
+04:36:42 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXSOL15M-26DEC210145-45&min_ts=1797828300&max_ts=1797835500&limit=1000&cursor=EhIKEAcoynC7ybK
+04:36:47 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXSOL15M-26DEC210100-00&min_ts=1797825600&max_ts=1797832800&limit=1000&cursor=EhIKEAcoy4Lb4a
+04:37:49 k-KXSOL15M-2026-12-21.csv.zst 97 strikes, 97 traded, contracts 11723073 trades in the last two hours 347131
+04:38:19 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXXRP15M-26DEC211545-45&min_ts=1797878700&max_ts=1797885900&limit=1000&cursor=EhIKEAco8xBvIZm
+04:38:23 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXXRP15M-26DEC211530-30&min_ts=1797877800&max_ts=1797885000&limit=1000&cursor=EhIKEAco80VnuY
+04:38:43 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXXRP15M-26DEC211330-30&min_ts=1797870600&max_ts=1797877800&limit=1000&cursor=EhIKEAco_o2TMa-
+04:38:48 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXXRP15M-26DEC211300-00&min_ts=1797868800&max_ts=1797876000&limit=1000&cursor=EhIKEAco_0VwaZ
+04:39:06 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXXRP15M-26DEC211130-30&min_ts=1797863400&max_ts=1797870600&limit=1000&cursor=EhIKEAco_NwVsbZ
+04:39:12 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXXRP15M-26DEC211100-00&min_ts=1797861600&max_ts=1797868800&limit=1000&cursor=EhIKEAco_HhuAZ
+04:39:17 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXXRP15M-26DEC211045-45&min_ts=1797860700&max_ts=1797867900&limit=1000&cursor=EhIKEAco_dcfQYA
+04:39:23 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXXRP15M-26DEC210930-30&min_ts=1797856200&max_ts=1797863400&limit=1000&cursor=EhIKEAco-wun8Y
+04:40:12 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXXRP15M-26DEC210315-15&min_ts=1797833700&max_ts=1797840900&limit=1000
+04:40:18 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXXRP15M-26DEC210245-45&min_ts=1797831900&max_ts=1797839100&limit=1000&cursor=EhIKEAcoyZqrEZ
