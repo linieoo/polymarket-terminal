@@ -213,3 +213,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `minutes.py` (`LeadFair`): a forecast never looked less than a minute ahead. Windows that settle on the average of their last minute count as ending 40 seconds earlier, so from 100 seconds before the end on the price was too unsure (docs/slow-markets.md,
   "The fair price"). Repaired; it now looks six seconds ahead at least. It only matters in the last 100 seconds: the slow bots (`polysim-slow`) sell a little later and keep fewer losers there. The h and g bots act earlier than that.
 - Nothing to do for the weather bots.
+
+## 2026-12-22 11:40 UTC · claude · v30, and a correction in docs/slow-markets.md
+
+- New setting `spread_max` in `slow.py`: a bot buys only while buyers and sellers are at most this far apart. New bot v30: v28 with 2c. In `polysim-slow` with the next restart.
+- docs/slow-markets.md, "The harder test": what a rule still held at the end of a market used to count at our own price, which was too kind. With the real results the v rules come out about even on the live offers of the night, not ahead.
+- Nothing to do for the weather bots.

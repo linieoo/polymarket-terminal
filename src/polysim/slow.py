@@ -350,6 +350,7 @@ class SlowBot:
         "bankroll": 1000.0,
         "edge_min": 0.02,  # fair price minus ask minus fee, per share
         "busy_edge": 0.0,  # ... while the market is busy, or not watched for long enough to know (0: edge_min there too)
+        "spread_max": 0.0,  # only while buyers and sellers are at most this far apart, in dollars (0: any)
         "coin_min": -9.0,  # what the coin's last seconds must have added to the fair price, in dollars a share:
         # -0.01 = no buy when it just fell by a cent or more (the market is right then), 0.01 = only gaps the coin just opened
         "futures": 0.0,  # move the coin's price by this share of its futures' lead (SlowFeed.lead) before working out the fair price
@@ -514,6 +515,9 @@ class SlowBot:
                 if now - since.get((m.slug, yes), now) < p["wait_s"]:
                     continue
                 if edge >= need and p["min_price"] <= ask <= p["max_price"]:
+                    bids = side_levels(books.get(m.yes if yes else m.no), "bids") if p["spread_max"] else []
+                    if p["spread_max"] and (not bids or ask - bids[0][0] > p["spread_max"] + 1e-9):
+                        continue
                     if p["coin_min"] > -1 and ((d := coin(m)) is None or (d if yes else -d) < p["coin_min"]):
                         continue
                     limit = max(ask, dearest(f, need, m.fee_rate, p["max_price"])) if p["sweep"] else ask

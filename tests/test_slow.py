@@ -609,6 +609,30 @@ def test_a_busy_market_needs_a_bigger_gap(tmp_path):
     assert step(1, 0.03) == 3  # it was blind: the count starts again
 
 
+def test_wide_books_can_be_left_out(tmp_path):
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}])
+    net.t = END - 3600
+    kw = dict(min_hours=0.2, max_hours=3, min_price=0.2, max_price=0.9, max_exposure=999, max_buys=9, rebuy_min=0, edge_min=0.02)
+    sp = service(tmp_path, net, SlowBot.make("any", **kw), SlowBot.make("tight", **kw, spread_max=0.02))
+
+    def buyers(spread):
+        """Who buys Yes when it is offered 5c under our fair price in a book this wide (0: nobody bids)."""
+        net.t += 30
+        ask = round(sp.fair["a"] - 0.05, 2)
+        net.book("a-Y", round(ask - spread, 2), ask)
+        if not spread:
+            net.books["a-Y"]["bids"] = []
+        n = len(rows(tmp_path, "fill"))
+        sp.look()
+        return {r["bot_id"] for r in rows(tmp_path, "fill")[n:]}
+
+    net.book("a-Y", 0.10, 0.95)
+    net.book("a-N", 0.10, 0.95)
+    sp.look()
+    assert buyers(0.02) == {"any", "tight"}
+    assert buyers(0.03) == {"any"} == buyers(0)
+
+
 def test_no_buy_right_after_the_coin_moved_against_it(tmp_path):
     net, feed = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}]), Feed()
     net.t = END - 3600

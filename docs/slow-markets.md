@@ -332,37 +332,48 @@ windows. On every offer it loses, at every setting. Dollars a day, 4c, one $20 o
 So only somebody who acts within the second earns there, and he has to win the race for the good offers: those that are still there a second later are the bad ones. The
 middle of the book is 1 to 1.5c below what was paid five seconds after a buy that came one second late.
 
+**What is left at the end counts at its real result.** The first version of the tests below valued shares that nobody had bought back by the last look, a minute before the end, at our own price. That flatters: what is left is just
+what nobody wanted at our price. They now count at the market's real result, or at the middle of the book (`endval.py`). All numbers here are without the coin's direction and in % of the money.
+
 **The futures' lead.** Binance's futures run a second or two ahead of the coin's own price. In the night of 22 December the coin followed 34 to 46 % of the futures' lead (ln(future / coin) less its mean of the last five minutes) within a second and 66 to 80 %
-within five (Bitcoin and Ether; Solana and XRP half of that). `futures=1` moves the coin's price by all of it before the fair price is worked out. On every live offer of that night (tape, 04:33 to 11:00 UTC, `tapefut2.py`; profit
-without the coin's direction, taken out with the futures' price of the moment after the buy, because the move the futures announce is not luck), % of the money:
+within five (Bitcoin and Ether; Solana and XRP half of that). `futures=1` moves the coin's price by all of it before the fair price is worked out. On every live offer of that night (tape, 04:33 to 11:00 UTC, `endcheck.py`, `endcheck2.py`; the
+direction taken out with the futures' price of the moment after the buy, because the move the futures announce is not luck), leftovers at the result | at the middle of the book:
 
 | | our price alone | with the futures' lead |
 | --- | --- | --- |
-| 5- and 15-minute windows, 4c, usual gap out (v18c, v20) | +2.9 (± 1.0) | +5.8 (± 1.4) |
-| ... five seconds later | +3.6 (± 1.8) | +6.7 (± 2.7) |
-| 5- and 15-minute windows, 4c, plain price (v18) | +3.8 (± 1.6) | +4.9 (± 1.9) |
-| slower markets, v17 / v22 / v25 | +4.0 / +0.1 / +0.1 | +6.7 / +0.8 / -1.3 (each ± 1.5 to 6) |
+| 5- and 15-minute windows, 4c, usual gap out (v18c, v20) | -1.4 (± 1.5) \| +0.3 (± 0.9) | +1.0 (± 1.9) \| +2.8 (± 1.4) |
+| ... five seconds later | -7.7 (± 4.7) \| -3.3 (± 3.8) | -4.9 (± 4.4) \| -1.3 (± 3.4) |
+| 5- and 15-minute windows, 4c, plain price (v18) | -0.9 (± 1.9) \| +0.2 (± 1.6) | +0.2 (± 2.1) \| +1.4 (± 1.8) |
+| slower markets, v17 / v22 / v25 | -2.8 / -4.1 / -3.9 | -0.2 / -2.7 / -5.1 (each ± 2.5 to 9) |
 
-On past trades of the slower markets since 18 November (`pastfut.py`, `pastfut2.py`, Bitcoin and Ether) five rules together earn 6 % more dollars with it when first at every offer, the same when two seconds late and 7 % more against
-the last trader. The lead is worth only half a cent there. Bots v18e and v20c (v18c and v20 with it), v29 and v29b (v25 and v25b with it).
+So it helps by about two points where speed counts, but the short windows of Ether, Solana and XRP are no gift either: about zero at once, a loss five seconds later. On past trades of the slower markets since 18 November (`pastfut.py`, `pastfut2.py`,
+Bitcoin and Ether) five rules together earn 6 % more dollars with it when first at every offer, the same when two seconds late and 7 % more against the last trader. The lead is worth only half a cent there. Bots v18e and v20c (v18c and v20 with it),
+v29 and v29b (v25 and v25b with it).
 
-**The slower markets, every five seconds** (tape of the live bots, 22 December 04:33 to 11:02 UTC, `tapekinds.py`), $20 an order, without the coin's direction, % of the money:
+**The slower markets, every five seconds** (tape of the live bots, 22 December 04:33 to 11:29 UTC, `slowends.py`), $20 an order:
 
 | | v17 | v28 (v17 from 2c on, sold at the fair price) | v19 | v22 | v25 |
 | --- | --- | --- | --- | --- | --- |
-| at once | +5.5 (± 6.6) | +6.1 (± 4.9) | +2.6 (± 4.8) | +1.8 (± 2.8) | +0.1 (± 1.3) |
-| five seconds later | -0.7 (± 6.8) | +5.2 (± 7.5) | -3.5 (± 5.7) | -0.3 (± 4.9) | -2.7 (± 2.3) |
+| at once | -1.2 (± 9.6) | +1.2 (± 6.2) | -4.2 (± 7.9) | -1.7 (± 4.5) | -3.2 (± 2.5) |
+| five seconds later | -2.2 (± 7.4) | +1.1 (± 8.4) | -8.4 (± 7.1) | -4.2 (± 6.0) | -5.3 (± 3.1) |
+| at once, leftovers at our own price | +6.5 | +6.3 | +3.1 | +2.0 | +0.1 |
 
-Too little to decide. For the same six hours of a night the past trades of the last month promise only +$28 (v17), +$34 (v19) and +$36 (v25) first at every offer, +$13, +$18 and +$27 two seconds late, with a swing of $36 to
-$117 from night to night (`nighthours.py`); the tape gives +$45, +$25 and +$1. So v17 and v19 are in line with the past trades and v25 is worse. Most of it comes from the hourly strikes of Ether.
+About zero, and too little to decide. It was a poor night for the rule in every test: on the trades of takers in the same markets and hours the kindest one (first at every offer, `compare.py`) gives v17 +$22, v19 -$11, v22 -$24 and v25 -$75 with the
+direction, two seconds late +$36, +$5, +$19 and +$35; the last month's average for these hours is +$28, +$34 and +$36 (v17, v19, v25), with a swing of $36 to $117 from night to night (`nighthours.py`). Bought right where a taker had bought, a share was
+worth 1 to 2c less than its cost five minutes later that night, just like every other live offer (`entrycheck.py`).
 
-From closer up, 1,703 offers of 3c or more that the bots saw (`gap` rows, bought half a second later at the price then asked, `gapstudy.py`): the middle of the book is 2.6c below the cost five seconds later, our own price is 0.5c
-above it after five minutes, and one offer in six was gone within the half second. In tight books (2c or less) these offers were worth 4.5 to 5c more than they cost at the end, in wide ones (over 4c) 3.2c less, but asking for a tight
-book does not help the rule (`tapespread.py`).
+Three hints for later, from this one night only:
+
+* **The more a rule listens to the market, the worse it does on live offers** (`tight.py`, books at most 2c wide, 2c): our own price +2.8 (± 4.6), half of the usual gap out -2.4 (± 2.4), all of it -2.6 (± 0.8). With all of it out the rule sells at
+  about the middle of the book and pays the spread each time. On past trades it was the other way round.
+* **Wide books and big gaps lose** (1,893 offers of 3c or more that could be bought half a second later, `gapstudy.py`): in books up to 4c wide they were worth 3.5 to 5c more than their cost at the end, in wider ones (the hourly strikes) 3c less; gaps of 6 to 10c
+  lost 9c (t -5). Bot v30 (v28 with `spread_max=0.02`) leaves the wide books out: +2.8 (± 4.6) at once in that night. No limit on the gap: on the past trades of 95 days leaving out gaps over 6c costs v28 a sixth of its profit when first ($223 to $185 a
+  day) and a quarter in the late and hardest tests (`calm3.py`); leaving out the hourly strikes costs $20 a day.
+* After somebody sold, the ask really is his price plus the usual spread (middle value 0.0c off), but the moments in which it is still cheap are the worse ones by 1 to 4c. So "against the last trader" flatters a little too.
 
 **Days ahead, once a minute** (books recorded from 22:57 to 10:33 UTC, `bookfair.py`, `bookrule.py`): v27 -1.4 % and v23 -2.3 % of the money without the direction, not the +4 to +5 % of the past trades.
 
-So the tables on past trades in this file are the upper end of what to expect. The bots' own fills and a longer tape decide: after about three days the tape alone tells +5 % from nothing. v28 is new: the best rule here, but the
+So the tables on past trades in this file are the upper end of what to expect. The bots' own fills and a longer tape decide: after about three days the tape alone tells +5 % from nothing. v28 did best here, but it is the
 weakest in the hardest test on past trades (against the last trader, two seconds late, with the spreads of the live books, since 18 November: -$11 a day; v17 +$10, v19 +$33, v22 +$36, v25 +$39).
 
 ## Short windows: only for the fast

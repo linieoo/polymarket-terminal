@@ -202,8 +202,10 @@ DESC = {
     "v27": "v23 that compares with the last four hours instead of one, and in \"will Bitcoin hit $X\" markets takes out what we disagree on in a way that fits their "
            "prices (we are far off there, and by a different number of cents at every price). The best of the days-ahead bots in the tests: +$68 to +$159 a day with "
            "$20 an order, also better in October, which was not used for choosing. Binds twice as much money as v23.",
-    "v28": "v17 that buys from 2c under our fair price on instead of 4c and sells at the fair price. The best rule on every live offer of the night of 22 December, "
-           "but not in the hardest tests on past trades: this bot shows which of them is right. +$130 to +$223 a day on past trades.",
+    "v28": "v17 that buys from 2c under our fair price on instead of 4c and sells at the fair price. On every live offer of the night of 22 December the best of the "
+           "v rules, though only about even, but not in the hardest tests on past trades: this bot shows which of them is right. +$130 to +$223 a day on past trades.",
+    "v30": "v28 that buys only where buyers and sellers are at most 2c apart. On the live offers of the night of 22 December wide books lost and tight ones "
+           "earned, but that was one night.",
     "v29": "v25 with Binance's futures price built in: the futures run a second or two ahead of the coin's own price, so some offers that look cheap to v25 are not. "
            "About 5% more profit on the trades of 18 November to 20 December.",
     "v29b": "v29 with $50 an order.",
