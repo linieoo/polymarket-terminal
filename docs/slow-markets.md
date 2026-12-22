@@ -343,8 +343,9 @@ plain dollars a day (t over events; `far1.py`, `far3.py`, `far4.py`):
 | both at $50 an order | +183 | +87 | +272 |
 | both with a coin price three seconds old | +86 | +35 | +94 |
 
-The gain comes when Bitcoin moves: the two weeks from 14 to 27 November made half of it, and from 5 to 20 December, a calm time, the rule earned $59 a day first at
-every offer and only $9 always two seconds late (sold from 1c under on). On October's monthly "hit" markets, on which nothing was chosen, it earned +3.9 % of
+Half of the profit came in the two weeks from 14 to 27 November. From 5 to 20 December it was only $63 a day first at every offer and $11 always two seconds
+late, for two reasons: fewer traders (takers in "hit" markets: $490,000 a day instead of $830,000) and bad luck with the direction. Without the direction a dollar
+earned as much as before (first 4.0 % against 4.4 %, late 4.1 % against 3.7 %), so the edge itself is still there. On October's monthly "hit" markets, on which nothing was chosen, it earned +3.9 % of
 the money first at every offer and +3.0 % late (30 days, `far7.py`), against +4.7 % and +4.3 % in November and December.
 
 Positive in every week without the coin's direction, in both coins and for nearly every distance to the end (not in "between" markets 12 to 48 hours ahead when
