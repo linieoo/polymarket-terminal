@@ -13,9 +13,10 @@ import asyncio
 import logging
 import threading
 import time
+from collections import deque
 from pathlib import Path
 
-from .events import BookSnapshot, LevelUpdate
+from .events import BookSnapshot, LevelUpdate, TradePrint
 from .fastjson import loads
 from .feed import parse_data
 from .recorder import Recorder
@@ -50,6 +51,7 @@ class SlowFeed(Recorder):
         self.want: set[str] = set()
         self.local: dict[str, LocalBook] = {}
         self.trades: dict[str, float] = {}  # coin -> last trade's price
+        self.prints: deque[tuple[float, int, str, float, float]] = deque(maxlen=50_000)  # trades in these markets, see slowrest.Print
         self.heard = {"books": 0.0, "prices": 0.0}  # when each socket last said something
 
     def start(self) -> "SlowFeed":
@@ -74,6 +76,10 @@ class SlowFeed(Recorder):
     def price(self, coin: str) -> float:
         return self.trades[coin]
 
+    def new_prints(self) -> list[tuple[float, int, str, float, float]]:
+        """The trades since the last call."""
+        return [self.prints.popleft() for _ in range(len(self.prints))]
+
     # ------------------------------------------------------------ sockets
     def discover(self) -> None:
         pass
@@ -90,6 +96,8 @@ class SlowFeed(Recorder):
                 b.apply(ev)
             elif isinstance(ev, LevelUpdate) and ev.asset in self.local:
                 self.local[ev.asset].apply(ev)
+            elif isinstance(ev, TradePrint):
+                self.prints.append((self.clock(), ev.ts, ev.asset, ev.price_u / 1e6, ev.size_u / 1e6))
 
     async def run_once(self) -> None:
         while not self.want:

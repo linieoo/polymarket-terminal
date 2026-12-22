@@ -128,3 +128,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New telemetry rows `later`: what a bought share was worth 1, 5 and 30 seconds after the buy.
 - `gap` rows also say what became of each cheap offer: fair price, bid and ask 0.5 s to 5 minutes later.
 - New file data/paper-slow/books-<day>.jsonl.gz: fair price, bid and offer of all markets near their end every 5 seconds (about 5 MB a day).
+
+## 2026-12-22 06:37 UTC · claude · resting orders in polysim-slow
+
+- New `slowrest.py`: the slow bots can keep limit orders (`rest_buy` under and `rest_sell` over our fair price). Paper fills come from real trades that go through our price; an order that our price leaves behind is taken whole ("late").
+- New bots v12 ($20 an order, strikes at noon, last 3 hours), v12b ($50), v12s and v12w (a check in the hourly strikes and windows), v13 (v5 that sells by limit order).
+- docs/slow-markets.md: why the edge is ours and not the takers', and what resting orders earn.
+- Nothing to do for the weather bots.

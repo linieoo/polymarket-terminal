@@ -22,7 +22,7 @@ sides of the price. What stays is the risk of big moves in either direction.
 Paper fills: an order is decided on one book and filled ``delay_s`` later on a
 newly fetched one, never dearer than the ask it saw (``sweep``: than what
 the edge allows). All bots see the whole
-book. How long offers well under the fair price last is logged as ``gap``
+book. Resting orders are filled by real trades only (``slowrest.py``). How long offers well under the fair price last is logged as ``gap``
 rows. One process, one telemetry file that continues over restarts:
 positions and cash are read back from it.
 """
@@ -48,6 +48,7 @@ from .official import fetch_results
 from .recorder import GAMMA
 from .slowfair import SlowFair
 from .slowfeed import Book, SlowFeed
+from .slowrest import MIN_SHARES, Desk, Hit
 from .telemetry import JsonlSink
 from .windows import LENGTHS, window_start
 
@@ -65,7 +66,8 @@ AFTER_GAP_S = (0.5, 1, 5, 30, 300)  # log an offer's fair price, bid and ask thi
 SHORT = {k: LENGTHS[k] for k in ("15m", "1h", "4h")}  # Up/Down windows by length
 MARKS_S = 600  # log every market's fair price, bid and ask this often
 SETTLE_AFTER_S = 180  # ask for results this long after a market's end
-MIN_SHARES = 5.0
+REST_PRICES = (0.05, 0.93)  # no resting bids outside
+MOVE_S = 5.0  # how old a market's exposure may be for the limits of resting bids
 NEW_YORK = ZoneInfo("America/New_York")
 
 log = logging.getLogger("polysim.slow")
@@ -316,13 +318,15 @@ class SlowBot:
         "by_kind": "",  # other hours (and coins) for some kinds of market: "1h:0.07:0.83:btc+eth,strikes:0.07:1.9"
         "usd": 20.0,  # per buy
         "usd_top": 0.0,  # above usd: the stake grows with the edge, usd at edge_min up to this much
-        "max_buys": 1.0,  # per market, counting sold ones
+        "max_buys": 1.0,  # per market, counting sold ones; resting bids: usd times this may be held of a side
         "rebuy_min": 10.0,  # minutes between two buys in one market
         "max_end_usd": 160.0,  # into one coin's markets of one day
         "max_exposure": 2.0,  # dollars per 1 % move of a coin, over all open positions
         "wait_s": 0.0,  # an offer must have been GAP_EDGE too cheap for this long: not just our price being late
         "sweep": 0.0,  # 1: buy through the book for as long as edge_min holds; 0: only at the best ask it saw
         "exit_edge": -1.0,  # sell when the bid, less the fee, is this much over the fair price (-1: hold to the end)
+        "rest_buy": 0.0,  # keep a resting bid this far under the fair price on both sides, near the market's end (0: none)
+        "rest_sell": -1.0,  # keep what is held on offer this much over the fair price (-1: not)
         "coins": "btc,eth",
         # noon: strikes and the daily window, which end at noon; strikes: those at every full hour; 15m, 1h, 4h: Up/Down windows
         "kinds": "noon",
@@ -366,6 +370,56 @@ class SlowBot:
         return sum((1 if x.yes else -1) * x.shares * spots[coin].exposure(x.market, now)
                    for x in self.held.values() if x.market.coin == coin and x.market.end > now)
 
+    def by_end(self) -> dict[tuple[str, float], float]:
+        """Dollars in the markets of one coin and one end."""
+        out: dict[tuple[str, float], float] = {}
+        for x in self.held.values():
+            key = (x.market.coin, x.market.end)
+            out[key] = out.get(key, 0.0) + x.cost
+        return out
+
+    @property
+    def rests(self) -> bool:
+        return self.p["rest_buy"] > 0 or self.p["rest_sell"] > -1
+
+    def quotes(self, now: float, markets: dict[str, Market], books: dict[str, Book], fair: dict[str, float],
+               move) -> dict[str, dict[tuple[bool, bool], tuple[float, float]]]:
+        """Where its resting orders should lie: market -> (Yes, buy) -> price, shares. ``move``: a market's dollars per 1 % move."""
+        p, out = self.p, {}
+        cents = lambda x: math.floor(x * 100 + 1e-6) / 100
+        if p["rest_buy"] > 0:
+            net, spent = {c: 0.0 for c in p["coins"].split(",")}, self.by_end()
+            for x in self.held.values():
+                net[x.market.coin] = net.get(x.market.coin, 0.0) + move(x.market) * (1 if x.yes else -1) * x.shares
+            for m in markets.values():
+                soonest, latest = self.hours(m.kind)
+                if not self.trades(m) or not soonest <= (m.end - now) / 3600 <= latest:
+                    continue
+                for yes in (True, False):
+                    tok = m.yes if yes else m.no
+                    price = cents((fair[m.slug] if yes else 1.0 - fair[m.slug]) - p["rest_buy"])
+                    asks = side_levels(books.get(tok), "asks")
+                    if asks:
+                        price = min(price, cents(asks[0][0] - 0.01))  # it must rest, not take
+                    if not REST_PRICES[0] <= price <= REST_PRICES[1]:
+                        continue
+                    held = self.held[tok].cost if tok in self.held else 0.0
+                    usd = min(p["usd"], p["usd"] * p["max_buys"] - held, p["max_end_usd"] - spent.get((m.coin, m.end), 0.0), self.cash)
+                    after = net[m.coin] + move(m) * (1 if yes else -1) * usd / price
+                    if abs(after) <= p["max_exposure"] or abs(after) < abs(net[m.coin]):
+                        out.setdefault(m.slug, {})[yes, True] = (price, usd / price)
+        if p["rest_sell"] > -1:
+            for tok, x in self.held.items():
+                if x.market.slug not in markets:
+                    continue
+                price = -cents(-(fair[x.market.slug] if x.yes else 1.0 - fair[x.market.slug]) - p["rest_sell"])
+                bids = side_levels(books.get(tok), "bids")
+                if bids:
+                    price = max(price, -cents(-bids[0][0] - 0.01))
+                if price <= 0.99:
+                    out.setdefault(x.market.slug, {})[x.yes, False] = (price, x.shares)
+        return out
+
     def wants(self, now: float, markets: dict[str, Market], books: dict[str, Book], spots: dict[str, Spot],
               fair: dict[str, float], since: dict[tuple[str, bool], float]) -> list[dict]:
         """The orders of this look, best edge first, within every limit. ``since``: how long each cheap offer has been there."""
@@ -392,11 +446,7 @@ class SlowBot:
                     limit = max(ask, dearest(f, p["edge_min"], m.fee_rate, p["max_price"])) if p["sweep"] else ask
                     found.append({"market": m, "yes": yes, "ask": ask, "limit": limit, "fair": f, "edge": edge, "left_h": left})
         found.sort(key=lambda o: -o["edge"])
-        out, cash = [], self.cash
-        by_end: dict[tuple[str, float], float] = {}
-        for x in self.held.values():
-            key = (x.market.coin, x.market.end)
-            by_end[key] = by_end.get(key, 0.0) + x.cost
+        out, cash, by_end = [], self.cash, self.by_end()
         net = {c: self.exposure(c, now, spots) for c in coins}
         for o in found:
             m, usd = o["market"], self.stake(o["edge"])
@@ -442,6 +492,8 @@ class SlowPaper:
         self.bought: list[dict] = []  # buys whose fair price is still to be logged some seconds later
         self.tape: list[str] = []  # lines of books-<day>.jsonl.gz not written yet
         self.next_tape = self.next_write = 0.0
+        self.desk = Desk(delay_s)
+        self.moves: dict[str, tuple[float, float]] = {}  # market -> when worked out, its dollars per 1 % move
         self.n, self.out = 0, out
         path = out / "telemetry.jsonl"
         self.restore(path)
@@ -474,17 +526,19 @@ class SlowPaper:
                     m = Market(**r["market_info"])
                     m.hi = math.inf if m.hi is None else m.hi  # JSON has no infinity
                     self._book(b, m, r["asset"] == m.yes, r["side"] == "BUY", r["size_u"] / 1e6, r["price_u"] / 1e6,
-                               float(r["fee"]), r["ts"] / 1000)
+                               float(r["fee"]), r["ts"] / 1000, r["liquidity"] == "maker")
                 elif r["type"] == "settlement":
                     b.cash += float(r["payout"])
                     b.held.pop(r["asset"], None)
 
-    def _book(self, b: SlowBot, m: Market, yes: bool, buy: bool, shares: float, price: float, fee: float, at: float) -> None:
+    def _book(self, b: SlowBot, m: Market, yes: bool, buy: bool, shares: float, price: float, fee: float, at: float,
+              rested: bool = False) -> None:
         tok = m.yes if yes else m.no
         x = b.held.get(tok)
         if buy:
             b.cash -= shares * price + fee
-            b.traded[m.slug] = (b.traded.get(m.slug, (0, 0.0))[0] + 1, at)
+            if not rested:
+                b.traded[m.slug] = (b.traded.get(m.slug, (0, 0.0))[0] + 1, at)
             if x is None:
                 x = b.held[tok] = Position(m, yes, 0.0, 0.0)
             x.shares, x.cost = x.shares + shares, x.cost + shares * price + fee
@@ -514,15 +568,55 @@ class SlowPaper:
         if got < MIN_SHARES:
             self.write({"type": "missed", **info, "offered": round(got, 2)})
             return
-        fee = round(fee_of(price, m.fee_rate) * got, 5)
+        self._filled(b, m, yes, buy, got, price, round(fee_of(price, m.fee_rate) * got, 5), "taker", "book", info)
+
+    def _filled(self, b: SlowBot, m: Market, yes: bool, buy: bool, got: float, price: float, fee: float, liquidity: str,
+                source: str, info: dict) -> None:
         self.n += 1
-        self._book(b, m, yes, buy, got, price, fee, self.clock())
+        self._book(b, m, yes, buy, got, price, fee, self.clock(), liquidity == "maker")
         if buy and m.end - self.clock() <= NEAR_H * 3600:
             self.bought.append({"trade_id": f"s-{self.n}", "bot_id": b.bot_id, "slug": m.slug, "yes": yes, "at": self.clock(),
                                 "paid": round(price + fee / got, 4), "fair": []})
         self.write({"type": "fill", "trade_id": f"s-{self.n}", "order_id": f"slow-{self.n}", **info,
-                    "liquidity": "taker", "price_u": round(price * 1e6), "size_u": round(got * 1e6), "source": "book",
+                    "liquidity": liquidity, "price_u": round(price * 1e6), "size_u": round(got * 1e6), "source": source,
                     "fee": str(fee), "fee_equivalent": "0", "market_info": m.__dict__, "cash": round(b.cash, 2)})
+
+    def tend(self, now: float, live: dict[str, Market], books: dict[str, Book], fair: dict[str, float]) -> None:
+        """The resting orders: what hit them since the last look, and where they go now."""
+        def levels(slug: str, yes: bool, buy: bool) -> list[tuple[float, float]]:
+            return side_levels(books.get(live[slug].yes if yes else live[slug].no), "bids" if buy else "asks")
+
+        there = lambda slug, yes, buy, price: sum(size for p, size in levels(slug, yes, buy) if abs(p - price) < 1e-6)
+        self.desk.keep(live)
+        hits = self.desk.traded(self.feed.new_prints(), {t: (k, t == m.yes) for k, m in live.items() for t in (m.yes, m.no)}, there)
+        for k in live:
+            hits += self.desk.passed(now, k, fair[k], lambda yes, buy: next(iter(levels(k, yes, buy)), None), there)
+        for h in hits:
+            self._rested(h, live[h.slug], fair[h.slug])
+
+        def move(m: Market) -> float:
+            at, value = self.moves.get(m.slug, (0.0, 0.0))
+            if now - at > MOVE_S:
+                at, value = self.moves[m.slug] = now, self.spots[m.coin].exposure(m, now) if m.end > now else 0.0
+            return value
+
+        for b in self.bots.values():
+            if b.rests:
+                want = b.quotes(now, live, books, fair, move)
+                for k in live:
+                    if k in want or k in self.desk.orders:
+                        self.desk.place(now, b.bot_id, k, want.get(k, {}), b.p["rebuy_min"] * 60)
+
+    def _rested(self, h: Hit, m: Market, fair: float) -> None:
+        """Book a fill of a resting order."""
+        b, tok = self.bots[h.bot_id], m.yes if h.yes else m.no
+        shares = min(h.shares, max(b.cash, 0.0) / h.price if h.buy else b.held[tok].shares if tok in b.held else 0.0)
+        if shares >= 0.01:
+            f = fair if h.yes else 1.0 - fair
+            self._filled(b, m, h.yes, h.buy, shares, h.price, 0.0, "maker", h.cause,
+                         {"bot_id": b.bot_id, "asset": tok, "market": m.condition, "slug": m.slug, "side": "BUY" if h.buy else "SELL",
+                          "limit": h.price, "fair": round(f, 4), "edge": round((f - h.price) * (1 if h.buy else -1), 4),
+                          "left_h": round((m.end - self.clock()) / 3600, 2), "spot": self.spots[m.coin].price})
 
     def settle(self, now: float) -> None:
         due = sorted({t for b in self.bots.values() for t, x in b.held.items() if now > x.market.end + SETTLE_AFTER_S})
@@ -547,6 +641,7 @@ class SlowPaper:
                     found[m.slug] = m
             found.update((k, m) for k, m in self.markets.items() if m.kind != "noon" and m.end > now)
             self.markets, self.next_discover = found, now + DISCOVER_S
+            self.moves.clear()
         if now >= self.next_windows:
             self.next_windows = now // 900 * 900 + 905
             have = {(m.coin, m.kind, m.end) for m in self.markets.values()}
@@ -577,7 +672,8 @@ class SlowPaper:
             self.find(now)
         live = self.followed(now, near)
         coins = [c for c in self.spots if not near or any(m.coin == c for m in live.values())]
-        if near and self.feed and self.feed.alive():
+        watched = bool(near and self.feed and self.feed.alive())
+        if watched:
             books = {t: b for m in live.values() for t in (m.yes, m.no) if (b := self.feed.book(t))}
             live = {k: m for k, m in live.items() if m.yes in books and m.no in books}
             for c in coins:
@@ -600,6 +696,10 @@ class SlowPaper:
         if near and now >= self.next_tape:
             self.next_tape = now + TAPE_S
             self.keep_books(now, live, books, fair)
+        if watched and any(b.rests for b in self.bots.values()):
+            self.tend(now, live, books, fair)
+        elif near:
+            self.desk.clear()  # blind: no resting orders
         since = {k: g["from"] for k, g in self.gaps.items()}
         todo = [(b, o) for b in self.bots.values() for o in b.wants(now, live, books, self.spots, fair, since)]
         out = [(b, o) for b in self.bots.values() for o in b.exits(now, books, fair)]
@@ -701,7 +801,8 @@ class SlowPaper:
                 value += at_fair if bid is None else x.shares * bid
             self.write({"type": "open_value", "bot_id": b.bot_id, "value": round(value, 2), "fair": round(fairly, 2),
                         "cost": round(sum(x.cost for x in b.held.values()), 2), "cash": round(b.cash, 2),
-                        "exposure": {c: round(b.exposure(c, now, self.spots), 2) for c in self.spots}})
+                        "exposure": {c: round(b.exposure(c, now, self.spots), 2) for c in self.spots},
+                        **({"order_changes": self.desk.changes.get(b.bot_id, 0)} if b.rests else {})})
 
     def status(self) -> str:
         now = self.clock()

@@ -146,6 +146,50 @@ positions, hardly ever more than $110. Bigger stakes add little, because there a
 want the same shares: what part of them our bots get is what the paper run has to show. Bot v9 trades all of these markets from one
 $1,000 balance, v9b with $100 to $300 a buy.
 
+## Is it our edge or the takers'?
+
+The tables above only contain offers that somebody wanted. Clever takers may have picked the good ones, so here is the opposite case: the
+last taker traded against what our rule says, and we pay his price plus a cent of spread. Offers 4c or more under the fair price, held to
+the end, cents a share, Bitcoin's direction taken out (hedge booked at the price right after the trade):
+
+| market | our price 1 s old | 3 s old |
+| --- | --- | --- |
+| Bitcoin, strikes at every full hour | +5.6c (t 5.7) | +4.9c (t 4.8) |
+| Ether, strikes at every full hour | +3.8c (t 2.4) | +0.6c (t 0.3) |
+| Bitcoin and Ether, strikes at noon, 1 Nov - 20 Dec | | +7.5c (t 3.9) |
+| Bitcoin / Ether / Solana, strikes at noon, 21 Sep - 31 Oct | +1.8c / +5.6c / +7.0c | +1.3c / +5.0c / +5.5c |
+| Bitcoin hourly windows, before / since 18 Nov | +3.2c (t 6.4) / +2.3c (t 2.9) | +2.3c (t 4.5) / -0.1c |
+| Ether hourly windows before, Solana's since 18 Nov | +4.2c (t 6.0), +3.1c (t 2.6) | +2.5c, +1.0c |
+| Bitcoin 4-hour windows | +3.1c (t 4.8) | +2.4c (t 3.6) |
+
+So the edge is ours as long as our price is fresh. Underdogs in the 4-hour windows and in Bitcoin's noon strikes earn nothing this way.
+In Bitcoin's 15-minute windows it fails: every offer in our own recordings of 18 to 21 December that was 4c or more under our fair price
+lost 3 to 5c a share. There the market is right and we are wrong.
+
+## Resting orders
+
+Far under the fair price nobody has to be fast. Test: a bid 5c under our fair price (1 s old) on both sides, filled only when a real taker
+sold at least one tick cheaper, and only as many shares as he sold, $20 a minute and side; then offered 2c over the fair price until a taker pays more than that.
+
+| strikes at noon, 10 minutes to 3 hours left | fills a day | earned a share | a day |
+| --- | --- | --- | --- |
+| Bitcoin and Ether, 1 Nov - 20 Dec | 20 | +5.2c (t 4.4) | $24 |
+| Bitcoin, 21 Sep - 31 Oct | 8 | +4.5c (t 3.5) | $9 |
+| Ether, 21 Sep - 31 Oct | 7 | +3.3c (t 2.3) | $5 |
+| Solana, Oct - Dec | 1 | +7.5c (t 2.0) | $2 |
+
+$50 an order earns $40 a day in November and December, $150 an order $68. Margins of 4 to 8c all work, 3 to 12 hours before noon it still pays
+(+3c a share), 12 hours to 3 days before not. The danger of resting orders is that they are late: when the coin jumps, somebody faster takes them. If an
+order stays one second too long, that costs $1 to $3 a day in the noon strikes, but $55 a day in Bitcoin's hourly windows, $460 in its hourly strikes and
+$360 in its 15-minute windows, more than the orders earn there. Bots v12s and v12w check that with real reaction times.
+
+Selling by a limit order 2c over the fair price instead of into the bid also makes the noon rule (v5) better: +8.1 % a buy instead of +4.8 %
+(Nov - Dec), +7.8 % instead of +5.1 % (Bitcoin, Sep - Oct), +11.0 % instead of +8.1 % (Ether). In the hourly markets it does not.
+
+On paper (`slowrest.py`) a resting order is filled by a real trade at a worse price than ours, by a trade at our price once everybody who was there
+before us is served, or by an offer that appears at our bid; and it is taken whole when our fair price moves past it before we could cancel
+(`source` of the fill: `through`, `queue`, `crossed`, `late`). It needs the live feed: without it no orders rest.
+
 ## Running
 
 `deploy/vps/polysim-slow.service`, bots in `data/slow.env` (example: `slow.env.example`), one look every 30 s,
@@ -158,4 +202,5 @@ fair price, the bid and the ask 0.5, 1, 5, 30 and 300 seconds after it turned ch
 1, 5 and 30 seconds after the buy: a price of ours that was only late shows there at once. `books-<day>.jsonl.gz` in the same folder is a tape for
 testing rules on every offer, not only on those a real taker wanted: every 5 seconds our fair price, the best bid and the
 best offer of all markets in their last 3 hours. `wait_s` makes a bot wait until
-an offer has been cheap for that long (v9s, v10s).
+an offer has been cheap for that long (v9s, v10s). `rest_buy` and `rest_sell` make a bot rest orders (v12, v13); `order_changes` in its
+`open_value` rows counts the orders sent and cancelled.

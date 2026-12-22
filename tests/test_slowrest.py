@@ -1,0 +1,164 @@
+import json
+
+import pytest
+
+from polysim.slow import SlowBot
+from polysim.slowfeed import Book
+from polysim.slowrest import Desk, moves
+from test_slow import END, Net, gamma, rows, service
+
+TOKENS = {"Y": ("m", True), "N": ("m", False)}
+
+
+def desk(price=0.40, shares=50.0, yes=True, buy=True, ahead=0.0):
+    """One order, sent at 0 and in the book since 0.3."""
+    d = Desk(0.3)
+    d.place(0.0, "r", "m", {(yes, buy): (price, shares)}, 600)
+    there = lambda *a: ahead
+    trade = lambda at, token, p, size: [(h.price, h.shares, h.cause) for h in
+                                        d.traded([(at, round(at * 1000), token, p, size)], TOKENS, there)]
+    look = lambda at, fair, best=None: [(h.price, h.shares, h.cause) for h in d.passed(at, "m", fair, lambda y, b: best, there)]
+    return d, trade, look
+
+
+def test_a_trade_through_the_price_fills_once_the_order_has_arrived():
+    d, trade, _ = desk()
+    assert trade(0.2, "Y", 0.35, 10) == []
+    assert trade(0.4, "Y", 0.41, 10) == [] and trade(0.5, "Y", 0.39, 10) == [(0.40, 10, "through")]
+    assert trade(0.6, "N", 0.62, 15) == [(0.40, 15, "through")]  # No at 62c is Yes at 38c
+    assert trade(0.63, "Y", 0.38, 15) == []  # the same trade, printed on the other token too
+    assert trade(0.9, "Y", 0.38, 100) == [(0.40, 25, "through")] and trade(1.0, "Y", 0.38, 100) == []
+
+
+def test_at_its_own_price_an_order_waits_behind_those_who_were_there():
+    d, trade, _ = desk(ahead=30.0)
+    assert trade(1, "Y", 0.40, 20) == [] and trade(2, "Y", 0.40, 20) == [(0.40, 10, "queue")]
+
+
+def test_a_trade_meets_a_bots_best_order_first_and_is_shared():
+    d = Desk(0.3)
+    d.place(0.0, "r", "m", {(True, False): (0.52, 20.0), (False, True): (0.45, 50.0)}, 600)  # an offer of Yes at 52c is a bid for No at 48c
+    d.place(0.0, "s", "m", {(False, True): (0.44, 50.0)}, 600)
+    hits = d.traded([(1.0, 1000, "N", 0.40, 30.0)], TOKENS, lambda *a: 0.0)
+    assert [(h.bot_id, h.yes, h.buy, h.price, h.shares) for h in hits] == [
+        ("r", True, False, 0.52, 20.0), ("r", False, True, 0.45, 10.0), ("s", False, True, 0.44, 30.0)]
+
+
+def test_sales_are_the_mirror_image():
+    d, trade, look = desk(price=0.60, yes=False, buy=False)
+    assert trade(1, "N", 0.59, 10) == [] and trade(2, "N", 0.62, 10) == [(0.60, 10, "through")]
+    assert trade(3, "Y", 0.39, 10) == [(0.60, 10, "through")]
+    assert look(4, 0.42) == [] and look(5, 0.39) == [(0.60, 30, "late")]  # No is worth 61c now
+
+
+def test_an_order_that_comes_too_late_is_taken_whole():
+    d, trade, look = desk()
+    assert look(1, 0.45) == [] and look(2, 0.396) == []
+    d.place(2.0, "r", "m", {}, 600)  # cancelled, but not yet gone
+    assert look(2.2, 0.39) == [(0.40, 50, "late")]
+    d, trade, look = desk()
+    assert look(1, 0.45) == []
+    d.place(2.0, "r", "m", {}, 600)
+    assert look(2.3, 0.39) == [] and trade(2.4, "Y", 0.30, 10) == []
+
+
+def test_an_offer_at_the_bid_would_have_traded_with_it_once():
+    d, _, look = desk()
+    assert look(1, 0.45, (0.41, 9.0)) == [] and look(2, 0.45, (0.40, 9.0)) == [(0.40, 9, "crossed")] and look(3, 0.45, (0.40, 9.0)) == []
+
+
+def test_orders_follow_the_fair_price_with_few_messages():
+    assert moves(0.40, 0.39, True) and not moves(0.40, 0.41, True) and moves(0.40, 0.42, True) and moves(0.0, 0.4, True)
+    assert moves(0.60, 0.61, False) and not moves(0.60, 0.59, False) and moves(0.60, 0.58, False) and not moves(0.0, 0.0, True)
+
+
+def test_a_bid_that_was_hit_is_made_whole_later():
+    d, trade, look = desk()
+    want = {(True, True): (0.40, 50.0)}
+    r = d.orders["m"]["r", True, True]
+    trade(1, "Y", 0.39, 20)
+    d.place(1.1, "r", "m", want, 600)
+    assert r.then is None and r.shares == 30
+    trade(2, "Y", 0.39, 27)
+    d.place(2.1, "r", "m", want, 600)  # 3 shares are too few for an order
+    look(2.5, 0.45)
+    assert r.price == 0
+    d.place(603, "r", "m", want, 600)
+    look(603.4, 0.45)
+    assert (r.price, r.shares) == (0.40, 50.0)
+
+
+class Feed:
+    up, books, px, prints = True, {}, 47000.0, []
+
+    def alive(self):
+        return self.up
+
+    def follow(self, tokens):
+        pass
+
+    def book(self, token):
+        return self.books.get(token)
+
+    def price(self, coin):
+        return self.px
+
+    def new_prints(self):
+        out, self.prints = self.prints, []
+        return out
+
+
+def test_a_bot_that_rests_orders_on_both_sides_and_sells_above_the_fair_price(tmp_path):
+    net, feed = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}]), Feed()
+    net.t = END - 3600
+    net.book("a-Y", 0.30, 0.70)
+    net.book("a-N", 0.30, 0.70)
+    feed.books = {t: Book([(0.30, 50.0)], [(0.70, 50.0)]) for t in ("a-Y", "a-N")}
+    make = lambda: SlowBot.make("r", min_hours=0.2, max_hours=3, edge_min=1, max_exposure=99, rest_buy=0.05, rest_sell=0.02, max_buys=2)
+    sp = service(tmp_path, net, make(), feed=feed, delay_s=0.3)
+
+    def step(seconds, *prints):
+        net.t += seconds
+        feed.prints = [(net.t - 0.01, round(net.t * 1000), *p) for p in prints]
+        sp.look(near=True)
+        return {(yes, buy): r.price for (_, yes, buy), r in sp.desk.orders.get("a", {}).items() if r.price}
+
+    sp.look()
+    assert step(1) == {}  # on their way
+    lie = step(1)
+    f = sp.fair["a"]
+    assert lie == {(True, True): pytest.approx(f - 0.05, abs=0.0101), (False, True): pytest.approx(1 - f - 0.05, abs=0.0101)}
+    step(1, ("a-Y", 0.35, 12.0))
+    (buy,) = rows(tmp_path, "fill")
+    assert (buy["asset"], buy["side"], buy["size_u"], buy["liquidity"], buy["source"], buy["fee"]) == ("a-Y", "BUY", 12e6, "maker", "through", "0.0")
+    assert buy["price_u"] == round(lie[True, True] * 1e6) and buy["edge"] == pytest.approx(0.05, abs=0.011)
+    b = sp.bots["r"]
+    assert b.cash == pytest.approx(1000 - 12 * lie[True, True]) and b.traded == {}
+    ask = step(1)[True, False]
+    assert ask == pytest.approx(sp.fair["a"] + 0.02, abs=0.0101)
+    step(1, ("a-N", 0.40, 5.0))  # somebody sold No at 40c: bought Yes at 60c
+    sale = rows(tmp_path, "fill")[1]
+    assert (sale["asset"], sale["side"], sale["size_u"], sale["price_u"]) == ("a-Y", "SELL", 5e6, round(ask * 1e6))
+    again = service(tmp_path, net, make(), feed=feed).bots["r"]
+    assert again.cash == pytest.approx(b.cash) and again.held["a-Y"].shares == pytest.approx(7) and again.traded == {}
+    feed.up = False
+    sp.look(near=True)
+    assert not sp.desk.orders  # blind: nothing may lie around
+
+
+def test_resting_bids_respect_the_offers_and_the_limits(tmp_path):
+    net, feed = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}]), Feed()
+    net.t = END - 3600
+    for t in ("a-Y", "a-N"):
+        net.book(t, 0.30, 0.70)
+    feed.books = {"a-Y": Book([(0.30, 50.0)], [(0.43, 50.0)]), "a-N": Book([(0.57, 50.0)], [(0.70, 50.0)])}
+    bots = [SlowBot.make("r", min_hours=0.2, max_hours=3, edge_min=1, max_exposure=99, rest_buy=0.05),
+            SlowBot.make("small", min_hours=0.2, max_hours=3, edge_min=1, max_exposure=0.1, rest_buy=0.05)]
+    sp = service(tmp_path, net, *bots, feed=feed, delay_s=0.3)
+    sp.look()
+    for _ in range(2):
+        net.t += 1
+        sp.look(near=True)
+    assert {k: r.price for k, r in sp.desk.orders["a"].items() if r.price} == {
+        ("r", True, True): 0.42, ("r", False, True): pytest.approx(1 - sp.fair["a"] - 0.05, abs=0.0101)}
+    assert json.loads(open(tmp_path / "telemetry.jsonl").readline())["params"]["rest_buy"] == 0.05
