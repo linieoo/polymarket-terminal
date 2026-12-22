@@ -306,7 +306,7 @@ def test_a_bot_may_buy_again_after_a_while_also_after_a_restart(tmp_path):
 
 def test_markets_in_their_last_hours_are_looked_at_more_often(tmp_path):
     far = gamma("b", "Will the price of Bitcoin be above $44,000 on December 25?", end=END + 86400)
-    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $44,000 on December 24?"), far]}])
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?"), far]}])
     for t in ("a-Y", "a-N", "b-Y", "b-N"):
         net.book(t, 0.49, 0.51)
     asked, get = [], net.get
@@ -334,7 +334,30 @@ def test_markets_in_their_last_hours_are_looked_at_more_often(tmp_path):
     start = net.t = END - 86400
     assert pace() == [(0, 4), (30, 4)]
     start = net.t = END - 3600
-    assert pace() == [(0, 4), (8, 2), (16, 2), (24, 2), (30, 4), (38, 2), (46, 2), (54, 2)]
+    assert pace() == [(t, 2 if t % 30 else 4) for t in range(0, 60, 2)]
+    start, net.price["BTCUSDT"] = END - 3600, 50000.0  # decided: no hurry any more
+    net.t = start
+    assert pace() == [(0, 4), (30, 4)]
+
+
+def test_how_long_a_cheap_offer_lasts_is_logged(tmp_path):
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}])
+    net.t = END - 3600
+    sp = service(tmp_path, net, SlowBot.make("v5", min_hours=0.2, max_hours=3, max_exposure=0))  # too careful to buy
+    net.book("a-Y", 0.40, 0.42, size=100)
+    net.book("a-N", 0.57, 0.59)
+    sp.look()
+    f = sp.fair["a"]
+    assert 0.46 < f < 0.54 and not rows(tmp_path, "gap")
+    net.t += 2
+    net.book("a-Y", 0.40, 0.41, size=300)
+    sp.look(near=True)
+    net.t += 2
+    net.book("a-Y", 0.48, 0.52)
+    sp.look(near=True)
+    (g,) = rows(tmp_path, "gap")
+    assert (g["slug"], g["yes"], g["ask"], g["looks"], g["lasted"]) == ("a", True, 0.42, 2, 4.0)
+    assert (g["usd"], g["usd_top"]) == (42.0, 123.0) and g["edge_top"] > g["edge"] == pytest.approx(f - 0.42 - 0.0024, abs=1e-3)
 
 
 def test_strikes_at_every_full_hour(tmp_path):

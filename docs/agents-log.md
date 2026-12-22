@@ -109,3 +109,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 
 - v9 (since 03:38 UTC) trades noon strikes, hourly strikes, hourly and 4-hour windows from one balance; v9b is the same with $100 to $300 a buy. Tests over 95 days: docs/slow-markets.md, "All rules together".
 - `polysim-slow` settings `by_kind` (hours and coins per kind of market) and `usd_top` (stake grows with the gap).
+
+## 2026-12-22 04:00 UTC · claude · polysim-slow looks every 2 seconds near a market's end
+
+- `polysim-slow` looked every 8 s at markets in their last three hours, now every 2 s (only at those not decided yet, 2 to 98 %), and fills 0.5 s after a decision instead of 1 s (`--delay 0.5`). Each order book is sorted once per look instead of once per bot, so a look costs a fifth of the computing time it did.
+- New telemetry rows `gap`: an offer 3c or more under our fair price, how many dollars, and how long it lasted.
+- Tested and dropped: a volatility forecast from minute highs and lows (no better), the price level of neighbouring strikes (no better).

@@ -146,6 +146,7 @@ $1,000 balance, v9b with $100 to $300 a buy.
 ## Running
 
 `deploy/vps/polysim-slow.service`, bots in `data/slow.env` (example: `slow.env.example`), one look every 30 s,
-one telemetry file `data/paper-slow/telemetry.jsonl` that keeps positions over restarts. The dashboard reads it with
+every 2 s at markets in their last three hours, one telemetry file `data/paper-slow/telemetry.jsonl` that keeps positions over restarts. The dashboard reads it with
 `--steady data/paper-slow`. `marks` rows (every 10 minutes: fair price, bid, ask of every market) and `open_value`
-rows (exposure per coin) are there to judge the bots without the luck: subtract the exposure times the coin's move.
+rows (exposure per coin) are there to judge the bots without the luck: subtract the exposure times the coin's move. `gap` rows
+say how long and how many dollars were offered 3c or more under the fair price.

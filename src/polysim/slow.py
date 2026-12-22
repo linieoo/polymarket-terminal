@@ -5,8 +5,8 @@
 Every day Polymarket opens eleven strikes and eleven buckets per coin for the
 price at noon New York time (Binance's one-minute close), a week ahead. Prices
 move slowly, takers pay a quarter of a cent at most, and nothing here is won
-by speed: the bot looks twice a minute (every 8 seconds at markets in their
-last three hours), compares each ask with the fair price of ``slowfair.py``
+by speed: the bot looks twice a minute (every 2 seconds at markets in their
+last three hours whose end is still open), compares each ask with the fair price of ``slowfair.py``
 (last three hours: ``minutes.py``) and buys when it is cheap enough.
 
 What it lives from (real trades of 1 Nov - 20 Dec, see docs/slow-markets.md):
@@ -21,7 +21,8 @@ sides of the price. What stays is the risk of big moves in either direction.
 Paper fills: an order is decided on one book and filled ``delay_s`` later on a
 newly fetched one, never dearer than the ask it saw (``sweep``: than what
 the edge allows). All bots see the whole
-book. One process, one telemetry file that continues over restarts:
+book. How long offers well under the fair price last is logged as ``gap``
+rows. One process, one telemetry file that continues over restarts:
 positions and cash are read back from it.
 """
 
@@ -53,7 +54,9 @@ BINANCE = ("https://data-api.binance.vision", "https://api.binance.com")
 COINS = {"btc": ("bitcoin", "BTCUSDT"), "eth": ("ethereum", "ETHUSDT"), "sol": ("solana", "SOLUSDT"),
          "xrp": ("xrp", "XRPUSDT")}
 DISCOVER_S = 1800
-NEAR_H, NEAR_EVERY_S = 3.0, 8.0  # markets this close to their end are looked at this often
+NEAR_H, NEAR_EVERY_S = 3.0, 2.0  # markets this close to their end are looked at this often ...
+NEAR_FAIR = 0.02  # ... while either side still has this chance
+GAP_EDGE, GAP_PRICES = 0.03, (0.05, 0.95)  # log offers this far under the fair price
 SHORT = {k: LENGTHS[k] for k in ("1h", "4h")}  # Up/Down windows by length
 MARKS_S = 600  # log every market's fair price, bid and ask this often
 SETTLE_AFTER_S = 180  # ask for results this long after a market's end
@@ -250,9 +253,13 @@ class Spot:
 
 # -------------------------------------------------------------------- books
 def side_levels(book: dict | None, side: str) -> list[tuple[float, float]]:
-    """(price, size) of one side, best first."""
-    rows = [(float(x["price"]), float(x["size"])) for x in (book or {}).get(side) or []]
-    return sorted(rows, reverse=side == "bids")
+    """(price, size) of one side, best first; kept in the book, because every bot asks for them."""
+    if book is None:
+        return []
+    key = f"{side} sorted"
+    if key not in book:
+        book[key] = sorted(((float(x["price"]), float(x["size"])) for x in book.get(side) or []), reverse=side == "bids")
+    return book[key]
 
 
 def fetch_books(tokens: list[str], get=fetch, chunk: int = 200) -> dict[str, dict]:
@@ -426,6 +433,8 @@ class SlowPaper:
         self.delay_s, self.get, self.results, self.clock, self.sleep = delay_s, get, results, clock, sleep
         self.markets: dict[str, Market] = {}
         self.next_discover = self.next_windows = self.next_settle = self.next_marks = 0.0
+        self.fair: dict[str, float] = {}  # market -> its fair price at the last look
+        self.gaps: dict[tuple[str, bool], dict] = {}  # offers well under the fair price: (market, Yes) -> its log row so far
         self.n = 0
         path = out / "telemetry.jsonl"
         self.restore(path)
@@ -544,10 +553,12 @@ class SlowPaper:
                         self.next_windows = now + 60  # not listed yet
 
     def followed(self, now: float, near: bool = False) -> dict[str, Market]:
-        """The markets some bot needs now (``near``: of those that end within NEAR_H hours)."""
+        """The markets some bot needs now (``near``: of those that end within NEAR_H hours and are not decided yet)."""
         last = now + NEAR_H * 3600 if near else math.inf
+        held = {x.market.slug for b in self.bots.values() for x in b.held.values()} if near else set()
         return {k: m for k, m in self.markets.items()
-                if now + 60 < m.end < last and any(b.follows(m, now) for b in self.bots.values())}
+                if now + 60 < m.end < last and any(b.follows(m, now) for b in self.bots.values())
+                and (not near or k in held or NEAR_FAIR <= self.fair.get(k, 0.5) <= 1 - NEAR_FAIR)}
 
     def look(self, near: bool = False) -> None:
         """One round: prices, books, decisions, fills. ``near``: only the markets that end within NEAR_H hours."""
@@ -562,6 +573,8 @@ class SlowPaper:
         now = self.clock()
         fair = {k: self.spots[m.coin].p_yes(m, now) for k, m in live.items() if self.spots[m.coin].fair.ready}
         live = {k: m for k, m in live.items() if k in fair}
+        self.fair = {**self.fair, **fair} if near else fair
+        self.watch_gaps(now, live, books, fair)
         if now >= self.next_marks and not near:
             self.next_marks = now + MARKS_S
             self.marks(now, live, books, fair)
@@ -584,6 +597,32 @@ class SlowPaper:
         if now >= self.next_settle:
             self.next_settle = now + 60
             self.settle(now)
+
+    def watch_gaps(self, now: float, live: dict[str, Market], books: dict[str, dict], fair: dict[str, float]) -> None:
+        """One row for each offer well under the fair price near a market's end, written when it is gone."""
+        seen = set()
+        for k, m in live.items():
+            if m.end - now > NEAR_H * 3600:
+                continue
+            for yes in (True, False):
+                asks = side_levels(books.get(m.yes if yes else m.no), "asks")
+                f = fair[k] if yes else 1.0 - fair[k]
+                if not asks or not GAP_PRICES[0] <= asks[0][0] <= GAP_PRICES[1]:
+                    continue
+                ask, edge = asks[0][0], f - asks[0][0] - fee_of(asks[0][0], m.fee_rate)
+                if edge < GAP_EDGE:
+                    continue
+                seen.add((k, yes))
+                top = dearest(f, GAP_EDGE, m.fee_rate, GAP_PRICES[1])
+                usd = sum(p * size for p, size in asks if p <= top + 1e-9)
+                g = self.gaps.setdefault((k, yes), {"slug": k, "yes": yes, "from": round(now, 1), "ask": ask, "fair": round(f, 4),
+                                                    "left_h": round((m.end - now) / 3600, 3), "usd": round(usd, 2),
+                                                    "edge": round(edge, 4), "edge_top": 0.0, "usd_top": 0.0, "looks": 0})
+                g["edge_top"], g["usd_top"] = max(g["edge_top"], round(edge, 4)), max(g["usd_top"], round(usd, 2))
+                g["looks"] += 1
+        for key in [x for x in self.gaps if x not in seen]:
+            g = self.gaps.pop(key)
+            self.write({"type": "gap", **g, "lasted": round(now - g["from"], 1)})
 
     def marks(self, now: float, live: dict[str, Market], books: dict[str, dict], fair: dict[str, float]) -> None:
         """Every market's fair price, bid and ask, and what each bot's open shares are worth."""
