@@ -1,0 +1,97 @@
+/root/pastfarm/docs/changelog.md:86:allowance will be rejected for insufficient allowance, even if the allowance
+/root/pastfarm/docs/changelog.md:302:* **`/v2/trades`**: a request with `user` and several `condition` values now reads one bounded stream per market and merges them, instead of scanning the wallet's whole history. Same rows and order, faster pages.
+/root/pastfarm/docs/changelog.md:602:* **Per-market rebate calculation**: Rebates are now calculated per market, makers only compete with other makers in the same market.
+/root/pastfarm/docs/concepts_order-lifecycle.md:143:> Order size is limited by your available balance minus any amounts reserved by existing open orders.
+/root/pastfarm/docs/concepts_order-lifecycle.md:146:> \text{maxOrderSize} = \text{balance} - \sum(\text{openOrderSize} - \text{filledAmount})
+/root/pastfarm/docs/trading_manage-orders.md:41:> // order: OpenOrder
+/root/pastfarm/docs/trading_manage-orders.md:44:> The method returns an `OpenOrder` with normalized asset, decimal, and date
+/root/pastfarm/docs/trading_manage-orders.md:47:> ```ts OpenOrder Type theme={null}
+/root/pastfarm/docs/trading_manage-orders.md:48:> type OpenOrder = {
+/root/pastfarm/docs/trading_manage-orders.md:68:> ```json OpenOrder Example theme={null}
+/root/pastfarm/docs/trading_manage-orders.md:108:> # order: OpenOrder
+/root/pastfarm/docs/trading_manage-orders.md:111:> The method returns an `OpenOrder` with normalized asset, decimal, and date
+/root/pastfarm/docs/trading_manage-orders.md:114:> ```python OpenOrder Type theme={null}
+/root/pastfarm/docs/trading_manage-orders.md:115:> class OpenOrder:
+/root/pastfarm/docs/trading_manage-orders.md:133:> ```json OpenOrder Example theme={null}
+/root/pastfarm/docs/trading_manage-orders.md:252:> Call `listOpenOrders()` on a `SecureClient` to iterate over the account's
+/root/pastfarm/docs/trading_manage-orders.md:256:> const pages = client.listOpenOrders();
+/root/pastfarm/docs/trading_manage-orders.md:259:>   // page.items: OpenOrder[]
+/root/pastfarm/docs/trading_manage-orders.md:281:> const pages = client.listOpenOrders({
+/root/pastfarm/docs/trading_manage-orders.md:288:> const pages = client.listOpenOrders({
+/root/pastfarm/docs/trading_manage-orders.md:294:> const pages = client.listOpenOrders({
+/root/pastfarm/docs/trading_manage-orders.md:299:> Each page contains `OpenOrder` items:
+/root/pastfarm/docs/trading_manage-orders.md:301:> ```ts OpenOrder Type theme={null}
+/root/pastfarm/docs/trading_manage-orders.md:302:> type OpenOrder = {
+/root/pastfarm/docs/trading_manage-orders.md:322:> ```json OpenOrder Example theme={null}
+/root/pastfarm/docs/trading_manage-orders.md:357:>     # page.items: tuple[OpenOrder, ...]
+/root/pastfarm/docs/trading_manage-orders.md:396:> Each page contains `OpenOrder` items:
+/root/pastfarm/docs/trading_manage-orders.md:398:> ```python OpenOrder Type theme={null}
+/root/pastfarm/docs/trading_manage-orders.md:399:> class OpenOrder:
+/root/pastfarm/docs/trading_manage-orders.md:417:> ```json OpenOrder Example theme={null}
+/root/pastfarm/docs/trading_manage-orders.md:1148:asset filter when withdrawing a set of quotes, and reserve account-wide
+/root/pastfarm/docs/trading_manage-orders.md:1152:including when the market resolves. It preserves the original and matched
+/root/pastfarm/docs/trading_manage-orders.md:1497:> orders owned by the same API key**, across markets and processes. Start only
+/root/pastfarm/docs/trading_manage-orders.md:1650:> key, across markets and processes.
+/root/pastfarm/docs/trading_orders_create.md:821:> price. If the final fee-adjusted amounts cannot preserve the price bound,
+/root/pastfarm/docs/trading_orders_overview.md:41:> // order: OpenOrder
+/root/pastfarm/docs/trading_orders_overview.md:44:> The method returns an `OpenOrder` with normalized asset, decimal, and date
+/root/pastfarm/docs/trading_orders_overview.md:47:> ```ts OpenOrder Type theme={null}
+/root/pastfarm/docs/trading_orders_overview.md:48:> type OpenOrder = {
+/root/pastfarm/docs/trading_orders_overview.md:68:> ```json OpenOrder Example theme={null}
+/root/pastfarm/docs/trading_orders_overview.md:108:> # order: OpenOrder
+/root/pastfarm/docs/trading_orders_overview.md:111:> The method returns an `OpenOrder` with normalized asset, decimal, and date
+/root/pastfarm/docs/trading_orders_overview.md:114:> ```python OpenOrder Type theme={null}
+/root/pastfarm/docs/trading_orders_overview.md:115:> class OpenOrder:
+/root/pastfarm/docs/trading_orders_overview.md:133:> ```json OpenOrder Example theme={null}
+/root/pastfarm/docs/trading_orders_overview.md:252:> Call `listOpenOrders()` on a `SecureClient` to iterate over the account's
+/root/pastfarm/docs/trading_orders_overview.md:256:> const pages = client.listOpenOrders();
+/root/pastfarm/docs/trading_orders_overview.md:259:>   // page.items: OpenOrder[]
+/root/pastfarm/docs/trading_orders_overview.md:281:> const pages = client.listOpenOrders({
+/root/pastfarm/docs/trading_orders_overview.md:288:> const pages = client.listOpenOrders({
+/root/pastfarm/docs/trading_orders_overview.md:294:> const pages = client.listOpenOrders({
+/root/pastfarm/docs/trading_orders_overview.md:299:> Each page contains `OpenOrder` items:
+/root/pastfarm/docs/trading_orders_overview.md:301:> ```ts OpenOrder Type theme={null}
+/root/pastfarm/docs/trading_orders_overview.md:302:> type OpenOrder = {
+/root/pastfarm/docs/trading_orders_overview.md:322:> ```json OpenOrder Example theme={null}
+/root/pastfarm/docs/trading_orders_overview.md:357:>     # page.items: tuple[OpenOrder, ...]
+/root/pastfarm/docs/trading_orders_overview.md:396:> Each page contains `OpenOrder` items:
+/root/pastfarm/docs/trading_orders_overview.md:398:> ```python OpenOrder Type theme={null}
+/root/pastfarm/docs/trading_orders_overview.md:399:> class OpenOrder:
+/root/pastfarm/docs/trading_orders_overview.md:417:> ```json OpenOrder Example theme={null}
+/root/pastfarm/docs/trading_orders_overview.md:1148:asset filter when withdrawing a set of quotes, and reserve account-wide
+/root/pastfarm/docs/trading_orders_overview.md:1152:including when the market resolves. It preserves the original and matched
+/root/pastfarm/docs/trading_orders_overview.md:1497:> orders owned by the same API key**, across markets and processes. Start only
+/root/pastfarm/docs/trading_orders_overview.md:1650:> key, across markets and processes.
+/root/pastfarm/docs/trading_place-orders.md:821:> price. If the final fee-adjusted amounts cannot preserve the price bound,
+"makerBaseFee":1000
+"takerBaseFee":1000
+"clobRewards":[{"id":"5562040"
+"rewardsAmount":0
+"rewardsDailyRate":50
+"rewardsMinSize":20
+"rewardsMaxSpread":4.5
+18:42:39 cash of 75 wallets, e.g. [('0x88d9152ebea621540ac6ea9a90e118d7c6f935c7', 101292.395765), ('0x4b8ae011176b76888949476d7fb7a56985faf4a4', 13442.042368), ('0x74957ea27ac4fbdee46d861fdae357859ff67fcf', 21183.372309)]
+18:42:43 7774 markets pay 82507 dollars a day. One raw row: {"condition_id": "0x01e7b08ad519b5e5560847cb75d865b615000000000000000000000000000000", "market_id": "7693999", "market_slug": "cfb-del-miaoh-2026-12-22", "question": "Delaware vs. Miami (OH)", "image": "https://polymarket-upload.s3.us-east-2.amazonaws.com/espn+college+football+logo.png", "market_competitiveness": 2.085417, "rewards_config": [{"asset_address": "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174", "start_date": "2026-12-22", "end_date": "2500-12-31", "rate_per_day": 4114.285714, "total_rewards": 0, "id": 6091223}], "rewards_max_spread": 2.5, "rewards_min_size": 1000, "spread": 0.01, "tokens": [{"token_id": "861672970818843198759699622764686809588380067087907482241451940301298991104", "outcome": "Delaware", "price": 0.605}, {"token_id": "861672970818843198759699622764686809588380067087907482241451940301298991105", "outcome": "Miami (OH)", "price": 0.395}], "group_item_title": "", "volume_24hr": 438386.691027, "event_id": "1531265", "event_slug": "cfb-del-miaoh-2026-12-22", "created_at": "2026-12-08T23:00:52.834948Z", "one_day_price_change": 0.06, "end_date": "2026-12-22 18:30:00+00"}
+18:42:53 6965 fit, 1051 would pay 50 cents a day or more; 1200 followed: Counter({'best': 900, 'random': 300})
+18:42:53 trades: group 0 | 1158 so far, 0 groups cut short
+18:42:57 trades: group 15 | 26190 so far, 0 groups cut short
+18:42:59 trades: group 30 | 41421 so far, 0 groups cut short
+18:43:02 trades: group 45 | 56692 so far, 0 groups cut short
+18:43:04 67705 trades
+18:43:04 price test: 7 days give 7864 points [[1797360180, 0.165]] | half a day alone 717 [[1797360180, 0.165]]
+18:43:22 200 price series, 232829 changes Counter()
+18:43:41 400 price series, 506113 changes Counter()
+18:44:00 600 price series, 745299 changes Counter()
+18:44:20 800 price series, 985604 changes Counter()
+18:44:39 1000 price series, 1205400 changes Counter()
+18:44:57 1200 price series, 1384519 changes Counter()
+18:44:57 DONE 1200 price series Counter()
+total 7804
+drwxr-xr-x  3 root root    4096 Dec 22 19:43 .
+drwx------ 40 root root    4096 Dec 22 19:42 ..
+-rw-r--r--  1 root root    4400 Dec 22 19:42 cash.json
+drwxr-xr-x  2 root root    4096 Dec 22 19:42 docs
+-rw-r--r--  1 root root 2095194 Dec 22 19:42 markets.jsonl.gz
+-rw-r--r--  1 root root 5381277 Dec 22 19:44 prices.jsonl.gz
+-rw-r--r--  1 root root  489515 Dec 22 19:43 trades.jsonl.gz
+load 3.09 3.05 3.02, free memory 2140 MB
