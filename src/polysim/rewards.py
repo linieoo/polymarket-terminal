@@ -82,6 +82,7 @@ class Pool:
     least: float  # smallest order that counts, shares
     volume: float  # dollars in 24 hours
     created: float = 0.0  # when the market was made
+    day: float = 0.0  # how far the price has moved within a day, dollars
 
 
 def seconds(iso: str | None) -> float:
@@ -99,7 +100,7 @@ def read_pool(m: dict) -> Pool | None:
         return None
     return Pool(m["condition_id"], str(toks[0]["token_id"]), str(toks[1]["token_id"]), m.get("market_slug") or "", m.get("question") or "",
                 m.get("event_slug") or "", seconds(m.get("end_date")), rate, v, float(m.get("rewards_min_size") or 0), float(m.get("volume_24hr") or 0),
-                seconds(m["created_at"]) if m.get("created_at") else 0.0)
+                seconds(m["created_at"]) if m.get("created_at") else 0.0, abs(float(m.get("one_day_price_change") or 0)))
 
 
 def pools(get=fetch, least: float = 0.0) -> dict[str, Pool]:
@@ -224,8 +225,9 @@ class RewardBot:
         "gap": 2.0,  # others' best bid and offer are at most this many times the largest distance apart: both of them count
         "end_h": 96.0,  # hours to the end when chosen: in the last days news comes in ...
         "stop_h": 12.0,  # ... and when the last orders go
+        "day_max": 0.12,  # leave out a market whose price has moved further than this since yesterday: something is going on there
         "jump": 0.04,  # the middle moved this much ...
-        "jump_min": 15.0,  # ... in this many minutes: something has happened
+        "jump_min": 30.0,  # ... in this many minutes: something has happened
         "pause_min": 60.0,  # so stay away this long
         "per_event": 2,
     }
@@ -260,7 +262,7 @@ class RewardBot:
 
     def wants(self, pool: Pool, now: float) -> bool:
         p = self.p
-        return (not WEATHER.search(pool.question) and (p["words"] or not WORDS.search(pool.question)) and pool.rate >= p["pay_min"] / 2 and pool.least <= p["usd"] and pool.volume <= p["volume_max"] and pool.v >= p["v_min"] - 1e-9
+        return (not WEATHER.search(pool.question) and (p["words"] or not WORDS.search(pool.question)) and pool.rate >= p["pay_min"] / 2 and pool.least <= p["usd"] and pool.volume <= p["volume_max"] and pool.v >= p["v_min"] - 1e-9 and pool.day <= p["day_max"] + 1e-9
                 and pool.end - now >= p["end_h"] * 3600 and now - pool.created >= p["age_h"] * 3600)
 
     def expects(self, pool: Pool, book: Book) -> float:

@@ -222,7 +222,7 @@ DESC = {
     "v33": "v29 again, with a clean record: all of the usual disagreement taken out, sold at our fair price, with Binance's futures price built in.",
     "r1": "Lives on rewards: Polymarket pays people whose orders wait near the middle of a book. r1 keeps a $25 bid and offer in up to 36 small, quiet markets where few others do (politics, films, "
           "technology and so on, no weather) and looks once a minute. The profit is the reward less what the takers' trades cost it. Needs no speed. Since the evening of 22 December none of the r bots "
-          "goes into markets on what somebody will say in a speech (they made most of the first losses) or into the last four days of a market.",
+          "goes into markets on what somebody will say in a speech (they made most of the first losses), into the last four days of a market, or where the price has moved more than 12 cents since yesterday.",
     "r2": "r1 with $50 in up to 18 markets and orders closer to the middle: more reward, more trades against it.",
     "r3": "r1 with $50 in up to 18 markets.",
     "r4": "r3 with orders further from the middle: less reward, fewer trades against it.",

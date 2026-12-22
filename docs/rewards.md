@@ -60,6 +60,9 @@ From 2:15 to 4:42 PM New York time on 22 December the twelve bots were paid at $
 - The real makers in the same markets and hours lost 1.3 to 1.6c a share (200 trades of our tape; 5 to 6c in the markets on words). Ours lost 5c outside the markets on words, half of it to orders of others that jump over
   ours without a trade. A maker who watches the book all the time moves along with them, one who looks once a minute stands in the way. r13 to r15 look every 15 seconds; `rewardtape.py --every 15` records what is needed to test it.
 - In the last four days before the end the losses are higher, on our tape and in the past week alike, so `end_h` is 96 now.
+- A market that has moved far since yesterday goes on moving. In the past week (1,034 markets, 110,000 hours), hardest case, 25 shares lost $0.58 a day where the price was within half a cent of the day before, $0.9 at 2 to 3c, $1.4 at
+  5 to 8c, $2.5 at 12 to 20c and $3.9 above that, and the pay was the same. Leaving out what moved more than 12c (`day_max`; the exchange's list has it as `one_day_price_change`) cuts the loss by 40 % and the time in the book by 13 %.
+  Net a market and day where it pays $1 or more: from −$0.02 to +$0.56 in the hardest case, from +$1.54 to +$1.78 when all jumps count. 25 shares at 20 % and 100 shares at 40 % show the same. The jump rule looks back 30 minutes instead of 15 now.
 - That a market has just become thin is no bad sign in itself (706 hours of tape): what counts is how much it pays. Where 25 shares get $2 a day or more, the pay on the tape is several times the loss.
 
 ## The rules of the exchange
@@ -79,7 +82,7 @@ From 2:15 to 4:42 PM New York time on 22 December the twelve bots were paid at $
 Once a minute (`look_s`) it looks at the books of its markets, and every ten minutes at all markets. It takes the ones where its small quote would get the most: at least a dollar a day, the middle
 between 10c and 90c, somebody else's bid and offer near enough to the middle to count (without them the middle says nothing about the price; the first start of 22 December, without this rule, went straight
 into empty books that promised $1,767 a day), little trading (in busy markets others know more), at least four days to the end, at most two markets of an event, no weather (that belongs to the other agent), nothing on what somebody will say. There it keeps a bid and an offer at the same distance
-from the middle. It holds at most `most` × `usd` shares of a side, stays away for an hour after the middle has jumped 4c, and takes its orders back 12 hours before the end.
+from the middle. It holds at most `most` × `usd` shares of a side, stays away for an hour after the middle has moved 4c within half an hour, leaves a market that has moved more than 12c since yesterday, and takes its orders back 12 hours before the end.
 
 ## How strict the paper version is
 
@@ -89,7 +92,7 @@ from the middle. It holds at most `most` × `usd` shares of a side, stays away f
 
 ## The bots
 
-All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the others, r10 to r12 at 2:20 PM New York time, r13 to r15 at about 5:10 PM. At that time the rules `words` and `end_h` = 96 came in for all of them.
+All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the others, r10 to r12 at 2:20 PM New York time, r13 to r15 at 4:52 PM. The rules `words`, `end_h` = 96 (4:55 PM) and `day_max` (about 5:05 PM) came in for all of them.
 
 | Bot | A side | Markets | Distance from the middle | Only |
 |---|---|---|---|---|

@@ -297,3 +297,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New file `data/paper-rewards/middles.jsonl`: every change of the middle in the markets of the r bots.
 - `polysim-rewards` and `polysim-dashboard` restart with this change after 21:55 UTC. All bots keep their record.
 - `/root/rewardtape15` on the server is a new collector of mine (public books every 15 seconds, `nice` 19) until 24 December; it replaces `/root/rewardtape`, whose program is stopped, the files stay.
+
+## 2026-12-22 22:00 UTC · claude · reward bots stay out of markets that moved far since yesterday
+
+- All r bots: `day_max` = 12c (field `one_day_price_change` of the exchange's reward list) and the jump rule looks back 30 minutes instead of 15. On the past week this cuts the losses by 40 % in the hardest case at 13 % less time in the book
+  (`docs/rewards.md`, "What the first hours on paper taught"). Worth a try for weather orders that rest for rewards.
+- `polysim-rewards` and `polysim-dashboard` restart with this change after 22:00 UTC, and my collector `/root/rewardtape15` (it now records that field too).

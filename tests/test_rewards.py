@@ -521,6 +521,17 @@ def test_leaves_out_what_somebody_will_say(tmp_path):
     assert list(service(tmp_path / "2", net, words=1).bots["r1"].chosen) == ["b", "a"]
 
 
+def test_leaves_a_market_that_has_moved_far_since_yesterday(tmp_path):
+    net = Net(market("a"), market("b") | {"one_day_price_change": -0.13}, market("c") | {"one_day_price_change": 0.12})
+    for name in "abc":
+        net.book(name, [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net)
+    assert sorted(s.bots["r1"].chosen) == ["a", "c"]
+    net.markets[2]["one_day_price_change"] = 0.2
+    look(net, s, 10)
+    assert sorted(s.bots["r1"].chosen) == ["a"]
+
+
 # ---------------------------------------------------------- how often it looks
 def test_a_bot_that_looks_more_often_gets_out_of_the_way(tmp_path):
     net = Net(market("a"))
