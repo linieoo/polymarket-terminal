@@ -159,6 +159,14 @@ def _dec(name: str, value: Any) -> Decimal:
     return d
 
 
+def _on_grid(name: str, price: Decimal, tick_u: int) -> Decimal:
+    """The SDK checks every price a caller gives against the market's step before signing, the worst price of a market
+    order too: it refuses 0.934 while the step is 0.01, it does not round (0.23.0 and 0.24.0, orders/context.py)."""
+    if price * MICRO % tick_u or not tick_u <= to_u(price) <= MICRO - tick_u:
+        raise UserInputError(f"{name} {price} is not on the tick grid {from_u(tick_u)}.")
+    return price
+
+
 def _asset(asset_id: str | None, token_id: str | None) -> str:
     if asset_id and token_id and asset_id != token_id:
         raise UserInputError("asset_id and token_id differ.")
@@ -198,10 +206,7 @@ class PaperClient:
         if side not in (BUY, SELL):
             raise UserInputError(f"side must be 'BUY' or 'SELL', got {side!r}.")
         p, s = _dec("price", price), _dec("size", size)
-        tick = self.venue.ex.rules_for(asset, self.venue.now_ms()).tick_u
-        if to_u(p) % tick or not (tick <= to_u(p) <= MICRO - tick):
-            # The SDK checks the tick grid from market metadata before signing.
-            raise UserInputError(f"price {p} is not on the tick grid {from_u(tick)}.")
+        _on_grid("price", p, self.venue.ex.rules_for(asset, self.venue.now_ms()).tick_u)
         o = self._order(asset, side, to_u(p), to_u(s), "GTD" if expiration else "GTC", post_only, expiration)
         return await self.venue.send_order(self.ctx, o)
 
@@ -220,7 +225,7 @@ class PaperClient:
                 raise UserInputError("BUY market orders take amount (and optional max_spend, max_price).")
             amt = _dec("amount", amount).quantize(Decimal("0.01"), rounding=ROUND_DOWN)  # sub-cent dropped
             if max_price is not None:
-                price = _dec("max_price", max_price)
+                price = _on_grid("max_price", _dec("max_price", max_price), rules.tick_u)
             else:  # the SDK reads the book first: one more round trip
                 price = await self._price_from_book(asset, side, amt, order_type)
             if max_spend is not None:  # all-in target with the taker fee
@@ -235,7 +240,7 @@ class PaperClient:
             if shares is None or amount is not None or max_spend is not None or max_price is not None:
                 raise UserInputError("SELL market orders take shares (and optional min_price).")
             n = _dec("shares", shares)
-            price = _dec("min_price", min_price) if min_price is not None else \
+            price = _on_grid("min_price", _dec("min_price", min_price), rules.tick_u) if min_price is not None else \
                 await self._price_from_book(asset, side, n, order_type)
             o = self._order(asset, SELL, _ceil_tick(to_u(price), rules.tick_u), to_u(n), order_type)
         return await self.venue.send_order(self.ctx, o)

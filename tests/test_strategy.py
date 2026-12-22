@@ -198,8 +198,9 @@ def test_sizing_helpers():
     assert taker_fee(0.5) == pytest.approx(0.0125)
     assert kelly_fraction(0.7, 0.6, taker_fee(0.6)) == pytest.approx((0.7 - 0.6 - 0.012) / 0.4)
     assert kelly_fraction(0.5, 0.6, 0.0) == 0.0
-    p = max_buy_price(0.7, 0.03)
-    assert p == 0.65 and 0.7 - 0.66 - taker_fee(0.66) < 0.03 <= 0.7 - 0.65 - taker_fee(0.65)
+    for step, best, dearer in ((0.01, 0.65, 0.66), (0.001, 0.658, 0.659)):
+        assert max_buy_price(0.7, 0.03, step=step) == best
+        assert 0.7 - dearer - taker_fee(dearer) < 0.03 <= 0.7 - best - taker_fee(best)
 
 
 def test_gamma_poller_and_backfill_lines():
@@ -952,7 +953,7 @@ def test_lock_taker_buys_the_leader_once_only_when_locked():
                                order_id="o1", message="")
 
     ctx = SimpleNamespace(bot_id="l1", now_ms=lambda: now[0], seen_ts=now[0], seen_recv=now[0],
-                          book=lambda tok: up if tok == "U" else down,
+                          book=lambda tok: up if tok == "U" else down, tick=lambda tok: 0.01,
                           log=lambda row_type, **f: logs.append((row_type, f)),
                           client=SimpleNamespace(place_market_order=place_market_order))
     reason = lambda: [f for t, f in logs if t == "decision"][-1]["reason"]
@@ -970,7 +971,7 @@ def test_lock_taker_buys_the_leader_once_only_when_locked():
     b.p["min_k_dist_usd"] = 0.0
     asyncio.run(b.act(ctx, w, Fair(p_up=0.99, mean=100_040.0, sd=10.0, k=100_000.0, secs_left=60), "official"))
     assert reason() == "locked" and sent[0]["token_id"] == "U" and sent[0]["amount"] == "50.00"
-    assert sent[0]["max_price"] == "0.990"
+    assert sent[0]["max_price"] == "0.99"
     asyncio.run(b.act(ctx, w, Fair(p_up=0.99, mean=100_040.0, sd=10.0, k=100_000.0, secs_left=50), "official"))
     assert reason() == "already_bought" and len(sent) == 1
     sig["s10"] = 4e-5  # a jumpy last 10 s: the robust sd is ~4x wider, z ~1
@@ -1003,7 +1004,7 @@ def test_lock_taker_sells_once_the_leader_has_changed():
                                order_id=f"o{len(sent)}", message="")
 
     ctx = SimpleNamespace(bot_id="g1", now_ms=lambda: now[0], book=lambda tok: up if tok == "U" else LocalBook(),
-                          log=lambda row_type, **f: logs.append((row_type, f)),
+                          tick=lambda tok: 0.01, log=lambda row_type, **f: logs.append((row_type, f)),
                           client=SimpleNamespace(place_market_order=place_market_order))
     act = lambda mean, left=50: asyncio.run(b.act(ctx, w, Fair(p_up=0.5, mean=mean, sd=10.0, k=100.0, secs_left=left), "official"))
     act(96.0)  # z = -0.4: behind, but not by enough
@@ -1037,7 +1038,7 @@ def test_lock_taker_pays_more_only_when_surer_and_waits_before_it_sells():
     w = Window(slug=f"btc-updown-5m-{W5}", series="5m", start_s=W5, end_s=W5 + 300, market_id="0x05", up="U", down="D")
     b.by_asset = {"U": w, "D": w}
     up = LocalBook()
-    logs, sent = [], []
+    logs, sent, step = [], [], [0.01]
 
     async def place_market_order(**kw):
         sent.append(kw)
@@ -1045,7 +1046,7 @@ def test_lock_taker_pays_more_only_when_surer_and_waits_before_it_sells():
                                order_id=f"o{len(sent)}", message="")
 
     ctx = SimpleNamespace(bot_id="g5", now_ms=lambda: now[0], seen_ts=now[0], seen_recv=now[0],
-                          book=lambda tok: up if tok == "U" else LocalBook(),
+                          book=lambda tok: up if tok == "U" else LocalBook(), tick=lambda tok: step[0],
                           log=lambda row_type, **f: logs.append((row_type, f)),
                           client=SimpleNamespace(place_market_order=place_market_order))
 
@@ -1059,14 +1060,16 @@ def test_lock_taker_pays_more_only_when_surer_and_waits_before_it_sells():
 
     assert act(1.4, 0.90) == "not_locked"
     assert act(1.6, 0.96) == "too_dear_for_z" and act(1.9, 0.985) == "too_dear_for_z" and not sent
-    for z, limit in ((1.6, "0.95"), (1.8, "0.98"), (2.0, "0.990")):  # the order never pays more than its z allows
+    for z, limit in ((1.6, "0.95"), (1.8, "0.98"), (2.0, "0.99")):  # the order never pays more than its z allows
         w.spent_usd, b.pos = 0.0, {}
         assert act(z, 0.94) == "locked" and sent[-1]["max_price"] == limit
     # value_edge: any price that is this much under the measured chance (z 1, 60 s left: 92.0 %), z bands or not
     b.p.update(value_edge=0.01, min_ask=0.5, z_min=0.5)
     w.spent_usd, b.pos, sent[:] = 0.0, {}, []
     assert act(1.0, 0.92) == "too_dear_for_z" and not sent
-    assert act(1.0, 0.75) == "locked" and sent[-1]["max_price"] == "0.90"
+    assert act(1.0, 0.75) == "locked" and sent[-1]["max_price"] == "0.9"
+    w.spent_usd, b.pos, step[0] = 0.0, {}, 0.001  # prices between whole cents, once the market has gone over 90c
+    assert act(1.0, 0.908) == "too_dear_for_z" and act(1.0, 0.904) == "locked" and sent[-1]["max_price"] == "0.906"
     b.p.update(value_edge=0.0, min_ask=0.8, z_min=1.5)
     w.spent_usd, b.pos, sent[:] = 50.0, {"U": 53.0}, []
     assert act(-0.6) == "maybe_losing"
@@ -1291,7 +1294,7 @@ def test_bots_hold_instead_of_sending_orders_they_cannot_pay_for():
     async def get_balance_allowance(**kw):
         return SimpleNamespace(balance=10_000_000)  # $10
 
-    ctx = SimpleNamespace(now_ms=lambda: 1000, bot_id="a1", log=lambda t, **f: logs.append((t, f)),
+    ctx = SimpleNamespace(now_ms=lambda: 1000, bot_id="a1", log=lambda t, **f: logs.append((t, f)), tick=lambda tok: 0.01,
                           client=SimpleNamespace(place_market_order=place_market_order,
                                                  get_balance_allowance=get_balance_allowance),
                           book=lambda tok: SimpleNamespace(ts=1000))
@@ -1354,12 +1357,46 @@ def test_twap_taker_switches_to_its_calm_settings_below_calm_s300():
         TwapTaker(calm="nope=1")
 
 
-def test_limit_prices_are_floored_to_the_finest_tick_never_rounded_up():
-    from polysim.strategy.base import price_arg
-    assert price_arg(0.999) == "0.999"  # was "1.00": refused by the venue
-    assert price_arg(0.875) == "0.87"  # floored to the 0.01 tick, not rounded to 0.88
-    assert price_arg(0.8799999) == "0.87"
-    assert price_arg(0.99) == "0.990"
+def test_limit_prices_go_to_the_markets_own_step_never_past_the_limit():
+    from polysim.strategy.base import min_sell_price, price_arg
+    assert price_arg(0.999, 0.001) == "0.999"  # was "1.00": refused by the venue
+    assert price_arg(0.999, 0.01) == "0.99"
+    assert price_arg(0.875, 0.01) == "0.87"  # floored to the step, not rounded to 0.88
+    assert price_arg(0.8799999, 0.01) == "0.87" and price_arg(0.88, 0.01) == "0.88"
+    assert price_arg(0.934, 0.001) == "0.934" and price_arg(0.934, 0.01) == "0.93"
+    assert price_arg(0.004, 0.01) == "0"  # refused, rather than a buy at 1c
+    assert price_arg(0.371, 0.01, up=True) == "0.38" and price_arg(0.93, 0.01, up=True) == "0.93"
+    assert price_arg(0.931, 0.001, up=True) == "0.931" and price_arg(0.0007, 0.01, up=True) == "0.01"
+    for i in range(3000):  # whole-cent markets get the same limit from the fine grid as from the whole cents
+        q, edge, rate = 0.03 + 0.96 * (i * 0.6180339887 % 1), (i % 7) / 100, (0.01, 0.05)[i % 2]
+        a, b = max_buy_price(q, edge, rate), max_buy_price(q, edge, rate, 0.01)
+        assert price_arg(a or 0.0, 0.01) == price_arg(b or 0.0, 0.01), (q, edge, rate)
+        a, b = min_sell_price(q, edge, rate), min_sell_price(q, edge, rate, 0.01)
+        assert b is None or price_arg(a, 0.01, up=True) == price_arg(b, 0.01, up=True), (q, edge, rate)
+
+
+def test_twap_taker_whole_cents_keeps_the_limit_it_always_had():
+    """a1fav never changes: with the finer steps of 23 Dec 2026 its limit stays a whole cent."""
+    from types import SimpleNamespace
+
+    from polysim.strategy.base import Window
+    from polysim.strategy.fair import Fair
+    w = Window(slug=f"btc-updown-5m-{W5}", series="5m", start_s=W5, end_s=W5 + 300, market_id="0x05", up="U", down="D")
+    limits = {}
+    for whole in (0, 1):
+        bot = TwapTaker(whole_cents=whole, mkt_w=0.0)
+        did = []
+
+        async def buy_now(ctx, w, tok, usd, limit, d, **kw):
+            did.append(limit)
+
+        bot.buy_now = buy_now
+        book = SimpleNamespace(best_bid=630_000, best_ask=640_000, bids={630_000: 10**9}, asks={640_000: 10**9}, ts=0, recv_ts=0)
+        ctx = SimpleNamespace(bot_id="a1fav", now_ms=lambda: (W5 + 100) * 1000, book=lambda tok: book,
+                              log=lambda *a, **f: None)
+        asyncio.run(bot.act(ctx, w, Fair(p_up=0.7, mean=1.0, sd=1.0, k=1.0, secs_left=200), "official"))
+        limits[whole] = did
+    assert limits == {0: [0.658], 1: [0.65]}
 
 
 def test_twap_taker_one_side_never_buys_both_sides_of_a_window(hour, tmp_path):
@@ -1486,7 +1523,7 @@ def test_lock_taker_buys_hourly_favourites_against_the_minute_history(monkeypatc
         return [f for t, f in logs if t == "decision"][-1]["reason"]
 
     assert act(0.78) == "too_dear_for_z" and not sent  # 80 % less 2c and the fee (0.17c) is 77c
-    assert act(0.75) == "locked" and sent == [("U", 50.0, 0.77)]
+    assert act(0.75) == "locked" and sent == [("U", 50.0, 0.778)]
     assert asked[-1] == (now / 1000, h + 3600, 100.2, 100.0)
     assert act(0.75, left=300.0) == "outside_slice"
     # with sell_edge the shares go as soon as the bid, less the fee, pays the fair price
@@ -1499,7 +1536,7 @@ def test_lock_taker_buys_hourly_favourites_against_the_minute_history(monkeypatc
     assert act(0.85) == "already_bought" and not sold  # the default holds to the end
     b.p["sell_edge"] = 0.0
     assert act(0.81) == "already_bought" and not sold  # a bid of 80c pays 79.8c
-    assert act(0.82) == "dear" and sold == [("U", 66.0, 0.81)]
+    assert act(0.82) == "dear" and sold == [("U", 66.0, 0.802)]
     far[0] = (0.8, 0.90)
     assert act(0.85) == "already_bought" and len(sold) == 1  # worth more by now
     far[0] = None
@@ -1540,12 +1577,12 @@ def test_lock_taker_buys_either_side_when_it_is_cheap(monkeypatch):
 
     assert act(0.62, 0.39)["reason"] == "too_dear" and not sent
     r = act(0.58, 0.43)
-    assert r["reason"] == "cheap" and r["outcome"] == "Up" and r["win"] == 0.65 and sent == [("U", 0.59)]
+    assert r["reason"] == "cheap" and r["outcome"] == "Up" and r["win"] == 0.65 and sent == [("U", 0.597)]
     r = act(0.72, 0.29)  # the side behind is worth 35c, but under min_ask
     assert r["reason"] == "too_dear"
     b.p["min_ask"] = 0.2
     r = act(0.72, 0.29)
-    assert r["outcome"] == "Down" and r["win"] == pytest.approx(0.35) and sent[-1] == ("D", 0.29)
+    assert r["outcome"] == "Down" and r["win"] == pytest.approx(0.35) and sent[-1] == ("D", 0.297)
     with pytest.raises(ValueError):
         LockTaker(both_sides=1)
 

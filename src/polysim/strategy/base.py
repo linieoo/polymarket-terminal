@@ -43,6 +43,7 @@ from ..windows import slug_window
 from .fair import Fair, TwapModel, pool
 
 TICK = 0.01
+FINE = 0.001  # the finest price step: markets switch to it near 0 and 1 (from 23 Dec 2026 below 10c and above 90c)
 MIN_SHARES = 5.0
 
 
@@ -58,25 +59,26 @@ def kelly_fraction(q: float, p: float, fee: float) -> float:
     return max(0.0, (q - p - fee) / (1.0 - p))
 
 
-def max_buy_price(q: float, edge_min: float, rate: float = 0.05) -> float | None:
-    """The highest price on the 0.01 grid that still leaves ``edge_min`` after the fee."""
-    c = int(q * 100 + 1e-9)
-    while c >= 1:
-        p = c / 100.0
+def max_buy_price(q: float, edge_min: float, rate: float = 0.05, step: float = FINE) -> float | None:
+    """The highest price that still leaves ``edge_min`` after the fee, a multiple of ``step``. Markets that move in
+    whole cents floor it to the highest whole cent that leaves ``edge_min`` (``price_arg``)."""
+    n = int((q - edge_min) / step + 1e-6)  # the fee only lowers it
+    while n >= 1:
+        p = round(n * step, 6)
         if q - p - taker_fee(p, rate) >= edge_min:
             return p
-        c -= 1
+        n -= 1
     return None
 
 
-def min_sell_price(q: float, edge_min: float, rate: float = 0.05) -> float | None:
-    """The lowest price on the 0.01 grid that pays ``edge_min`` more than ``q`` after the fee."""
-    c = max(1, math.ceil((q + edge_min) * 100 - 1e-9))
-    while c <= 99:
-        p = c / 100.0
+def min_sell_price(q: float, edge_min: float, rate: float = 0.05, step: float = FINE) -> float | None:
+    """The lowest price that pays ``edge_min`` more than ``q`` after the fee, a multiple of ``step``."""
+    n = max(1, math.ceil((q + edge_min) / step - 1e-6))
+    while n * step < 1.0 - 1e-9:
+        p = round(n * step, 6)
         if p - taker_fee(p, rate) - q >= edge_min - 1e-12:
             return p
-        c += 1
+        n += 1
     return None
 
 
@@ -544,7 +546,7 @@ class StrategyBot:
         amount = f"{usd:.2f}"
         try:
             resp = await ctx.client.place_market_order(token_id=token, side="BUY", amount=amount,
-                                                       max_price=price_arg(max_price), order_type=order_type)
+                                                       max_price=price_arg(max_price, ctx.tick(token)), order_type=order_type)
         except (RequestRejectedError, UserInputError) as e:
             ctx.log("order_link", decision_id=did, window=w.slug, kind=order_type, token=token, side="BUY",
                     outcome=w.outcome(token), amount=amount, price=max_price, send_ts=t0, answer_ts=ctx.now_ms(),
@@ -578,7 +580,7 @@ class StrategyBot:
                    size=size, price=min_price, send_ts=t0, book_age_ms=age)
         try:
             resp = await ctx.client.place_market_order(token_id=token, side="SELL", shares=size,
-                                                       min_price=price_arg(min_price), order_type=order_type)
+                                                       min_price=price_arg(min_price, ctx.tick(token), up=True), order_type=order_type)
         except (RequestRejectedError, UserInputError) as e:
             ctx.log("order_link", **row, answer_ts=ctx.now_ms(), status="rejected", error=str(e)[:200])
             return None
@@ -637,14 +639,12 @@ class StrategyBot:
         return resp
 
 
-def price_arg(price: float) -> str:
-    """A limit price as sent to the venue, always floored, never rounded up
-    ('{:.2f}' turned a 0.999 cap into 1.00, which the venue refuses): to the
-    0.01 tick in the middle, to 0.001 at 0.99+ / 0.01- where markets use the
-    fine tick."""
-    if 0.01 < price < 0.99:
-        return f"{math.floor(price * 100 + 1e-6) / 100:.2f}"
-    return f"{math.floor(price * 1000 + 1e-6) / 1000:.3f}"
+def price_arg(price: float, tick: float, up: bool = False) -> str:
+    """The worst price of a market order as sent to the venue: on the market's own step, as the SDK demands. A buy's is
+    floored, so it never pays more than ``price`` ('{:.2f}' turned a 0.999 cap into 1.00), a sell's goes ``up``."""
+    top = round(1 / tick) - 1
+    n = max(1, math.ceil(price / tick - 1e-6)) if up else min(top, math.floor(price / tick + 1e-6))
+    return f"{n * tick:.4f}".rstrip("0").rstrip(".")
 
 
 def mid(bids: list, asks: list) -> float | None:

@@ -4,12 +4,13 @@ Timeline as in test_taker_race: seen 1000, sent 1010, arrives 1060 (50 ms
 leg), matched at 1210 after the 150 ms taker delay.
 """
 
+from dataclasses import replace
 from decimal import Decimal
 
 from helpers import ASK, BID, UP, exchange, level, resolved, snapshot, tick
 from polysim.engine import (ERR_CLEARED_HELD, ERR_EXPIRED_HELD, ERR_FAK, ERR_FOK, ERR_MARKET_CLOSED,
                             make_order)
-from polysim.events import LevelUpdate
+from polysim.events import LevelUpdate, TickSizeChange
 from polysim.units import to_u
 
 
@@ -199,3 +200,27 @@ def test_a_quiet_market_does_not_hold_back_another_market():
     assert o.status == "pending"  # 1210 not yet covered by our own market (needs 1210 + 1 s guard... 250 here)
     ex.on_feed(LevelUpdate(asset="b-up", ts=7000, ingest=10**8 + 1, side=BID, price_u=to_u("0.01"), size_u=to_u("6")))
     assert o.status == "matched"  # whole feed 5 s past: the quiet market resolves
+
+
+def test_the_price_step_is_learned_from_the_exchange_or_else_from_the_book():
+    def step(ex, t):
+        return ex.rules_for(UP, t).tick_u
+
+    ex = exchange()  # nobody said anything: a price between whole cents gives the finer step away
+    ex.on_feed(snapshot(1000, bids=[("0.89", "100")], asks=[("0.91", "100")]))
+    ex.on_feed(level(1100, ASK, "0.905", "0"))  # an empty level says nothing
+    assert step(ex, 1100) == 10_000
+    ex.on_feed(level(1200, ASK, "0.905", "20"))
+    assert step(ex, 1199) == 10_000 and step(ex, 1200) == 1_000
+    ex = exchange()
+    ex.on_feed(snapshot(1000, bids=[("0.89", "100")], asks=[("0.905", "100")]))
+    assert step(ex, 1000) == 1_000
+    ex = exchange()  # a book that names the step
+    named = lambda ts, tick_u: ex.on_feed(replace(snapshot(ts, bids=[("0.50", "100")], asks=[("0.51", "100")]), tick_u=tick_u))
+    named(1000, 10_000)
+    named(1500, 1_000)
+    assert step(ex, 1499) == 10_000 and step(ex, 1500) == 1_000
+    ex.on_feed(TickSizeChange(asset=UP, ts=2000, new_tick_u=10_000))
+    named(1900, 1_000)  # older than what the exchange said last
+    ex.on_feed(level(2100, ASK, "0.905", "20"))  # what is left of an old order
+    assert step(ex, 2000) == 10_000 and step(ex, 3000) == 10_000

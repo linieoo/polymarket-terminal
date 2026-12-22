@@ -60,6 +60,7 @@ from .events import BID, BookSnapshot, FeedEvent, LevelUpdate, PriceTick, Window
 from .feed import frame_data, parse_data, read_records
 from .prices import parse_price
 from .orders import Order
+from .units import MICRO
 from .windows import slug_window
 
 
@@ -196,6 +197,10 @@ class BotContext:
         if b is None:
             b = self.view.books[asset] = LocalBook()
         return b
+
+    def tick(self, asset: str) -> float:
+        """The market's price step now: 0.01, or 0.001 once it has gone near 0 or 1. Prices of orders must lie on it."""
+        return self.venue.ex.rules_for(asset, self.now_ms()).tick_u / MICRO
 
     def log(self, table: str, **fields) -> None:
         """One telemetry row of the bot's own (features, decisions, ...),

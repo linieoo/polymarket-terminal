@@ -36,7 +36,7 @@ from collections import deque
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from .base import MIN_SHARES, TICK, StrategyBot, Window, kelly_fraction, max_buy_price, min_sell_price, taker_fee
+from .base import FINE, MIN_SHARES, TICK, StrategyBot, Window, kelly_fraction, max_buy_price, min_sell_price, taker_fee
 from .fair import Fair, leader_wrong, norm_cdf, norm_ppf
 from ..config import rules_of
 from ..events import BookSnapshot, LevelUpdate, PriceTick
@@ -60,6 +60,7 @@ class TwapTaker(StrategyBot):
                 "stop_before_end_s": 2.0,
                 "only_last_s": 0.0,  # > 0: trade only this many seconds before the close
                 "need_exact_k": 0,  # 1: only with the official or Chainlink price to beat
+                "whole_cents": 0,  # 1: the most it pays is a whole cent, as before 23 Dec 2026 (a1fav, which never changes)
                 "cooldown_ms": 1500,
                 # sizing: "kelly" (kelly_frac of bankroll on the model's q), "flat" (max_order_usd
                 # every time) or "edge" (size_lo at edge_min rising to max_order_usd at
@@ -200,7 +201,7 @@ class TwapTaker(StrategyBot):
             return self.hold(ctx, w, "cooldown", **info)
         if p["one_side"] and self.inventory(w.down if outcome == "Up" else w.up) > 0:
             return self.hold(ctx, w, "one_side", **info)
-        limit = max_buy_price(q, p["edge_min"], p["fee_rate"])
+        limit = max_buy_price(q, p["edge_min"], p["fee_rate"], TICK if p["whole_cents"] else FINE)
         kelly = kelly_fraction(q, ask, taker_fee(ask, p["fee_rate"]))
         if p["size_mode"] == "flat":
             want = p["max_order_usd"]
@@ -1173,9 +1174,9 @@ class DumpHedgeTaker(StrategyBot):
         d, o = max(cands)
         info |= {"outcome": o, "drop": round(d, 3)}
         usd = math.ceil(max(p["leg_usd"], MIN_SHARES * ask[o]) * 100) / 100
-        did = self.decide(ctx, w, "buy", "dump", usd=usd, limit=round(ask[o], 2), **info)
+        did = self.decide(ctx, w, "buy", "dump", usd=usd, limit=ask[o], **info)
         self.next_ms = now + p["cooldown_ms"]
-        await self.buy_now(ctx, w, w.token(o), usd, round(ask[o], 2), did)
+        await self.buy_now(ctx, w, w.token(o), usd, ask[o], did)
 
 
 class ChainArb(StrategyBot):
@@ -1465,9 +1466,9 @@ class PairTaker(StrategyBot):
         if usd < MIN_SHARES * a:
             return self.hold(ctx, w, "window_cap_reached", **info)
         usd = math.floor(usd * 100) / 100
-        did = self.decide(ctx, w, "buy", "open_pair", usd=usd, limit=round(a, 2), **info)
+        did = self.decide(ctx, w, "buy", "open_pair", usd=usd, limit=a, **info)
         self.next_ms = now + p["cooldown_ms"]
-        await self.buy_now(ctx, w, w.token(o), usd, round(a, 2), did)
+        await self.buy_now(ctx, w, w.token(o), usd, a, did)
 
 
 class PairMaker(FairMaker):

@@ -111,6 +111,26 @@ def test_rejections_raise_like_the_sdk(tmp_path):
                                                     "-> balance: 0, required amount: 10000000")
 
 
+def test_market_orders_need_a_price_on_the_markets_step_like_in_the_sdk(tmp_path):
+    step = {"event_type": "tick_size_change", "asset_id": "A", "market": "0xc", "old_tick_size": "0.01",
+            "new_tick_size": "0.001", "timestamp": "1500"}
+    paths = archive(tmp_path, [frame(1040, book(1000, bids=[("0.89", "100")], asks=[("0.94", "100")])), frame(1540, step),
+                               frame(1640, change(1600, "0.934", "50", "SELL"))] + clock_frames(1700, 3000))
+    seen = []
+
+    class Bot:
+        async def on_market_event(self, ctx, ev):
+            if ev.ts in (1000, 1600):
+                try:
+                    r = await ctx.client.place_market_order(token_id="A", side="BUY", amount="10", max_price="0.934")
+                    seen.append((ctx.tick("A"), r.status, str(r.making_amount / r.taking_amount)[:5]))
+                except UserInputError as e:
+                    seen.append((ctx.tick("A"), str(e)))
+
+    run(paths, {"b": Bot()})
+    assert seen == [(0.01, "max_price 0.934 is not on the tick grid 0.01."), (0.001, "matched", "0.934")]
+
+
 def test_a_bot_exception_is_raised_after_the_run(tmp_path):
     paths = archive(tmp_path, [frame(1040, book(1000, asks=[("0.50", "30")]))] + clock_frames(1100, 1300))
 

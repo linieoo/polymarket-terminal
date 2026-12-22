@@ -41,7 +41,8 @@ def parse_message(msg: dict, recv_ns: int = 0, ingest: int = 0) -> list[FeedEven
     if et == "book":
         return [BookSnapshot(asset=msg["asset_id"], ts=ts, recv_ns=recv_ns, ingest=ingest,
                              bids=_levels(msg.get("bids")), asks=_levels(msg.get("asks")),
-                             epoch=msg.get("epoch") or None, seq=msg.get("seq"))]
+                             epoch=msg.get("epoch") or None, seq=msg.get("seq"),
+                             tick_u=to_u(msg["tick_size"]) if msg.get("tick_size") else 0)]
     if et == "price_change":
         out: list[FeedEvent] = []
         for e in msg.get("price_changes") or []:

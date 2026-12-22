@@ -34,7 +34,7 @@ from decimal import Decimal
 
 from .book import BookHistory
 from .config import BTC_UPDOWN, MarketRules, SimSettings
-from .events import FeedEvent, MarketResolved, TickSizeChange
+from .events import BookSnapshot, FeedEvent, LevelUpdate, MarketResolved, TickSizeChange
 from .latency import LatencyModel
 from .ledger import Account
 from .maker import advance_level, join_queue
@@ -66,6 +66,7 @@ ERR_DONE = "order is already matched, canceled or expired"
 ERR_FEED_GAP = "sim: no recorded market data at arrival (feed gap); order not simulated"
 
 MIN_REST_U = 10_000  # a resting remainder under 0.01 shares is canceled
+CENT = 10_000  # the usual price step, 0.01
 
 
 def _dec(u: int) -> str:
@@ -190,7 +191,12 @@ class SimExchange:
         (``process``). A replay that feeds ahead of its bots' clock passes
         ``process=False`` and calls ``process(watermark=now)`` itself."""
         self.hist.apply(ev)
-        if isinstance(ev, TickSizeChange):
+        if isinstance(ev, LevelUpdate):
+            if ev.price_u % CENT and ev.size_u:
+                self._seen_finer(ev)
+        elif isinstance(ev, BookSnapshot):
+            self._step_of_book(ev)
+        elif isinstance(ev, TickSizeChange):
             m = self.asset_market.get(ev.asset)
             if m:
                 m.tick_changes.append((ev.ts, ev.new_tick_u))
@@ -199,6 +205,24 @@ class SimExchange:
             self._pending_settle.append(ev)
         if process:
             self.process()
+
+    def _step_of_book(self, ev: BookSnapshot) -> None:
+        """A full book that names the market's price step, or shows prices between whole cents."""
+        m = self.asset_market.get(ev.asset)
+        if m is None:
+            return
+        if not ev.tick_u:
+            if not m.tick_changes and any(p % CENT for p, _ in ev.bids + ev.asks):
+                self._seen_finer(ev)
+        elif m.rules_at(ev.ts).tick_u != ev.tick_u and (not m.tick_changes or m.tick_changes[-1][0] < ev.ts):
+            m.tick_changes.append((ev.ts, ev.tick_u))
+
+    def _seen_finer(self, ev: FeedEvent) -> None:
+        """A price between whole cents in a market nobody said is on a finer step (it started on it, or the message was
+        missed): 0.001 from now on. What the exchange says always wins."""
+        m = self.asset_market.get(ev.asset)
+        if m is not None and not m.tick_changes and m.rules.tick_u == CENT:
+            m.tick_changes.append((ev.ts, CENT // 10))
 
     # ----------------------------------------------------------- orders
     def submit(self, order: Order) -> Order:

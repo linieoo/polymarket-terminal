@@ -29,6 +29,7 @@ class BookSnapshot(FeedEvent):
     asks: list[tuple[int, int]] = field(default_factory=list)
     epoch: str | None = None  # NEX publisher UUID; None = unsequenced (subscribe snapshot, pre-NEX)
     seq: int | None = None  # latest level-change number the book includes
+    tick_u: int = 0  # the market's price step, where the message names it (0: it doesn't)
 
 
 @dataclass(slots=True)
