@@ -6,7 +6,7 @@ def lines():
     for f in sorted(glob.glob(D+"/"+os.environ.get("TAPE","live-slow-books-")+"*.jsonl.gz")):
         try:
             for l in gzip.open(f,"rt"):
-                try: yield json.loads(l)
+                try: yield json.loads(l)[:3]  # a 4th element since 22 Dec: the lead of the futures, {coin: basis points}
                 except ValueError: pass
         except (EOFError,OSError): pass
 def kind(s):

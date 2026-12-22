@@ -21,7 +21,7 @@ def one(a):
         if o.get('z'):  # the usual gap measured on the normal curve instead of in cents
             import far9; A=A.sort_values('ts',kind='stable').reset_index(drop=True); A['yes']=A.yes.astype(bool); fz,ok=far9.fairs(A,dict(z=1,W=float(o.get('W',300)),lam=lam),kind); A['b']=np.where(ok,A.f.values-fz,0.)/lam
         if o.get('only') and o['only'] not in kind: continue
-        f=A.f.values+(A.d13.values if o.get('new') else 0.)-lam*A.b.values+o.get('k5',0.)*A.m5.values+o.get('k10',0.)*A.m10.values+o.get('k30',0.)*A.m30.values; q=A.q.values; fee=.01*q*(1-q); left=A.left.values; mv=A[w].values; need=np.where(A.nn.values>=nq,mb,mq)
+        f=A.f.values+(A.d13.values if o.get('new') else 0.)-lam*A.b.values+(o['fut']*A.lead.values if o.get('fut') else 0.)+o.get('k5',0.)*A.m5.values+o.get('k10',0.)*A.m10.values+o.get('k30',0.)*A.m30.values; q=A.q.values; fee=.01*q*(1-q); left=A.left.values; mv=A[w].values; need=np.where(A.nn.values>=nq,mb,mq)
         eb=(f-q-fee>=need)&(left>=kw["lo"])&(left<=kw["hi"])&(q>=kw["q0"])&(q<=kw["q1"])&(mv>-ag); ex=(1-q-fee-(1-f)>=yt)&(left>=kw["sell_until"])
         if o.get("opp"):  # buy when the taker did the opposite: the other side of his trade, a cent or more above his price
             qo=1-q+o["opp"]; fo=1-f; feo=.01*qo*(1-qo); eb=(fo-qo-feo>=need)&(left>=kw["lo"])&(left<=kw["hi"])&(qo>=kw["q0"])&(qo<=kw["q1"])&(-mv>-ag)

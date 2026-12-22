@@ -1,0 +1,4 @@
+"""Trades of the noon strikes, daily windows and "hit" markets more than 3 hours before their end, with our fair price 1 s old and the hedged result.  far1.py KIND COIN -> far/KIND-COIN.pkl"""
+import sys, time; sys.path[:0]=["/home/user/audit/slow","/home/user/audit/hr"]; import numpy as np, pandas as pd, slowall as a, fair, warnings; warnings.filterwarnings("ignore")
+kind,coin=sys.argv[1:3]; LAG=int(sys.argv[3]); t0=time.time(); F=fair.Fair(a.SY[coin]); X=a.Spot(coin); T=a.join(kind,coin,F,X,lag=LAG); T=T[T.left>=120]
+T=T[["market","event","ts","yes","q","size","f","won","left","T","fee","ret","hret"]].reset_index(drop=True); T.to_pickle(f"far/{kind}-{coin}-{LAG}.pkl"); print(kind,coin,len(T),"trades",T.market.nunique(),"markets",pd.to_datetime(T.ts.min(),unit="s"),pd.to_datetime(T.ts.max(),unit="s"),round(time.time()-t0,1),"s")
