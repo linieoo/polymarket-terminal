@@ -94,3 +94,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - Tests and numbers: docs/slow-markets.md and docs/strategies.md.
 - h7, h8 and v4c run since 03:00 UTC (run 20261222-030006, 36 bots); a1g is retired (no edge in the middle of a window, once the price model is right).
 
+
+## 2026-12-22 03:23 UTC · claude · Slow bots: deployed at 03:13, 4-hour windows fixed, v5s
+
+- `polysim-slow` and the dashboard run b26fe7a since 03:13 UTC (v1 to v7); paper was not restarted.
+- v7 found no windows: `slow.py` counted 4-hour windows in UTC, but they follow New York's clock. It now uses `windows.window_start`, like the recorder and the paper bots.
+- New bot setting `usd_top`: the stake grows with the gap (`usd` at `edge_min`, up to `usd_top`). v5s = v5 with $20 to $60 a buy.

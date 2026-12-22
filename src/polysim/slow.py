@@ -46,6 +46,7 @@ from .official import fetch_results
 from .recorder import GAMMA
 from .slowfair import SlowFair
 from .telemetry import JsonlSink
+from .windows import LENGTHS, window_start
 
 CLOB = "https://clob.polymarket.com"
 BINANCE = ("https://data-api.binance.vision", "https://api.binance.com")
@@ -53,7 +54,7 @@ COINS = {"btc": ("bitcoin", "BTCUSDT"), "eth": ("ethereum", "ETHUSDT"), "sol": (
          "xrp": ("xrp", "XRPUSDT")}
 DISCOVER_S = 1800
 NEAR_H, NEAR_EVERY_S = 3.0, 8.0  # markets this close to their end are looked at this often
-SHORT = {"1h": 3600, "4h": 14400}  # Up/Down windows by length
+SHORT = {k: LENGTHS[k] for k in ("1h", "4h")}  # Up/Down windows by length
 MARKS_S = 600  # log every market's fair price, bid and ask this often
 SETTLE_AFTER_S = 180  # ask for results this long after a market's end
 MIN_SHARES = 5.0
@@ -166,7 +167,7 @@ def daily_window(coin: str, now: float, spot: "Spot", get=fetch) -> Market | Non
 
 def short_window(coin: str, kind: str, now: float, spot: "Spot", get=fetch) -> Market | None:
     """The running hourly or 4-hour window, the same way."""
-    start = int(now) // SHORT[kind] * SHORT[kind]
+    start = window_start(now, SHORT[kind])
     return up_down(f"{coin}-updown-{kind}-{start}", coin, spot.average_before(start), start + SHORT[kind], get, kind, 60.0)
 
 
@@ -288,6 +289,7 @@ class SlowBot:
         "min_hours": 24.0,  # time left
         "max_hours": 168.0,
         "usd": 20.0,  # per buy
+        "usd_top": 0.0,  # above usd: the stake grows with the edge, usd at edge_min up to this much
         "max_buys": 1.0,  # per market, counting sold ones
         "rebuy_min": 10.0,  # minutes between two buys in one market
         "max_end_usd": 160.0,  # into one coin's markets of one day
@@ -313,6 +315,11 @@ class SlowBot:
 
     def trades(self, m: Market) -> bool:
         return m.coin in self.p["coins"].split(",") and m.kind in self.p["kinds"].split(",")
+
+    def stake(self, edge: float) -> float:
+        """Dollars for a buy with this edge."""
+        usd, top = self.p["usd"], self.p["usd_top"]
+        return min(usd * max(edge / self.p["edge_min"], 1.0), top) if top > usd else usd
 
     def exposure(self, coin: str, now: float, spots: dict[str, Spot]) -> float:
         return sum((1 if x.yes else -1) * x.shares * spots[coin].exposure(x.market, now)
@@ -348,7 +355,7 @@ class SlowBot:
             by_end[key] = by_end.get(key, 0.0) + x.cost
         net = {c: self.exposure(c, now, spots) for c in coins}
         for o in found:
-            m, usd = o["market"], p["usd"]
+            m, usd = o["market"], self.stake(o["edge"])
             key = (m.coin, m.end)
             if any(q["market"].slug == m.slug for q in out) or cash < usd or by_end.get(key, 0.0) + usd > p["max_end_usd"]:
                 continue

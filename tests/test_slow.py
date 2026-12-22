@@ -1,9 +1,10 @@
 import json
 import math
+from datetime import datetime, timezone
 
 import pytest
 
-from polysim.slow import SlowBot, SlowPaper, dearest, dollars, parse_market
+from polysim.slow import SlowBot, SlowPaper, dearest, dollars, parse_market, short_window
 from polysim.slowfair import SlowFair, half_hour
 
 NOW = 1797872400.0  # 21 Dec 2026 17:00 UTC, noon in New York
@@ -173,6 +174,17 @@ def test_in_the_last_two_hours_it_takes_every_offer_that_is_cheap_enough(tmp_pat
     assert got["v4b"]["left_h"] == pytest.approx(0.99, abs=0.01)
 
 
+def test_the_stake_can_grow_with_the_gap(tmp_path):
+    assert [SlowBot.make("a", edge_min=0.04, usd_top=60).stake(e) for e in (0.04, 0.08, 0.2)] == [20.0, 40.0, 60.0]
+    assert SlowBot.make("b", edge_min=0.04).stake(0.2) == 20.0
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $44,000 on December 24?")]}])
+    net.book("a-Y", 0.68, 0.70)
+    sp = service(tmp_path, net, SlowBot.make("v5s", max_exposure=50, usd_top=60))
+    sp.look()
+    (f,) = rows(tmp_path, "fill")
+    assert f["edge"] > 0.06 and f["size_u"] / 1e6 * 0.7 == pytest.approx(60, abs=0.01)
+
+
 def test_the_strike_chance_changes_smoothly_into_the_last_hours():
     from polysim.minutes import LeadFair
     f = LeadFair("btc")
@@ -322,3 +334,12 @@ def test_markets_in_their_last_hours_are_looked_at_more_often(tmp_path):
     assert pace() == [(0, 4), (30, 4)]
     start = net.t = END - 3600
     assert pace() == [(0, 4), (8, 2), (16, 2), (24, 2), (30, 4), (38, 2), (46, 2), (54, 2)]
+
+
+def test_four_hour_windows_follow_new_yorks_clock():
+    asked = []
+    spot = type("S", (), {"average_before": lambda self, t: 45000.0})()
+    winter, summer = datetime(2026, 12, 21, 22, 30, tzinfo=timezone.utc), datetime(2026, 7, 21, 22, 30, tzinfo=timezone.utc)
+    for now, start in ((winter, winter.replace(hour=21, minute=0)), (summer, summer.replace(hour=20, minute=0))):
+        assert short_window("btc", "4h", now.timestamp(), spot, lambda url: asked.append(url) or []) is None
+        assert asked[-1].endswith(f"slug=btc-updown-4h-{int(start.timestamp())}")
