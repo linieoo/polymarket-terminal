@@ -4,3 +4,4 @@
 22 17:58:36 7780 markets pay (the newest from 2026-12-22T17:12) 71547 dollars a day; 240 followed; the best 40 would pay 1786.9 dollars a day before losses
 22 17:58:43 round 1 | 240 books, 240 changed, 186 trades in half an hour, took 305.9 s
 22 18:01:44 round 5 | 240 books, 194 changed, 186 trades in half an hour, took 0.9 s
+22 18:56:45 round 60 | 240 books, 178 changed, 594 trades in half an hour, took 1.0 s

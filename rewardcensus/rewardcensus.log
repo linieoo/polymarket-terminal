@@ -1,0 +1,52 @@
+18:59:50 10 payments of known wallets {'0x8b7f1b1c31': '22 00:15:26', '0xeaa179825c': '22 00:00:02', '0x81fafd9ddf': '21 00:15:30', '0xa789a3e878': '21 00:00:06', '0x18a000efb6': '20 00:15:26', '0x58d64d2050': '20 00:00:03', '0x7720c57aa1': '21 00:00:05', '0x737e3a1843': '20 00:00:02', '0xe9ccbe48c4': '22 00:00:09', '0x8ac3fcdc00': '20 00:00:05'}
+18:59:50 0x8b7f1b1c31 block 99462001 transfers 62 of [(('0xc011a7', '0xdd8db71c'), 62)]
+18:59:50 0xeaa179825c block 99461385 transfers 400 of [(('0xc011a7', '0x2c2795ea'), 400)]
+18:59:50 0x81fafd9ddf block 99404404 transfers 80 of [(('0xc011a7', '0xdd8db71c'), 80)]
+18:59:51 0xa789a3e878 block 99403788 transfers 400 of [(('0xc011a7', '0x2c2795ea'), 400)]
+18:59:51 0x18a000efb6 block 99346801 transfers 83 of [(('0xc011a7', '0xdd8db71c'), 83)]
+18:59:51 0x58d64d2050 block 99346186 transfers 400 of [(('0xc011a7', '0x2c2795ea'), 400)]
+18:59:51 0x7720c57aa1 block 99403787 transfers 400 of [(('0xc011a7', '0x2c2795ea'), 400)]
+18:59:51 0x737e3a1843 block 99346185 transfers 400 of [(('0xc011a7', '0x2c2795ea'), 400)]
+18:59:51 0xe9ccbe48c4 block 99461390 transfers 340 of [(('0xc011a7', '0x2c2795ea'), 340)]
+18:59:51 0x8ac3fcdc00 block 99346187 transfers 400 of [(('0xc011a7', '0x2c2795ea'), 400)]
+18:59:51 token 0xc011a7e12a19f7b1f670d46f03b03f3342e82dfb sender 0x2c2795ea295d5eb51f9121b728ed2ea4e936a709
+19:00:06 20 Dec 1611 wallets, 76849 dollars; largest [5441, 2836, 2657, 2531, 2198, 1835, 1730, 1726] | $5 or more: 730 with 74804
+19:00:06 21 Dec 1568 wallets, 100295 dollars; largest [9062, 5261, 3138, 2718, 2689, 2537, 2274, 2109] | $5 or more: 749 with 98374
+19:00:06 22 Dec 1540 wallets, 64696 dollars; largest [4490, 2296, 2039, 1913, 1719, 1614, 1275, 1170] | $5 or more: 684 with 62703
+19:00:14 300 account figures
+19:00:22 600 account figures
+19:00:24 637 with $50 or more of rewards in all; rewards as part of the volume, best first: [270.56, 239.822, 227.073, 40.164, 14.451, 0.929, 0.802, 0.412, 0.188, 0.157, 0.132, 0.132, 0.131, 0.127, 0.119, 0.114, 0.113, 0.113, 0.112, 0.1, 0.097, 0.095, 0.095, 0.093, 0.091, 0.086, 0.084, 0.084, 0.081, 0.08]
+19:00:25 {'w': '0x466af0586962f8926d8958b1856c92c4438b18de', 'night': 19.9, 'ratio': 270.5597, 'value': 0.0, 'cash': 2267.82481} 0 trades in 14 days
+19:00:25 {'w': '0x7335fb986a0e0494c150f1f8ec45090efb216263', 'night': 43.7, 'ratio': 239.822, 'value': 0.0, 'cash': 35325.794016} 0 trades in 14 days
+19:00:25 {'w': '0x4370f3db0edc83df76ab945076e5db9685006bf9', 'night': 48.66, 'ratio': 227.0727, 'value': 0.0, 'cash': 10226.198218} 0 trades in 14 days
+19:00:25 {'w': '0x0f78a0ebf1703a159e266a0bd7bc757e7bd5a1b1', 'night': 114.98, 'ratio': 40.1637, 'value': 0.0, 'cash': 25223.253886} 2 trades in 14 days
+19:00:25 {'w': '0x7704569eaeb331c942367aa041f3389615ff11f7', 'night': 38.86, 'ratio': 14.4506, 'value': 0.0, 'cash': 5000.435061} 34 trades in 14 days
+19:00:25 {'w': '0x24238065faf14e614a48c6d5dbdca74d41a0891a', 'night': 282.12, 'ratio': 0.9287, 'value': 39.9286, 'cash': 39095.926239} 213 trades in 14 days
+19:00:25 {'w': '0x625f8a6b2d368d17bf06ad981271986fb6ab6dde', 'night': 14.72, 'ratio': 0.8017, 'value': 139.4566, 'cash': 2569.940551} 141 trades in 14 days
+19:00:26 {'w': '0x8bac187090f39ad42cf3477ab0d3a87165715b0e', 'night': 9.3, 'ratio': 0.4121, 'value': 5558.4635, 'cash': 4709.443943} 26 trades in 14 days
+19:00:26 {'w': '0x97397c1e1a95790cb55ba3e622efe41e654e50e4', 'night': 14.02, 'ratio': 0.1882, 'value': 0.0, 'cash': 2222.917332} 142 trades in 14 days
+19:00:26 {'w': '0x7c1120880fec59054ca8e8f781625e4dcc9499a1', 'night': 10.62, 'ratio': 0.1571, 'value': 9.3918, 'cash': 495.213108} 99 trades in 14 days
+19:00:27 {'w': '0x79534a46cb395a1b7a689be135eca8198e449758', 'night': 79.52, 'ratio': 0.1323, 'value': 6.8746, 'cash': 10015.973084} 82 trades in 14 days
+19:00:27 {'w': '0xc759c3b061fe7bd5cccf8891f5dbe2f8b604b965', 'night': 6.63, 'ratio': 0.1322, 'value': 161.0652, 'cash': 46.633042} 301 trades in 14 days
+19:00:27 {'w': '0x20ce96843485d50010266cbfc3bcf230f0d6c141', 'night': 23.52, 'ratio': 0.1309, 'value': 0.0, 'cash': 3024.718735} 8 trades in 14 days
+19:00:28 {'w': '0xb6785667e9be018b5ad0fbbb27e3aab22624299e', 'night': 11.82, 'ratio': 0.1269, 'value': 830.1441, 'cash': 1323.567334} 462 trades in 14 days
+19:00:28 {'w': '0xf0578c221843ccc43761d15a6e04ac3f3112ab54', 'night': 164.48, 'ratio': 0.1192, 'value': 2340.5385, 'cash': 9705.474083} 135 trades in 14 days
+19:00:30 {'w': '0xa815f590e64fa64d417df72c581a32f5ff449cbe', 'night': 164.3, 'ratio': 0.1138, 'value': 21488.4422, 'cash': 1552.964138} 3000 trades in 14 days
+19:00:30 {'w': '0x2661716e25a1cd2c4d0714d7205993b5bf5af2b3', 'night': 195.28, 'ratio': 0.1132, 'value': 0.0, 'cash': 2909.458129} 160 trades in 14 days
+19:00:30 {'w': '0xebe3291881167f0282b0868717c9d0463fbe10d8', 'night': 164.52, 'ratio': 0.1126, 'value': 25.3049, 'cash': 6996.295695} 3000 trades in 14 days
+19:00:30 {'w': '0xa19f8f7ed260bb90ce3918168532b74916fa5944', 'night': 17.05, 'ratio': 0.112, 'value': 104.0482, 'cash': 2021.9682} 155 trades in 14 days
+19:00:30 {'w': '0x17f4b0fe0b10bcb3b04cfe102a6bc2c8ae659d7f', 'night': 14.45, 'ratio': 0.1, 'value': 20364.7846, 'cash': 12995.893293} 422 trades in 14 days
+19:00:31 {'w': '0x0977f0649fa3717db9a867f774bdee95072d51f7', 'night': 5.11, 'ratio': 0.0965, 'value': 0.0, 'cash': 1573.729407} 3 trades in 14 days
+19:00:31 {'w': '0x5ea1f2eea8ac354eb71a0180a97a50f5334194f2', 'night': 23.53, 'ratio': 0.0953, 'value': 202.7703, 'cash': 756.107784} 662 trades in 14 days
+19:00:31 {'w': '0x86ecb882f95765b2bfb48b71d6dba0a9c4df2881', 'night': 8.38, 'ratio': 0.0947, 'value': 56.482, 'cash': 471.727969} 27 trades in 14 days
+19:00:32 {'w': '0xa2b6c5e6a1d7000efa2aeaf7b4f375b02bf84451', 'night': 79.86, 'ratio': 0.093, 'value': 3.86, 'cash': 2721.697767} 3000 trades in 14 days
+19:00:32 {'w': '0x71e299aca3b27d7baaf2a9a7c0b7d11194a77a85', 'night': 39.71, 'ratio': 0.0912, 'value': 1453.031, 'cash': 3259.001763} 27 trades in 14 days
+19:00:53 DONE 637 wallets with figures
+total 2412
+drwxr-xr-x  2 root root    4096 Dec 22 20:00 .
+drwx------ 41 root root    4096 Dec 22 19:59 ..
+-rw-r--r--  1 root root  637750 Dec 22 20:00 names.json.gz
+-rw-r--r--  1 root root  132848 Dec 22 20:00 paid.json.gz
+-rw-r--r--  1 root root  129555 Dec 22 20:00 stats.jsonl.gz
+-rw-r--r--  1 root root 1553317 Dec 22 20:00 thrifty.jsonl.gz
+load 2.90 2.83 2.89, free memory 2069 MB
