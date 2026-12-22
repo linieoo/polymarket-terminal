@@ -3,7 +3,7 @@ import sys; sys.path.insert(0,'/home/user/audit/hr'); import numpy as np, pickle
 Z=np.arange(0,6.01,.1); Z8=np.arange(0,8.01,.1); MOVE=(10,20,30,45,60,90,120,180); LEFT=(4,7,10,15,20,30,40,50); o=['"""Tables for minutes.LeadFair, fitted on minute candles Jan 2025 - Oct 2026 (Binance spot). Made by mklead.py; do not edit.\n\nb: weights of the log volatilities per horizon (constant first), eps: added to them before the log; win: chance that the leader\nof an hourly window wins, by minutes left (LEFT) and distance in forecast standard deviations (steps of STEP); move: chance\nof a move beyond z of them, in one direction, over MOVE minutes.\n"""\n',
  f"WINDOWS = {lead1.W3}\nHORIZONS = {lead1.HS}\nLEFT = {list(LEFT)}\nMOVE = {list(MOVE)}\nSTEP = 0.1\n"]
 t="LEAD = {\n"
-for c,s in (("btc","BTCUSDT"),("eth","ETHUSDT")):
+for c,s in (("btc","BTCUSDT"),("eth","ETHUSDT"),("sol","SOLUSDT"),("xrp","XRPUSDT")):
     d=pickle.load(open(f"lead-{s}.pkl","rb")); rows=lambda M,nd:"[\n"+"".join("        ["+", ".join(repr(round(float(x),nd)) for x in r)+"],\n" for r in M)+"    ]"; W=[]
     for l in LEFT:
         a,nu=d["par"][(60,l)]; W.append(TD.cdf(Z*a,nu))

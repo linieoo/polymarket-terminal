@@ -1,7 +1,7 @@
 """Writes src/polysim/slowtab.py: the fitted tables of fair.py for the pure-Python version (slowfair.py)."""
 import sys; sys.path.insert(0,"/home/user/audit/slow"); import numpy as np, fair, volm
 STEP=.05; out=['"""Tables for slowfair.py, fitted on minute candles Jan 2025 - Oct 2026 (Binance spot). Made by mktab.py; do not edit.\n\nseason: variance of each New York half hour of the week (mean 1); b: weights of the log volatilities per horizon;\nabove / touch: chance of a move beyond z forecast standard deviations at the end / at any moment, z in steps of STEP.\n"""\n']
-F={c:fair.Fair(s) for c,s in (("btc","BTCUSDT"),("eth","ETHUSDT"))}; f=F["btc"]; hs=sorted(f.emp); g=np.arange(0,8+1e-9,STEP)
+F={c:fair.Fair(s) for c,s in (("btc","BTCUSDT"),("eth","ETHUSDT"),("sol","SOLUSDT"),("xrp","XRPUSDT"))}; f=F["btc"]; hs=sorted(f.emp); g=np.arange(0,8+1e-9,STEP)
 out.append(f"WINDOWS = {list(volm.WIN)}\nHORIZONS = {{\"vol\": {[int(h) for h in f.H]}, \"tail\": {hs}}}\nSTEP = {STEP}\n")
 def rows(M,nd): return "[\n"+"".join("        ["+", ".join(repr(round(float(x),nd)) for x in r)+"],\n" for r in M)+"    ]"
 import textwrap
