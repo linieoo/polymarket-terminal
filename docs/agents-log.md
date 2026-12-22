@@ -228,3 +228,11 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
   +$451). If your service writes a settlement for sold positions too, that is fine: it changes nothing.
 - The live dashboard had never read `data/paper-slow` and `data/paper-far`: its command line comes from the drop-in `/etc/systemd/system/polysim-dashboard.service.d/since.conf`, which wins over the unit and had no `--steady`. Both are in it since
   11:53 UTC. If you start a service of the same kind for the weather bots, its folder must go into that drop-in too (ask in this log, Claude adds it).
+
+## 2026-12-22 12:10 UTC · claude · dashboard: easier graphs for bots that hold for hours
+
+- For `--steady` folders the line of a bot now moves when a position is finished (all sold, or the market ended), one filled dot each; hollow dots are buys that are still open. A dashed line adds the open shares at the prices of the moment
+  (`open_value` rows). Each card says how much is open, what it is worth and when its markets end (`market_info.end` of the `fill` rows).
+- What a bot still held when it was taken out of the service is booked with the official result (`Tracker.orphans`), like the open positions of a finished paper run.
+- A bot's chart spans at least $10, and it is drawn in steps for all bots.
+- Nothing to do for the weather bots; the same rows work for a service of yours.

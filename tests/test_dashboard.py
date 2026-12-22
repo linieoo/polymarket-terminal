@@ -1,6 +1,6 @@
 """polysim-dashboard's P&L tracker on made-up telemetry rows."""
 
-from polysim.dashboard import Tracker
+from polysim.dashboard import Tracker, merged
 
 
 def test_tracker_books_one_point_per_settled_window():
@@ -236,23 +236,53 @@ def test_a_steady_service_keeps_its_open_positions_next_to_the_newest_run(tmp_pa
 
 def test_a_slow_bots_position_is_finished_when_all_of_it_is_sold():
     """polysim-slow writes no settlement for what it sold before the market's end."""
-    row = {"type": "fill", "bot_id": "v1", "asset": "Y", "market": "m", "liquidity": "taker"}
+    row = {"type": "fill", "bot_id": "v1", "asset": "Y", "market": "m", "slug": "btc-above", "liquidity": "taker", "market_info": {"end": 9}}
     buy = {**row, "side": "BUY", "price_u": 500_000, "size_u": 20_000_000, "fee": "0.05", "ts": 1}
     sales = [{**row, "side": "SELL", "price_u": 600_000, "size_u": 15_000_000, "fee": "0.04", "ts": 2},
              {**row, "side": "SELL", "price_u": 560_000, "size_u": 5_000_000, "fee": "0.01", "ts": 3}]
-    t = Tracker(sold_is_done=True)
+    t = Tracker(slow=True)
     t.row({"type": "bot_run", "bot_id": "v1", "params": {"bankroll": 1000}})
     for r in (buy, sales[0]):
         t.row(r)
-    (b,) = t.snapshot()["bots"]
-    assert (b["pnl"], b["windows"], b["open_cost"]) == (0.0, 0, 1.09)
+    snap = t.snapshot()
+    (b,) = snap["bots"]
+    assert (b["pnl"], b["windows"], b["open_cost"], b["open_n"], b["open_ends"], b["slow"]) == (0.0, 0, 1.09, 1, [9000], True)
+    assert [x[:4] for x in snap["trades"]["v1"]] == [[1, 0.0, None, "BUY"], [2, 0.0, None, "SELL"]]
     t.row(sales[1])
     snap = t.snapshot()
     (b,) = snap["bots"]
-    assert (b["pnl"], b["windows"], b["open_cost"], b["balance"], b["fees"]) == (1.7, 1, 0.0, 1001.7, 0.1)
-    assert snap["series"]["v1"] == [(3, 1.7)] and round(sum(x[2] for x in snap["trades"]["v1"]), 2) == 1.7
-    assert t.positions["v1"][0][3] is True and t.positions["v1"][0][-1] == 1.7
+    assert (b["pnl"], b["windows"], b["open_cost"], b["balance"], b["fees"], b["open_n"]) == (1.7, 1, 0.0, 1001.7, 0.1, 0)
+    # one point, when it was finished: bought at 50c, sold at 59c on average, opened at 1
+    assert snap["series"]["v1"] == [(3, 1.7)] and snap["trades"]["v1"] == [[3, 1.7, 1.7, "SOLD", 0.5, 20.0, True, 0.59, 1]]
+    assert t.positions["v1"][0][2:4] == ["btc-above", True] and t.positions["v1"][0][-1] == 1.7
     t.row({**buy, "ts": 4})  # bought again and held to the end
     t.row({"type": "settlement", "bot_id": "v1", "asset": "Y", "market": "m", "payout": "0", "winner": False, "ts": 9})
-    (b,) = t.snapshot()["bots"]
+    snap = t.snapshot()
+    (b,) = snap["bots"]
     assert (b["pnl"], b["windows"], b["open_cost"], b["balance"]) == (-8.35, 2, 0.0, 991.65)
+    assert snap["trades"]["v1"][1] == [9, -8.35, -10.05, "ENDED", 0.5, 20.0, False, 0.0, 4]
+
+
+def test_the_open_shares_of_a_slow_bot_are_drawn_at_todays_prices():
+    t = Tracker(slow=True)
+    fill = {"type": "fill", "bot_id": "v1", "market": "m", "liquidity": "taker", "fee": "0", "side": "BUY", "price_u": 500_000, "size_u": 20_000_000}
+    t.row({**fill, "asset": "A", "ts": 1})
+    t.row({**fill, "asset": "B", "ts": 1})
+    t.row({"type": "open_value", "bot_id": "v1", "value": 26.0, "cost": 20.0, "ts": 5})
+    t.row({**fill, "asset": "A", "ts": 6, "side": "SELL", "price_u": 800_000})
+    t.row({"type": "open_value", "bot_id": "v1", "value": 9.0, "cost": 10.0, "ts": 7})
+    snap = t.snapshot()
+    assert snap["series"]["v1"] == [(6, 6.0)] and snap["worth"]["v1"] == [(5, 6.0), (7, 5.0)]
+    assert merged([], [t]).snapshot()["worth"] == snap["worth"]
+
+
+def test_what_a_stopped_slow_bot_still_held_is_booked_with_the_official_result():
+    t = Tracker(slow=True)
+    fill = {"type": "fill", "market": "m", "liquidity": "taker", "fee": "0", "side": "BUY", "price_u": 400_000, "size_u": 10_000_000}
+    for bot, start in (("old", 100), ("new", 100), ("new", 200)):  # "old" is not there any more after the restart
+        t.row({"type": "bot_run", "bot_id": bot, "start": start, "params": {"bankroll": 1000}})
+    t.row({**fill, "bot_id": "old", "asset": "A", "ts": 1})
+    t.row({**fill, "bot_id": "new", "asset": "A", "ts": 1})
+    assert t.orphans() == {("old", "A")}
+    assert t.settle_late({"A": ["m", True, 50]}) == 1 and not t.orphans()
+    assert {b["bot"]: (b["pnl"], b["open_n"]) for b in t.snapshot()["bots"]} == {"old": (6.0, 0), "new": (0.0, 1)}

@@ -244,6 +244,17 @@ def clip(pts: list, frm: int | None, to: int | None) -> list:
     return pts[max(0, lo - 1):hi]
 
 
+def with_open(settled: list, worth: list) -> list:
+    """Settled P&L ([(ts, total)]) plus what the open shares stood at, at every moment of ``worth`` ([(ts, that)])."""
+    out, i, total = [], 0, 0.0
+    for ts, x in worth:
+        while i < len(settled) and settled[i][0] <= ts:
+            total = settled[i][1]
+            i += 1
+        out.append((ts, round(total + x, 2)))
+    return out
+
+
 def thin(pts: list, n: int = 500) -> list:
     """At most about n points: the series cut into n/2 equal runs, each
     keeping its lowest and highest point (in time order), so peaks and
@@ -268,14 +279,22 @@ def thin(pts: list, n: int = 500) -> list:
     return out
 
 
+def held(fills: list) -> float:
+    """Shares left of an asset's fills ([ts, side, price, shares, fee, liquidity])."""
+    return sum(f[3] if f[1] == "BUY" else -f[3] for f in fills)
+
+
 class Tracker:
     """Settled P&L per bot from telemetry rows (fills and settlements).
 
-    ``sold_is_done``: a position counts as finished once all of it is sold. The slow bots need that: they write a
-    settlement only for what they still hold at the end. The paper engine writes one for every asset it traded."""
+    ``slow``: rows of the slow bots, which hold a position for hours and may sell it long before the market's end. They
+    write a settlement only for what they still hold then (the paper engine writes one for every asset it traded), so a
+    position is finished once all of it is sold. And the chart gets one point per position, at the moment it was finished,
+    instead of one per trade."""
 
-    def __init__(self, sold_is_done: bool = False) -> None:
-        self.sold_is_done = sold_is_done
+    def __init__(self, slow: bool = False) -> None:
+        self.slow: set[str] = set()  # its slow bots
+        self._slow = slow
         self.cost: dict[tuple[str, str], float] = defaultdict(float)  # (bot, asset) -> money in (fees included)
         self.fees: dict[str, float] = defaultdict(float)
         self.fills: dict[str, int] = defaultdict(int)
@@ -297,6 +316,9 @@ class Tracker:
         self.trades: dict[str, list] = defaultdict(list)  # bot -> [ts, pnl, side, price, shares, won]
         self.positions: dict[str, list] = defaultdict(list)  # bot -> settled positions (see _position)
         self.open_pnl: dict[str, float] = {}  # bot -> what its open shares would fetch now, less their cost
+        self.worth: dict[str, list] = defaultdict(list)  # bot -> [(ts, that)], as often as the bot wrote it
+        self.full_worth: dict[str, list] = {}
+        self.ends: dict[str, int] = {}  # asset -> its market's end (ms), where a fill says so
 
     def row(self, r: dict) -> None:
         t = r.get("type")
@@ -321,21 +343,27 @@ class Tracker:
                 self.capital[bot] += notional + fee
             fills = self.open_fills[(bot, asset)]
             fills.append([r["ts"], r["side"], r["price_u"] / 1e6, r["size_u"] / 1e6, fee, liq])
-            if self.sold_is_done and not buy and sum(f[3] if f[1] == "BUY" else -f[3] for f in fills) < 0.01:
-                self._sold_out(bot, asset, r)
+            if self._slow:
+                self.slow.add(bot)
+                if end := (r.get("market_info") or {}).get("end"):
+                    self.ends[asset] = int(end * 1000)
+                if not buy and held(fills) < 0.01:
+                    self._sold_out(bot, asset, r)
         elif t == "settlement":
             bot, asset, market = r["bot_id"], r["asset"], r.get("market", "")
             if (bot, asset) in self.seen_asset:
                 return
             self.seen_asset.add((bot, asset))
             fills = self.open_fills.pop((bot, asset), [])
-            held = sum(f[3] if f[1] == "BUY" else -f[3] for f in fills)
+            left = held(fills)
             payout = float(r.get("payout") or 0)
-            per_share = payout / held if held > 1e-9 else 0.0
-            for ts, sd, px, sh, fee, _ in fills:  # each trade's own settled P&L
+            per_share = payout / left if left > 1e-9 else 0.0
+            for ts, sd, px, sh, fee, _ in fills if not self._slow else ():  # each trade's own settled P&L
                 sign = 1.0 if sd == "BUY" else -1.0
                 self.trades[bot].append([ts, sign * sh * (per_share - px) - fee, sd, px, sh, bool(r.get("winner"))])
             pnl = payout - self.cost.pop((bot, asset), 0.0)
+            if self._slow and fills:
+                self._finished(bot, fills, "ENDED", payout, pnl, bool(r.get("winner")), r["ts"])
             fees = sum(f[4] for f in fills)
             if fills:
                 self.positions[bot].append(self._position(r, fills, payout, pnl, fees))
@@ -351,35 +379,45 @@ class Tracker:
 
         elif t == "open_value":
             self.open_pnl[r["bot_id"]] = round(r["value"] - r["cost"], 2)
+            self.worth[r["bot_id"]].append((r["ts"], r["value"] - r["cost"]))
 
     def _sold_out(self, bot: str, asset: str, r: dict) -> None:
-        """Book a position at its last sale (``r``), each buy against the average price of the sales."""
+        """Book a slow bot's position at its last sale (``r``)."""
         fills = self.open_fills.pop((bot, asset))
-        sales = [f for f in fills if f[1] != "BUY"]
-        exit_price = sum(f[2] * f[3] for f in sales) / sum(f[3] for f in sales)
         pnl, fees = -self.cost.pop((bot, asset)), sum(f[4] for f in fills)
-        for ts, sd, px, sh, fee, _ in fills:
-            sign = 1.0 if sd == "BUY" else -1.0
-            self.trades[bot].append([ts, sign * sh * (exit_price - px) - fee, sd, px, sh, pnl > 0])
+        self._finished(bot, fills, "SOLD", 0.0, pnl, pnl > 0, r["ts"])
         self.positions[bot].append(self._position({**r, "winner": pnl > 0}, fills, 0.0, pnl, fees))
         self.windows[bot].append((r["ts"], pnl))
         self.wfees[bot] += fees
+
+    def _finished(self, bot: str, fills: list, how: str, payout: float, pnl: float, won: bool, ts: int) -> None:
+        """A slow bot's position as one point of its chart: average price in and out, shares, and when it was opened."""
+        bought = sum(f[3] for f in fills if f[1] == "BUY")
+        paid = sum(f[2] * f[3] for f in fills if f[1] == "BUY")
+        got = sum(f[2] * f[3] for f in fills if f[1] != "BUY") + payout
+        self.trades[bot].append([ts, pnl, how, round(paid / bought, 4), bought, won, round(got / bought, 4), fills[0][0]])
 
     def started(self) -> set[str]:
         """The bots of the newest start, for a run that continues through restarts."""
         new = max((x["start"] or 0 for x in self.runs.values()), default=0)
         return {b for b, x in self.runs.items() if (x["start"] or 0) == new}
 
+    def orphans(self) -> set[tuple[str, str]]:
+        """(bot, asset) of the open positions nobody will book any more: of a finished run all of them, in a run that
+        continues through restarts those of the bots that were taken out."""
+        running = self.started() if self._slow else set()
+        return {key for key in self.open_fills if key[0] not in running}
+
     def settle_late(self, results: dict[str, list]) -> int:
-        """Book open positions whose market resolved after the run had ended (``results``: asset ->
-        [market, won, closed ms]). Returns how many were booked."""
+        """Book the ``orphans`` whose market has resolved (``results``: asset -> [market, won, closed ms]). Returns how
+        many were booked."""
         n = 0
-        for (bot, asset), fills in list(self.open_fills.items()):
+        for bot, asset in self.orphans():
             if asset in results:
                 market, won, ts = results[asset]
-                held = sum(f[3] if f[1] == "BUY" else -f[3] for f in fills)
+                fills = self.open_fills[bot, asset]
                 self.row({"type": "settlement", "bot_id": bot, "market": market, "asset": asset, "winner": won,
-                          "payout": held if won else 0.0, "ts": max(ts, fills[-1][0])})
+                          "payout": held(fills) if won else 0.0, "ts": max(ts, fills[-1][0])})
                 n += 1
         return n
 
@@ -391,12 +429,12 @@ class Tracker:
         s = [f for f in fills if f[1] != "BUY"]
         bought, sold = sum(f[3] for f in b), sum(f[3] for f in s)
         mk = sum(f[3] for f in fills if f[5] == "maker")
-        held = bought - sold
-        return [fills[0][0], r.get("ts"), r.get("market", ""), bool(r.get("winner")),
+        left = bought - sold
+        return [fills[0][0], r.get("ts"), r.get("slug") or r.get("market", ""), bool(r.get("winner")),
                 round(mk, 2), round(bought + sold - mk, 2),
                 round(bought, 2), round(sum(f[2] * f[3] for f in b) / bought, 4) if bought else None,
                 round(sold, 2), round(sum(f[2] * f[3] for f in s) / sold, 4) if sold else None,
-                round(payout / held, 4) if held > 1e-9 else None,
+                round(payout / left, 4) if left > 1e-9 else None,
                 round(sum(f[2] * f[3] + f[4] for f in b), 2), round(pnl + fees, 2), round(fees, 2), round(pnl, 2)]
 
     def _close(self, bot: str, key, ts: int) -> None:
@@ -415,7 +453,11 @@ class Tracker:
         that time range of the series (thinned within it)."""
         self.flush_single()
         bots = sorted(set(self.windows) | set(self.fills) | self.known)
-        table, series = [], {}
+        table, series, worth = [], {}, {}
+        open_: dict[str, list[str]] = defaultdict(list)  # bot -> assets it holds
+        for (b, asset), fs in self.open_fills.items():
+            if held(fs) >= 0.01:
+                open_[b].append(asset)
         for b in bots:
             done = sorted(self.windows.get(b, []))  # by settlement time: rows can come out of order
             ws = [x for _, x in done]
@@ -429,6 +471,10 @@ class Tracker:
             self.full_series[b] = pts
             pts = clip(pts, frm, to)
             series[b] = thin(pts, n) if n else pts
+            if b in self.worth:  # with the open shares at the prices of the moment
+                self.full_worth[b] = pts = with_open(self.full_series[b], self.worth[b])
+                pts = clip(pts, frm, to)
+                worth[b] = thin(pts, max(2, n // 4)) if n else pts
             open_cost = sum(v for (bb, _), v in self.cost.items() if bb == b and v > 0)
             fills, maker, cap = self.fills.get(b, 0), self.maker.get(b, 0), self.capital.get(b, 0.0)
             run_pnl = cum if self.run_pnl is None else self.run_pnl.get(b, 0.0)
@@ -442,6 +488,8 @@ class Tracker:
                           "rebate_base": round(self.rebate_base.get(b, 0.0), 2), "capital": round(cap, 2),
                           "roi": round(cum / cap, 4) if cap > 0 else None,
                           "open_cost": round(open_cost, 2), "open_pnl": self.open_pnl.get(b) if open_cost > 0 else None,
+                          "open_n": len(open_[b]), "open_ends": sorted({self.ends[a] for a in open_[b] if a in self.ends}),
+                          "slow": b in self.slow,
                           "balance": round(bank + run_pnl - open_cost, 2) if bank else None,
                           "strategy": (self.runs.get(b) or {}).get("strategy", ""),
                           "desc": describe(b, self.runs.get(b))})
@@ -449,14 +497,14 @@ class Tracker:
         for b in bots:
             pend = [[f[0], None, f[1], f[2], f[3], None] for (bb, _), fs in self.open_fills.items() if bb == b for f in fs]
             cum, pts = 0.0, []
-            for ts, pnl, sd, px, sh, won in sorted(self.trades.get(b, []) + pend, key=lambda x: x[0]):
+            for ts, pnl, sd, px, sh, won, *more in sorted(self.trades.get(b, []) + pend, key=lambda x: x[0]):
                 if pnl is not None:
                     cum += pnl
-                pts.append([ts, round(cum, 2), None if pnl is None else round(pnl, 2), sd, px, round(sh, 2), won])
+                pts.append([ts, round(cum, 2), None if pnl is None else round(pnl, 2), sd, px, round(sh, 2), won, *more])
             self.full_trades[b] = pts
             pts = clip(pts, frm, to)
             trades[b] = thin(pts, n) if n else pts
-        return {"bots": table, "series": series, "trades": trades}
+        return {"bots": table, "series": series, "trades": trades, "worth": worth}
 
 
 def merged(trackers: list[Tracker], steady: list[Tracker] = []) -> Tracker:
@@ -474,6 +522,10 @@ def merged(trackers: list[Tracker], steady: list[Tracker] = []) -> Tracker:
             m.trades[b].extend(tr)
         for b, ps in t.positions.items():
             m.positions[b].extend(ps)
+        for b, ws in t.worth.items():
+            m.worth[b].extend(ws)
+        m.ends.update(t.ends)
+        m.slow |= t.slow
         for src, dst in ((t.fills, m.fills), (t.maker, m.maker)):
             for b, x in src.items():
                 dst[b] += x
@@ -539,7 +591,7 @@ class Follower(threading.Thread):
         super().__init__(daemon=True)
         self.paper_dir, self.run_name, self.since = paper_dir, run, since
         # folders of services that keep one run through restarts (polysim-slow): folder -> tracker
-        self.steady: dict[str, Tracker] = {str(p): Tracker(sold_is_done=True) for p in steady}
+        self.steady: dict[str, Tracker] = {str(p): Tracker(slow=True) for p in steady}
         self.results = results  # looks up asset -> [market, won, closed ms] (official.fetch_results)
         self.late: dict[str, list] | None = None  # results found so far, kept in LATE
         self.late_next, self.late_wait, self.late_miss = 0.0, 60.0, []
@@ -585,13 +637,14 @@ class Follower(threading.Thread):
     LATE = "late-results.json"  # official results of markets that were still open when their run ended
 
     def _settle_late(self) -> None:
-        """A restart cuts a run's open positions off before they settle: book them with the official
-        result, so the charts lose no trade. Looks up once a minute, less often while nothing new comes."""
+        """A restart cuts a run's open positions off before they settle, and nobody books those of a slow bot that was
+        taken out: book them with the official result, so the charts lose no trade. Looks up once a minute, less often
+        while nothing new comes."""
         if self.results is None:
             return
         with self.lock:
-            old = [self.trackers[r] for r in list(self.trackers)[:-1]]
-            want = {a for t in old for _, a in t.open_fills}
+            old = [*(self.trackers[r] for r in list(self.trackers)[:-1]), *self.steady.values()]
+            want = {a for t in old for _, a in t.orphans()}
         if not want:
             return
         path = self.paper_dir / self.LATE
@@ -730,7 +783,8 @@ class Follower(threading.Thread):
             if hit is None:
                 m = self._cache[2]
                 cut = lambda full: {b: thin(clip(v, frm, to), 500) for b, v in full.items()}
-                hit = json.dumps({"from": frm, "to": to, "series": cut(m.full_series), "trades": cut(m.full_trades)},
+                hit = json.dumps({"from": frm, "to": to, "series": cut(m.full_series), "trades": cut(m.full_trades),
+                                  "worth": cut(m.full_worth)},
                                  separators=(",", ":")).encode()
                 if len(self._ranges) >= 8 or any(k[0] != self.version for k in self._ranges):
                     self._ranges = {}
@@ -794,6 +848,7 @@ td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#161a23}
 <div style="overflow:auto"><table id="t"></table></div></div>
 <div class="row" style="margin:4px 0 10px"><b>Per bot</b><span class="sp"></span>
 <button data-m="trade" class="on">per trade</button><button data-m="window">per window</button>
+<span class="meta">hollow dot: bought, still open · dashed line (v bots): with the open shares at the prices of the moment</span>
 <label class="mute"><input type="checkbox" id="sameaxis"> same time axis</label>
 <label class="mute"><input type="checkbox" id="showgrid" checked> show per-bot charts</label></div>
 <div id="grid"></div>
@@ -890,27 +945,31 @@ function initZoom(){const c=$("big");
   c.addEventListener("mousedown",e=>{if(!BIG)return;const x=e.clientX-c.getBoundingClientRect().left;DRAG={x,a:BIG.t0,b:BIG.t1,shift:e.shiftKey,x2:null};c.style.cursor=e.shiftKey?"crosshair":"grabbing";hideTip()});
   addEventListener("mouseup",e=>{if(!DRAG)return;const d=DRAG;DRAG=null;c.style.cursor="";if(d.shift&&d.x2!=null&&Math.abs(d.x2-d.x)>5&&BIG){const{t0,t1,L,R,W}=BIG,tt=x=>t0+(x-L)/(W-L-R)*(t1-t0);zoomTo(tt(Math.min(d.x,d.x2)),tt(Math.max(d.x,d.x2)))}else if(!d.shift&&VIEW){fetchRange()}else big(last)});
   c.addEventListener("dblclick",()=>{VIEW=null;spanBar();fetchRange(0);render()})}
-function panel(c,s,t0,t1,hi,marks,bk){
-  const [g,W,H]=setup(c),L=60,R=10,T=8,B=24;let y0=0,y1=0;s.forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
-  if(y1==y0)y1=y0+1;const pad=(y1-y0)*.1;y0-=pad;y1+=pad;const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks);c._X=X;
+const LEAST=10; // dollars a bot's chart spans at least: a loss of $4 must not look like a crash
+function panel(c,s,t0,t1,hi,marks,bk,wo){
+  const [g,W,H]=setup(c),L=60,R=10,T=8,B=24;let y0=0,y1=0;[...s,...(wo||[])].forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
+  if(y1-y0<LEAST){const m=(LEAST-(y1-y0))/2;y0-=m;y1+=m}const pad=(y1-y0)*.1;y0-=pad;y1+=pad;const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks);c._X=X;
   if(!s.length){g.fillStyle="#7d8597";g.fillText(mode=="trade"?"no trades yet":"no settled windows yet",L+10,Y(0)-6);return}
-  const pts=[[s[0][0],0],...s],z=Y(0);
+  const pts=[[s[0][0],0]],z=Y(0);s.forEach(p=>{pts.push([p[0],pts[pts.length-1][1]]);pts.push(p)}); // steps: between two trades nothing happened
   for(const [cl,fill,top,h] of [["#3fb950","rgba(63,185,80,.13)",T,z-T],["#f85149","rgba(248,81,73,.13)",z,H-B-z]]){
     g.save();g.beginPath();g.rect(L,top,W-L-R,h);g.clip();g.beginPath();g.moveTo(X(pts[0][0]),z);pts.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(pts[pts.length-1][0]),z);g.closePath();g.fillStyle=fill;g.fill();
     g.beginPath();pts.forEach(([t,v],i)=>i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v)));g.strokeStyle=cl;g.lineWidth=1.8;g.stroke();
     if(s.length<400)s.forEach(p=>{g.beginPath();g.arc(X(p[0]),Y(p[1]),2.2,0,7);if(mode=="trade"&&p[2]==null){g.strokeStyle=cl;g.lineWidth=1;g.stroke()}else{g.fillStyle=cl;g.fill()}});g.restore()}
   (bk||[]).forEach(([a,b])=>{const v0=valAt(s,a);if(v0==null)return;const e=Math.min(b,t1,s[s.length-1][0]),seg=s.filter(([t])=>t>=a&&t<=e);
     g.beginPath();g.moveTo(X(a),Y(v0));seg.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(e),Y(seg.length?seg[seg.length-1][1]:v0));g.strokeStyle="#12151c";g.lineWidth=3.5;g.stroke();g.strokeStyle="#7d8597";g.lineWidth=1.6;g.setLineDash([2,3]);g.stroke();g.setLineDash([]);g.lineWidth=1});
+  if(wo&&wo.length>1){g.beginPath();wo.forEach(([t,v],i)=>i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v)));g.strokeStyle="#cfd5e1";g.lineWidth=1.3;g.setLineDash([4,3]);g.stroke();g.setLineDash([]);g.lineWidth=1}
   if(hi!=null){const p=s[hi],x=X(p[0]);g.strokeStyle="#8b93a3";g.setLineDash([3,3]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);g.beginPath();g.arc(x,Y(p[1]),4.5,0,7);g.strokeStyle="#fff";g.stroke()}}
 function tipHtml(b,p){const t=new Date(p[0]).toLocaleTimeString();
   if(mode=="window")return `<b>${b}</b> · ${t}<br>window P&amp;L <span class="${cls(p[2])}">${sgn(p[2])}</span><br>total <span class="${cls(p[1])}">${sgn(p[1])}</span>`;
-  return `<b>${b}</b> · ${t}<br>${p[3]} ${p[5]} shares @ ${(p[4]*100).toFixed(0)}c`+(p[2]==null?`<br><span class="mute">not settled yet</span>`:`<br>trade P&amp;L <span class="${cls(p[2])}">${sgn(p[2])}</span> (${p[6]?"won":"lost"})`)+`<br>total <span class="${cls(p[1])}">${sgn(p[1])}</span>`}
+  const c=x=>(x*100).toFixed(1).replace(/\\.0$/,"")+"c",at=x=>new Date(x).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+  if(p[3]=="SOLD"||p[3]=="ENDED")return `<b>${b}</b> · ${t}<br>${p[5]} shares bought at ${c(p[4])} (${at(p[8])})<br>${p[3]=="SOLD"?"sold at "+c(p[7]):"kept to the end, "+(p[6]?"won":"lost")+": "+c(p[7])+" a share"}<br>profit <span class="${cls(p[2])}">${sgn(p[2])}</span><br>total <span class="${cls(p[1])}">${sgn(p[1])}</span>`;
+  return `<b>${b}</b> · ${t}<br>${p[3]} ${p[5]} shares @ ${(p[4]*100).toFixed(0)}c`+(p[2]==null?`<br><span class="mute">still open</span>`:`<br>trade P&amp;L <span class="${cls(p[2])}">${sgn(p[2])}</span> (${p[6]?"won":"lost"})`)+`<br>total <span class="${cls(p[1])}">${sgn(p[1])}</span>`}
 function pts(d,b){if(mode=="trade")return d.trades[b]||[];let prev=0;return (d.series[b]||[]).map(([t,v])=>{const r=[t,v,+(v-prev).toFixed(2)];prev=v;return r})}
 function shown(d){const run=new Set(d.running||[]),st=$("showstop").checked;return d.bots.filter(b=>st||run.has(b.bot))}
 function kpis(d){const bs=shown(d).filter(b=>sel.has(b.bot)),S=k=>bs.reduce((a,b)=>a+(b[k]||0),0);
   const k=[["Net P&L",sgn(S("pnl")),cls(S("pnl")),`${bs.length} bots selected`],["Trading P&L",sgn(S("trading")),cls(S("trading")),"settled payout − cost, before fees"],
    ["Fees paid",money(S("fees")),"",`${S("taker")} taker fills`],["Rebates","$0.00","",`base ${money(S("rebate_base"))} · 0% at our tier`],["Rewards","not modelled","mute","liquidity rewards"],
-   ["Capital deployed",money(S("capital"),0),"","buys incl. fees"],["Trades",S("fills").toLocaleString(),"",`${S("maker").toLocaleString()} maker · ${S("taker").toLocaleString()} taker`]];
+   ["Open now",sgn(S("open_pnl")),cls(S("open_pnl")),`${money(S("open_cost"),0)} in open shares (value: v bots only)`],["Capital deployed",money(S("capital"),0),"","buys incl. fees"],["Trades",S("fills").toLocaleString(),"",`${S("maker").toLocaleString()} maker · ${S("taker").toLocaleString()} taker`]];
   $("kpis").innerHTML=k.map(([l,v,c,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`).join("")}
 function families(d){const bs=shown(d).map(b=>b.bot);
   $("fams").innerHTML=FAMS.map(([name],i)=>{const own=bs.filter(b=>famOf(b)==i);
@@ -930,29 +989,33 @@ function table(d){const run=new Set(d.running||[]);const bs=[...shown(d)].sort((
   t.querySelectorAll("input").forEach(e=>e.onchange=()=>{e.checked?sel.add(e.dataset.b):sel.delete(e.dataset.b);save();render()});
   infoTips(t)}
 function infoTips(root){root.querySelectorAll(".info").forEach(e=>{e.onmousemove=ev=>showTip(ev,esc(e.dataset.d)||"no description");e.onmouseleave=hideTip})}
+// what a slow bot holds: how much, what it is worth now, and when its markets end
+function openLine(b){if(!b.slow)return "";if(!b.open_n)return `<div class="meta">nothing open</div>`;
+  const e=b.open_ends||[],f=t=>new Date(t).toLocaleString([],{...(t-nowT()>20*3600e3?{month:"short",day:"numeric"}:{}),hour:"2-digit",minute:"2-digit"});
+  return `<div class="meta">open: ${b.open_n} position${b.open_n>1?"s":""} for ${money(b.open_cost,0)}${b.open_pnl==null?"":`, now <span class="${cls(b.open_pnl)}">${sgn(b.open_pnl)}</span>`}${e.length?` · ${e.length>1?`end ${f(e[0])} to ${f(e[e.length-1])}`:`${b.open_n>1?"end":"ends"} ${f(e[0])}`}`:""}</div>`}
 function grid(d){const g=$("grid");if(!$("showgrid").checked){g.innerHTML="";return}
   const vr=$("sync").checked?viewRange():null,S=vr?src():d,rb=!!vr&&$("rebase").checked;
   const ptsR=b=>{let s=pts(S,b);if(!vr)return s;const v0=valAt(s,vr[0]),bs=rb?(v0||0):0;s=s.filter(p=>p[0]>=vr[0]&&p[0]<=vr[1]);return bs?s.map(p=>[p[0],+(p[1]-bs).toFixed(2),...p.slice(2)]):s};
   let t0=Infinity,t1=-Infinity;if(vr){[t0,t1]=vr}else d.bots.forEach(b=>pts(d,b.bot).forEach(([t])=>{t0=Math.min(t0,t);t1=Math.max(t1,t)}));if(!isFinite(t0)){t0=Date.now()-3600e3;t1=Date.now()}if(t1==t0)t1=t0+60e3;
   const run=new Set(d.running||[]),bs=shown(d).filter(b=>sel.has(b.bot)).sort((a,b)=>(run.has(b.bot)-run.has(a.bot))||b.pnl-a.pnl);
   g.innerHTML=bs.map(b=>`<div class="card${openTr.has(b.bot)?" wide":""}"><h2><span class="sw" style="background:${col(b.bot)}"></span>${esc(b.bot)}<span class="info" data-d="${esc(b.desc||b.strategy||"")}">i</span>${run.has(b.bot)?"":'<span class="stop">stopped</span>'}<span class="${cls(b.pnl)}">${sgn(b.pnl)}</span>`+
-   `<span class="meta">${b.fills} trades (${b.maker} maker / ${b.taker} taker) · ${b.windows} windows${b.win_rate==null?"":" · "+(b.win_rate*100).toFixed(0)+"% won"}</span><span class="sp"></span><button data-tr="${esc(b.bot)}" class="${openTr.has(b.bot)?"on":""}">trades</button></h2>`+
+   `<span class="meta">${b.fills} trades (${b.maker} maker / ${b.taker} taker) · ${b.windows} ${b.slow?"finished":"windows"}${b.win_rate==null?"":" · "+(b.win_rate*100).toFixed(0)+"% won"}</span><span class="sp"></span><button data-tr="${esc(b.bot)}" class="${openTr.has(b.bot)?"on":""}">trades</button></h2>`+openLine(b)+
    `<canvas data-b="${esc(b.bot)}"></canvas><div class="tr" data-trb="${esc(b.bot)}" style="display:${openTr.has(b.bot)?"block":"none"}"></div></div>`).join("");
   g.querySelectorAll("canvas").forEach(c=>{const s=ptsR(c.dataset.b);let a=t0,b=t1;if(!vr&&!$("sameaxis").checked&&s.length){a=s[0][0];b=s[s.length-1][0];if(b-a<600e3){const m=(a+b)/2;a=m-300e3;b=m+300e3}const p=(b-a)*.03;a-=p;b+=p}
-    const mk=refillMarks(d,[{bot:c.dataset.b}]),bk=broke(d,c.dataset.b);
-    panel(c,s,a,b,null,mk,bk);c.onmousemove=e=>{if(!s.length)return;const x=e.clientX-c.getBoundingClientRect().left;let bi=0,bd=1e9;s.forEach((p,i)=>{const dd=Math.abs(c._X(p[0])-x);if(dd<bd){bd=dd;bi=i}});panel(c,s,a,b,bi,mk,bk);
-      const tx=a+(x-60)/(c.clientWidth-70)*(b-a);showTip(e,refillNear(tx,6*(b-a)/(c.clientWidth-70),mk)+brokeNear(tx,bk)+tipHtml(c.dataset.b,s[bi]))};
-    c.onmouseleave=()=>{hideTip();panel(c,s,a,b,null,mk,bk)}});
+    const mk=refillMarks(d,[{bot:c.dataset.b}]),bk=broke(d,c.dataset.b),w_=(S.worth||{})[c.dataset.b]||[],w0=vr&&rb?(valAt(pts(S,c.dataset.b),vr[0])||0):0,wo=w_.filter(p=>p[0]>=a&&p[0]<=b).map(p=>[p[0],p[1]-w0]);
+    panel(c,s,a,b,null,mk,bk,wo);c.onmousemove=e=>{if(!s.length)return;const x=e.clientX-c.getBoundingClientRect().left;let bi=0,bd=1e9;s.forEach((p,i)=>{const dd=Math.abs(c._X(p[0])-x);if(dd<bd){bd=dd;bi=i}});panel(c,s,a,b,bi,mk,bk,wo);
+      const tx=a+(x-60)/(c.clientWidth-70)*(b-a);showTip(e,refillNear(tx,6*(b-a)/(c.clientWidth-70),mk)+brokeNear(tx,bk)+tipHtml(c.dataset.b,s[bi])+((v=>v==null?"":`<br><span class="mute">with the open shares, prices of ${hhmm(tx,0)}:</span> <span class="${cls(v)}">${sgn(v)}</span>`)(valAt(wo,tx))))};
+    c.onmouseleave=()=>{hideTip();panel(c,s,a,b,null,mk,bk,wo)}});
   g.querySelectorAll("button[data-tr]").forEach(e=>e.onclick=()=>{const b=e.dataset.tr;openTr.has(b)?openTr.delete(b):openTr.add(b);grid(d)});
   openTr.forEach(b=>loadTrades(b));infoTips(g)}
 const trCache={};
 async function loadTrades(b){const box=document.querySelector(`.tr[data-trb="${CSS.escape(b)}"]`);if(!box)return;
   if(trCache[b]&&trCache[b].v==last.updated){box.innerHTML=trCache[b].h;return}
   try{const ps=await (await fetch("trades?bot="+encodeURIComponent(b)+"&limit=300")).json();
-    let h=`<table><thead><tr><th>opened</th><th>settled</th><th>result</th><th>liq.</th><th>bought</th><th>entry</th><th>sold</th><th>exit</th><th>capital</th><th>trading</th><th>fees</th><th>net</th></tr></thead><tbody>`;
+    let h=`<table><thead><tr><th>opened</th><th>finished</th>${b[0]=="v"?"<th>market</th>":""}<th>result</th><th>liq.</th><th>bought</th><th>entry</th><th>sold</th><th>exit</th><th>capital</th><th>trading</th><th>fees</th><th>net</th></tr></thead><tbody>`;
     ps.forEach(p=>{const liq=(p[4]>0?'<span class="tag mk">M</span> ':"")+(p[5]>0?'<span class="tag tk">T</span>':"");
       const ex=p[9]!=null?(p[9]*100).toFixed(1)+"c":(p[10]==null?"–":(p[10]*100).toFixed(0)+"c");
-      h+=`<tr><td class="mute">${new Date(p[0]).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"})}</td><td>${new Date(p[1]).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</td><td class="${p[3]?"pos":"neg"}">${p[3]?"won":"lost"}</td><td>${liq}</td>`+
+      h+=`<tr><td class="mute">${new Date(p[0]).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"})}</td><td>${new Date(p[1]).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</td>${b[0]=="v"?`<td style="text-align:left">${esc(p[2])}</td>`:""}<td class="${p[3]?"pos":"neg"}">${p[3]?"won":"lost"}</td><td>${liq}</td>`+
        `<td>${p[6]}</td><td>${p[7]==null?"–":(p[7]*100).toFixed(1)+"c"}</td><td>${p[8]||"–"}</td><td>${ex}</td><td>${money(p[11])}</td><td class="${cls(p[12])}">${sgn(p[12])}</td><td>${money(p[13])}</td><td class="${cls(p[14])}"><b>${sgn(p[14])}</b></td></tr>`});
     h+=ps.length?"</tbody></table>":"</tbody></table><div class='mute' style='padding:6px'>no settled positions yet</div>";trCache[b]={v:last.updated,h};box.innerHTML=h}catch(e){box.textContent="could not load trades: "+e}}
 // ---- lag catcher: /health rows every 10 s (own_ms/feed_ms = [p50, p90, max], stall_ms, gc_ms, cpu, load, bots, lag, cause)
