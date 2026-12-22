@@ -72,7 +72,10 @@ DESC = {
     "f3k": "f3 measured from the official strike, looser feed gates.",
     "f3s": "f3 on 5m windows, 2:00-3:40 into the window.",
     "f4": "5m last-15-s leader taker (rarely trades: the leader's book is usually one-sided at 99c).",
-    "f4e": "f4 at 240-280 s, >=5bp, ask 60-90c.",
+    "f4e": "Last-minute leader: 240-280 s into a 5m window it buys the side Bitcoin is on when that is at least 5 basis points past the price "
+           "to beat, the market agrees and the share still costs only 60-90c. $20, held to the end. The only fast bot whose trades were worth "
+           "more 5 seconds later.",
+    "f4g": "f4e with a wider net: from 3 basis points on, 240-285 s. About three times the trades, to learn sooner whether the last minute pays.",
     "s1": "'Only when confident' late taker. One $20 buy per window on an exact strike, last 150 s at 80-95c.",
     "s2": "'Only when confident' late taker. One $20 buy per window on an exact strike, last 90 s at 85-97c.",
     "s3": "'Only when confident' late taker. One $20 buy per window on an exact strike, last 240 s at 70-90c "

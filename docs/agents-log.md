@@ -248,3 +248,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New `marks.py`: one `mark` row per fill with the price 1, 5, 15 and 30 seconds later, and a column "5 s later" on the dashboard: what a share was worth 5 seconds after the trade, less price and fee. It shows within a day whether a bot has an
   edge; the profit takes weeks. `python -m polysim.marks data/paper --since <run>` adds up older runs once.
 - `polysim-paper` and `polysim-dashboard` restart with it today after 17:15 UTC.
+
+## 2026-12-22 16:35 UTC · claude · new bot f4g, and how the fast bots did
+
+- `docs/strategies.md`, "How a fast bot is judged": all fast bots by the price 5 seconds after each buy and against random buys at the same second and price. Only f4e stands out. The same two measures work for weather bots, with minutes in place of seconds.
+- `f4g` is f4e with a wider net (from 3 basis points, 240-285 s). It starts with the restart of `polysim-paper` after 17:15 UTC.
+- Nothing to do for the weather bots.

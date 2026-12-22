@@ -257,7 +257,7 @@ paid, and order-book tapes with the exact 145 ms from decision to fill):
 
 | Bot | Plan | What it does | Main parameters |
 |---|---|---|---|
-| `TwapTaker` | A1 | Buys the side whose ask is below the model probability by more than the fee plus `edge_min`; FAK market order with a price cap that keeps that edge; quarter Kelly, capped per order and per window; `size_mode` flat (always `max_order_usd`) or edge (`size_lo` at `edge_min`, rising to `max_order_usd` at `edge_min + size_edge_span`); `regime_n` > 0 trades only while the leader 60 s into a window went on to win in at least `regime_min` of the last `regime_n` windows (sits out choppy stretches); `min_s300` > 0 trades only while the 5-minute volatility is at least that | `edge_min` 0.03, `max_order_usd` 25, `max_window_usd` 60, `cooldown_ms` 1500, `size_mode` kelly |
+| `TwapTaker` | A1 | Buys the side whose ask is below the model probability by more than the fee plus `edge_min`; FAK market order with a price cap that keeps that edge; quarter Kelly, capped per order and per window; `size_mode` flat (always `max_order_usd`) or edge (`size_lo` at `edge_min`, rising to `max_order_usd` at `edge_min + size_edge_span`); `regime_n` > 0 trades only while the leader 60 s into a window went on to win in at least `regime_min` of the last `regime_n` windows (sits out choppy stretches); `min_s300` > 0 trades only while the 5-minute volatility is at least that; `whole_cents` 1 keeps the limit on whole cents where the market moves in 0.1c steps (a1fav, so that it stays as it was) | `edge_min` 0.03, `max_order_usd` 25, `max_window_usd` 60, `cooldown_ms` 1500, `size_mode` kelly |
 | `LateTaker` | A3 | `TwapTaker` limited to the last `only_last_s` seconds of a window and only once the official start price (or Chainlink's own TWAP) is known, where the model beat the market mid on 14 Dec; lower edge bar, higher price cap | `only_last_s` 90, `need_exact_k` 1, `edge_min` 0.02, `max_price` 0.99, `max_order_usd` 30, `max_window_usd` 100 |
 | `FairMaker` | B1 + B5 | Post-only bids on Up and Down at the model price minus `half_spread`, skewed by net inventory, never at or through the ask; requotes when the target moves a tick; pulls everything `pull_before_end_s` before the close and when the reference moves `pull_move_usd` in 2 s; `one_side` 1 stops bidding the other side of a window once one side is filled | `half_spread` 0.02, `size` 10, `max_inventory` 60, `pull_before_end_s` 20, `max_window_usd` 250 (cash put into one window, maker fills included; quotes are pulled once reached) |
 | `WideMaker` | B2 | `FairMaker` that quotes only while the book's spread, without our own quotes, is at least `min_book_spread`; pulls when it tightens. B1 was picked off in tight books on 14 Dec (1 s mark-out -0.017): the idea is to add liquidity only where it is missing | `min_book_spread` 0.04, `half_spread` 0.015 (any `FairMaker` takes `min_book_spread`) |
@@ -313,6 +313,7 @@ settlements), each bot writes:
 | `order_link` | every order and cancel | decision_id, order id, outcome, price/amount, send and answer times, status, error text |
 | `k_calib`, `final_calib` | official start / end price | our TWAP, official, gap, basis, delay of the official number |
 | `window_end` | resolution | winner, shares, cost, fees, payout, P&L, last P(Up) |
+| `mark` | after every fill | what the shares were worth 1, 5, 15 and 30 s later (middle of the book), less price and fee; empty after the window's end or in books wider than 5c |
 
 `polysim-report` turns a run into: P&L split into entry edge against the
 model, fees and settlement luck; mark-outs at 1, 5, 30, 60 s and settlement;
@@ -321,6 +322,44 @@ rows by seconds to close; decisions, answers, race outcomes, maker fill
 ratio; P&L by seconds to close at entry (fills, cost, entry edge, luck);
 P&L per settlement time, worst, drawdown, win rate; and the
 price-to-beat calibration.
+
+## How a fast bot is judged
+
+A few hundred windows held to the end say little: one window is worth $20 up
+or down, an edge a few cents. Two measures from the audit of 22 Dec say more:
+
+- **5 seconds later** (`marks.py`, column on the dashboard): the middle of the
+  book 5 s after a buy, less price and fee. A buy that knew something is ahead
+  by then; a buy that knew nothing is behind by half the spread and the fee.
+- **Random buys** at the same second of another window and the same price
+  (+-0.5c), held to the end: takes Bitcoin's luck and the price level out.
+
+All 38,634 buys from 17 Dec 16:10 to 21 Dec 20:30 UTC, cents a share after 5 s:
+
+| Bots | 5 s later | Reading |
+|---|---|---|
+| a1 and its 18 variants | -1.6 to -3.1 | half the spread plus the fee: the signal knows nothing. a1fav 3,266 buys -1.83 (+-0.14), result -3.3% of the money, random buys -1.0% |
+| makers m1, m1w, m1one, p1, p1w | -2.3 to -2.5 | filled when the price is about to pass them |
+| s1, s2, s3 | -1.2, -1.2, -2.0 | same as a1 |
+| l1, l1b, l2, l3 | -0.3 to -0.5 | dear shares, small fee: about the cost |
+| f1s, f3, f3s, f3k, f3x | -2.0 to -2.8 | momentum, priced within 0.2 s since NEX |
+| c3b, c3h | -0.5 | about the cost (c3r +2.1 in only 11 windows) |
+| **f4e** | **+2.7 (+-1.5)** | 57 buys, 48 of 51 windows won; the best of about 45 bots, so partly luck |
+
+**f4e tested on recorded books** (Bitcoin at least 5 bp past the price to
+beat 240-280 s into a 5m window, favourite agrees, ask 60-90c):
+
+| Books | Buys | Won / price | A share, held |
+|---|---|---|---|
+| 21 Nov-12 Dec, once a second, same second | 447 | 90.6% at 81.5c | +8.4c (t 6.1) |
+| the same, at the next second's price | 373 | 89.0% at 83.9c | +4.5c (t 2.8) |
+| 17-21 Dec, our own, same second (holds f4e's own trades) | 63 | 95.2% at 84.5c | +10.1c (t 3.9) |
+| 15-20 Dec, every 100 ms, order 200 ms later, real depth | 36 | 77.8% at 86.4c | -9.2c (t -1.3) |
+
+From 3 bp on there are about three times the buys and a little less on each
+(+7.0c, +3.5c, +4.9c, -8.4c). So it is good before the exchange switch and on
+our own days, and it lost on the 426 windows of 15-20 December. Not proven;
+f4e runs on, and `f4g` (3 bp, 240-285 s) collects answers three times as fast.
 
 ## Known limits
 
