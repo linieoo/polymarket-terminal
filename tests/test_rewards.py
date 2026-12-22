@@ -1,0 +1,320 @@
+import json
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+
+from polysim.rewards import RewardBot, RewardPaper, middle, read_pool, score, share
+from polysim.slowfeed import Book
+
+NOW = 1797963600.0  # 22 Dec 2026 18:20 UTC
+END = "2027-03-01T00:00:00Z"
+
+
+def market(name, rate=10, v=3.5, least=20, volume=500, end=END, event=None):
+    return {"condition_id": name, "question": f"Will {name} happen?", "market_slug": f"will-{name}", "event_slug": event or name, "end_date": end,
+            "rewards_config": [{"rate_per_day": rate}], "rewards_max_spread": v, "rewards_min_size": least, "volume_24hr": volume,
+            "tokens": [{"token_id": f"{name}-Y"}, {"token_id": f"{name}-N"}]}
+
+
+class Net:
+    """The exchange, by hand."""
+
+    def __init__(self, *markets):
+        self.t, self.markets, self.books, self.trades, self.results = NOW, list(markets), {}, [], {}
+
+    def get(self, url, body=None, timeout=0):
+        if url.endswith("/books"):
+            return [{"asset_id": b["token_id"], **self.books[b["token_id"]]} for b in body if b["token_id"] in self.books]
+        q = {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
+        if "/rewards/markets/multi" in url:  # two a page
+            i = int(q.get("next_cursor", 0))
+            return {"data": self.markets[i:i + 2], "next_cursor": str(i + 2) if i + 2 < len(self.markets) else "LTE="}
+        assert "/v2/trades" in url
+        wanted = q["condition"].split(",")
+        return {"data": sorted((x for x in self.trades if x["condition_id"] in wanted), key=lambda x: -x["timestamp"]), "pagination": {"has_more": False}}
+
+    def book(self, name, bids, asks):
+        side = lambda levels: [{"price": str(p), "size": str(s)} for p, s in levels]
+        self.books[f"{name}-Y"] = {"bids": side(bids), "asks": side(asks)}
+
+    def trade(self, name, price, size, buys=True, yes=True, at=None):
+        self.trades.append({"condition_id": name, "timestamp": int(at or self.t), "transaction_hash": f"0x{len(self.trades)}", "token_id": f"{name}-{'Y' if yes else 'N'}",
+                            "outcome_index": 0 if yes else 1, "side": "BUY" if buys else "SELL", "price": price, "size": size})
+
+
+def service(tmp_path, net, **p):
+    """The bot after its first look, which only chooses the markets."""
+    s = RewardPaper(tmp_path, [RewardBot.make("r1", **p)], get=net.get, results=lambda tokens: {t: net.results[t] for t in tokens if t in net.results}, clock=lambda: net.t, sleep=lambda s: None)
+    s.look()
+    return s
+
+
+def rows(tmp_path, kind):
+    return [r for r in map(json.loads, open(tmp_path / "telemetry.jsonl")) if r["type"] == kind]
+
+
+def look(net, s, times=1):
+    for _ in range(times):
+        net.t += 60
+        s.look()
+
+
+# ------------------------------------------------------------- the formula
+def test_score_falls_with_the_square_of_the_distance():
+    assert score(0.50, 0.50, 0.03) == 1
+    assert score(0.49, 0.50, 0.03) == pytest.approx((2 / 3) ** 2)
+    assert score(0.52, 0.50, 0.03) == pytest.approx((1 / 3) ** 2)
+    assert score(0.46, 0.50, 0.03) == 0
+
+
+def test_share_of_the_pool():
+    pool = read_pool(market("a", v=4, least=20))
+    book = Book([(0.48, 100), (0.40, 1000)], [(0.52, 100)])
+    # the same orders as those that are there: half of the pool
+    assert share(pool, book, (0.48, 100), (0.52, 100)) == pytest.approx(0.5)
+    # the smaller side counts, and one side alone a third
+    assert share(pool, book, (0.48, 100), (0.52, 50)) == pytest.approx(50 / 150)
+    assert share(pool, book, (0.48, 100), None) == pytest.approx((100 / 3) / (100 / 3 + 100))
+    # orders under the smallest size and those too far away count nothing
+    assert share(pool, book, (0.48, 10), (0.52, 10)) == 0
+    assert share(pool, book, (0.45, 100), (0.55, 100)) == 0
+
+
+def test_near_zero_and_one_both_sides_are_needed():
+    pool = read_pool(market("a", v=4, least=20))
+    book = Book([(0.04, 100)], [(0.06, 100)])
+    assert share(pool, book, (0.04, 100), None) == 0
+    assert share(pool, book, (0.04, 100), (0.06, 100)) == pytest.approx(0.5)
+
+
+def test_small_orders_do_not_move_the_middle():
+    assert middle(Book([(0.49, 5), (0.40, 50)], [(0.50, 50)]), 20) == pytest.approx(0.45)
+    assert middle(Book([(0.49, 5)], [(0.50, 50)]), 20) is None
+
+
+# --------------------------------------------------------------- the quotes
+def test_quotes_the_markets_that_pay_most_for_a_small_order(tmp_path):
+    net = Net(market("busy", rate=50, volume=1e6), market("rich", rate=20), market("poor", rate=2), market("soon", rate=90, end="2026-12-23T12:00:00Z"), market("big", rate=90, least=200),
+              market("full", rate=20))
+    for name in ("busy", "rich", "poor", "soon", "big"):
+        net.book(name, [(0.48, 50)], [(0.52, 50)])
+    net.book("full", [(0.49, 5000)], [(0.51, 5000)])
+    s = service(tmp_path, net, markets=2)
+    look(net, s)
+    b = s.bots["r1"]
+    assert list(b.chosen) == ["rich", "poor"] and b.chosen["rich"] == pytest.approx(10)
+    q = b.quotes["rich"][-1]
+    assert (q.bid.price, q.ask.price) == (0.48, 0.52)  # 40% of 3.5 cents behind 50, on whole cents
+    assert (q.bid.shares, q.bid.ahead) == (50, 50)
+
+
+def test_never_more_than_two_markets_of_an_event(tmp_path):
+    net = Net(*(market(f"m{i}", event="same") for i in range(4)), market("other"))
+    for m in net.markets:
+        net.book(m["condition_id"], [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net)
+    look(net, s)
+    assert len(s.bots["r1"].chosen) == 3 and "other" in s.bots["r1"].chosen
+
+
+def test_steps_of_a_tenth_of_a_cent(tmp_path):
+    net = Net(market("a", v=2))
+    net.book("a", [(0.482, 50)], [(0.5, 50)])
+    s = service(tmp_path, net)
+    look(net, s)
+    q = s.bots["r1"].quotes["a"][-1]
+    assert (q.bid.price, q.ask.price) == (0.483, 0.499)
+
+
+# --------------------------------------------------------------- the reward
+def test_pay_is_our_share_of_the_pool_minute_by_minute(tmp_path):
+    net = Net(market("a", rate=144))  # ten cents a minute
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net)
+    look(net, s)
+    assert s.bots["r1"].earned == {}  # orders just placed
+    look(net, s, 10)
+    assert s.bots["r1"].earned["a"] == pytest.approx(10 * 0.10 / 2)
+    look(net, s, 50)
+    paid = rows(tmp_path, "reward")
+    assert len(paid) == 1 and paid[0]["usd"] == pytest.approx(s.bots["r1"].cash - 1000)
+    assert paid[0]["markets"] == {"will-a": pytest.approx(paid[0]["usd"], abs=1e-4)}
+    assert paid[0]["usd"] + s.bots["r1"].earned.get("a", 0) == pytest.approx(60 * 0.05)
+
+
+def test_less_than_a_dollar_a_day_is_not_paid(tmp_path):
+    net = Net(market("a", rate=2))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net, pay_min=0.5)
+    net.t = NOW - NOW % 86400 + 86400 - 1801  # half an hour before midnight UTC
+    s.day = int(net.t // 86400)
+    look(net, s, 40)
+    paid = rows(tmp_path, "reward")
+    assert paid[-1]["usd"] < 0 and paid[-1]["why"]
+    assert s.bots["r1"].cash == pytest.approx(1000)
+
+
+def test_no_pay_while_an_order_is_used_up(tmp_path):
+    net = Net(market("a", rate=144))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net)
+    look(net, s)
+    net.trade("a", 0.47, 500, buys=False, at=net.t + 30)  # our bid is gone, the offer alone counts a third
+    look(net, s)
+    assert s.bots["r1"].earned["a"] == pytest.approx(0.10 * (50 / 3) / (50 / 3 + 50))
+
+
+# ---------------------------------------------------------------- the fills
+def test_a_trade_beyond_our_price_fills_us(tmp_path):
+    net = Net(market("a"))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net)
+    look(net, s)
+    net.trade("a", 0.47, 30, buys=False, at=net.t + 30)
+    look(net, s)
+    f = rows(tmp_path, "fill")
+    assert [(r["asset"], r["side"], r["price_u"], r["size_u"], r["source"]) for r in f] == [("a-Y", "BUY", 480_000, 30_000_000, "through")]
+    assert s.bots["r1"].cash == pytest.approx(1000 - 30 * 0.48)
+
+
+def test_a_trade_at_our_price_serves_those_before_us_first(tmp_path):
+    net = Net(market("a"))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net)
+    look(net, s)
+    net.trade("a", 0.52, 40, at=net.t + 30)  # 50 lay there before us
+    look(net, s)
+    assert rows(tmp_path, "fill") == []
+    net.trade("a", 0.52, 30, at=net.t + 30)  # our place in the line has moved up: 10 before us
+    look(net, s)
+    f = rows(tmp_path, "fill")
+    assert [(r["asset"], r["side"], r["price_u"], r["size_u"], r["source"]) for r in f] == [("a-N", "BUY", 480_000, 20_000_000, "queue")]
+
+
+def test_trades_of_the_other_token_and_older_ones(tmp_path):
+    net = Net(market("a"))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net)
+    net.trade("a", 0.40, 500, buys=False, at=NOW)  # before our orders
+    look(net, s)
+    look(net, s)
+    assert rows(tmp_path, "fill") == []
+    net.trade("a", 0.55, 50, yes=False, at=net.t + 30)  # buys No at 55 = sells Yes at 45
+    look(net, s, 2)  # and is counted once
+    f = rows(tmp_path, "fill")
+    assert [(r["asset"], r["size_u"]) for r in f] == [("a-Y", 50_000_000)]
+
+
+def test_a_real_order_that_reaches_our_price_trades_with_us(tmp_path):
+    net = Net(market("a"))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net)
+    look(net, s)
+    net.book("a", [(0.44, 50)], [(0.47, 20), (0.48, 5), (0.49, 100)])
+    look(net, s)
+    f = rows(tmp_path, "fill")
+    assert [(r["asset"], r["size_u"], r["source"]) for r in f] == [("a-Y", 25_000_000, "crossed")]
+
+
+def test_yes_in_hand_is_sold_before_no_is_bought_and_the_holding_is_limited(tmp_path):
+    net = Net(market("a"))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net, jump=1)
+    look(net, s)
+    for _ in range(4):
+        net.trade("a", 0.47, 50, buys=False, at=net.t + 30)
+        look(net, s)
+    b = s.bots["r1"]
+    assert b.signed("a") == 100 and b.quotes["a"][-1].bid is None and b.quotes["a"][-1].ask.shares == 50
+    for _ in range(3):
+        net.trade("a", 0.53, 500, at=net.t + 30)
+        look(net, s)
+    assert b.signed("a") == -50
+    assert [r["side"] for r in rows(tmp_path, "fill")] == ["BUY", "BUY", "SELL", "SELL", "BUY"]
+    assert b.cash == pytest.approx(1000 - 100 * 0.48 + 100 * 0.52 - 50 * 0.48)
+
+
+def test_stays_away_after_a_jump(tmp_path):
+    net = Net(market("a"))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net)
+    look(net, s)
+    net.book("a", [(0.58, 50)], [(0.62, 50)])
+    look(net, s)
+    b = s.bots["r1"]
+    assert b.quotes["a"][-1].bid is None and b.quotes["a"][-1].ask is None
+    look(net, s, 50)
+    assert b.quotes["a"][-1].bid is None
+    look(net, s, 40)
+    assert b.quotes["a"][-1].bid.price == 0.58
+
+
+# ------------------------------------------------------ results and restarts
+def test_result_and_restart(tmp_path):
+    net = Net(market("a"))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net)
+    look(net, s)
+    net.trade("a", 0.47, 50, buys=False, at=net.t + 30)
+    look(net, s, 70)
+    cash = s.bots["r1"].cash
+    s.sink.close()
+    net.markets = []  # the market no longer pays: only the offer that sells what we hold stays
+    s = service(tmp_path, net)
+    b = s.bots["r1"]
+    assert (b.cash, b.signed("a"), s.n) == (pytest.approx(cash), 50, 1)
+    assert b.held["a"].cost == pytest.approx(24) and b.held["a"].pool.v == pytest.approx(0.035)
+    assert b.today == pytest.approx(sum(r["usd"] for r in rows(tmp_path, "reward")))
+    look(net, s)
+    assert b.quotes["a"][-1].bid is None and b.quotes["a"][-1].ask.shares == 50 and b.earned == {}
+    net.results["a-Y"] = ["a", True, 0]
+    look(net, s, 16)
+    end = rows(tmp_path, "settlement")
+    assert [(r["asset"], r["winner"], float(r["payout"]), r["cost"]) for r in end] == [("a-Y", True, 50, 24)]
+    assert b.held == {} and b.cash == pytest.approx(cash + 50)
+
+
+def test_a_market_without_a_book_and_a_failed_request(tmp_path):
+    net = Net(market("a"), market("b"))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net)
+    look(net, s)
+    net.books = {}
+    look(net, s)
+    assert not s.bots["r1"].quotes.get("a")
+    waits = []
+
+    def broken(url, body=None, timeout=0):
+        raise OSError("no network")
+
+    class Enough(Exception):
+        pass
+
+    def sleep(seconds):
+        waits.append(seconds)
+        if len(waits) == 3:
+            raise Enough
+
+    s.get, s.sleep = broken, sleep
+    with pytest.raises(Enough):
+        s.run()
+    assert waits == [120, 240, 300]
+
+
+def test_unknown_parameter():
+    with pytest.raises(ValueError):
+        RewardBot.make("r1", bakc=0.4)
+
+
+def test_a_trade_just_before_a_market_is_left_still_counts(tmp_path):
+    net = Net(market("a"))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net)
+    look(net, s, 29)
+    net.markets = []
+    net.trade("a", 0.47, 50, buys=False, at=net.t + 30)
+    look(net, s)
+    b = s.bots["r1"]
+    assert b.chosen == {} and b.signed("a") == 50
+    look(net, s)
+    assert b.quotes["a"][-1].bid is None

@@ -1,0 +1,21 @@
+[Unit]
+Description=Paper bots for liquidity rewards in small markets (polysim-rewards)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=-__REPO__/data/rewards.env
+ExecStart=__VENV__/bin/polysim-rewards --out data/paper-rewards $REWARDS_ARGS
+Restart=on-failure
+RestartSec=60
+# one look a minute: everything else comes first
+Nice=12
+CPUQuota=20%
+MemoryMax=300M
+StandardOutput=append:__REPO__/data/rewards.log
+StandardError=append:__REPO__/data/rewards.log
+
+[Install]
+WantedBy=multi-user.target

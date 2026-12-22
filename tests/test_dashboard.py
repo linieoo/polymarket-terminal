@@ -286,3 +286,25 @@ def test_what_a_stopped_slow_bot_still_held_is_booked_with_the_official_result()
     assert t.orphans() == {("old", "A")}
     assert t.settle_late({"A": ["m", True, 50]}) == 1 and not t.orphans()
     assert {b["bot"]: (b["pnl"], b["open_n"]) for b in t.snapshot()["bots"]} == {"old": (6.0, 0), "new": (0.0, 1)}
+
+
+def test_rewards_are_part_of_the_profit_but_not_of_the_trading():
+    t = Tracker(slow=True)
+    t.row({"type": "bot_run", "bot_id": "r1", "strategy": "R-rewards", "params": {"bankroll": 1000}, "start": 1})
+    t.row({"type": "fill", "bot_id": "r1", "asset": "Y", "side": "BUY", "liquidity": "maker", "price_u": 480_000, "size_u": 50_000_000, "fee": "0", "ts": 10})
+    t.row({"type": "reward", "bot_id": "r1", "usd": 3.0, "ts": 20})
+    t.row({"type": "fill", "bot_id": "r1", "asset": "Y", "side": "SELL", "liquidity": "maker", "price_u": 460_000, "size_u": 50_000_000, "fee": "0", "ts": 30})
+    t.row({"type": "reward", "bot_id": "r1", "usd": 0.5, "ts": 40})
+    m = merged([Tracker()], [t])
+    snap = m.snapshot()
+    (b,) = snap["bots"]
+    assert (b["pnl"], b["trading"], b["rewards"], b["balance"]) == (2.5, -1.0, 3.5, 1002.5)
+    assert (b["windows"], b["win_rate"], b["max_drawdown"]) == (1, 0, 1.0)
+    assert snap["series"]["r1"] == [(20, 3.0), (30, 2.0), (40, 2.5)]
+    assert [(p[0], p[1], p[3]) for p in snap["trades"]["r1"]] == [(20, 3.0, "REWARD"), (30, 2.0, "SOLD"), (40, 2.5, "REWARD")]
+
+
+def test_a_bot_without_rewards_shows_none():
+    t = Tracker()
+    t.row({"type": "bot_run", "bot_id": "a1", "params": {}, "start": 1})
+    assert t.snapshot()["bots"][0]["rewards"] is None

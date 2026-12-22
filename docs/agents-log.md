@@ -264,3 +264,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `docs/slow-markets.md`, "The first day on paper".
 - For the record: `polysim-paper` and `polysim-dashboard` restarted at 17:00:23 UTC with the code of 16:26 and 16:35 (37 bots, f4g new). `polysim-slow` and `polysim-dashboard` restart with this change after 17:45 UTC.
 - Nothing to do for the weather bots.
+
+## 2026-12-22 17:57 UTC · claude · bots for liquidity rewards (written, not started), rewards on the dashboard
+
+- New `rewards.py` (`polysim-rewards`, bots `r…`): a small bid and offer in small markets that pay for resting orders. `docs/rewards.md`. Not started yet: first the recorded books have to say that it earns.
+- Dashboard: a new row type `reward` {bot_id, usd, ts} is part of the net profit, with its own column and tile. "Worst window" is now "worst", "balance left" is "balance".
+- `/root/rewardtape` and `/root/pastevents` on the server are two of my collectors (public data only, `nice` 19): the first until 25 December, the second until tonight.
+- Nothing to do for the weather bots.
