@@ -35,6 +35,14 @@ for b in sorted({b for b, _ in last}):
     v, q = last[b, "open_value"], last[b, "quoting"]["markets"]
     print(b, f"fills {n['fill', b]}, paid {money[b]:.2f} + {v['not_booked']:.2f}, cash {v['cash']}, held {v['value']} for {v['cost']}, promises {v['pays_a_day']} a day in {len(q)} markets, e.g.", sorted(((x[2], s[:45]) for s, x in q.items()), reverse=True)[:3])
 PYEOF
+$PY - <<'PYEOF'
+import base64, json, urllib.request
+env = dict(x.replace("export ", "").strip().split("=", 1) for x in open("/root/.polysim-dash.env") if "=" in x and not x.startswith("#"))
+login = ":".join(env[k].strip("'\"") for k in ("POLYSIM_DASH_USER", "POLYSIM_DASH_PASS"))
+ask = urllib.request.Request("http://127.0.0.1:8787/data", headers={"Authorization": "Basic " + base64.b64encode(login.encode()).decode()})
+d = json.load(urllib.request.urlopen(ask, timeout=90))
+print("on the dashboard:", [{k: r.get(k) for k in ("bot", "pnl", "rewards", "trading", "fills", "open_pnl", "balance")} for r in d["bots"] if r["bot"][0] == "r"], "| still loading" if d.get("loading") else "")
+PYEOF
 say "rewards process: $(ps -o %cpu,rss,etime -C polysim-rewards --no-headers | head -1) (cpu %, KB, running for)"
 say "dashboard answers $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/), load $(cut -d' ' -f1-3 /proc/loadavg), free memory $(free -m | awk '/Mem/{print $7}') MB"
 say "CHECKED"
