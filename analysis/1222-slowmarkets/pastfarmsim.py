@@ -1,6 +1,8 @@
 """What would our orders have cost us in the past week in each market that pays rewards now?  pastfarmsim.py DIR OUT.pkl   (DIR: output of pastfarm.py)
 
-Every minute a bid and an offer of --shares at --back x v from the price of the minute before. A real trade beyond our price fills us, one at our price with the chance --queue. We hold at most --most orders of a side
+Every minute a bid and an offer of --shares at --back x v from the price of the minute before. A real trade beyond our price fills us, one at our price with the chance --queue. With --jump all somebody also takes all
+that is left of an order when the middle has come to it a minute later, whether there was a trade or not. Many such moves are thin books that recover, so --jump worst counts only those where the price is still worse for us
+six hours later: as if everybody who took our orders knew it, the hardest case. We hold at most --most orders of a side
 and stay away for an hour after the price has moved 4 cents in 15 minutes. One row per market and day: fills, shares, what they were worth an hour, six hours and a day later, and at the end; with what was known
 that morning (trades and dollars of the day before, price, age). What the market pays: the book of today, `pay`."""
 import argparse
@@ -46,8 +48,10 @@ class Prices:
         return max(abs(q - x[-1]) for q in x) if x else 0.0
 
 
-def simulate(trades, px, v, n, back, queue, most, tick):
+def simulate(trades, px, v, n, back, queue, most, tick, jump=""):
     """Our fills: time, Yes bought?, price, shares."""
+    if jump:  # the prices of the minutes are events too, after the trades of their minute
+        trades = sorted([*trades, *((t - 0.001, None, p, 0.0) for t, p in zip(px.t[1:], px.p[1:]))], key=lambda x: x[0])
     out, pos, minute, left, quote, quiet = [], 0.0, None, None, None, 0.0
     d = back * v
     for t, up, p, size in trades:
@@ -63,6 +67,13 @@ def simulate(trades, px, v, n, back, queue, most, tick):
             quote = None if now < quiet else (math.floor((mid - d) / tick + 1e-6) * tick, math.ceil((mid + d) / tick - 1e-6) * tick)
             left = [min(n, max(0.0, most * n - pos)), min(n, max(0.0, most * n + pos))]
         if quote is None:
+            continue
+        if up is None:  # where is the middle now?
+            for side, o in enumerate(quote):
+                if 0 < o < 1 and left[side] >= 0.01 and (p <= o + 1e-6 if side == 0 else p >= o - 1e-6) and (jump == "all" or (px.at(t + 21600) - o) * (-1 if side else 1) < 0):
+                    got, left[side] = left[side], 0.0
+                    pos += -got if side else got
+                    out.append((t, side == 0, o, got))
             continue
         o = quote[1] if up else quote[0]
         beyond = (p - o) * (1 if up else -1)
@@ -84,6 +95,7 @@ def main():
     ap.add_argument("--back", type=float, default=0.4)
     ap.add_argument("--queue", type=float, default=0.5)
     ap.add_argument("--most", type=float, default=2)
+    ap.add_argument("--jump", choices=("", "all", "worst"), default="")
     a = ap.parse_args()
     ms = markets(a.dir)
     tr = {r["c"]: r["x"] for r in gzrows.rows(a.dir / "trades.jsonl.gz")}
@@ -96,7 +108,7 @@ def main():
         px, x = Prices(r["px"]), tr.get(c, [])
         first, last = px.t[0], px.t[-1]
         tick = 0.001 if any(abs(p * 100 - round(p * 100)) > 1e-6 for p, _ in m["book"].bids[:20] + m["book"].asks[:20]) else 0.01
-        fills = simulate([y for y in x if y[0] >= first], px, m["v"], a.shares, a.back, a.queue, a.most, tick)
+        fills = simulate([y for y in x if y[0] >= first], px, m["v"], a.shares, a.back, a.queue, a.most, tick, a.jump)
         pay = bot.expects(m["pool"], m["book"]) if a.shares >= m["min"] else 0.0
         end, by = px.p[-1], collections.defaultdict(list)
         for t, yes, o, got in fills:
