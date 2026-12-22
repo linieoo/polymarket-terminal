@@ -297,6 +297,7 @@ class SlowBot:
     cash: float = 0.0
     held: dict[str, Position] = field(default_factory=dict)  # token -> position
     traded: dict[str, tuple[int, float]] = field(default_factory=dict)  # market -> (buys so far, time of the last one)
+    limits: dict[str, tuple[float, float, list[str]]] = field(default_factory=dict)  # kind -> hours left, coins (by_kind)
 
     defaults = {
         "bankroll": 1000.0,
@@ -305,6 +306,7 @@ class SlowBot:
         "max_price": 0.95,
         "min_hours": 24.0,  # time left
         "max_hours": 168.0,
+        "by_kind": "",  # other hours (and coins) for some kinds of market: "1h:0.07:0.83:btc+eth,strikes:0.07:1.9"
         "usd": 20.0,  # per buy
         "usd_top": 0.0,  # above usd: the stake grows with the edge, usd at edge_min up to this much
         "max_buys": 1.0,  # per market, counting sold ones
@@ -325,14 +327,27 @@ class SlowBot:
             if k not in p:
                 raise ValueError(f"{bot_id}: unknown parameter {k!r} (known: {', '.join(p)})")
             p[k] = str(v) if isinstance(p[k], str) else float(v)
-        return cls(bot_id, p, cash=p["bankroll"])
+        bot = cls(bot_id, p, cash=p["bankroll"])
+        for x in filter(None, p["by_kind"].split(",")):
+            kind, lo, hi, *coins = x.split(":")
+            bot.limits[kind] = (float(lo), float(hi), coins[0].split("+") if coins else p["coins"].split(","))
+            if not set(bot.coins(kind)) <= set(p["coins"].split(",")):
+                raise ValueError(f"{bot_id}: by_kind names a coin that is not in coins")
+        return bot
+
+    def hours(self, kind: str) -> tuple[float, float]:
+        """How much time may be left, at least and at most."""
+        return self.limits[kind][:2] if kind in self.limits else (self.p["min_hours"], self.p["max_hours"])
+
+    def coins(self, kind: str) -> list[str]:
+        return self.limits[kind][2] if kind in self.limits else self.p["coins"].split(",")
 
     def follows(self, m: Market, now: float) -> bool:
         """Whether this bot needs the market's prices now."""
-        return m.yes in self.held or m.no in self.held or self.trades(m) and m.end - now <= self.p["max_hours"] * 3600
+        return m.yes in self.held or m.no in self.held or self.trades(m) and m.end - now <= self.hours(m.kind)[1] * 3600
 
     def trades(self, m: Market) -> bool:
-        return m.coin in self.p["coins"].split(",") and m.kind in self.p["kinds"].split(",")
+        return m.kind in self.p["kinds"].split(",") and m.coin in self.coins(m.kind)
 
     def stake(self, edge: float) -> float:
         """Dollars for a buy with this edge."""
@@ -351,7 +366,8 @@ class SlowBot:
         for m in markets.values():
             left = (m.end - now) / 3600
             n, last = self.traded.get(m.slug, (0, -math.inf))
-            if not self.trades(m) or not p["min_hours"] <= left <= p["max_hours"]:
+            soonest, latest = self.hours(m.kind)
+            if not self.trades(m) or not soonest <= left <= latest:
                 continue
             if n >= p["max_buys"] or now - last < p["rebuy_min"] * 60:
                 continue
@@ -515,8 +531,8 @@ class SlowPaper:
         if now >= self.next_windows:
             self.next_windows = now // 3600 * 3600 + 3605
             have = {(m.coin, m.kind, m.end) for m in self.markets.values()}
-            for c, k in sorted({(c, k) for b in self.bots.values() for c in b.p["coins"].split(",")
-                                for k in b.p["kinds"].split(",") if k != "noon"}):
+            for c, k in sorted({(c, k) for b in self.bots.values() for k in b.p["kinds"].split(",") if k != "noon"
+                                for c in b.coins(k)}):
                 step = 3600 if k == "strikes" else SHORT[k]
                 end = window_start(now, step) + step
                 for end in (end, end + step) if k == "strikes" else (end,):  # the next hour's strikes are listed by now

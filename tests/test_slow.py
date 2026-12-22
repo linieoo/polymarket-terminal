@@ -1,10 +1,11 @@
 import json
 import math
+from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
 
-from polysim.slow import SlowBot, SlowPaper, dearest, dollars, parse_market, short_window
+from polysim.slow import Market, SlowBot, SlowPaper, dearest, dollars, parse_market, short_window
 from polysim.slowfair import SlowFair, half_hour
 
 NOW = 1797872400.0  # 21 Dec 2026 17:00 UTC, noon in New York
@@ -365,6 +366,19 @@ def test_strikes_at_every_full_hour(tmp_path):
     net.t += 30
     sp.look(near=True)
     assert [x["side"] for x in rows(tmp_path, "fill")] == ["BUY", "SELL"]
+
+
+def test_one_bot_with_other_hours_and_coins_per_kind_of_market():
+    b = SlowBot.make("v9", kinds="noon,1h,strikes", coins="btc,eth,sol", min_hours=0.25, max_hours=3,
+                     by_kind="1h:0.07:0.83:btc+eth,strikes:0.07:1.9:btc")
+    assert [b.hours(k) for k in ("noon", "1h", "strikes")] == [(0.25, 3.0), (0.07, 0.83), (0.07, 1.9)]
+    assert [b.coins(k) for k in ("noon", "1h", "strikes")] == [["btc", "eth", "sol"], ["btc", "eth"], ["btc"]]
+    m = Market("s", "0x", "e", "btc", 47000.0, math.inf, NOW + 7200, "Y", "N", 0.01, kind="strikes")
+    assert not b.follows(m, NOW) and b.follows(m, NOW + 600)
+    assert not b.trades(replace(m, coin="eth")) and b.trades(replace(m, coin="eth", kind="1h"))
+    with pytest.raises(ValueError):
+        SlowBot.make("x", coins="btc", by_kind="1h:0.07:0.83:eth")
+    assert not b.trades(replace(m, kind="4h")) and SlowBot.make("v7", kinds="4h").trades(replace(m, kind="4h"))
 
 
 def test_four_hour_windows_follow_new_yorks_clock():

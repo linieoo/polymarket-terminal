@@ -136,6 +136,8 @@ DESC = {
           "30-95c when it costs 3c or more less than our fair price ($20, up to $60 on bigger gaps), and sells at the fair "
           "price. In ten days of real takers' prices: 265 buys, +9% each.",
     "v8w": "v8 that also buys long shots from 5c up, when they cost 4c less than our fair price.",
+    "v9": "All in one, with one balance: v5's, v6's, v7's and v8's markets (strikes at noon and at every full hour, hourly and "
+          "4-hour windows of Bitcoin and Ether). Either side, 4c or more under our fair price, $20 to $60, sold at the fair price.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

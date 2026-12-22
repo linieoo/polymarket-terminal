@@ -104,6 +104,22 @@ It works at 5 to 15 and at 50 to 110 minutes before the end, at every time of da
 seconds old (+10.2 %) as with fresh ones (+9.7 %). Only the amounts are small: takers spent $1,300 a day at gaps of 4c and more, a
 typical trade is $15. Bot v8 ($20 to $60, all offers at 3c and more), v8w also buys long shots from 5c.
 
+## All rules together
+
+Hourly windows, strikes at noon and at every full hour and Bitcoin's 4-hour windows, either side, sold at fair, Bitcoin price 2
+to 3 s old. A buy is at most the given stake and never more than the real taker got, so this is what being first in line for
+those shares would have paid (hourly strikes only from 12 December):
+
+| | stake up to | turnover a day | earned a day | swing (sd) | days up | worst day |
+| --- | --- | --- | --- | --- | --- | --- |
+| 17 Sep - 31 Oct | $20 | $1,222 | $90 ($81 direction-free) | $92 | 82 % | -$165 |
+| | $50 | $1,736 | $137 ($113) | $144 | 84 % | -$194 |
+| 18 Nov - 20 Dec | $20 | $1,062 | $64 ($49) | $120 | 67 % | -$55 |
+| | $50 | $1,529 | $89 ($71) | $169 | 70 % | -$86 |
+
+Bigger stakes add little, because there are not more shares at those prices ($200: $101 to $152 a day direction-free). Bot v9
+trades all of these markets from one $1,000 balance.
+
 ## Running
 
 `deploy/vps/polysim-slow.service`, bots in `data/slow.env` (example: `slow.env.example`), one look every 30 s,
