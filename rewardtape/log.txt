@@ -5,3 +5,6 @@
 22 17:58:43 round 1 | 240 books, 240 changed, 186 trades in half an hour, took 305.9 s
 22 18:01:44 round 5 | 240 books, 194 changed, 186 trades in half an hour, took 0.9 s
 22 18:56:45 round 60 | 240 books, 178 changed, 594 trades in half an hour, took 1.0 s
+22 19:58:46 7812 markets pay (the newest from 2026-12-22T19:45) 83119 dollars a day; 360 followed; the best 40 would pay 1869.2 dollars a day before losses
+22 20:00:57 round 120 | 360 books, 276 changed, 611 trades in half an hour, took 1.4 s
+22 21:00:57 round 180 | 360 books, 260 changed, 574 trades in half an hour, took 1.3 s
