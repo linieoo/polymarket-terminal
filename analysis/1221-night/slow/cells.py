@@ -1,0 +1,3 @@
+import sys; sys.path.insert(0,"/home/user/audit/slow"); import pandas as pd, numpy as np; from hedge import tab
+T=pd.concat([pd.read_pickle(f"/home/user/audit/slow/J-{a}.pkl") for a in sys.argv[1:]]); T["day"]=pd.to_datetime(T["T"],unit="s").dt.date
+print(sys.argv[1:],"by edge"); print(tab(pd.cut(T.edge,[-1,-.1,-.05,-.03,-.02,-.01,0,.01,.02,.03,.05,.1,1]),T,by="day")); X=T[T.edge>.02]; print("edge>2c by hours left"); print(tab(pd.cut(X.left/60,[0,.25,1,2,4,8,16,24,48,96,400]),X,by="day")); print("edge>2c by price"); print(tab(pd.cut(X.q,[0,.02,.05,.1,.2,.4,.6,.8,.9,.95,.98,1]),X,by="day")); print("halves"); print(tab(np.where(X["T"]<1795600000,"Nov","Dec"),X,by="day"))
