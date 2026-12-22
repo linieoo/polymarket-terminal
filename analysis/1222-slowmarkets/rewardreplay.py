@@ -1,6 +1,6 @@
 """The reward bots themselves (polysim.rewards) on the tape of rewardtape.py: what would each setting have earned?  PYTHONPATH=<repo>/src rewardreplay.py DIR OUT bot.key=value ...
 
-The tape holds the books of the 180 to 270 markets that looked best or were drawn at random, not all of them. Trading is counted at the middle of the book at the end (and at the price somebody would really pay: `out`)."""
+The tape holds the books of the 180 to 270 markets that looked best or were drawn at random, not all of them. Trading is counted at the middle of the book at the end (and at the price somebody would really pay: `atbid`)."""
 import bisect
 import collections
 import json
@@ -54,6 +54,8 @@ class Tape:
             at = self.lists[max(0, bisect.bisect_right(self.lists, self.t) - 1)]
             return {"data": [{"condition_id": r["c"], "question": r["q"], "market_slug": r["slug"], "event_slug": r["event"], "end_date": r["end"], "rewards_config": [{"rate_per_day": r["rate"]}],
                               "rewards_max_spread": r["v"], "rewards_min_size": r["min"], "volume_24hr": r["vol"], "tokens": [{"token_id": r["token"]}, {"token_id": r["token"] + "-N"}]} for r in self.terms[at]], "next_cursor": "LTE="}
+        if "gamma-api" in url:  # what takers pay: the usual rate of these markets
+            return [{"feesEnabled": True, "feeSchedule": {"rate": 0.04}}]
         out = []
         for c in url.split("condition=")[1].split("&")[0].split("%2C"):
             x = self.trades.get(c, [])
@@ -95,8 +97,8 @@ for b in paper.bots.values():
     pay = sum(r["usd"] for r in map(json.loads, open(OUT / "telemetry.jsonl")) if r["type"] == "reward" and r["bot_id"] == b.bot_id)
     trading = b.cash - b.p["bankroll"] - pay
     f = fills[b.bot_id]
-    table.append(dict(bot=b.bot_id, **{k: b.p[k] for k in kw[b.bot_id]}, now=len(b.chosen), promised=sum(b.chosen.values()), pay=(pay + sum(b.earned.values())) / hours * 24, trading=(trading + mid) / hours * 24, out=(trading + out) / hours * 24,
+    table.append(dict(bot=b.bot_id, **{k: b.p[k] for k in kw[b.bot_id]}, now=len(b.chosen), promised=sum(b.chosen.values()), pay=(pay + sum(b.earned.values())) / hours * 24, trading=(trading + mid) / hours * 24, atbid=(trading + out) / hours * 24,
                       net=(pay + sum(b.earned.values()) + trading + mid) / hours * 24, fills=len(f), dollars=sum(r["price_u"] * r["size_u"] / 1e12 for r in f), held=sum(x.cost for x in b.held.values()), cash=b.cash))
 pd.set_option("display.width", 250, "display.max_columns", 40)
-print("dollars a day: pay, trading (held shares at the middle), out (at what somebody pays), net = pay + trading")
+print("dollars a day: pay, trading (held shares at the middle), atbid (at what somebody pays), net = pay + trading")
 print(pd.DataFrame(table).round(2).to_string(index=False))
