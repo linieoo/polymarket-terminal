@@ -114,10 +114,10 @@ def choose_like_bots(before, most, now):
         for c in sorted(pay, key=lambda c: -pay[c])[:most]:
             p = fit[c]
             if pay[c] > 0:
-                out[c] = {"c": c, "token": p.yes, "q": p.question, "slug": p.slug, "event": p.event, "end": None if p.end == float("inf") else time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(p.end)), "rate": p.rate, "v": round(p.v * 100, 2), "min": p.least, "vol": p.volume,
+                out[c] = {"c": c, "token": p.yes, "q": p.question, "slug": p.slug, "event": p.event, "end": None if p.end == float("inf") else time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(p.end)), "rate": p.rate, "v": round(p.v * 100, 2), "min": p.least, "vol": p.volume, "day": p.day,
                           "made": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(p.created)), "best": now}
     for c in out:  # the pool of a market can change or end
-        out[c]["rate"] = ps[c].rate
+        out[c] |= {"rate": ps[c].rate, "vol": ps[c].volume, "day": ps[c].day}
     log(len(ps), "markets pay", round(sum(p.rate for p in ps.values())), "dollars a day;", len(fit), "fit,", len(out), "followed,", len(out.keys() - before.keys()), "of them new")
     return out
 
