@@ -1,6 +1,7 @@
 """The calm rule (v16, v17) on every offer of the live tape, not only on those somebody took: buy 4c+ under our price, one $20 order a side, sell into a bid that pays our price less 1c. One look every 5 s; 'late' acts one look later and only if it is still good. tapeseq.py [EDGE] [EXIT] [USD]"""
 import sys, numpy as np, pandas as pd, tape
 from tape import kind, fee, deltas, end_of
+ENDS={}  # worth of a Yes share at the end of the tape by market (endval.py); empty = our own price
 LIM={"5m":(1.7,4.8),"1h":(4,50),"4h":(8,180),"15m":(1.5,13),"strikes":(4,114),"noon":(15,720),"daily":(15,720),"1d":(15,175)}
 def sim(M,m=.04,x=-.01,usd=20.,late=0,q0=.15,q1=.95,gap=300.,nmax=10):
     out=[]
@@ -23,7 +24,7 @@ def sim(M,m=.04,x=-.01,usd=20.,late=0,q0=.15,q1=.95,gap=300.,nmax=10):
                     s=u/ask; p[0]+=s; p[1]+=s*(ask+fr*ask*(1-ask)); p[2]+=sg*s*hed[i]; n+=1; last=t[i]; put+=u; nb+=1
         for y in (1,0):
             p=pos[y]
-            if p[0]>0: fv=f[-1] if y else 1-f[-1]; fv=round(fv) if done and min(fv,1-fv)<.1 else fv; raw+=p[0]*fv-p[1]; hd+=(1 if y else -1)*p[0]*hed[-1]-p[2]
+            if p[0]>0: e1=ENDS.get(k); fy=f[-1] if e1 is None else e1; fv=fy if y else 1-fy; fv=round(fv) if e1 is None and done and min(fv,1-fv)<.1 else fv; raw+=p[0]*fv-p[1]; hd+=(1 if y else -1)*p[0]*hed[-1]-p[2]
         if nb: out.append((k,co,kd,T,nb,ns,put,raw,raw-hd,done))
     return pd.DataFrame(out,columns=["slug","coin","kind","T","buys","sales","put","raw","free","done"])
 def line(nm,P):

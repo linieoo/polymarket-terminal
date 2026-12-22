@@ -38,7 +38,7 @@ def sim(M,D,o):
                 z=min(usd-pos[1],ua[i])
                 if z<1 or z/ask[i]<5: continue
                 s=z/ask[i]; pos=[pos[0]+s,pos[1]+s*(ask[i]+fr*ask[i]*(1-ask[i])),pos[2]+sg*s*hed[i]]; last=t[i]; n+=1; rec=[k,co,kd,T,t[i],y,ask[i],z,0.,0.,d["n5"][i],d["n1"][i],d["age"][i],a[i]-b[i],e[i]]; out.append(rec)
-            if pos[0]>1e-6: v=f0[-1] if y else 1-f0[-1]; g=pos[0]*v-pos[1]; rec[8]+=g; rec[9]+=g-(sg*pos[0]*hed[-1]-pos[2])
+            if pos[0]>1e-6: e1=tapeseq.ENDS.get(k,f0[-1]); v=e1 if y else 1-e1; g=pos[0]*v-pos[1]; rec[8]+=g; rec[9]+=g-(sg*pos[0]*hed[-1]-pos[2])
     return pd.DataFrame(out,columns=["slug","coin","kind","T","t","yes","ask","put","raw","free","n5","n1","age","spread","e"])
 def show(nm,P):
     if len(P)<5: return print(f"  {nm:58s} {len(P)} buys")
