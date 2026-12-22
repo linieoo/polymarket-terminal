@@ -5,7 +5,7 @@ days as much as on the last minutes, and on the hour of the week. ``LeadFair``
 forecasts the volatility up to the end of the window from moves over 5 minutes
 to 30 days and the week's rhythm (New York time), and looks up how often a
 leader that many standard deviations ahead went on to win. Its ``p_above`` does
-the same for a fixed strike in the last three hours of a slow market (longer
+the same for a fixed strike in the last twelve hours of a slow market (longer
 horizons: ``SlowFair``). The tables (``leadtab.py``) come from two years of
 candles up to 31 Oct 2026; within half a point of what happened at every
 distance and time left.

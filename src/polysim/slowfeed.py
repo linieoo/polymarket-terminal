@@ -50,6 +50,8 @@ class SlowFeed(Recorder):
         self.symbols, self.clock = symbols, clock  # coin -> Binance symbol
         self.want: set[str] = set()
         self.local: dict[str, LocalBook] = {}
+        self.ready: dict[str, Book] = {}  # books handed out since their last change
+        self.changes = 0
         self.trades: dict[str, float] = {}  # coin -> last trade's price
         self.prints: deque[tuple[float, int, str, float, float]] = deque(maxlen=50_000)  # trades in these markets, see slowrest.Print
         self.heard = {"books": 0.0, "prices": 0.0}  # when each socket last said something
@@ -71,7 +73,13 @@ class SlowFeed(Recorder):
         b = self.local.get(token)
         if b is None or token in self.cursor.resyncing:
             return None
-        return Book(*([(p / 1e6, s / 1e6) for p, s in list(side.items())] for side in (b.bids, b.asks)))
+        ready = self.ready.get(token)
+        if ready is None:
+            changes = self.changes
+            ready = Book(*([(p / 1e6, s / 1e6) for p, s in list(side.items())] for side in (b.bids, b.asks)))
+            if changes == self.changes:  # nothing came in meanwhile
+                self.ready[token] = ready
+        return ready
 
     def price(self, coin: str) -> float:
         return self.trades[coin]
@@ -94,10 +102,16 @@ class SlowFeed(Recorder):
             if isinstance(ev, BookSnapshot):
                 b = self.local[ev.asset] = LocalBook()
                 b.apply(ev)
+                self._changed(ev.asset)
             elif isinstance(ev, LevelUpdate) and ev.asset in self.local:
                 self.local[ev.asset].apply(ev)
+                self._changed(ev.asset)
             elif isinstance(ev, TradePrint):
                 self.prints.append((self.clock(), ev.ts, ev.asset, ev.price_u / 1e6, ev.size_u / 1e6))
+
+    def _changed(self, token: str) -> None:
+        self.changes += 1
+        self.ready.pop(token, None)
 
     async def run_once(self) -> None:
         while not self.want:

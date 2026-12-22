@@ -7,8 +7,9 @@ price at noon New York time (Binance's one-minute close), a week ahead. Prices
 move slowly, takers pay a quarter of a cent at most, and nothing here is won
 by speed: the bot looks twice a minute, compares each ask with the fair price of ``slowfair.py``
 (last three hours: ``minutes.py``) and buys when it is cheap enough. Markets in
-their last three hours whose end is still open are watched all the time, over
-websockets (``slowfeed.py``), or asked for every 2 seconds when those are down.
+their last three hours whose end is still open (with resting orders: from as
+early as the bot trades) are watched all the time, over websockets
+(``slowfeed.py``), or asked for every 2 seconds when those are down.
 
 What it lives from (real trades of 1 Nov - 20 Dec, see docs/slow-markets.md):
 buyers of long shots pay too much, so favourites at 60-95 cents are 2-3 % too
@@ -58,10 +59,12 @@ COINS = {"btc": ("bitcoin", "BTCUSDT"), "eth": ("ethereum", "ETHUSDT"), "sol": (
          "xrp": ("xrp", "XRPUSDT")}
 DISCOVER_S = 1800
 NEAR_H, NEAR_EVERY_S, FEED_EVERY_S = 3.0, 2.0, 0.25  # markets this close to their end are looked at this often (with a feed)
+FAR_FAIR_S = 1.0  # bots with resting orders have their markets watched earlier; before NEAR_H the fair price is this old at most
 NEAR_FAIR = 0.02  # ... while either side still has this chance
 GAP_EDGE, GAP_PRICES = 0.03, (0.05, 0.95)  # log offers this far under the fair price
 LATER_S = (1, 5, 30)  # log what a bought share is worth this long after the buy
-TAPE_S, TAPE_WRITE_S = 5.0, 60.0  # keep the prices of the markets near their end this often, write them this often
+TAPE_S, TAPE_FAR_S = 5.0, 30.0  # keep the prices of the watched markets this often, before NEAR_H this often
+TAPE_WRITE_S = 60.0  # and write them this often
 AFTER_GAP_S = (0.5, 1, 5, 30, 300)  # log an offer's fair price, bid and ask this long after it turned cheap
 SHORT = {k: LENGTHS[k] for k in ("15m", "1h", "4h")}  # Up/Down windows by length
 MARKS_S = 600  # log every market's fair price, bid and ask this often
@@ -493,6 +496,10 @@ class SlowPaper:
         self.tape: list[str] = []  # lines of books-<day>.jsonl.gz not written yet
         self.next_tape = self.next_write = 0.0
         self.desk = Desk(delay_s)
+        # coin, kind -> from how many hours before its end on a market is watched all the time
+        self.watch_h = {(c, k): max([NEAR_H] + [b.hours(k)[1] for b in bots if b.rests and k in b.p["kinds"].split(",") and c in b.coins(k)])
+                        for c in COINS for k in ("noon", "strikes", *SHORT)}
+        self.priced: dict[str, tuple[float, float]] = {}  # market -> when worked out, its fair price
         self.moves: dict[str, tuple[float, float]] = {}  # market -> when worked out, its dollars per 1 % move
         self.n, self.out = 0, out
         path = out / "telemetry.jsonl"
@@ -574,7 +581,7 @@ class SlowPaper:
                 source: str, info: dict) -> None:
         self.n += 1
         self._book(b, m, yes, buy, got, price, fee, self.clock(), liquidity == "maker")
-        if buy and m.end - self.clock() <= NEAR_H * 3600:
+        if buy and m.end - self.clock() <= self.watch_h[m.coin, m.kind] * 3600:
             self.bought.append({"trade_id": f"s-{self.n}", "bot_id": b.bot_id, "slug": m.slug, "yes": yes, "at": self.clock(),
                                 "paid": round(price + fee / got, 4), "fair": []})
         self.write({"type": "fill", "trade_id": f"s-{self.n}", "order_id": f"slow-{self.n}", **info,
@@ -642,6 +649,7 @@ class SlowPaper:
             found.update((k, m) for k, m in self.markets.items() if m.kind != "noon" and m.end > now)
             self.markets, self.next_discover = found, now + DISCOVER_S
             self.moves.clear()
+            self.priced.clear()
         if now >= self.next_windows:
             self.next_windows = now // 900 * 900 + 905
             have = {(m.coin, m.kind, m.end) for m in self.markets.values()}
@@ -658,11 +666,12 @@ class SlowPaper:
                         self.next_windows = now + 60  # not listed yet
 
     def followed(self, now: float, near: bool = False) -> dict[str, Market]:
-        """The markets some bot needs now (``near``: of those that end within NEAR_H hours and are not decided yet)."""
-        last = now + NEAR_H * 3600 if near else math.inf
+        """The markets some bot needs now (``near``: of those that end within NEAR_H hours, or earlier with resting orders, and
+        are not decided yet)."""
         held = {x.market.slug for b in self.bots.values() for x in b.held.values()} if near else set()
+        latest = lambda m: self.watch_h[m.coin, m.kind] * 3600 if near else math.inf
         return {k: m for k, m in self.markets.items()
-                if now + 60 < m.end < last and any(b.follows(m, now) for b in self.bots.values())
+                if 60 < m.end - now < latest(m) and any(b.follows(m, now) for b in self.bots.values())
                 and (not near or k in held or NEAR_FAIR <= self.fair.get(k, 0.5) <= 1 - NEAR_FAIR)}
 
     def look(self, near: bool = False) -> None:
@@ -683,7 +692,13 @@ class SlowPaper:
                 list(pool.map(lambda c: self.spots[c].update(now), coins))
             books = fetch_books([t for m in live.values() for t in (m.yes, m.no)], self.get)
         now = self.clock()
-        fair = {k: self.spots[m.coin].p_yes(m, now) for k, m in live.items() if self.spots[m.coin].fair.ready}
+        fair = {}
+        for k, m in live.items():
+            at, f = self.priced.get(k, (0.0, 0.0))
+            if self.spots[m.coin].fair.ready and (not near or m.end - now <= NEAR_H * 3600 or now - at >= FAR_FAIR_S):
+                at, f = self.priced[k] = now, self.spots[m.coin].p_yes(m, now)
+            if at:
+                fair[k] = f
         live = {k: m for k, m in live.items() if k in fair}
         self.fair = {**self.fair, **fair} if near else fair
         if self.feed and not near:
@@ -776,6 +791,8 @@ class SlowPaper:
         ``books-<day>.jsonl.gz``: [time, {coin: price}, {market: [fair price of Yes, bid, dollars, ask, dollars]}]."""
         row = {}
         for k, m in live.items():
+            if m.end - now > NEAR_H * 3600 and now % TAPE_FAR_S >= TAPE_S:
+                continue
             book = books.get(m.yes)
             row[k] = [round(fair[k], 4)] + [x for side in ("bids", "asks") for p, size in (side_levels(book, side) or [(None, 0)])[:1]
                                             for x in (p, round((p or 0) * size, 1))]

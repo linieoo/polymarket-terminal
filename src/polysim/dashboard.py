@@ -147,14 +147,17 @@ DESC = {
            "buy with prices half a second old and nothing with prices 5 seconds old, so it shows whether we are fast enough.",
     "v10s": "v10, but an offer must have been there for 0.6 seconds.",
     "v11": "v10 for Bitcoin's 15-minute windows, where the fee is higher and others are faster.",
-    "v12": "Limit orders instead of a race: in the last 3 hours before noon in New York it keeps a $20 bid 5c under our fair price on "
+    "v12": "Limit orders instead of a race: in the last 12 hours before noon in New York it keeps a $20 bid 5c under our fair price on "
            "both sides of every \"above\" and \"between\" market and waits for hasty sellers, then offers what it got 2c over our "
            "fair price. No fees. In the tests from September to December: +3 to +7c a share.",
     "v12b": "v12 with $50 an order.",
     "v12s": "v12 in the strikes at every full hour, 7c under our fair price. A check: here fast traders may take our orders whenever "
             "our price is late, which would cost more than the orders earn.",
     "v12w": "v12 in the hourly and 4-hour windows of four coins, 7c under our fair price. The same check as v12s.",
-    "v13": "v5 that sells by a limit order 2c over our fair price instead of taking the bid: +8% a buy instead of +5% in the tests.",
+    "v13": "v5 that starts 12 hours before noon instead of 3 (from 20c up), and sells by a limit order 2c over our fair price instead of "
+           "taking the bid: +7 to +10% a buy in the tests of November and December.",
+    "v14": "v12 and v13 in one, with one balance: buys what costs 4c or more less than our fair price, keeps $20 bids 5c under it, and "
+           "sells by limit order 2c over it, from 12 hours to 15 minutes before noon in New York.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

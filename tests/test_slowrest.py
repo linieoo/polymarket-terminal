@@ -162,3 +162,24 @@ def test_resting_bids_respect_the_offers_and_the_limits(tmp_path):
     assert {k: r.price for k, r in sp.desk.orders["a"].items() if r.price} == {
         ("r", True, True): 0.42, ("r", False, True): pytest.approx(1 - sp.fair["a"] - 0.05, abs=0.0101)}
     assert json.loads(open(tmp_path / "telemetry.jsonl").readline())["params"]["rest_buy"] == 0.05
+
+
+def test_a_bot_with_resting_orders_has_its_markets_watched_from_its_first_hour_on(tmp_path):
+    net, feed = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}]), Feed()
+    net.t = END - 6 * 3600
+    for t in ("a-Y", "a-N"):
+        net.book(t, 0.30, 0.70)
+    feed.books = {t: Book([(0.30, 50.0)], [(0.70, 50.0)]) for t in ("a-Y", "a-N")}
+    taker, rester = SlowBot.make("t", min_hours=0.2, max_hours=12, edge_min=1), SlowBot.make("r", min_hours=0.2, max_hours=12, edge_min=1, rest_buy=0.05)
+    sp = service(tmp_path / "t", net, taker, feed=feed)
+    sp.look()
+    assert not sp.followed(net.t, near=True)
+    sp = service(tmp_path / "r", net, taker, rester, feed=feed)
+    sp.look()
+    assert set(sp.followed(net.t, near=True)) == {"a"}
+    f = sp.fair["a"]
+    for seconds, moved in ((0.3, False), (0.3, False), (0.6, True)):  # hours before the end the fair price is worked out once a second
+        net.t += seconds
+        feed.px = 47050.0
+        sp.look(near=True)
+        assert (sp.fair["a"] != f) == moved

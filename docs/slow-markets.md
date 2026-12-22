@@ -178,13 +178,27 @@ sold at least one tick cheaper, and only as many shares as he sold, $20 a minute
 | Ether, 21 Sep - 31 Oct | 7 | +3.3c (t 2.3) | $5 |
 | Solana, Oct - Dec | 1 | +7.5c (t 2.0) | $2 |
 
-$50 an order earns $40 a day in November and December, $150 an order $68. Margins of 4 to 8c all work, 3 to 12 hours before noon it still pays
-(+3c a share), 12 hours to 3 days before not. The danger of resting orders is that they are late: when the coin jumps, somebody faster takes them. If an
+$50 an order earns $40 a day in November and December, $150 an order $68. Margins of 4 to 8c all work. The danger of resting orders is that they are late: when the coin jumps, somebody faster takes them. If an
 order stays one second too long, that costs $1 to $3 a day in the noon strikes, but $55 a day in Bitcoin's hourly windows, $460 in its hourly strikes and
 $360 in its 15-minute windows, more than the orders earn there. Bots v12s and v12w check that with real reaction times.
 
 Selling by a limit order 2c over the fair price instead of into the bid also makes the noon rule (v5) better: +8.1 % a buy instead of +4.8 %
 (Nov - Dec), +7.8 % instead of +5.1 % (Bitcoin, Sep - Oct), +11.0 % instead of +8.1 % (Ether). In the hourly markets it does not.
+
+### From 12 hours before noon on
+
+`LeadFair` now reaches 12 hours ahead (tables fitted before November). On the trades of 1 November to 20 December it is a better guess than the
+market's own price at every distance (log loss 3 to 6 hours before noon 0.2462, the price 0.2507; 6 to 12 hours 0.2588 and 0.2598), and the same
+rules pay there. Bitcoin and Ether, at most $20 a buy and no more than the real taker's size, direction taken out:
+
+| hours before noon | buy 4c+ under the fair price, sell into the bid | ... sell by limit order 2c over it | bids 6c under it, sell 2c over it |
+| --- | --- | --- | --- |
+| 0.25 - 3 | +6.4 % (t 5.8), $13 a day | +9.7 % (t 5.4), $19 | +13.2 % (t 4.5), $20 |
+| 3 - 6 | +4.0 % (t 2.5), $5 | +8.4 % (t 4.2), $11 | +10.0 % (t 3.1), $8 |
+| 6 - 12 | +3.6 % (t 1.8), $6 | +7.1 % (t 3.0), $12 | +8.8 % (t 2.6), $12 |
+
+3 to 12 hours, by parts: November +7.6 %, December +7.7 %; Bitcoin +7.9 %, Ether +7.2 %; favourites +4.1 %, underdogs +23 % (176 buys). 12 hours to
+3 days before noon nothing of this works. A day's result swings by about $100. Bots: v12 (bids), v13 (buys), v14 (both).
 
 On paper (`slowrest.py`) a resting order is filled by a real trade at a worse price than ours, by a trade at our price once everybody who was there
 before us is served, or by an offer that appears at our bid; and it is taken whole when our fair price moves past it before we could cancel

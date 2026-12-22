@@ -135,3 +135,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New bots v12 ($20 an order, strikes at noon, last 3 hours), v12b ($50), v12s and v12w (a check in the hourly strikes and windows), v13 (v5 that sells by limit order).
 - docs/slow-markets.md: why the edge is ours and not the takers', and what resting orders earn.
 - Nothing to do for the weather bots.
+
+## 2026-12-22 06:43 UTC · claude · noon strikes from 12 hours before the end
+
+- `minutes.LeadFair` reaches 12 hours ahead instead of 3 (`leadtab.py` has more rows, the old ones are the same). It prices all markets that end within 12 hours; no bot traded between 3 and 24 hours before.
+- v12, v12b and v13 start 12 hours before noon, new bot v14 does both. Markets with resting orders are watched over the live feed all that time.
+- Nothing to do for the weather bots.
