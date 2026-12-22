@@ -355,11 +355,13 @@ beat 240-280 s into a 5m window, favourite agrees, ask 60-90c):
 | the same, at the next second's price | 373 | 89.0% at 83.9c | +4.5c (t 2.8) |
 | 17-21 Dec, our own, same second (holds f4e's own trades) | 63 | 95.2% at 84.5c | +10.1c (t 3.9) |
 | 15-20 Dec, every 100 ms, order 200 ms later, real depth | 36 | 77.8% at 86.4c | -9.2c (t -1.3) |
+| **15-17 Dec and 21 Dec 20:22 to 22 Dec 17:00, our own, never used before** | 126 | 86.5% at 82.3c | +3.5c (+-3.1), 5 s later +0.1c (+-1.2) |
 
 From 3 bp on there are about three times the buys and a little less on each
 (+7.0c, +3.5c, +4.9c, -8.4c). So it is good before the exchange switch and on
-our own days, and it lost on the 426 windows of 15-20 December. Not proven;
-f4e runs on, and `f4g` (3 bp, 240-285 s) collects answers three times as fast.
+our own days, and it lost on the 426 windows of 15-20 December. On the fresh
+days a buy was worth just what it cost five seconds later (f4g: 246 buys
++2.6c (+-2.3), 5 s later +0.3c). Not proven, and probably luck; f4e runs on, and `f4g` (3 bp, 240-285 s) collects answers three times as fast.
 
 **A better rule for the last minute, tested and not built.** The chance that
 the leader wins can be worked out properly: what is already in the final
