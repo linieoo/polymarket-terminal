@@ -1,9 +1,9 @@
 """Tests rules on every offer in the live tape of the slow bots (books-<day>.jsonl.gz: our fair price, bid, ask of all markets in their last 3 hours, every 5 s).
 tape.py [EDGE]     direction-free = the coin's own move (delta from the tape x move) taken out"""
-from scipy.stats import norm as ND; import sys, glob, gzip, json, re, collections, numpy as np, pandas as pd
+from scipy.stats import norm as ND; import os, sys, glob, gzip, json, re, collections, numpy as np, pandas as pd
 D="/home/user/audit/d/live"
 def lines():
-    for f in sorted(glob.glob(D+"/*books-*.jsonl.gz")):
+    for f in sorted(glob.glob(D+"/"+os.environ.get("TAPE","live-slow-books-")+"*.jsonl.gz")):
         try:
             for l in gzip.open(f,"rt"):
                 try: yield json.loads(l)

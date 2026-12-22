@@ -4,7 +4,7 @@ from tape import kind, deltas, end_of
 R=[json.loads(l) for l in gzip.open("/home/user/audit/d/live/live-slow.jsonl.gz","rt")]; day=pd.Timestamp("2026-12-22",tz="UTC").timestamp(); a=sys.argv[1] if len(sys.argv)>1 else "0433"; t0=day+int(a[:2])*3600+int(a[2:])*60; only=sys.argv[2].split(",") if len(sys.argv)>2 else None
 tape.vols(); M=tape.load(); F=collections.defaultdict(list); S={}
 for r in R:
-    if r["type"]=="fill" and r["ts"]/1000>=t0: F[r["bot_id"],r["slug"]].append((r["ts"]/1000,1 if r["asset"]==r["market_info"]["yes"] else 0,1 if r["side"]=="BUY" else -1,r["price_u"]/1e6,r["size_u"]/1e6,(r.get("fee_u") or 0)/1e6,r.get("liquidity"),r.get("source")))
+    if r["type"]=="fill" and r["ts"]/1000>=t0: F[r["bot_id"],r["slug"]].append((r["ts"]/1000,1 if r["asset"]==r["market_info"]["yes"] else 0,1 if r["side"]=="BUY" else -1,r["price_u"]/1e6,r["size_u"]/1e6,float(r.get("fee") or 0),r.get("liquidity"),r.get("source")))
 out=[]
 for (b,k),f in F.items():
     if only and b not in only or k not in M: continue
