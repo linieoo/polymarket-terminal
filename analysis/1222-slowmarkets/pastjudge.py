@@ -2,11 +2,11 @@
 
 Moments are counted from a market's start, never back from its end: the end depends on the result. Errors in brackets: one standard error, markets of one event together.
 "goes No": a taker bought No or sold Yes (that is what we would pay for No at once); "goes Yes": a taker bought Yes or sold No (that is where a waiting order for No would have been filled)."""
-import gzip
 import json
 import re
 import sys
 
+import gzrows
 import numpy as np
 import pandas as pd
 
@@ -28,17 +28,7 @@ def group(tags):
 
 
 def load(folder):
-    out = []
-    with gzip.open(folder + "/markets.jsonl.gz", "rt") as fh:
-        try:
-            for line in fh:
-                try:
-                    out.append(json.loads(line))
-                except ValueError:
-                    pass
-        except EOFError:  # still being written
-            pass
-    return out
+    return list(gzrows.rows(folder + "/markets.jsonl.gz"))
 
 
 def fee_rate(m, g):
@@ -55,7 +45,11 @@ def table(ms):
         if len(o) != 2 or sorted(o) != [0.0, 1.0]:
             continue
         y, end, t0, g = o[0], ts(m.get("closedTime")) if m.get("closedTime") else r["t1"], r["t0"], group(r["tags"])
-        px, tr = np.array(r["px"], float).reshape(-1, 2), np.array(r["tr"], float).reshape(-1, 5)[::-1]  # oldest first
+        px = np.array(r["px"], float).reshape(-1, 2)
+        if len(px):  # trap: whatever range is asked for, the last point of an answer is the price of today, i.e. the result; there were two requests of 15 days
+            two = px[:, 0] >= t0 + 15 * DAY
+            px = np.concatenate([px[~two][:-1], px[two][:-1]])
+        tr = np.array(r["tr"], float).reshape(-1, 5)[::-1]  # oldest first
         rate = fee_rate(m, g)
         yes = np.where(tr[:, 1] == 1, tr[:, 3], 1 - tr[:, 3]) if len(tr) else np.zeros(0)  # price of Yes in each trade
         up = (tr[:, 1] == tr[:, 2]) if len(tr) else np.zeros(0, bool)  # the taker goes Yes
