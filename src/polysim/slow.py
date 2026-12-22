@@ -739,10 +739,12 @@ class SlowPaper:
         there = lambda slug, yes, buy, price: sum(size for p, size in levels(slug, yes, buy) if abs(p - price) < 1e-6)
         self.desk.keep(live)
         hits = self.desk.traded(prints, {t: (k, t == m.yes) for k, m in live.items() for t in (m.yes, m.no)}, there)
+        mine = {b.bot_id: own(b) for b in self.bots.values() if b.rests}
+        goes_by = lambda bot_id, slug: mine[bot_id].get(slug, fair[slug])  # not known yet: the plain fair price
         for k in live:
-            hits += self.desk.passed(now, k, fair[k], lambda yes, buy: next(iter(levels(k, yes, buy)), None), there)
+            hits += self.desk.passed(now, k, lambda bot_id: goes_by(bot_id, k), lambda yes, buy: next(iter(levels(k, yes, buy)), None), there)
         for h in hits:
-            self._rested(h, live[h.slug], fair[h.slug])
+            self._rested(h, live[h.slug], goes_by(h.bot_id, h.slug))
 
         def move(m: Market) -> float:
             at, value = self.moves.get(m.slug, (0.0, 0.0))
@@ -752,7 +754,7 @@ class SlowPaper:
 
         for b in self.bots.values():
             if b.rests:
-                want = b.quotes(now, live, books, own(b), move)
+                want = b.quotes(now, live, books, mine[b.bot_id], move)
                 for k in live:
                     if k in want or k in self.desk.orders:
                         self.desk.place(now, b.bot_id, k, want.get(k, {}), b.p["rebuy_min"] * 60)

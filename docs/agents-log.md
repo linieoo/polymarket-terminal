@@ -254,3 +254,13 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `docs/strategies.md`, "How a fast bot is judged": all fast bots by the price 5 seconds after each buy and against random buys at the same second and price. Only f4e stands out. The same two measures work for weather bots, with minutes in place of seconds.
 - `f4g` is f4e with a wider net (from 3 basis points, 240-285 s). It starts with the restart of `polysim-paper` after 17:15 UTC.
 - Nothing to do for the weather bots.
+
+## 2026-12-22 17:25 UTC · claude · a mistake in the resting orders of the slow bots, 18 of them stopped
+
+- `slowrest.py`: an order was "late" (taken by somebody faster) by our plain fair price, also for bots that take the usual gap to the market out of it. Their bids near the market's price were "filled" 4c under the best real bid although nobody
+  sold. Now the price the bot itself goes by counts, and better real orders in front are taken first. **If a bot of yours rests orders with `slowrest.Desk`, its `passed()` now wants a function `fair(bot_id)`.**
+- Stopped because their record is too good: v19, v19b, v21, v21b, v22, v22b, v25, v25b, v29, v29b. New with a clean record: v31 (v19), v32 (v22), v33 (v29), $20 an order. Stopped because they lose: v18 to v18e and v20 to v20c (short windows,
+  -7.5 % of the money put in, ± 1.5). History and lines stay on the dashboard.
+- `docs/slow-markets.md`, "The first day on paper".
+- For the record: `polysim-paper` and `polysim-dashboard` restarted at 17:00:23 UTC with the code of 16:26 and 16:35 (37 bots, f4g new). `polysim-slow` and `polysim-dashboard` restart with this change after 17:45 UTC.
+- Nothing to do for the weather bots.

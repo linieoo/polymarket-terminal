@@ -17,7 +17,8 @@ def desk(price=0.40, shares=50.0, yes=True, buy=True, ahead=0.0):
     there = lambda *a: ahead
     trade = lambda at, token, p, size: [(h.price, h.shares, h.cause) for h in
                                         d.traded([(at, round(at * 1000), token, p, size)], TOKENS, there)]
-    look = lambda at, fair, best=None: [(h.price, h.shares, h.cause) for h in d.passed(at, "m", fair, lambda y, b: best, there)]
+    look = lambda at, fair, best=None, front=None: [(h.price, h.shares, h.cause) for h in d.passed(
+        at, "m", lambda bot_id: fair, lambda y, b: front if b == buy else best, there)]
     return d, trade, look
 
 
@@ -60,6 +61,21 @@ def test_an_order_that_comes_too_late_is_taken_whole():
     assert look(1, 0.45) == []
     d.place(2.0, "r", "m", {}, 600)
     assert look(2.3, 0.39) == [] and trade(2.4, "Y", 0.30, 10) == []
+
+
+def test_an_order_is_late_only_against_the_price_its_own_bot_goes_by():
+    d = Desk(0.3)
+    d.place(0.0, "r", "m", {(True, True): (0.40, 50.0)}, 600)
+    d.place(0.0, "s", "m", {(True, True): (0.40, 50.0)}, 600)
+    assert [(h.bot_id, h.cause) for h in d.passed(1, "m", {"r": 0.45, "s": 0.34}.get, lambda y, b: None, lambda *a: 0.0)] == [("s", "late")]
+
+
+def test_nobody_takes_a_late_order_while_better_ones_stand_in_front_of_it():
+    _, _, look = desk()
+    assert look(1, 0.34, best=(0.45, 9.0), front=(0.43, 20.0)) == []
+    assert look(1.1, 0.34, best=(0.45, 9.0), front=(0.40, 20.0)) == [(0.40, 50, "late")]  # side by side with ours: all of them are taken
+    _, _, look = desk(price=0.60, buy=False)
+    assert look(1, 0.66, front=(0.57, 20.0)) == [] and look(1.1, 0.66, front=(0.62, 20.0)) == [(0.60, 50, "late")]
 
 
 def test_an_offer_at_the_bid_would_have_traded_with_it_once():
@@ -147,6 +163,24 @@ def test_a_bot_that_rests_orders_on_both_sides_and_sells_above_the_fair_price(tm
     feed.up = False
     sp.look(near=True)
     assert not sp.desk.orders  # blind: nothing may lie around
+
+
+def test_a_bid_near_the_markets_price_is_not_taken_because_our_plain_price_is_lower(tmp_path):
+    """v25 and v29 on 22 December: they go by the market's price of the last minutes, 10c over our plain one here."""
+    net, feed = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}]), Feed()
+    net.t = END - 3600
+    sp = service(tmp_path, net, SlowBot.make("r", min_hours=0.2, max_hours=3, edge_min=1, max_exposure=99, rest_buy=0.05, usual=1), feed=feed, delay_s=0.3)
+    for t in ("a-Y", "a-N"):
+        net.book(t, 0.30, 0.70)
+    sp.look()
+    m = round(sp.fair["a"] + 0.10, 2)
+    feed.books = {"a-Y": Book([(m - 0.01, 50.0)], [(m + 0.01, 50.0)]), "a-N": Book([(0.99 - m, 50.0)], [(1.01 - m, 50.0)])}
+    for _ in range(90):
+        net.t += 2
+        sp.look(near=True)
+    bid = sp.desk.orders["a"]["r", True, True].price
+    assert bid == pytest.approx(m - 0.05, abs=0.0151) and bid > sp.fair["a"] + 0.02
+    assert rows(tmp_path, "fill") == []
 
 
 def test_resting_bids_respect_the_offers_and_the_limits(tmp_path):

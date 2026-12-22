@@ -216,6 +216,10 @@ DESC = {
     "v29b": "v29 with $50 an order.",
     "v18e": "v18c with Binance's futures price built in, like v29. On the live offers of the night of 22 December that made the short windows better.",
     "v20c": "v20 with Binance's futures price built in, like v18e.",
+    "v31": "v19 again, with a clean record from 22 December on: the calm all-in-one with half of its usual disagreement with the market (last five minutes) taken out of "
+           "its price, one $20 order on a side, from 3c on. +$92 to +$204 a day on past trades, about zero on the live books of the first day.",
+    "v32": "v22 again, with a clean record: v31 from 2c under our price on. More trades, less on each.",
+    "v33": "v29 again, with a clean record: all of the usual disagreement taken out, sold at our fair price, with Binance's futures price built in.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
@@ -224,6 +228,14 @@ DESC = {
     "c3h": "c3r's pair, also when it costs up to 3c over $1 if the chance of the $2 band makes it worth it. "
            "Worst case a few cents per pair.",
 }
+for _bots, _why in (
+    ("v18 v18b v18c v18d v18e v20 v20b v20c",
+     "together the eight bots for 5- and 15-minute windows of small coins lost 7.5% (±1.5) of the money they put in: others are faster there."),
+    ("v19 v19b v21 v21b v22 v22b v25 v25b v29 v29b",
+     "our simulator filled its limit orders at noon at prices nobody offered, so its record is too good. v31, v32 and v33 run the rules again."),
+):
+    for _b in _bots.split():
+        DESC[_b] = f"Stopped on 22 December: {_why} Its rule: {DESC[_b]}"
 KEY_PARAMS = ("series", "min_price", "max_price", "min_ask", "max_ask", "edge_min", "half_spread", "usd",
               "max_order_usd", "max_window_usd", "only_last_s", "value_edge", "max_buys", "sell_edge", "both_sides",
               "z_min", "z_min_95", "z_min_98", "z_for_ms", "exit_z",

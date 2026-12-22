@@ -11,8 +11,9 @@ around them, on the strict side:
   first, up to its size. Trades at our own price serve everybody who was there
   before us first.
 - An offer that appears at our bid or under it would have traded with us.
-- An order needs ``delay_s`` to arrive and to leave. If the fair price moves
-  past it before that, somebody faster takes all of it.
+- An order needs ``delay_s`` to arrive and to leave. If the bot's own fair price
+  moves past it before that, somebody faster takes all of it, unless there are
+  better orders in front of it in the real book: those would be taken first.
 """
 
 from __future__ import annotations
@@ -105,15 +106,19 @@ class Desk:
             self.printed.clear()
         return out
 
-    def passed(self, now: float, slug: str, fair: float, best: Callable[[bool, bool], tuple[float, float] | None], there) -> list[Hit]:
-        """Orders of one market that the real book (``best(yes, buy)``: the best price and size of a side) or the fair price has moved past."""
+    def passed(self, now: float, slug: str, fair: Callable[[str], float], best: Callable[[bool, bool], tuple[float, float] | None],
+               there) -> list[Hit]:
+        """Orders of one market that the real book (``best(yes, buy)``: the best price and size of a side) or the fair price has moved past.
+        ``fair(bot)`` is the price the bot itself goes by. Against another one, a bid near the market's price looks late all the time and is
+        "taken" where nobody sells (so it was until 22 December 2026)."""
         out = []
         for (bot_id, yes, buy), r in self.orders.get(slug, {}).items():
             r.arrive(now, lambda p: there(slug, yes, buy, p))
             if not r.price:
                 continue
-            sign, f, other = (1 if buy else -1), (fair if yes else 1.0 - fair), best(yes, not buy)
-            if (r.price - f) * sign > LATE:
+            sign, f = (1 if buy else -1), (fair(bot_id) if yes else 1.0 - fair(bot_id))
+            front, other = best(yes, buy), best(yes, not buy)
+            if (r.price - f) * sign > LATE and not (front and (front[0] - r.price) * sign > 1e-6):
                 out += self._take(slug, bot_id, yes, buy, r, r.shares, now, "late")
             elif other and (r.price - other[0]) * sign > -1e-6:
                 out += self._take(slug, bot_id, yes, buy, r, other[1], now, "crossed")

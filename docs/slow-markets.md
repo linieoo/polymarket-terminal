@@ -392,6 +392,32 @@ Three hints for later, from this one night only:
 So the tables on past trades in this file are the upper end of what to expect. The bots' own fills and a longer tape decide: after about three days the tape alone tells +5 % from nothing. v28 did best here, but it is the
 weakest in the hardest test on past trades (against the last trader, two seconds late, with the spreads of the live books, since 18 November: -$11 a day; v17 +$10, v19 +$33, v22 +$36, v25 +$39).
 
+## The first day on paper: 22 December
+
+Half a day of the bots' own fills (04:33 to 17:10 UTC, 19,000 of them), judged in three ways. `settled.py`: what each bot made in the markets that have ended, plain and without the coin's
+direction. `laterslow.py`: what a bought share was worth 30 seconds, 5 minutes and 30 minutes later (middle of the book, less price and fee, the coin's own move taken out): if our price knows
+something, the market comes to it. `latefills.py`: where our limit orders lay in the real book when the simulator filled them.
+
+**A mistake in the simulator, corrected on 22 December.** An order counts as taken by somebody faster ("late") when the fair price has moved past it before the cancel arrives. The desk used our plain
+price for that, also for the bots that take the usual gap to the market out of it (`usual`): v19, v21, v22, v25, v29 and their $50 versions. Their bids lie near the market's price; where our plain
+price was lower than that, they were "taken" at once, although nobody sold: 229 bids, in the middle 4c behind the best real bid, worth 4.4c more than they cost five minutes later. About $300 of v25's
+profit and $690 of v25b's came from such orders. Now an order is late only against the price its own bot goes by, and only when no better order stands in front of it in the real book. The
+bots that go by our plain price were not affected: of their 169 late orders nine had better ones in front, and they lost 0.5 to 7c a share, as late orders should. The affected
+bots stopped; v31, v32 and v33 (the rules of v19, v22 and v29, $20 an order) start with a clean record. The tests on past trades (`noonseq.py`, `alls.py`) never used this desk.
+
+**Short windows: lost.** All eight bots of the calm rule in 5- and 15-minute windows of Ether, Solana and XRP (v18 to v18e, v20 to v20c) are down: $42,300 put in, -7.5 % (± 1.5) plain, 2.1 % (± 0.7) of it even without the
+direction. Others have been faster than us in Bitcoin's windows all along; in those of the small coins they are too. Stopped. v10 and v11 (4c, sold at the fair price, up to five buys) stay for now: +1.9 % (± 4.0).
+
+**The calm rule in the slower markets: nothing to see yet.** Bought shares were worth this much five minutes later, in cents, while our price said +2.2 to +4.3:
+
+| v13 | v17 | v19 | v21 | v22 | v28 | v30 |
+| --- | --- | --- | --- | --- | --- | --- |
+| +0.2 (± 0.3) | +0.1 (± 0.7) | -0.1 (± 0.3) | -0.7 (± 0.4) | -1.0 (± 0.3) | -0.9 (± 0.2) | -0.9 (± 0.3) |
+
+The market did not come to our price: what a 2c gap loses is half the spread and the fee. From 3 to 4c on it is about even. Held for half an hour or to the end v13 (4c, noon markets only) was worth +1.4 (± 0.5).
+
+**Noon** (17:00 UTC, Bitcoin near 45,370, Ether near 1,470): v12 +$320, v12b +$469, v13 +$172, v14 +$229, v14b +$189, v16 +$15, v16b +$41, v16c +$81, v9b +$141. Most of it is one bet: that Bitcoin stays between 44,000 and 46,000 (and above 44,000) and Ether between 1,400 and 1,500. One draw, no proof. v17 -$5, v28 +$19, v30 +$20.
+
 ## Short windows: only for the fast
 
 The calm rule (one $20 order a side, 4c, 15 to 95c, sold from 1c under the fair price on) in 5- and 15-minute windows on all trades of takers, dollars a day,
@@ -413,7 +439,7 @@ nothing taken out for the coin's direction; in brackets t. First our plain price
 
 A second decides everything: with the coin's price of the second before the trade the same rule earns 5 to 13 % a buy, with a price three seconds old it earns
 nothing or, in Bitcoin, loses 5 %. Bots v18 and v18b (15m, plain price), v18c (15m, usual gap out) and v20 (5m, usual gap out; Ether, Solana, XRP) show what a bot
-in Germany gets that looks four times a second.
+in Germany gets that looks four times a second: on their first day all of them lost ("The first day on paper").
 
 Two warnings about numbers without the coin's direction in short windows. After such a buy the coin tends to move against us, by 1c within five seconds and 2 to 3c
 within a minute on our own scale: the market already knows something our price does not (`revert.py`). A hedge booked at the coin's price of the trade earns that
