@@ -1,10 +1,10 @@
 """Research only (public data, no account): do Kalshi's hourly Bitcoin and Ether strikes show the same gaps to our fair price as Polymarket's?
-Every trade of the last two hours of each strike.   kalshi1.py OUT DAYS   -> k-<series>-<day>.csv.zst, rows m,<i>,ticker,type,floor,cap,result,final,close,volume and t,<i>,ts,yes price,contracts,taker side"""
+Every trade of the last two hours of each strike.   kalshi1.py OUT DAYS [SERIES,... [FIRST_DAY_BACK]]   -> k-<series>-<day>.csv.zst, rows m,<i>,ticker,type,floor,cap,result,final,close,volume and t,<i>,ts,yes price,contracts,taker side"""
 import csv, datetime as dt, gzip, io, json, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 import zstandard
 
-OUT = Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True); DAYS = int(sys.argv[2]); H = ["https://external-api.kalshi.com/trade-api/v2", "https://api.elections.kalshi.com/trade-api/v2"]; last = [0.0]
+OUT = Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True); DAYS = int(sys.argv[2]); SERIES = sys.argv[3].split(",") if len(sys.argv) > 3 else ("KXBTCD", "KXETHD", "KXBTC15M"); FIRST = int(sys.argv[4]) if len(sys.argv) > 4 else 0; H = ["https://external-api.kalshi.com/trade-api/v2", "https://api.elections.kalshi.com/trade-api/v2"]; last = [0.0]
 log = lambda *a: print(time.strftime("%H:%M:%S", time.gmtime()), *a, flush=True)
 iso = lambda s: dt.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
 
@@ -34,8 +34,8 @@ def pages(path, key, most=40, **q):
 
 
 cut = get("/historical/cutoff"); log("cutoff", cut); day0 = int(time.time()) // 86400 * 86400
-for k in range(DAYS):
-    for ser in ("KXBTCD", "KXETHD", "KXBTC15M"):
+for k in range(FIRST, FIRST + DAYS):
+    for ser in SERIES:
         a = day0 - k * 86400; f = OUT / f"k-{ser}-{dt.datetime.fromtimestamp(a, dt.timezone.utc):%Y-%m-%d}.csv.zst"
         if f.exists() and k: continue
         ms = [m for m in pages("/markets", "markets", series_ticker=ser, min_close_ts=a, max_close_ts=min(a + 86400, int(time.time()) - 120), limit=1000)]
