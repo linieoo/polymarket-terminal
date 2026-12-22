@@ -1,0 +1,6 @@
+import sys; sys.path[:0]=["/home/user/audit/slow","/home/user/audit/hr"]; import numpy as np, pandas as pd, pickle, warnings; warnings.filterwarnings("ignore")
+from port import trades,H,N,F,K
+rd=pd.read_pickle; hc=pickle.load(open("hc.pkl","rb")); N9={**N,"q1":.9}
+S={"BTC 4h old":(rd("win-f-btc.pkl")[1],2.,F),"BTC 4h new":(rd("w4-4h-btc.pkl"),2.,F),"BTC 1h old":(rd("oos-h-btc.pkl")[3],1.,H),"BTC 1h new":(hc[3],1.,H),"ETH 1h old":(rd("oos-h-eth.pkl")[3],1.,H),"ETH 1h new":(rd("w4-1h-eth.pkl"),1.,H),"SOL 1h old":(rd("win-h-sol.pkl")[1],1.,H),"SOL 1h new":(rd("win-u-sol.pkl")[1],1.,H),"XRP 1h old":(rd("win-h-xrp.pkl")[1],1.,H),"BTC 1d old":(rd("win-d-btc.pkl")[1],2.,N9),"ETH 1d old":(rd("win-d-eth.pkl")[1],2.,N9),"BTC hourly strikes":(rd("hs-btc.pkl")[3],1.,K),"ETH hourly strikes":(rd("hs-eth.pkl")[3],1.,K)}
+for nm,(A,ml,k) in S.items():
+    r=trades(A,ml,**k); y=r.pnl/r.q; x=r.h/r.q; b=np.linalg.lstsq(np.c_[np.ones(len(x)),x].astype(float),y.astype(float),rcond=None)[0][1]; f=y-b*x; w=f.groupby(r["T"]).agg(["sum","size"]); m=f.mean(); print(f"{nm:20s} {pd.to_datetime(r.ts.min(),unit='s').date()} - {pd.to_datetime(r.ts.max(),unit='s').date()} {len(r):5d} buys {100*m:+.1f}% (t {m/(np.sqrt(((w['sum']-w['size']*m)**2).sum())/len(f)):+.1f}) raw {100*y.mean():+.1f}%")
