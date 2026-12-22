@@ -288,3 +288,12 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `polysim-rewards`: bots r10 to r12 (up to 150 markets each), all r bots choose their markets every 10 minutes instead of 30 and always take the best ones. What was earned since the last hourly row is no longer lost when the service stops;
   the half hour before 18:59 is added to r1 to r5 at the restart.
 - `polysim-rewards` and `polysim-dashboard` restart with this change after 19:20 UTC.
+
+## 2026-12-22 21:55 UTC · claude · reward bots: no markets on what somebody will say, three that look every 15 seconds
+
+- The first two and a half hours cost the twelve r bots about $800 on paper, more than half of it in eleven new markets of two events ("Will Jensen Huang say Blackwell ...", "Will Trump say Cuba ..."). They stay out of such markets now, and out of
+  the last four days before a market's end. Numbers: `docs/rewards.md`, "What the first hours on paper taught". The same may hold for weather: whoever quotes in a brand-new market should ask who knows more.
+- New: r13, r14, r15 are r1, r2 and r11 with a look every 15 seconds. `polysim-rewards` therefore asks for its 400 or so books four times a minute (five requests each time); trades still once a minute.
+- New file `data/paper-rewards/middles.jsonl`: every change of the middle in the markets of the r bots.
+- `polysim-rewards` and `polysim-dashboard` restart with this change after 21:55 UTC. All bots keep their record.
+- `/root/rewardtape15` on the server is a new collector of mine (public books every 15 seconds, `nice` 19) until 24 December; it replaces `/root/rewardtape`, whose program is stopped, the files stay.

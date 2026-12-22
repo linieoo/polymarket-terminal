@@ -221,7 +221,8 @@ DESC = {
     "v32": "v22 again, with a clean record: v31 from 2c under our price on. More trades, less on each.",
     "v33": "v29 again, with a clean record: all of the usual disagreement taken out, sold at our fair price, with Binance's futures price built in.",
     "r1": "Lives on rewards: Polymarket pays people whose orders wait near the middle of a book. r1 keeps a $25 bid and offer in up to 36 small, quiet markets where few others do (politics, films, "
-          "technology and so on, no weather) and looks once a minute. The profit is the reward less what the takers' trades cost it. Needs no speed.",
+          "technology and so on, no weather) and looks once a minute. The profit is the reward less what the takers' trades cost it. Needs no speed. Since the evening of 22 December none of the r bots "
+          "goes into markets on what somebody will say in a speech (they made most of the first losses) or into the last four days of a market.",
     "r2": "r1 with $50 in up to 18 markets and orders closer to the middle: more reward, more trades against it.",
     "r3": "r1 with $50 in up to 18 markets.",
     "r4": "r3 with orders further from the middle: less reward, fewer trades against it.",
@@ -235,6 +236,9 @@ DESC = {
            "What gets filled is offered near the middle, and sold to the best bid only when cash falls under $300.",
     "r11": "r10 with only 25 shares a side: less reward, but it should still win when only people who know more trade with us.",
     "r12": "r10 with 500 shares a side in markets that run for at least two weeks more: like the large wallets that are paid every night and hardly ever filled. The boldest of them.",
+    "r13": "r1 that looks every 15 seconds instead of once a minute, to see whether it gets out of the way in time when a price moves.",
+    "r14": "r2 that looks every 15 seconds.",
+    "r15": "r11 that looks every 15 seconds.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

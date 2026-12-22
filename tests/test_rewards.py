@@ -511,3 +511,72 @@ def test_weather_is_left_to_the_weather_bots(tmp_path):
     for name in "ab":
         net.book(name, [(0.48, 50)], [(0.52, 50)])
     assert list(service(tmp_path, net).bots["r1"].chosen) == ["a"]
+
+
+def test_leaves_out_what_somebody_will_say(tmp_path):
+    net = Net(market("a"), market("b", rate=100) | {"question": 'Will Jensen Huang say "Blackwell" during his CES 2027 keynote?'})
+    for name in "ab":
+        net.book(name, [(0.48, 50)], [(0.52, 50)])
+    assert list(service(tmp_path / "1", net).bots["r1"].chosen) == ["a"]
+    assert list(service(tmp_path / "2", net, words=1).bots["r1"].chosen) == ["b", "a"]
+
+
+# ---------------------------------------------------------- how often it looks
+def test_a_bot_that_looks_more_often_gets_out_of_the_way(tmp_path):
+    net = Net(market("a"))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = RewardPaper(tmp_path, [RewardBot.make("slow"), RewardBot.make("fast", look_s=15)], get=net.get, results=lambda tokens: {}, clock=lambda: net.t, sleep=lambda s: None)
+    s.look()
+    for _ in range(8):
+        net.t += 15
+        s.look()
+    slow, fast = s.bots["slow"], s.bots["fast"]
+    assert slow.quotes["a"][-1].ask.price == fast.quotes["a"][-1].ask.price == 0.52
+    paid = slow.earned["a"]
+    for step in (1, 2, 3):  # a cent every 15 seconds, the slow one stays where it is
+        net.t += 15
+        net.book("a", [(0.48 + step / 100, 50)], [(0.52 + step / 100, 50)])
+        s.look()
+        assert slow.quotes["a"][-1].ask.price == 0.52 and fast.quotes["a"][-1].ask.price == pytest.approx(0.52 + step / 100)
+    assert slow.earned["a"] > paid  # and goes on earning
+    assert rows(tmp_path, "fill") == []
+    net.trade("a", 0.54, 50, at=net.t + 5)
+    net.t += 15
+    s.look()
+    assert [r["bot_id"] for r in rows(tmp_path, "fill")] == ["slow"] and slow.quotes["a"][-1].ask.price == 0.55
+
+
+def test_waits_as_long_as_the_fastest_bot(tmp_path):
+    net, waits = Net(market("a")), []
+
+    def sleep(sec):
+        waits.append(sec)
+        if len(waits) == 3:
+            raise KeyboardInterrupt
+
+    s = RewardPaper(tmp_path, [RewardBot.make("slow"), RewardBot.make("fast", look_s=15)], get=net.get, results=lambda tokens: {}, clock=lambda: net.t, sleep=sleep)
+    with pytest.raises(KeyboardInterrupt):
+        s.run()
+    assert waits == [15, 15, 15]
+
+
+# ------------------------------------------------------- the price after a fill
+def test_follows_the_price_for_six_hours_after_a_fill(tmp_path):
+    net = Net(market("a"))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net, sell_min=0)
+    look(net, s)
+    net.trade("a", 0.47, 50, buys=False, at=net.t + 30)
+    look(net, s)
+    assert [r["side"] for r in rows(tmp_path, "fill")] == ["BUY", "SELL"]
+    net.markets = []  # it pays nothing any more
+    look(net, s, 15)
+    assert not s.bots["r1"].chosen and not s.bots["r1"].held
+    net.book("a", [(0.38, 50)], [(0.42, 50)])
+    look(net, s, 5)
+    net.book("a", [(0.28, 50)], [(0.32, 50)])
+    look(net, s, 6 * 60)
+    net.book("a", [(0.18, 50)], [(0.22, 50)])
+    look(net, s, 5)
+    seen = [r["m"]["a"] for r in map(json.loads, open(tmp_path / "middles.jsonl")) if "a" in r["m"]]
+    assert seen == [0.5, 0.4, 0.3]

@@ -50,6 +50,18 @@ The past week again, with 1,122 markets and the hardest case added: whenever the
 - Sport, coins and stocks cost the most. They have `v` of 4.5c or less, so `v_min` leaves them out.
 - What pays best now pays 60 % of it half an hour later and half after 45 minutes: others find it too. Always moving to the best 36, every five to ten minutes, brings 20 to 65 % more than staying (`payfade.py`, our tape).
 
+### What the first hours on paper taught
+
+From 2:15 to 4:42 PM New York time on 22 December the twelve bots were paid at $4,100 a day and lost $8,000 a day on 434 fills. `fillprices.py` fetched the price minute by minute around each of them.
+
+- More than half of the loss came from eleven brand-new markets of two events: "Will Jensen Huang say Blackwell during his CES 2027 keynote?", "Will Trump say Cuba during his Christmas Eve calls?". A pool of $100 a day each and nobody
+  else there, so all bots went in, and whoever had read up took 20 to 40 cents from all of them at once: 17c a share. Without these markets the twelve together were about even (−$196 a day), r1 to r5 at +$59 to +$156.
+  Such markets are left out now (`words`).
+- The real makers in the same markets and hours lost 1.3 to 1.6c a share (200 trades of our tape; 5 to 6c in the markets on words). Ours lost 5c outside the markets on words, half of it to orders of others that jump over
+  ours without a trade. A maker who watches the book all the time moves along with them, one who looks once a minute stands in the way. r13 to r15 look every 15 seconds; `rewardtape.py --every 15` records what is needed to test it.
+- In the last four days before the end the losses are higher, on our tape and in the past week alike, so `end_h` is 96 now.
+- That a market has just become thin is no bad sign in itself (706 hours of tape): what counts is how much it pays. Where 25 shares get $2 a day or more, the pay on the tape is several times the loss.
+
 ## The rules of the exchange
 
 [docs.polymarket.com/programs/liquidity-rewards](https://docs.polymarket.com/programs/liquidity-rewards):
@@ -64,9 +76,9 @@ The past week again, with 1,122 markets and the hardest case added: whenever the
 
 ## What the bot does
 
-Once a minute it looks at the books of its markets, and every ten minutes at all markets. It takes the ones where its small quote would get the most: at least a dollar a day, the middle
+Once a minute (`look_s`) it looks at the books of its markets, and every ten minutes at all markets. It takes the ones where its small quote would get the most: at least a dollar a day, the middle
 between 10c and 90c, somebody else's bid and offer near enough to the middle to count (without them the middle says nothing about the price; the first start of 22 December, without this rule, went straight
-into empty books that promised $1,767 a day), little trading (in busy markets others know more), at least 36 hours to the end, at most two markets of an event, no weather (that belongs to the other agent). There it keeps a bid and an offer at the same distance
+into empty books that promised $1,767 a day), little trading (in busy markets others know more), at least four days to the end, at most two markets of an event, no weather (that belongs to the other agent), nothing on what somebody will say. There it keeps a bid and an offer at the same distance
 from the middle. It holds at most `most` × `usd` shares of a side, stays away for an hour after the middle has jumped 4c, and takes its orders back 12 hours before the end.
 
 ## How strict the paper version is
@@ -77,7 +89,7 @@ from the middle. It holds at most `most` × `usd` shares of a side, stays away f
 
 ## The bots
 
-All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the others, r10 to r12 at 2:20 PM New York time.
+All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the others, r10 to r12 at 2:20 PM New York time, r13 to r15 at about 5:10 PM. At that time the rules `words` and `end_h` = 96 came in for all of them.
 
 | Bot | A side | Markets | Distance from the middle | Only |
 |---|---|---|---|---|
@@ -93,5 +105,8 @@ All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the other
 | r10 | $100 | 150 | 40 % | `v` of 5.5c or more (no sport, coins, stocks), at least $2 a day; the order that brings a holding down lies at 10 % of `v`; sells the oldest to the best bids while cash is under $300 |
 | r11 | $25 | 150 | 30 % | the same from $1 a day on |
 | r12 | $500 | 150 | 40 % | the same from $4 a day on, two weeks or more to the end, sells while cash is under $600 |
+| r13, r14, r15 | | | | r1, r2 and r11 again, but they look every 15 seconds |
+
+`data/paper-rewards/middles.jsonl` has every change of the middle in their markets, up to six hours after the last fill there, so each fill can be judged later.
 
 `rewardreplay.py` (branch `analysis-data`, `analysis/1222-slowmarkets`) runs the same bots on the tape of `rewardtape.py`: 240 and more reward markets, every minute, with all trades.
