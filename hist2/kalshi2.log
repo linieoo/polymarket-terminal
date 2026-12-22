@@ -198,3 +198,9 @@
 05:25:27 http 429 https://external-api.kalshi.com/trade-api/v2/markets/trades?ticker=KXETHD-26DEC1517-T1209.99&min_ts=1797364800&max_ts=1797372000&limit=1000
 05:25:33 http 429 https://api.elections.kalshi.com/trade-api/v2/markets/trades?ticker=KXETHD-26DEC1514-T1424.99&min_ts=1797354000&max_ts=1797361200&limit=1000
 05:26:49 k-KXETHD-2026-12-15.csv.zst 7240 strikes, 241 traded, contracts 1440508 trades in the last two hours 39678
+05:34:50 k-KXBTCD-2026-12-14.csv.zst 4592 strikes, 527 traded, contracts 37548413 trades in the last two hours 656171
+05:36:23 k-KXETHD-2026-12-14.csv.zst 7240 strikes, 235 traded, contracts 1145833 trades in the last two hours 33861
+05:43:01 k-KXBTCD-2026-12-13.csv.zst 4592 strikes, 426 traded, contracts 28579344 trades in the last two hours 547408
+05:43:59 k-KXETHD-2026-12-13.csv.zst 7240 strikes, 145 traded, contracts 429027 trades in the last two hours 18089
+05:50:51 k-KXBTCD-2026-12-12.csv.zst 4592 strikes, 401 traded, contracts 34956961 trades in the last two hours 585811
+05:51:59 k-KXETHD-2026-12-12.csv.zst 7240 strikes, 152 traded, contracts 1878709 trades in the last two hours 41011
