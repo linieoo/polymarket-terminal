@@ -27,7 +27,9 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .fastjson import loads
+from .marks import AFTER_S, BEFORE, add, gained, nothing
 
+LATER = AFTER_S.index(5)  # the price 5 s after a trade: its own column
 
 DESC = {
     "a1": "Model taker. Buys whichever side the TWAP model prices above the ask by >3c after fees; "
@@ -319,6 +321,8 @@ class Tracker:
         self.worth: dict[str, list] = defaultdict(list)  # bot -> [(ts, that)], as often as the bot wrote it
         self.full_worth: dict[str, list] = {}
         self.ends: dict[str, int] = {}  # asset -> its market's end (ms), where a fill says so
+        # bot -> for each of marks.AFTER_S: fills, shares, dollars their worth then was above what they cost (fee included)
+        self.marks: dict[str, list[list[float]]] = defaultdict(nothing)
 
     def row(self, r: dict) -> None:
         t = r.get("type")
@@ -376,6 +380,9 @@ class Tracker:
                 self._close(bot, key, r["ts"])
             else:
                 self._last_market[key] = r.get("ts")
+
+        elif t == "mark":
+            add(self.marks[r["bot_id"]], gained(r, r["worth"]))
 
         elif t == "open_value":
             self.open_pnl[r["bot_id"]] = round(r["value"] - r["cost"], 2)
@@ -478,6 +485,7 @@ class Tracker:
             open_cost = sum(v for (bb, _), v in self.cost.items() if bb == b and v > 0)
             fills, maker, cap = self.fills.get(b, 0), self.maker.get(b, 0), self.capital.get(b, 0.0)
             run_pnl = cum if self.run_pnl is None else self.run_pnl.get(b, 0.0)
+            marks = [[n, round(100 * usd / sh, 2)] if n else [0, None] for n, sh, usd in self.marks.get(b, ())]
             bank = self.bankroll.get(b)
             table.append({"bot": b, "pnl": round(cum, 2), "trading": round(cum + self.wfees.get(b, 0.0), 2),
                           "windows": len(ws),
@@ -487,6 +495,7 @@ class Tracker:
                           "fees": round(self.fees.get(b, 0.0), 2), "rebates": 0.0,
                           "rebate_base": round(self.rebate_base.get(b, 0.0), 2), "capital": round(cap, 2),
                           "roi": round(cum / cap, 4) if cap > 0 else None,
+                          "marks": marks, "later": marks[LATER][1] if marks else None,
                           "open_cost": round(open_cost, 2), "open_pnl": self.open_pnl.get(b) if open_cost > 0 else None,
                           "open_n": len(open_[b]), "open_ends": sorted({self.ends[a] for a in open_[b] if a in self.ends}),
                           "slow": b in self.slow,
@@ -524,6 +533,8 @@ def merged(trackers: list[Tracker], steady: list[Tracker] = []) -> Tracker:
             m.positions[b].extend(ps)
         for b, ws in t.worth.items():
             m.worth[b].extend(ws)
+        for b, x in t.marks.items():
+            add(m.marks[b], x)
         m.ends.update(t.ends)
         m.slow |= t.slow
         for src, dst in ((t.fills, m.fills), (t.maker, m.maker)):
@@ -585,7 +596,7 @@ class Follower(threading.Thread):
     """Reads every run since ``since`` (finished runs once, the newest as it grows)."""
 
     CHUNK = 64 << 20
-    ROWS = (b'"fill"', b'"settlement"', b'"bot_run"', b'"open_value"')  # the row types a tracker reads
+    ROWS = (b'"fill"', b'"settlement"', b'"bot_run"', b'"open_value"', b'"mark"')  # the row types a tracker reads
 
     def __init__(self, paper_dir: Path, run: str | None, since: str = "", results=None, steady=()) -> None:
         super().__init__(daemon=True)
@@ -595,6 +606,8 @@ class Follower(threading.Thread):
         self.results = results  # looks up asset -> [market, won, closed ms] (official.fetch_results)
         self.late: dict[str, list] | None = None  # results found so far, kept in LATE
         self.late_next, self.late_wait, self.late_miss = 0.0, 60.0, []
+        self.before: dict[str, list] = {}  # what the fills of older runs were worth 5 s later (polysim.marks), from BEFORE
+        self.before_at = 0.0
         self.lock = threading.Lock()
         self.trackers: dict[str, Tracker] = {}  # run name -> tracker, in run order
         self.pos: dict[str, int] = {}
@@ -739,15 +752,26 @@ class Follower(threading.Thread):
                     self.loading = False
                     self.updated = time.time()
                 self._settle_late()
+                self._read_before()
             except OSError:
                 pass
             time.sleep(5)
+
+    def _read_before(self) -> None:
+        path = self.paper_dir / BEFORE
+        if path.exists() and (at := path.stat().st_mtime) != self.before_at:
+            before = json.loads(path.read_text())
+            with self.lock:
+                self.before, self.before_at = before, at
+                self.version += 1
 
     def _merged(self) -> Tracker:
         """The merged view, rebuilt only when new rows came in (callers hold the lock)."""
         v, body, m = self._cache
         if m is None or v != self.version:
             m = merged(list(self.trackers.values()), list(self.steady.values()))
+            for b in self.before.keys() & (m.known | m.fills.keys()):
+                add(m.marks[b], self.before[b])
             self._cache = (self.version, b"", m)
         return self._cache[2]
 
@@ -865,6 +889,7 @@ function meet(d){if(d.loading)return;const run=new Set(d.running||[]),fresh=[...
   // a browser without this list may have unpicked old bots on purpose: there only the bots of the last three days are new
   fresh.forEach(b=>{const t=(d.trades[b.bot]||[])[0];seen.add(b.bot);if(selInit&&run.has(b.bot)&&(!first||!t||t[0]>young))sel.add(b.bot)});
   localStorage.setItem("seen",JSON.stringify([...seen]));if(selInit)save()}
+const AFTER=[1,5,15,30],LATER=1; // marks.AFTER_S, and the 5 s of the column
 const FAMS=[["a1 family",/^[am][0-9]/],["impulses · f",/^f/],["safe · g l s",/^[gls][0-9]/],["hourly · h",/^h[0-9]/],["slower markets · v",/^v[0-9]/],["pairs · c",/^c[0-9]/],["others",/./]];
 const famOf=b=>FAMS.findIndex(([,r])=>r.test(b));
 const natural=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
@@ -977,17 +1002,20 @@ function families(d){const bs=shown(d).map(b=>b.bot);
   $("fams").querySelectorAll("button").forEach(e=>e.onclick=()=>{sel=new Set(bs.filter(b=>famOf(b)==+e.dataset.f));save();render()})}
 function chips(d){$("chips").innerHTML=shown(d).sort((a,b)=>famOf(a.bot)-famOf(b.bot)||natural(a.bot,b.bot)).map(b=>`<span class="chip ${sel.has(b.bot)?"on":""}" data-b="${esc(b.bot)}"><i style="background:${col(b.bot)}"></i>${esc(b.bot)}</span>`).join("");
   $("chips").querySelectorAll(".chip").forEach(e=>e.onclick=()=>{const b=e.dataset.b;sel.has(b)?sel.delete(b):sel.add(b);save();render()})}
-const COLS=[["bot","bot"],["pnl","net P&L"],["trading","trading"],["fees","fees"],["rebate_base","rebate base"],["fills","trades"],["maker","maker"],["taker","taker"],["capital","capital"],["roi","ROI"],["windows","windows"],["win_rate","win rate"],["worst","worst window"],["max_drawdown","max DD"],["open_cost","open"],["balance","balance left"]];
+const COLS=[["bot","bot"],["pnl","net P&L"],["trading","trading"],["fees","fees"],["rebate_base","rebate base"],["fills","trades"],["maker","maker"],["taker","taker"],["capital","capital"],["roi","ROI"],["later","5 s later","What a share was worth 5 seconds after the trade, less price and fee. Little luck in it: a bot that stays below zero pays too much, whatever its profit says."],["windows","windows"],["win_rate","win rate"],["worst","worst window"],["max_drawdown","max DD"],["open_cost","open"],["balance","balance left"]];
 function table(d){const run=new Set(d.running||[]);const bs=[...shown(d)].sort((a,b)=>{const x=a[sortK],y=b[sortK];return (typeof x=="string"?natural(x,y):((x??-1e18)-(y??-1e18)))*sortD});
-  let h="<thead><tr>"+COLS.map(([k,l])=>`<th data-k="${k}">${l}${sortK==k?(sortD>0?" ▲":" ▼"):""}</th>`).join("")+"</tr></thead><tbody>";
+  let h="<thead><tr>"+COLS.map(([k,l,t])=>`<th data-k="${k}" title="${t||""}">${l}${sortK==k?(sortD>0?" ▲":" ▼"):""}</th>`).join("")+"</tr></thead><tbody>";
   bs.forEach(b=>{h+=`<tr><td><input type="checkbox" data-b="${esc(b.bot)}" ${sel.has(b.bot)?"checked":""}> <span class="sw" style="background:${col(b.bot)}"></span>${esc(b.bot)}<span class="info" data-d="${esc(b.desc||b.strategy||"")}">i</span>${run.has(b.bot)?"":'<span class="stop">stopped</span>'}</td>`+
    `<td class="${cls(b.pnl)}"><b>${sgn(b.pnl)}</b></td><td class="${cls(b.trading)}">${sgn(b.trading)}</td><td>${money(b.fees)}</td><td class="mute">${money(b.rebate_base)}</td><td>${b.fills}</td><td>${b.maker}</td><td>${b.taker}</td>`+
-   `<td>${money(b.capital,0)}</td><td class="${cls(b.roi)}">${b.roi==null?"–":(b.roi*100).toFixed(1)+"%"}</td><td>${b.windows}</td><td>${b.win_rate==null?"–":(b.win_rate*100).toFixed(0)+"%"}</td>`+
+   `<td>${money(b.capital,0)}</td><td class="${cls(b.roi)}">${b.roi==null?"–":(b.roi*100).toFixed(1)+"%"}</td><td class="${cls(b.later)}" title="${laterTip(b)}">${cents(b.later)}</td><td>${b.windows}</td><td>${b.win_rate==null?"–":(b.win_rate*100).toFixed(0)+"%"}</td>`+
    `<td class="${cls(b.worst)}">${sgn(b.worst)}</td><td>${money(b.max_drawdown)}</td><td title="${b.open_pnl==null?"":"money in open shares, and what selling them now would gain or lose"}">${money(b.open_cost)}${b.open_pnl==null?"":` <span class="${cls(b.open_pnl)}">${sgn(b.open_pnl)}</span>`}</td><td class="${b.balance!=null&&b.balance<50?"neg":""}">${b.balance==null?"–":money(b.balance,0)}</td></tr>`});
   const t=$("t");t.innerHTML=h+"</tbody>";
   t.querySelectorAll("th").forEach(e=>e.onclick=()=>{const k=e.dataset.k;sortD=sortK==k?-sortD:(k=="bot"?1:-1);sortK=k;table(d)});
   t.querySelectorAll("input").forEach(e=>e.onchange=()=>{e.checked?sel.add(e.dataset.b):sel.delete(e.dataset.b);save();render()});
   infoTips(t)}
+const cents=v=>v==null?"–":(v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(1)+"¢";
+// what a share was worth a few seconds after each trade, less what it cost
+function laterTip(b){const m=b.marks||[];return m.length?`What a share was worth after the trade, less price and fee:\\n${AFTER.map((s,i)=>`${s} s later: ${cents(m[i][1])}`).join("\\n")}\\n${m[LATER][0]} trades. Below zero: the bot pays more than the market says a moment later.`:"no trades measured yet"}
 function infoTips(root){root.querySelectorAll(".info").forEach(e=>{e.onmousemove=ev=>showTip(ev,esc(e.dataset.d)||"no description");e.onmouseleave=hideTip})}
 // what a slow bot holds: how much, what it is worth now, and when its markets end
 function openLine(b){if(!b.slow)return "";if(!b.open_n)return `<div class="meta">nothing open</div>`;

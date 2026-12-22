@@ -37,6 +37,7 @@ from .events import PriceTick, WindowInfo
 from .feed import parse_data
 from .health import Health
 from .latency import LatencyModel
+from .marks import Marks
 from .prices import SOURCES, PriceRecorder, fetch_event, gamma_compact, listen_relay, parse_price
 from .recorder import Recorder
 from .replaycli import expand_variants, make_bot
@@ -101,6 +102,7 @@ class LivePaper(Recorder):
         self._process_due = False
         self.health = Health(out / "health.jsonl")  # the lag catcher: one row per 10 s
         self.venue.bot_cpu = self.health.bot_cpu  # each bot's handler time
+        self.marks = Marks(self.ex, self.venue.view.books, self.venue.slug_of)  # what each fill was worth a little later
         for bid, bot in bots.items():
             ctx = BotContext(bid, self.venue)
             ctx.client = PaperClient(self.venue, ctx)
@@ -204,6 +206,8 @@ class LivePaper(Recorder):
                     self.mkt_ts = ev.ts
             self.venue.deliver(ev)
         if market:
+            if self.marks.next <= self.mkt_ts:
+                self.marks.look(self.mkt_ts)
             self._process_soon()
             if self._held:
                 self._release()

@@ -236,3 +236,15 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - What a bot still held when it was taken out of the service is booked with the official result (`Tracker.orphans`), like the open positions of a finished paper run.
 - A bot's chart spans at least $10, and it is drawn in steps for all bots.
 - Nothing to do for the weather bots; the same rows work for a service of yours.
+
+## 2026-12-22 16:26 UTC · claude · finer price steps from 23 December, and the price 5 seconds after each trade
+
+- Polymarket moves the 5m and 15m Up/Down markets in 0.1c steps below 10c and above 90c from 23 Dec, 14:00 UTC (so far below 4c and above 96c). Once a market has switched, prices between whole cents show up everywhere in its book, also in the
+  middle.
+- `strategy/base.py`: limits come from a 0.1c grid and are sent on the market's step of the moment (`ctx.tick(token)`, `price_arg`). Markets that move in whole cents get the same orders as before.
+- `api.py`: the paper client now refuses a `max_price` or `min_price` that is not on the market's step, as the official SDK does (0.23.0 and 0.24.0). It used to round it silently. **If a bot of yours sends its own limits, round them with
+  `price_arg(price, ctx.tick(token))`**; `buy_now` and `sell_now` do it for you.
+- `engine.py`: the step is also learned from a book that names it, or from prices between whole cents when no message came.
+- New `marks.py`: one `mark` row per fill with the price 1, 5, 15 and 30 seconds later, and a column "5 s later" on the dashboard: what a share was worth 5 seconds after the trade, less price and fee. It shows within a day whether a bot has an
+  edge; the profit takes weeks. `python -m polysim.marks data/paper --since <run>` adds up older runs once.
+- `polysim-paper` and `polysim-dashboard` restart with it today after 17:15 UTC.
