@@ -17,6 +17,8 @@ def one(a):
     c,o=a; lam,mq,mb,nq,ag,fr,usd,yt,late,w=[o.get(k,d) for k,d in (("lam",.5),("quiet",.03),("busy",.03),("nq",21),("ag",9.),("fresh",1.),("usd",20.),("yt",-.01),("late",0),("w","m10"))]; frc=o.get("frc",.03); skip=o.get("skip",0); rec=[]; day={}; put=0.; n=0; kinds={}; held=[]
     for kind,cc,A,kw in pickle.load(open(f"seqtabm{o.get('lag',1)}-{c}.pkl","rb")):
         if o.get('W'): import adjb; A=A.sort_values('ts',kind='stable').reset_index(drop=True); A['yes']=A.yes.astype(bool); A['b']=np.nan_to_num(adjb.base(A,float(o['W'])))
+        if o.get('z'):  # the usual gap measured on the normal curve instead of in cents
+            import far9; A=A.sort_values('ts',kind='stable').reset_index(drop=True); A['yes']=A.yes.astype(bool); fz,ok=far9.fairs(A,dict(z=1,W=float(o.get('W',300)),lam=lam),kind); A['b']=np.where(ok,A.f.values-fz,0.)/lam
         if o.get('only') and o['only'] not in kind: continue
         f=A.f.values+(A.d13.values if o.get('new') else 0.)-lam*A.b.values+o.get('k5',0.)*A.m5.values+o.get('k10',0.)*A.m10.values+o.get('k30',0.)*A.m30.values; q=A.q.values; fee=.01*q*(1-q); left=A.left.values; mv=A[w].values; need=np.where(A.nn.values>=nq,mb,mq)
         eb=(f-q-fee>=need)&(left>=kw["lo"])&(left<=kw["hi"])&(q>=kw["q0"])&(q<=kw["q1"])&(mv>-ag); ex=(1-q-fee-(1-f)>=yt)&(left>=kw["sell_until"])
