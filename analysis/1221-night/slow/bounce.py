@@ -1,15 +1,12 @@
-"""How much of the last-trade price is bid-ask bounce? Variance of short moves against long ones, and does a smoothed price make the rule better in 15-minute windows"""
-import sys; sys.path[:0]=["/home/user/audit/slow","/home/user/audit/hr","/home/user/audit/work"]; import numpy as np, pandas as pd, hist, fix15, w15, w15b, warnings; warnings.filterwarnings("ignore")
-class Smooth:
-    def __init__(s,X,w): s.X,s.w,s.s0,s.end=X,w,X.s0,X.end
-    def __call__(s,t): return sum(s.X(np.asarray(t)-k) for k in range(s.w))/s.w
-    def __getattr__(s,k): return getattr(s.X,k)
-coin=sys.argv[1]; G=fix15.Fix15(coin); X=G.X; t=np.arange(int(X.end)-8*86400,int(X.end)-100); x=np.log(X(t)); r=lambda k:np.mean((x[k:]-x[:-k])**2)/k
-print(coin,"price",round(float(X(X.end-200)),4),"| variance per second of k-second moves against 300 s:",{k:round(r(k)/r(300),2) for k in (1,2,3,5,10,30,60)},"| bounce size bp",round(1e4*np.sqrt(max(0,(r(1)-r(60))/2)),2),"| sd of a 1-minute move bp",round(1e4*np.sqrt(60*r(300)),1))
-w15.hist.Fix=lambda *a,**k:G; fr=sys.argv[2]
-for w in (1,2,3,5):
-    G.X=Smooth(X,w) if w>1 else X; A5=w15.load(coin,lags=(1,2)); 
-    for ag,A in zip((1,2),A5):
-        A=A[A["T"]>=pd.Timestamp(fr,tz="UTC").timestamp()]
-        for m in (.04,):
-            z=w15b.res(A,m); g=A[(A.left>=1.5)&(A.q>=.1)&(A.q<=.9)]; y=(g.ret-.9*(g.ret-g.hret)+.01*g.q*(1-g.q)).values; e=(g.edge+.01*g.q*(1-g.q)).values; b=(e*y).sum()/(e*e).sum(); print(f"   average of {w} s, newest {ag} s old: {100*m:.0f}c {w15b.tst(z.f,z['T'])} | slope of the result on our gap {b:+.3f}, gap sd {100*e.std():.1f}c",flush=True)
+"""Is Binance's last price of a second a fair price? The coin's move over the next L seconds explained by its last seconds' moves (1-second closes, 18 Nov - 21 Dec). bounce.py COIN"""
+import sys; sys.path[:0]=["/home/user/audit/slow","/home/user/audit/hr","/home/user/audit/work"]; import numpy as np, pandas as pd, slowall, warnings; warnings.filterwarnings("ignore")
+c=sys.argv[1]; slowall.START="2026-10-01"; X=slowall.Spot(c); a=pd.Timestamp("2026-11-18").timestamp(); b=X.end-400; t=np.arange(int(a),int(b),1); P=np.log(X(t)); n=len(P); r=np.r_[0,np.diff(P)]*1e4
+print(c,"seconds",n,"price",round(float(np.exp(P[-1])),4),"sd of a second's move bp",round(r.std(),2),"share of seconds without a move",round((r==0).mean(),2))
+for K in ((0,1,2,3,4,6,10,20,40),):
+    # moves over the last k seconds in separate pieces
+    e=np.array([1,2,3,5,10,20,40]); i=np.arange(60,n-320); D=[P[i]-P[i-1]]+[P[i-e[j]]-P[i-e[j+1]] for j in range(len(e)-1)]; D=np.array(D).T*1e4; h=len(i)//2
+    for L in (2,5,15,60,200):
+        y=(P[i+L]-P[i])*1e4; o=[]; 
+        for s in (slice(0,h),slice(h,None)):
+            b_=np.linalg.lstsq(D[s],y[s],rcond=None)[0]; o.append(b_)
+        yh=D[h:]@o[0]; r2=1-((y[h:]-yh)**2).sum()/(y[h:]**2).sum(); print(f"  next {L:3d} s: a move of 1 bp in the last 1 | 1-2 | 2-3 | 3-5 | 5-10 | 10-20 | 20-40 s is followed by",*(f"{x:+.2f}/{z:+.2f}" for x,z in zip(*o)),"bp (first/second half) | explains",f"{100*r2:.2f}% out of sample",flush=True)

@@ -1,0 +1,11 @@
+"""Bitcoin's 5-minute windows since the new exchange (trades 14-17 Dec), as adjbtc.py. adjbtc2.py [first|second|all]"""
+import sys,glob; sys.path[:0]=["/home/user/audit/slow","/home/user/audit/hr","/home/user/audit/work"]; import numpy as np, pandas as pd, hist, fix15, altz, adjb, warnings; warnings.filterwarnings("ignore")
+part=sys.argv[1]; STEP=300; G=fix15.Fix15("btc",cut="2026-11-25",step=STEP,lefts=[1.5,2,3,4,4.9]); X=G.X; x=pd.concat([altz.z_(f) for f in sorted(glob.glob("/home/user/audit/d/alts-p0/wt-btc-*.csv.zst"))],ignore_index=True).drop_duplicates(); T0=pd.Timestamp("2026-12-14 15:05").timestamp(); mid=pd.Timestamp("2026-12-16 00:00").timestamp(); x=x[(x.start>=T0)&((x.start<mid) if part=="first" else (x.start>=mid) if part=="second" else True)]
+Av=lambda t:np.mean([X(t-j) for j in range(1,61)],axis=0); ix=np.unique(x.start); M=pd.DataFrame({"T":ix+STEP-40,"lo":Av(ix),"hi":np.inf},index=ix); M["win"]=(Av(ix+STEP)>=M.lo).astype(float); T=pd.DataFrame({"market":x.start,"ts":x.ts.astype(int),"yes":x.up_buy>0,"q":x.p,"size":x["size"]}); T=T[(T.ts>=T.market+5)&(T.ts<T.market+STEP-100)].sort_values("ts",kind="stable").reset_index(drop=True); L=[hist.join(G,M[["lo","hi","T","win"]],T.copy(),l) for l in (1,3)]
+A=L[0]; print("trades",len(A),"windows",len(ix),pd.to_datetime(ix[0],unit="s"),pd.to_datetime(ix[-1],unit="s"),"$/day",round((A.q*A["size"]).sum()/(len(ix)/288)),"median |q-f|",round((A.q-A.f).abs().median(),4),"won-price",round((A.won-A.q).mean(),4))
+adjb.T1=0
+B=dict(gap_buy=60.,q0=.15,q1=.95,y_take=-.01,side_cap=1.,nbuy=10,cap=1e9,day_cap=1e9,m_bid=1,y_lim=1.,sell_until=.5,lo=1.,hi=5.,coins=("btc",),perday=288,fee=.05)
+for age,A in ((1,L[0]),(3,L[1])):
+    A=A.sort_values("ts",kind="stable").reset_index(drop=True); A["coin"]="btc"; A["dyes"]=0.; A["H"]=0.; A["yes"]=A.yes.astype(bool); A["T"]=A["T"].astype(int); z=np.nan_to_num(adjb.base(A,300)); f=A.f.values
+    for late in ((0.,2.) if age==1 else (0.,)):
+        for lam,mm in ((0.,.03),(0.,.04),(1.,.02),(1.,.03),(1.,.04)): print(f"btc 5m since the new exchange, price {age} s old{', 2 s late' if late else '          '} less {lam:.1f} usual, {100*mm:.0f}c | {adjb.line(A,f-lam*z,late,B,m_buy=mm).split('|')[1]}",flush=True)

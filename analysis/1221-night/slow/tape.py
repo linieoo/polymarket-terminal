@@ -21,7 +21,7 @@ def load():
 MON={m:i+1 for i,m in enumerate("january february march april may june july august september october november december".split())}
 def end_of(k):
     m=re.match(r"\w+-updown-(\w+)-(\d+)",k)
-    if m: return int(m[2])+{"15m":900,"1h":3600,"4h":14400}[m[1]]
+    if m: return int(m[2])+{"15m":900,"1h":3600,"4h":14400,"1d":86400}[m[1]]
     m=re.search(r"on-(\w+)-(\d+)-(\d{4})(?:-(\d+)(am|pm)-et)?",k); h=12 if m[4] is None else int(m[4])%12+(12 if m[5]=="pm" else 0); return pd.Timestamp(int(m[3]),MON[m[1]],int(m[2]),h,tz="America/New_York").timestamp()
 VOL={}
 def deltas(t,S,f,k):

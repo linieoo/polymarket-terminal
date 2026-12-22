@@ -1,0 +1,3 @@
+import noonseq as s, sys
+A=s.load(); late=float(sys.argv[1]); C=dict(nbuy=10,gap_buy=300.,day_cap=1e9,y_take=0.,side_cap=1.,cap=80.,late=late)
+for nm,k in (("v16",{}),("sold from 1c under fair",dict(y_take=-.01)),("sold from 2c under",dict(y_take=-.02)),("sold from 3c under",dict(y_take=-.03)),("sold from 1c over",dict(y_take=.01)),("2c under, limit at +1c",dict(y_take=-.02,y_lim=.01)),("2c under, limit at 0",dict(y_take=-.02,y_lim=.0)),("from 10c",dict(q0=.1)),("from 5c",dict(q0=.05)),("from 5c, sold from 2c under",dict(q0=.05,y_take=-.02)),("buys to 97c",dict(q1=.97,b1=.97)),("buy 3c, bid 4c, 2c under",dict(m_buy=.03,m_bid=.04,y_take=-.02)),("buy 3c, bid 4c",dict(m_buy=.03,m_bid=.04))): s.show(nm,A,**{**C,**k})

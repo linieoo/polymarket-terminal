@@ -12,9 +12,9 @@ def load(fn="B12j.pkl"):
         d[k]=(p(S*1.002)-p(S*.998))/.004*.01
     A["dyes"]=d; A["H"]=A.ret-A.hret; A=A[["market","T","ts","yes","q","f","won","size","left","coin","H","dyes","wallet"]]; A.to_pickle(c); return A
 DEF=dict(usd=20.,m_buy=.04,m_bid=.05,y_lim=.02,y_take=.02,side_cap=5.,nbuy=5,gap_buy=600,gap_bid=60,cap=80.,day_cap=900.,lo=15.,hi=720.,q0=.2,q1=.95,share=1.,b0=.05,b1=.93,strict=.004,sell_until=2.,coins=("btc","eth"),late=0.,late_any=0)
-def run(A,**kw):
-    c={**DEF,**kw}; f=A.f.values; q=A.q.values; left=A.left.values; pm=1-q; fo=1-f; fee=.01*q*pm; ask=np.ceil((f+c["y_lim"])*100-1e-9)/100; bid=np.floor((fo-c["m_bid"])*100+1e-9)/100; inw=(left>=c["lo"])&(left<=c["hi"])
-    e_sale=(q>=ask+c["strict"])&(ask<.99)&(left>=c["sell_until"]) if c["y_lim"]<1 else np.zeros(len(A),bool); e_bid=inw&(pm<=bid-c["strict"])&(bid>=c["b0"])&(bid<=c["b1"]) if c["m_bid"]<1 else np.zeros(len(A),bool); e_buy=inw&(f-q-fee>=c["m_buy"])&(q>=c["q0"])&(q<=c["q1"]); e_exit=(pm-fee-fo>=c["y_take"])&(left>=c["sell_until"])
+def run(A,block=None,**kw):
+    c={**DEF,**kw}; f=A.f.values; q=A.q.values; left=A.left.values; pm=1-q; fo=1-f; fee=c.get("fee",.01)*q*pm; ask=np.ceil((f+c["y_lim"])*100-1e-9)/100; bid=np.floor((fo-c["m_bid"])*100+1e-9)/100; inw=(left>=c["lo"])&(left<=c["hi"])
+    e_sale=(q>=ask+c["strict"])&(ask<.99)&(left>=c["sell_until"]) if c["y_lim"]<1 else np.zeros(len(A),bool); e_bid=inw&(pm<=bid-c["strict"])&(bid>=c["b0"])&(bid<=c["b1"]) if c["m_bid"]<1 else np.zeros(len(A),bool); e_buy=inw&(f-q-fee>=c["m_buy"])&(q>=c["q0"])&(q<=c["q1"]); e_buy=e_buy if block is None else e_buy&~block; e_exit=(pm-fee-fo>=c["y_take"])&(left>=c["sell_until"])
     ok=np.isin(A.coin.values,c["coins"]); K=np.nonzero((e_sale|e_bid|e_buy|e_exit)&ok)[0]; mk,mu=pd.factorize(A.market.values); T=A["T"].values; ts=A.ts.values; yes=A.yes.values; sz=A["size"].values*c["share"]; H=A.H.values; D=A.dyes.values; won=A.won.values; co,_=pd.factorize(A.coin.values)
     if c["late"]:
         # an offer (or a bid) that was good at one trade is acted on at the next trade of the same kind, 2+ s later: buys only if it is still good, sales too (late_any=1: at whatever that trade paid)
