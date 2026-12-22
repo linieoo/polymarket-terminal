@@ -100,6 +100,8 @@ class Window:
     last_eval: int = -10**15
     last_features: int = -10**15
     spent_usd: float = 0.0
+    buys: int = 0  # taker buys that got shares
+    last_buy: int = -10**15
     last_fair: Fair | None = None
     holds: dict = field(default_factory=dict)  # reason -> last log time
     recent: deque = field(default_factory=deque)  # a bot's own short memory of this window
@@ -552,6 +554,7 @@ class StrategyBot:
             if left > 1e-9:
                 self.inflight[resp.order_id] = (token, left)
             w.spent_usd += float(resp.making_amount or 0)
+            w.buys, w.last_buy = w.buys + 1, ctx.now_ms()
         return resp
 
     async def sell_now(self, ctx, w: Window, token: str, shares: float, min_price: float, did: str,

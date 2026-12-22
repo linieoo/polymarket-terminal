@@ -40,7 +40,16 @@ it. There it is a little better than the price takers pay (log loss 0.1437 again
 * The last two hours before noon are the best part (v4): all four kinds (BTC and Ether, above and between) and both
   halves gained, and a taker 30, 60 or 120 seconds later still got the same result. Between 3 and 24 hours before the
   end there is nothing. Takers spent $7,500 a day at such prices, a median of $360 per market, so v4b tries $200 a buy.
-  It is one moment a day: 48 days, five buys on a normal day, one loss in ten.
+  It is one moment a day: 48 days, five buys on a normal day, one loss in ten. The gain is the same with a Bitcoin price
+  that is 2 minutes old (+6 %, t 3.8). The daily Up/Down windows (noon to noon) show the same pattern (25 buys, +4 %, t 2.4),
+  so v4 trades them too.
+* The hedge itself is about 14 % too big (regressing results on the hedge gives a slope of 0.86, not 1), which matters for
+  sets of trades that all lean one way: Bitcoin fell from $70,000 to $45,000 in these weeks. Results are now read as "what is
+  left when Bitcoin's direction paid nothing" (the intercept), v4: +6.7 % (t 3.7).
+* Skill repeats here: of 209 wallets with 8+ days in both halves, November's best 25 (t > 1.7) made +1.5 % in December on
+  $2.3M, the worst 62 lost 1.8 %. "A good wallet bought it in the last 24 hours" adds about 1-3c a share to our own edge
+  within the same expiry and side, but a replay with $1,000 and the direction limit gained little (+2.7 % instead of +2.3 % a
+  buy), so no bot follows them. A second fair price from the neighbouring strikes did not help either.
 * A real hedge does not rescue it. Polymarket's own BTC and ETH perpetuals cost 0.04 % per trade, and near the end
   the hedge has to turn over $100 for every $1 bought: hedging tightly loses everything to fees, a wide band
   (rebalance at $8 per 1 %) keeps +3.7 % a buy, but with worst days as bad as without a hedge.

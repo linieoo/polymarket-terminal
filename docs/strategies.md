@@ -169,20 +169,35 @@ trades in hourly and 4-hour windows since 18 November, 10 minutes or more before
 direction, every trade is also counted with that direction hedged out minute by minute on the model's delta (unbiased even
 if the model were wrong, and half the noise):
 
-| BTC hourly, favourite 50-98c, 7-50 min left, one buy per window | Buys | Direction-free | t |
+| BTC hourly, favourite 50-98c, one buy per window at the first price a taker paid | Buys | Direction-free | t |
 |---|---|---|---|
-| 2c or more under fair, the first price a taker paid | 688 | +5.1% | 4.0 |
-| the same 5 s later / 30 s later, if still 2c under | 543 / 495 | +4.1% / +4.3% | 3.2 / 3.1 |
-| 3c or more under fair | 620 | +5.3% | 4.0 |
-| 2c under fair on a Bitcoin price 3 s / 5 s / 20 s old | 655-745 | +2.6% / +1.9% / +1.5% | 2.0 / 1.6 / 1.2 |
-| 3c under fair on a Bitcoin price 5 s / 20 s old | 604 / 707 | +4.1% / +3.0% | 3.1 / 2.5 |
+| 18 Nov - 20 Dec (the rule was made here), 7-50 min left, 2c / 3c under fair | 695 / 618 | +2.4% / +2.9% | 2.3 / 2.6 |
+| **1 Sep - 17 Nov (never looked at before), 7-50 min left, 2c / 3c** | 1,789 / 1,708 | **+3.9% / +4.7%** | **5.3 / 6.2** |
+| the same, 7-30 min left, 3c | 1,378 | +5.7% | 7.0 |
+| the same, 7-40 min left, 3c, on a Bitcoin price 5 s / 30 s / 2 min old | 1,493-1,776 | +3.4% / +2.6% / +2.9% | 4.2 / 3.4 / 4.0 |
+| the same, up to 5 buys 5 minutes apart, 4-50 min left, 3c (h5) | 6,000 | +5.3% | 8.8 |
+| up to 5 buys on 18 Nov - 20 Dec, 3c / 5c (h5 / h6) | 1,590 / 850 | +3.0% / +4.2% | 3.4 / 3.9 |
 
-- Each of the six weeks was positive. The raw result is noisier (+2% to +7%). Part of the gain is stale asks taken within a
-  second or two, so expect +2% to +4% a buy, 15-20 buys a day. Takers spent a median of $350 a window at such prices.
-- Underdogs lose at almost any price; Ether +1% to +3% (t about 1); 4-hour windows zero once direction is out.
+(Each line averages five runs that judge the trades with a Bitcoin price 0, 1, 2, 3 and 5 seconds older than the trade: which
+trade comes first changes with the smallest detail, and one run alone is off by a point or two. The first version of this
+table had one such run, +5.1%. The older windows settled on Binance's hourly candle, the newer ones on Chainlink. The tables
+behind the fair price were refitted on minutes before 1 September for the older ones.)
+
+- In the older windows results line up with our edge from end to end: favourites 5c or more too dear lost 5.6%, at our price
+  0%, 3-5c too cheap gained 3.4%, 8c or more 7.7% (t up to 10). Underdogs too, but only with a fresh Bitcoin price.
+- Expect +3% to +5% a buy. Raw results swing far more than that: with $50 a buy and 48 buys a day the daily result has a
+  standard deviation of about $320 against a gain of $73. Judge the bots by the hedged number.
+- Takers spent a median of $350 a window at such prices since 18 November.
+- Ether +1% to +3% (t about 1); 4-hour windows +2% to +4% (t 1 to 2, 100 buys).
 - One wallet lives from this (0x20f35464...): $640,000 of favourites in 30 days, +2.4%, 77% of days up. Its gain rises with
   our edge: +1.7% at 0-1c, +3.6% at 1-2c, +5.1% at 2-3c.
-- Bots: h3 (2c, $50), h3b ($250), h4 (3c, $50): `LockTaker` with `slow_fair` 1, hourly windows only.
+- Bots: h3 (2c, $50), h3b ($250), h4 (3c, $50), h5 (3c, up to five $20 buys), h6 (5c, up to five $40 buys): `LockTaker` with
+  `slow_fair` 1, hourly windows only.
+
+**The safe rule at prices real takers paid, 27 Nov - 14 Dec** (1,718 windows of 5 minutes, before the exchange moved to NEX;
+first trade 1-2 s after the signal, a wrong buy costs 89%): g8 +1.8% a buy (t 3.9, 3.0% of the buys wrong), g6 +1.6%, g2 +0.5%,
+g1 +0.3%, g7 +0.6%. One second later still: g8 +1.0% (t 1.9). With the price also 1.5c under the measured chance of the lead
+holding (g10): +2.5% (t 4.5), a second later +1.6%. In 15-minute windows g8 makes +0.3% (t 0.7): still nothing there.
 
 **Tested on 21 Dec and dropped** (17-21 Dec telemetry, prices real takers
 paid, and order-book tapes with the exact 145 ms from decision to fill):

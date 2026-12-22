@@ -1436,6 +1436,14 @@ def test_the_safe_bot_trades_an_hourly_window_with_its_own_price_to_beat(tmp_pat
     assert len(fills) == 1 and fills[0]["asset"] == "UH" and fills[0]["price_u"] == 930_000
     assert float(fills[0]["fee"]) == pytest.approx(0.01 * 0.93 * 0.07 * fills[0]["size_u"] / 1e6, abs=2e-5)  # 5m pays 0.05
     assert recs(tmp_path / "t.jsonl", "window_end")[0]["series"] == "1h"
+    # more than one buy: spaced by rebuy_ms, up to max_buys, all paid out at the end
+    run([mpath], [ppath, gpath], {"h": LockTaker(series="1h", z_min=1.5, usd=20, sigma_floor=4e-5, vol_model=2, max_buys=2,
+                                                 rebuy_ms=20_000, max_spot_age_ms=60000, need_nowcast=0)},
+        sink_path=tmp_path / "t2.jsonl")
+    fills = recs(tmp_path / "t2.jsonl", "fill")
+    assert len(fills) == 2 and fills[1]["ts"] - fills[0]["ts"] >= 20_000
+    with pytest.raises(ValueError):
+        LockTaker(max_buys=2, exit_z=-0.5)
 
 
 def test_lock_taker_buys_hourly_favourites_against_the_minute_history(monkeypatch):

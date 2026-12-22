@@ -24,17 +24,19 @@ class Net:
     def __init__(self, events):
         self.t = NOW
         self.events, self.books, self.price, self.posts = events, {}, {"BTCUSDT": 47000.0, "ETHUSDT": 1700.0}, 0
+        self.by_slug = {}
 
     def get(self, url, body=None, timeout=0):
         if "gamma" in url:
-            return self.events
+            return self.by_slug.get(url.split("slug=")[1], []) if "?slug=" in url else self.events
         if "/klines" in url:
             q = dict(x.split("=") for x in url.split("?")[1].split("&"))
             n, last = int(q["limit"]), int(self.t) // 60 * 60
             t0 = int(q["startTime"]) // 1000 if "startTime" in q else last - (n - 1) * 60
             px = self.price[q["symbol"]]
             # a quiet zigzag of 4 bp a minute, ending at the present price
-            return [[t * 1000, 0, 0, 0, str(px * (1.0004 if (last - t) // 60 % 2 else 1.0))] for t in range(t0, last + 1, 60)][:n]
+            at = lambda t: str(px * (1.0004 if (last - t) // 60 % 2 else 1.0))
+            return [[t * 1000, at(t - 60), 0, 0, at(t)] for t in range(t0, last + 1, 60)][:n]
         self.posts += 1
         return [{"asset_id": b["token_id"], **self.books[b["token_id"]]} for b in body if b["token_id"] in self.books]
 
@@ -176,3 +178,27 @@ def test_the_strike_chance_changes_smoothly_into_the_last_hours():
     assert near == pytest.approx(f.p_above(NOW, NOW + 182 * 60, 47300, 47000), abs=0.03)
     assert f.p_above(NOW, NOW + 1800, 47300, 47000) < near < 0.5  # less time, less chance
     assert f.p_above(NOW, NOW + 1800, 47000 ** 2 / 47300, 47000) == pytest.approx(1 - f.p_above(NOW, NOW + 1800, 47300, 47000), abs=1e-9)
+
+
+def test_the_daily_up_down_window_is_traded_like_an_above_market(tmp_path):
+    start = int(NOW)  # noon in New York
+    net = Net([])
+    net.by_slug[f"btc-updown-1d-{start}"] = [{"slug": f"btc-updown-1d-{start}", "markets": [
+        {"slug": f"btc-updown-1d-{start}", "conditionId": "0xd", "outcomes": '["Up", "Down"]', "feesEnabled": True,
+         "clobTokenIds": '["U", "D"]', "feeSchedule": {"rate": 0.01}}]}]
+    net.t = NOW + 23 * 3600 + 60
+    s = service(tmp_path, net, SlowBot.make("v4", min_hours=0.25, max_hours=2, max_price=0.98, max_exposure=10))
+    s.look()
+    m = s.markets[f"btc-updown-1d-{start}"]
+    assert m.lo == pytest.approx(47000 * 1.0002) and (m.end, m.yes, m.fee_rate) == (NOW + 86400, "U", 0.01)
+    net.price["BTCUSDT"] = 47350.0  # 0.7 % above the strike an hour before the end of a quiet day
+    net.book("U", 0.80, 0.82)
+    net.book("D", 0.18, 0.20)
+    net.t += 60
+    s.look()
+    (f,) = rows(tmp_path, "fill")
+    assert (f["asset"], f["price_u"], f["slug"]) == ("U", 820000, m.slug)
+    net.t = NOW + 86400 + 60
+    s.next_discover = 0
+    s.look()
+    assert f"btc-updown-1d-{start + 86400}" not in s.markets  # the next window is not on Gamma yet

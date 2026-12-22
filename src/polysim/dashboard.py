@@ -96,6 +96,8 @@ DESC = {
     "g8b": "g8 at $250 per buy.",
     "g9": "g8 with a stop: it sells at once when the price of its share falls to 50c. A wrong buy then costs about half "
           "of the stake instead of nearly all of it; now and then a right one is sold too.",
+    "g10": "g8 that also compares the price with how often such a lead held (25,000 windows): it buys only when the share "
+           "costs 1.5c or more less than that.",
     "a1g": "a1fav on the corrected price model: a test of whether any mid-window edge is left once the model is right.",
     "h1": "g8 on hourly and 4-hour windows: buys the leader in the last four minutes once the result is all but decided, up "
           "to 98c, $50. These windows pay a fifth of the fee and fewer bots trade them.",
@@ -107,13 +109,16 @@ DESC = {
           "week). One $50 buy per window, held to the end; loses about one in four or five, at prices that pay for it.",
     "h3b": "h3 at $250 per buy, to see how much these smaller markets can take.",
     "h4": "h3 that asks for more: 3c or more under our fair price.",
+    "h5": "h4 that buys again: up to five $20 buys in an hourly window, 5 minutes apart, 4-50 minutes before the end, on "
+          "whichever side is 3c or more under our fair price then. Held to the end.",
+    "h6": "h5 that is pickier: 5c or more under our fair price, $40 a buy.",
     "v1": "Slow value: buys favourites at 60-95c in \"Bitcoin/Ether above\" and \"between\" markets 1-7 days before their "
           "end, when they cost 2c or more less than our fair price, and holds them to the end. $20 a buy, and buys on both "
           "sides of the price so that a 1% move of the coin gains or loses only about $2.",
     "v2": "v1 that also sells early, as soon as the market pays our fair price.",
     "v3": "v1 that asks for more: at least 4c below our fair price, 2-7 days before the end.",
-    "v4": "Last two hours: the same markets, but 15 minutes to 2 hours before they end (noon in New York), when favourites at "
-          "60-98c still cost 2c or more less than our fair price. $20 a buy, held to the end.",
+    "v4": "Last two hours: the same markets and the daily Up/Down, but 15 minutes to 2 hours before they end (noon in New "
+          "York), when favourites at 60-98c still cost 2c or more less than our fair price. $20 a buy, held to the end.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
@@ -123,7 +128,7 @@ DESC = {
            "Worst case a few cents per pair.",
 }
 KEY_PARAMS = ("series", "min_price", "max_price", "min_ask", "max_ask", "edge_min", "half_spread", "usd",
-              "max_order_usd", "max_window_usd", "only_last_s", "value_edge", "z_min", "z_min_95", "z_min_98", "z_for_ms", "exit_z",
+              "max_order_usd", "max_window_usd", "only_last_s", "value_edge", "max_buys", "z_min", "z_min_95", "z_min_98", "z_for_ms", "exit_z",
               "vol_model", "min_move_bp")
 
 

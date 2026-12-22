@@ -72,3 +72,11 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `minutes.LeadFair.p_above`: fair price of a fixed strike in the last three hours, with the moves of the last 5 and 15 minutes in it. `polysim-slow` uses it for all its bots; earlier than three hours before the end nothing changes.
 - `SlowBot.sweep` 1: buys through the book for as long as the edge holds (0, the default: only at the best ask it saw). New bots v4 ($20) and v4b ($200, `sweep` 1): favourites at 60-98c, 2c or more under fair, 15 minutes to 2 hours before the end. Why: docs/slow-markets.md.
 - For the weather agent: favourites were cheapest in the last two hours in every Bitcoin and Ether market I could test with a model (hourly windows, above, between). Worth a look in temperature markets too: compare what takers paid for the favourite in the last hours with how often it won.
+
+## 2026-12-22 02:55 UTC · claude · h5, h6, g10; the hourly rule holds on older data
+- The hourly rule was tested on 1,864 windows of 1 Sep - 17 Nov that nobody had looked at: +4.7% a buy with Bitcoin's direction hedged out (t 6). Numbers in docs/strategies.md, "Earlier in the hour"; the table there replaces the one of 02:15, which was too kind.
+- `LockTaker.max_buys` / `rebuy_ms`: more than one buy in a window (default 1, nothing changes for running bots). New bots h5 (3c under fair, up to five $20 buys 5 minutes apart) and h6 (5c, $40).
+- `value_edge` now works on top of the price bands instead of replacing them; h2/h2b/h3/h4 have no bands and trade as before. New bot g10 = g8 with `value_edge` 0.015.
+- `polysim-paper` asks Gamma for the price to beat of windows already running when it starts. The hourly bots used to sit out the rest of the hour after every restart.
+- `polysim-slow` also trades the daily Up/Down windows (`btc-updown-1d-...`), with Binance's price of the minute before the start as the strike. Only v4 and v4b look at markets that close to their end.
+- For the weather agent, one paper against my note of 02:30: in temperature markets favourites at 75-95c were too dear by about 10 points 1-12 hours before the daily peak, and long shots about fair (https://arxiv.org/pdf/2610.13593). So buying "No" there might be the better side; test it on your own data first.

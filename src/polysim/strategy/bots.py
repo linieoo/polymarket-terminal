@@ -317,13 +317,13 @@ class LockTaker(StrategyBot):
     break (0 = not asked). Most wrong buys come in the first seconds of a
     spike: with 3000 (10-240 s left) 3 of 506 windows were wrong instead of
     11 of 715, for 13 % less in total.
-    ``value_edge`` > 0: the price may be anything up to ``max_ask`` that is at
-    least this much, after the fee, under the chance that this leader wins
-    (``leader_wrong``, measured on 25,000 windows); the z bands above don't
-    count then. Made for hourly windows, whose takers sell favourites too
-    cheap: 790 of them, 18 Nov - 20 Dec, z >= 0.5, one $50 buy at the first
-    price a real taker paid: +5.3 % a buy (t 2.1-2.4), 11 % of the buys lost.
-    In 5-minute windows prices match these chances and there is nothing to buy.
+    ``value_edge`` > 0: the price also has to be this much, after the fee, under
+    the chance that this leader wins (``leader_wrong``, measured on 25,000
+    windows). Made for hourly windows, whose takers sell favourites too cheap:
+    790 of them, 18 Nov - 20 Dec, z >= 0.5, one $50 buy at the first price a
+    real taker paid: +5.3 % a buy (t 2.1-2.4), 11 % of the buys lost. On top of
+    the z bands it helps in 5-minute windows as well: 27 Nov - 14 Dec, 1,718
+    windows, bands alone (g8) +1.8 % a buy (t 3.9), with 0.015 +2.5 % (t 4.5).
     ``slow_fair`` 1 (hourly windows only): from four minutes before the end back
     to the start, the distance and the chance come from ``minutes.LeadFair``
     (volatility of the last 5 minutes to 30 days and the hour of the week)
@@ -332,6 +332,13 @@ class LockTaker(StrategyBot):
     at the first price a real taker paid (790 BTC windows, 18 Nov - 20 Dec):
     +5.1 % with Bitcoin's direction hedged out (t 4.0, every week positive),
     +2 to +4 % when the price is 3-30 s old. Ether +1-3 % (t 1), 4 h nothing.
+    ``max_buys`` / ``rebuy_ms``: more than one buy in a window, at least this
+    far apart, on whichever side is cheap then (1: one buy, the default; not
+    together with an exit). In hourly windows a favourite 3c under the fair
+    price paid the same however many had been bought before it: 1 Sep - 17 Nov
+    (1,864 windows the rule was not made from) one buy a window made +4.7 % a
+    buy with the direction hedged out (t 6.3), five buys 5 minutes apart +5.3 %
+    (t 8.8) on 3.5 times as many buys; 18 Nov - 20 Dec +2.9 % and +3.0 %.
     ``skip_us_open`` 1: no buys in windows that start in the first half hour of
     US stock trading (9:30-10:00 New York time, Monday to Friday), when BTC
     moves more than the minutes before suggest. Over 90 days of BTC seconds
@@ -358,6 +365,8 @@ class LockTaker(StrategyBot):
                 "z_for_ms": 0,
                 "value_edge": 0.0,
                 "slow_fair": 0,
+                "max_buys": 1,
+                "rebuy_ms": 0,
                 "skip_us_open": 0,
                 "exit_z": -99.0,
                 "exit_for_ms": 0,
@@ -365,18 +374,21 @@ class LockTaker(StrategyBot):
 
     def __init__(self, **params) -> None:
         super().__init__(**params)
+        if self.p["max_buys"] > 1 and (self.p["exit_z"] > -90 or self.p["exit_bid"] > 0):
+            raise ValueError("LockTaker: max_buys above 1 is for bots that hold to the end (no exit_z, no exit_bid)")
         self.losing_since: dict[str, int] = {}  # token -> when our side's z last fell below exit_z
         self.minutes = MinuteFeed.of("btc") if self.p["slow_fair"] else None
 
     def _dearest(self, z: float, w: Window, secs_left: float, win: float | None = None) -> float:
         """The highest price this z (or this chance to win) is sure enough for."""
         p = self.p
+        z95 = p["z_min_95"] or p["z_min"]
+        top = p["max_ask"] if z >= (p["z_min_98"] or z95) else min(p["max_ask"], 0.98 if z >= z95 else 0.95)
         if p["value_edge"] > 0:
             rate = float(rules_of(w.slug).fee.rate)
             win = 1.0 - leader_wrong(z, secs_left) if win is None else win
-            return min(p["max_ask"], max_buy_price(win, p["value_edge"], rate) or 0.0)
-        z95 = p["z_min_95"] or p["z_min"]
-        return p["max_ask"] if z >= (p["z_min_98"] or z95) else min(p["max_ask"], 0.98 if z >= z95 else 0.95)
+            top = min(top, max_buy_price(win, p["value_edge"], rate) or 0.0)
+        return top
 
     def _lasting_z(self, w: Window, now: int, f: Fair, z: float) -> float | None:
         """The lowest z of the present leader over the last ``z_for_ms`` (negative if it was behind);
@@ -402,9 +414,9 @@ class LockTaker(StrategyBot):
 
     async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:
         p = self.p
-        if w.spent_usd > 0:
-            return await self._hold_or_exit(ctx, w, f, k_src)
         now, exact = ctx.now_ms(), k_src in ("official", "chainlink")
+        if w.spent_usd > 0 and (max(w.buys, 1) >= p["max_buys"] or now - w.last_buy < p["rebuy_ms"]):
+            return await self._hold_or_exit(ctx, w, f, k_src)
         z = low = self._z(f, k_src)
         win = None
         if self.minutes is not None and f.secs_left > 240 and f.k > 0:

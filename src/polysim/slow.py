@@ -1,4 +1,4 @@
-"""Paper bots for slow Bitcoin and Ether markets: "above $K at noon" and "between $K1 and $K2".
+"""Paper bots for slow Bitcoin and Ether markets: "above $K at noon", "between $K1 and $K2" and the daily Up/Down.
 
     polysim-slow --out data/paper-slow --bot v1 --bot v2 --param v2.exit_edge=0
 
@@ -34,8 +34,9 @@ import re
 import time
 import urllib.request
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from .minutes import LeadFair
 from .official import fetch_results
@@ -50,6 +51,7 @@ DISCOVER_S = 1800
 MARKS_S = 600  # log every market's fair price, bid and ask this often
 SETTLE_AFTER_S = 180  # ask for results this long after a market's end
 MIN_SHARES = 5.0
+NEW_YORK = ZoneInfo("America/New_York")
 
 log = logging.getLogger("polysim.slow")
 
@@ -129,6 +131,27 @@ def discover(get=fetch) -> dict[str, Market]:
     return out
 
 
+def daily_window(coin: str, now: float, spot: "Spot", get=fetch) -> Market | None:
+    """The running daily Up/Down window (noon to noon in New York) as an "above" market. Its price to beat is
+    Chainlink's average over the minute before the start; the strike here is Binance's for the same minute, so that it
+    compares with the prices we have."""
+    noon = datetime.fromtimestamp(now, NEW_YORK).replace(hour=12, minute=0, second=0, microsecond=0)
+    if noon.timestamp() > now:
+        noon = (noon - timedelta(days=1)).replace(hour=12)
+    start = int(noon.timestamp())
+    end = int((noon + timedelta(days=1)).timestamp())
+    events = get(f"{GAMMA}/events?slug={coin}-updown-1d-{start}")
+    for m in (events[0].get("markets") or []) if events else []:
+        ids, outs = (json.loads(x) if isinstance(x, str) else x or [] for x in (m.get("clobTokenIds"), m.get("outcomes")))
+        if m.get("closed") or len(ids) != 2 or outs != ["Up", "Down"]:
+            continue
+        fee = m.get("feeSchedule") or {}
+        return Market(slug=m.get("slug", ""), condition=m.get("conditionId", ""), event=events[0].get("slug", ""),
+                      coin=coin, lo=spot.minute_before(start), hi=math.inf, end=float(end), yes=str(ids[0]),
+                      no=str(ids[1]), fee_rate=float(fee.get("rate", 0.05)) if m.get("feesEnabled", True) else 0.0)
+    return None
+
+
 # ------------------------------------------------------------------- prices
 class Spot:
     """Binance minute candles of one coin, and the fair prices made from them."""
@@ -171,6 +194,11 @@ class Spot:
                 self.fair.add(int(r[0] // 1000), float(r[4]))
         self.fair.refresh()
         self.price, self.at = float(rows[-1][4]), now
+
+    def minute_before(self, ts: int) -> float:
+        """The middle of the minute candle that ends at ``ts``."""
+        r = self._klines(f"startTime={(ts - 60) * 1000}&limit=1")[0]
+        return (float(r[1]) + float(r[4])) / 2
 
     def p_yes(self, m: Market, now: float, spot: float | None = None) -> float:
         s = spot or self.price
@@ -420,6 +448,10 @@ class SlowPaper:
         now = self.clock()
         if now >= self.next_discover:
             self.markets = discover(self.get)
+            for c, s in self.spots.items():
+                m = daily_window(c, now, s, self.get)
+                if m is not None:
+                    self.markets[m.slug] = m
             self.next_discover = now + DISCOVER_S
         for s in self.spots.values():
             s.update(now)
