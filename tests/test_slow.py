@@ -32,6 +32,9 @@ class Net:
         if "/klines" in url:
             q = dict(x.split("=") for x in url.split("?")[1].split("&"))
             n, last = int(q["limit"]), int(self.t) // 60 * 60
+            if q["interval"] == "1s":  # a cent a second up to the price of now
+                t0 = int(q["startTime"]) // 1000
+                return [[t * 1000, 0, 0, 0, str(self.price[q["symbol"]] - (t0 + n - 1 - t) * 0.01)] for t in range(t0, t0 + n)]
             t0 = int(q["startTime"]) // 1000 if "startTime" in q else last - (n - 1) * 60
             px = self.price[q["symbol"]]
             # a quiet zigzag of 4 bp a minute, ending at the present price
@@ -192,7 +195,7 @@ def test_the_daily_up_down_window_is_traded_like_an_above_market(tmp_path):
     s = service(tmp_path, net, SlowBot.make("v4", min_hours=0.25, max_hours=2, max_price=0.98, max_exposure=10))
     s.look()
     m = s.markets[f"btc-updown-1d-{start}"]
-    assert m.lo == pytest.approx(47000 * 1.0002) and (m.end, m.yes, m.fee_rate) == (NOW + 86400, "U", 0.01)
+    assert m.lo == pytest.approx(47000 - 0.295) and (m.end, m.yes, m.fee_rate) == (NOW + 86400, "U", 0.01)
     net.price["BTCUSDT"] = 47350.0  # 0.7 % above the strike an hour before the end of a quiet day
     net.book("U", 0.80, 0.82)
     net.book("D", 0.18, 0.20)
@@ -204,6 +207,47 @@ def test_the_daily_up_down_window_is_traded_like_an_above_market(tmp_path):
     s.next_discover = 0
     s.look()
     assert f"btc-updown-1d-{start + 86400}" not in s.markets  # the next window is not on Gamma yet
+
+
+def test_hourly_windows_of_other_coins(tmp_path):
+    def window(coin, start):
+        slug = f"{coin}-updown-1h-{int(start)}"
+        return slug, [{"slug": slug, "markets": [
+            {"slug": slug, "conditionId": "0x" + slug, "outcomes": '["Up", "Down"]', "feesEnabled": True,
+             "clobTokenIds": json.dumps([f"{coin}U{int(start)}", f"{coin}D{int(start)}"]), "feeSchedule": {"rate": 0.01}}]}]
+
+    net = Net([])
+    net.price |= {"SOLUSDT": 70.0}
+    t0 = NOW + 3600
+    net.t = t0 + 1200
+    net.by_slug |= dict([window("eth", t0), window("sol", t0)])
+    kw = dict(kinds="1h", min_hours=0.07, max_hours=0.83, min_price=0.3, max_price=0.9, edge_min=0.05, exit_edge=0,
+              max_exposure=500)
+    sp = service(tmp_path, net, SlowBot.make("v6", coins="eth,sol", **kw), SlowBot.make("v5"))
+    sp.look()
+    assert {(m.coin, m.kind, m.end, m.avg_s) for m in sp.markets.values()} == {(c, "1h", t0 + 3600, 60.0) for c in ("eth", "sol")}
+    m = sp.markets[window("eth", t0)[0]]
+    even, up = sp.spots["eth"].p_yes(m, net.t, m.lo), sp.spots["eth"].p_yes(m, net.t, m.lo * 1.001)
+    assert even == pytest.approx(0.5) and 0.6 < up < 0.95
+    net.price["ETHUSDT"] = m.lo * 1.001
+    net.book(f"ethU{int(t0)}", up - 0.09, up - 0.08)
+    net.book(f"ethD{int(t0)}", 1.08 - up, 1.09 - up)
+    net.t += 30
+    sp.look(near=True)
+    (f,) = rows(tmp_path, "fill")
+    assert (f["bot_id"], f["asset"], f["side"]) == ("v6", f"ethU{int(t0)}", "BUY")
+    net.book(f"ethU{int(t0)}", up + 0.02, up + 0.03)
+    net.t += 30
+    sp.look(near=True)
+    assert [x["side"] for x in rows(tmp_path, "fill")] == ["BUY", "SELL"]
+    net.t = t0 + 3600 + 10  # the next hour: one of the two is listed, the other a minute later
+    net.by_slug |= dict([window("eth", t0 + 3600)])
+    sp.look()
+    assert {k for k, m in sp.markets.items() if m.end > net.t} == {window("eth", t0 + 3600)[0]}
+    net.by_slug |= dict([window("sol", t0 + 3600)])
+    net.t += 70
+    sp.look()
+    assert {k for k, m in sp.markets.items() if m.end > net.t} == {window(c, t0 + 3600)[0] for c in ("eth", "sol")}
 
 
 def test_other_coins_are_followed_only_by_bots_that_trade_them(tmp_path):

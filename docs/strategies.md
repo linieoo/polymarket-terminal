@@ -210,6 +210,18 @@ it is; decisions on a Bitcoin price 1 s and 3 s old; $50 a buy, up to five buys 
 fast price and an early sale. A first test that sold at the very price of the signal looked twice as good and was wrong: the
 best prices of a second belong to whoever is first.
 
+About half of h8's bargains are asks that were left behind when Bitcoin moved in the last 5 seconds (+9.6% a buy in the older
+windows, +6.6% in the newer ones). The rest had been there for longer (+4.9% and +4.1%) and need no speed. Gaps of 15c and
+more, which all these tests leave out, paid even better.
+
+**Other hourly and 4-hour windows** (18 Nov - 20 Dec, either side at 30-90c, 4c under fair, five buys, sold at fair, price 2 s
+old): Bitcoin hourly +3.7% (t 7.4), Ether hourly +4.5% (t 4.0, 19 buys a day), Bitcoin 4-hour +3.7% (t 3.0), Ether 4-hour
+nothing. Bots v6 (hourly windows of Ether, Solana and XRP) and v7 (Bitcoin 4-hour) run in `polysim-slow`, which looks at them
+every 8 seconds.
+
+**How much money fits?** Real takers spent $8,000 to $15,000 a day at the prices h8 wants, $16,000 at h7's, $1,300 in Ether's
+hourly windows. A bot gets a part of that, so these are strategies for thousands of dollars, not for millions.
+
 **Resting orders don't beat it.** A bid 3c under our fair price, filled only by takers who sold for less: +2.2% a fill in the
 older windows and +1.6% in the newer ones with a quote 1-2 s old, +0.8% and -0.3% with one 3-5 s old.
 

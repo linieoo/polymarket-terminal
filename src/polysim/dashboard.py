@@ -128,6 +128,9 @@ DESC = {
           "our fair price (30-95c), up to five $20 buys a market 10 minutes apart, and sells as soon as the market pays our "
           "fair price. 1,083 buys from September to December: +6% each, every month up.",
     "v5h": "v5 that holds everything to the end: a bit more per buy, twice the swings.",
+    "v6": "h8's rule in the hourly windows of Ether, Solana and XRP: buys either side at 30-90c when it costs 4c or more less than "
+          "our fair price, up to five $20 buys 5 minutes apart, and sells at the fair price.",
+    "v7": "The same rule in Bitcoin's 4-hour windows, from 3 hours to 8 minutes before the end.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

@@ -60,6 +60,9 @@ it. There it is a little better than the price takers pay (log loss 0.1437 again
   (t 4.4). Two thirds of the buys are sold early, after 47 minutes on average; the rest is held to the end.
 * Solana, 12 Nov - 20 Dec: v4's rule 32 buys +7.2 % (t 3.8), v5's 48 buys +11 % (t 9.7), so v4 and v5 trade Solana and
   XRP too. Small markets: about $3,000 of trades in a day's last three hours (Bitcoin $180,000, Ether $35,000).
+* Takers spent about $5,500 a day at v5's prices (Bitcoin $4,300, Ether $1,200, Solana $70).
+* Further from the end the pattern fades: 3 to 4 hours +3.6 % (t 2.1), 4 to 6 hours +1.6 %, 9 to 13 hours nothing; days ahead
+  +1 % to +2 % when sold at fair.
 * The limit on dollars per 1 % move costs trades: near the end one $20 buy moves $5 to $20 per 1 %. At 10 a third of v4's
   buys fell away, so v4 and v4c got 40, v5 60.
 * Selling at our fair price (v4c) halves the gain (+3 % to +4.5 % a buy instead of +7 %) and cuts the swings of a day to a

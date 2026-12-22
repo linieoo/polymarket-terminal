@@ -90,6 +90,7 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `polysim-slow`: `max_buys` / `rebuy_min` (more than one buy per market), and markets in their last three hours are looked at every 8 s instead of every 30 s. New bots v5 (either side 4c under fair, sold at fair) and v5h (the same, held).
 - v4 and v4c may now lean $40 per 1% instead of $10, v4b $200 instead of $100: the old limit blocked a third of their buys. None of them had traded yet.
 - v4, v4b, v4c, v5 and v5h also trade Solana and XRP (`coins`); prices are fetched only for coins and markets some bot follows. slowtab.py and leadtab.py have tables for both coins.
-- Tests and numbers: docs/slow-markets.md.
+- `polysim-slow` now also knows hourly and 4-hour Up/Down windows of every coin (`kinds`): v6 (hourly, Ether, Solana, XRP) and v7 (4-hour, Bitcoin), either side 4c under fair, sold at fair. Strikes of Up/Down windows are Binance's average over the 60 s before the start.
+- Tests and numbers: docs/slow-markets.md and docs/strategies.md.
 - h7, h8 and v4c run since 03:00 UTC (run 20261222-030006, 36 bots); a1g is retired (no edge in the middle of a window, once the price model is right).
 

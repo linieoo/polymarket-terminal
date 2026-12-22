@@ -35,6 +35,7 @@ import math
 import re
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -52,6 +53,7 @@ COINS = {"btc": ("bitcoin", "BTCUSDT"), "eth": ("ethereum", "ETHUSDT"), "sol": (
          "xrp": ("xrp", "XRPUSDT")}
 DISCOVER_S = 1800
 NEAR_H, NEAR_EVERY_S = 3.0, 8.0  # markets this close to their end are looked at this often
+SHORT = {"1h": 3600, "4h": 14400}  # Up/Down windows by length
 MARKS_S = 600  # log every market's fair price, bid and ask this often
 SETTLE_AFTER_S = 180  # ask for results this long after a market's end
 MIN_SHARES = 5.0
@@ -82,6 +84,8 @@ class Market:
     yes: str
     no: str
     fee_rate: float
+    kind: str = "noon"  # "noon" (strikes and the daily window), "1h" or "4h"
+    avg_s: float = 0.0  # the final price is an average over this many seconds
 
 
 def dollars(text: str) -> list[float]:
@@ -135,6 +139,20 @@ def discover(get=fetch) -> dict[str, Market]:
     return out
 
 
+def up_down(slug: str, coin: str, lo: float, end: float, get=fetch, kind: str = "noon", avg_s: float = 0.0) -> Market | None:
+    """An open Up/Down window as an "above" market with the strike ``lo``."""
+    events = get(f"{GAMMA}/events?slug={slug}")
+    for m in (events[0].get("markets") or []) if events else []:
+        ids, outs = (json.loads(x) if isinstance(x, str) else x or [] for x in (m.get("clobTokenIds"), m.get("outcomes")))
+        if m.get("closed") or len(ids) != 2 or outs != ["Up", "Down"]:
+            continue
+        fee = m.get("feeSchedule") or {}
+        return Market(slug=m.get("slug", ""), condition=m.get("conditionId", ""), event=events[0].get("slug", ""),
+                      coin=coin, lo=lo, hi=math.inf, end=float(end), yes=str(ids[0]), no=str(ids[1]),
+                      fee_rate=float(fee.get("rate", 0.05)) if m.get("feesEnabled", True) else 0.0, kind=kind, avg_s=avg_s)
+    return None
+
+
 def daily_window(coin: str, now: float, spot: "Spot", get=fetch) -> Market | None:
     """The running daily Up/Down window (noon to noon in New York) as an "above" market. Its price to beat is
     Chainlink's average over the minute before the start; the strike here is Binance's for the same minute, so that it
@@ -143,17 +161,13 @@ def daily_window(coin: str, now: float, spot: "Spot", get=fetch) -> Market | Non
     if noon.timestamp() > now:
         noon = (noon - timedelta(days=1)).replace(hour=12)
     start = int(noon.timestamp())
-    end = int((noon + timedelta(days=1)).timestamp())
-    events = get(f"{GAMMA}/events?slug={coin}-updown-1d-{start}")
-    for m in (events[0].get("markets") or []) if events else []:
-        ids, outs = (json.loads(x) if isinstance(x, str) else x or [] for x in (m.get("clobTokenIds"), m.get("outcomes")))
-        if m.get("closed") or len(ids) != 2 or outs != ["Up", "Down"]:
-            continue
-        fee = m.get("feeSchedule") or {}
-        return Market(slug=m.get("slug", ""), condition=m.get("conditionId", ""), event=events[0].get("slug", ""),
-                      coin=coin, lo=spot.minute_before(start), hi=math.inf, end=float(end), yes=str(ids[0]),
-                      no=str(ids[1]), fee_rate=float(fee.get("rate", 0.05)) if m.get("feesEnabled", True) else 0.0)
-    return None
+    return up_down(f"{coin}-updown-1d-{start}", coin, spot.average_before(start), (noon + timedelta(days=1)).timestamp(), get)
+
+
+def short_window(coin: str, kind: str, now: float, spot: "Spot", get=fetch) -> Market | None:
+    """The running hourly or 4-hour window, the same way."""
+    start = int(now) // SHORT[kind] * SHORT[kind]
+    return up_down(f"{coin}-updown-{kind}-{start}", coin, spot.average_before(start), start + SHORT[kind], get, kind, 60.0)
 
 
 # ------------------------------------------------------------------- prices
@@ -166,11 +180,11 @@ class Spot:
         self.price = 0.0
         self.at = 0.0  # when the price was fetched
 
-    def _klines(self, query: str) -> list:
+    def _klines(self, query: str, interval: str = "1m") -> list:
         err: Exception | None = None
         for host in BINANCE:
             try:
-                return self.get(f"{host}/api/v3/klines?symbol={self.symbol}&interval=1m&{query}")
+                return self.get(f"{host}/api/v3/klines?symbol={self.symbol}&interval={interval}&{query}")
             except (OSError, ValueError) as e:
                 err = e
         raise err  # type: ignore[misc]
@@ -199,15 +213,16 @@ class Spot:
         self.fair.refresh()
         self.price, self.at = float(rows[-1][4]), now
 
-    def minute_before(self, ts: int) -> float:
-        """The middle of the minute candle that ends at ``ts``."""
-        r = self._klines(f"startTime={(ts - 60) * 1000}&limit=1")[0]
-        return (float(r[1]) + float(r[4])) / 2
+    def average_before(self, ts: int) -> float:
+        """The average price of the 60 seconds before ``ts``."""
+        rows = self._klines(f"startTime={(ts - 60) * 1000}&limit=60", "1s")
+        return sum(float(r[4]) for r in rows) / len(rows)
 
     def p_yes(self, m: Market, now: float, spot: float | None = None) -> float:
         s = spot or self.price
-        p = self.fair.p_above(now, m.end, m.lo, s)
-        return p if math.isinf(m.hi) else max(0.0, p - self.fair.p_above(now, m.end, m.hi, s))
+        end = m.end - m.avg_s * 2 / 3  # an average over the last minute is worth a price 40 s before the end
+        p = self.fair.p_above(now, end, m.lo, s)
+        return p if math.isinf(m.hi) else max(0.0, p - self.fair.p_above(now, end, m.hi, s))
 
     def exposure(self, m: Market, now: float) -> float:
         """What one Yes share gains, in dollars, when the coin rises by 1 %."""
@@ -280,6 +295,7 @@ class SlowBot:
         "sweep": 0.0,  # 1: buy through the book for as long as edge_min holds; 0: only at the best ask it saw
         "exit_edge": -1.0,  # sell when the bid, less the fee, is this much over the fair price (-1: hold to the end)
         "coins": "btc,eth",
+        "kinds": "noon",  # markets that end at noon (strikes and the daily window); "1h", "4h": Up/Down windows
     }
 
     @classmethod
@@ -293,8 +309,10 @@ class SlowBot:
 
     def follows(self, m: Market, now: float) -> bool:
         """Whether this bot needs the market's prices now."""
-        return (m.yes in self.held or m.no in self.held
-                or m.coin in self.p["coins"].split(",") and m.end - now <= self.p["max_hours"] * 3600)
+        return m.yes in self.held or m.no in self.held or self.trades(m) and m.end - now <= self.p["max_hours"] * 3600
+
+    def trades(self, m: Market) -> bool:
+        return m.coin in self.p["coins"].split(",") and m.kind in self.p["kinds"].split(",")
 
     def exposure(self, coin: str, now: float, spots: dict[str, Spot]) -> float:
         return sum((1 if x.yes else -1) * x.shares * spots[coin].exposure(x.market, now)
@@ -308,7 +326,7 @@ class SlowBot:
         for m in markets.values():
             left = (m.end - now) / 3600
             n, last = self.traded.get(m.slug, (0, -math.inf))
-            if m.coin not in coins or not p["min_hours"] <= left <= p["max_hours"]:
+            if not self.trades(m) or not p["min_hours"] <= left <= p["max_hours"]:
                 continue
             if n >= p["max_buys"] or now - last < p["rebuy_min"] * 60:
                 continue
@@ -366,7 +384,7 @@ class SlowPaper:
         self.bots = {b.bot_id: b for b in bots}
         self.delay_s, self.get, self.results, self.clock, self.sleep = delay_s, get, results, clock, sleep
         self.markets: dict[str, Market] = {}
-        self.next_discover = self.next_settle = self.next_marks = 0.0
+        self.next_discover = self.next_windows = self.next_settle = self.next_marks = 0.0
         self.n = 0
         path = out / "telemetry.jsonl"
         self.restore(path)
@@ -459,25 +477,43 @@ class SlowPaper:
                 self.write({"type": "settlement", "bot_id": b.bot_id, "asset": tok, "market": market, "slug": x.market.slug,
                             "winner": won, "payout": str(round(x.shares, 6) if won else 0.0), "cost": round(x.cost, 4)})
 
-    def ending(self) -> bool:
-        """Whether a market is in its last hours, where prices move fast."""
-        now = self.clock()
-        return any(now + 60 < m.end < now + NEAR_H * 3600 for m in self.markets.values())
+    def find(self, now: float) -> None:
+        """New markets: strikes every half hour, Up/Down windows at every full hour."""
+        if now >= self.next_discover:
+            found = discover(self.get)
+            for c, s in self.spots.items():
+                m = daily_window(c, now, s, self.get)
+                if m is not None:
+                    found[m.slug] = m
+            found.update((k, m) for k, m in self.markets.items() if m.kind != "noon" and m.end > now)
+            self.markets, self.next_discover = found, now + DISCOVER_S
+        if now >= self.next_windows:
+            self.next_windows, wanted = now // 3600 * 3600 + 3605, {
+                (c, k) for b in self.bots.values() for c in b.p["coins"].split(",") for k in b.p["kinds"].split(",") if k in SHORT}
+            for c, k in sorted(wanted):
+                if any(m.coin == c and m.kind == k and m.end > now for m in self.markets.values()):
+                    continue
+                m = short_window(c, k, now, self.spots[c], self.get)
+                if m is None:
+                    self.next_windows = now + 60  # not listed yet
+                else:
+                    self.markets[m.slug] = m
+
+    def followed(self, now: float, near: bool = False) -> dict[str, Market]:
+        """The markets some bot needs now (``near``: of those that end within NEAR_H hours)."""
+        last = now + NEAR_H * 3600 if near else math.inf
+        return {k: m for k, m in self.markets.items()
+                if now + 60 < m.end < last and any(b.follows(m, now) for b in self.bots.values())}
 
     def look(self, near: bool = False) -> None:
         """One round: prices, books, decisions, fills. ``near``: only the markets that end within NEAR_H hours."""
         now = self.clock()
-        if now >= self.next_discover and not near:
-            self.markets = discover(self.get)
-            for c, s in self.spots.items():
-                m = daily_window(c, now, s, self.get)
-                if m is not None:
-                    self.markets[m.slug] = m
-            self.next_discover = now + DISCOVER_S
-        for s in self.spots.values():
-            s.update(now)
-        live = {k: m for k, m in self.markets.items() if m.end > now + 60 and (not near or m.end < now + NEAR_H * 3600)
-                and any(b.follows(m, now) for b in self.bots.values())}
+        if not near:
+            self.find(now)
+        live = self.followed(now, near)
+        coins = [c for c in self.spots if not near or any(m.coin == c for m in live.values())]
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(lambda c: self.spots[c].update(now), coins))
         books = fetch_books([t for m in live.values() for t in (m.yes, m.no)], self.get)
         now = self.clock()
         fair = {k: self.spots[m.coin].p_yes(m, now) for k, m in live.items() if self.spots[m.coin].fair.ready}
@@ -537,7 +573,7 @@ class SlowPaper:
                 if t0 >= next_status:
                     next_status = t0 + 900
                     log.info("%d markets | %s", len(self.markets), self.status())
-                while self.ending() and self.clock() + NEAR_EVERY_S < t0 + every_s:
+                while self.followed(self.clock(), near=True) and self.clock() + NEAR_EVERY_S < t0 + every_s:
                     self.sleep(NEAR_EVERY_S)
                     self.look(near=True)
             except OSError as e:  # network trouble: try again, slower
