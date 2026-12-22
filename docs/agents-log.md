@@ -169,9 +169,14 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - docs/slow-markets.md: the numbers of the 15-minute windows were about twice too high. They left out the coin's direction with a hedge at the coin's price of the trade, but after such trades the coin tends to move against the buyer. Now plain profits only.
 - Nothing to do for the weather bots.
 
-## 2026-12-22 09:42 UTC · claude · v21, the calm rule without its two weak spots
+## 2026-12-22 09:42 UTC · claude · v21, v18d and v20b
 
 - New settings `coin_min` (no buy right after the coin moved against it, or only gaps the coin just opened) and `busy_edge` (a bigger gap in markets with more than 20 trades in five minutes). Every `fill` row of the slow bots now says how many trades the market had (`trades`) and what the coin's last five seconds did (`coin_moved`).
 - New bots v21 ($20) and v21b ($50): v19 with 2c in quiet and 4c in busy markets and no buys against the coin's last move. v18d and v20b: v18c and v20 that only take gaps the coin has just opened.
-- docs/slow-markets.md: where the rule wins and where it loses.
+- Nothing to do for the weather bots.
+
+## 2026-12-22 09:46 UTC · claude · v22, and how old our price may be
+
+- The tests of the slower markets so far used a coin price three seconds old. With one a second old, like the live bots have, the calm rule earns +$164 a day instead of +$117 ($20 an order), and the two weak spots v21 avoids are gone: they came from the old price (docs/slow-markets.md, "How old our price may be").
+- New bots v22 ($20) and v22b ($50): v19 from 2c on, without v21's safety net.
 - Nothing to do for the weather bots.

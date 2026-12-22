@@ -256,44 +256,38 @@ for sales. All slower markets together, one $20 order a side, 17 Sep - 20 Dec, s
 About the same money with a fifth less swing. The whole gap taken out costs money here (+$88), in short windows it helps (next section). At noon with limit orders
 it changes little. Bots v19 ($20) and v19b ($50) are v17 with half of the usual gap out and a limit of 3c.
 
-## Where the rule wins and where it loses
+## How old our price may be, and from which gap on
 
-Every buy of the calm rule (half of the usual gap out, 3c, $20 an order, 17 Sep - 20 Dec, all slower markets), split by what the coin did just before and by how
-busy the market was; percent of the money put in (`cutopp.py`, prices known one second after the fact are left out: the first version of this table had that
-mistake). "Against the last trader" is the hardest test: buy when somebody has just *sold* that side, a cent over his price, so no clever trader picks the moment.
+All tests of the slower markets above used the coin's price of three seconds before the trade, to be on the safe side. The live bots see it within a second. All
+slower markets together, one $20 order a side, 17 Sep - 20 Dec, sold from 1c under the fair price on, dollars a day (swing) (`calm2.py`):
 
-| the coin's last 5 s moved our price | first at every offer | always 2 s late | against the last trader |
+| rule | price 3 s old | 2 s old | 1 s old |
 | --- | --- | --- | --- |
-| against the buy, 3c or more | +1.8 % | -1.0 % | -1.6 % |
-| against it, 1 to 3c | +2.8 % | +2.7 % | +2.2 % |
-| hardly | +5.7 % | +2.7 % | +3.9 % |
-| towards it, 1 to 3c | +7.1 % | +9.3 % | +5.9 % |
-| towards it, 6c or more | +13.6 % | +10.7 % | +10.6 % |
+| **first at every offer** | | | |
+| v17: 4c under our price | +113 (77) | +135 (76) | +158 (75) |
+| v19: 3c, half of the usual gap out | +117 (64) | +140 (64) | +164 (60) |
+| v22: 2c, half of the usual gap out | +128 (64) | +152 (63) | +173 (63) |
+| **always two seconds late with the order** | | | |
+| v17 | +45 (63) | +52 (66) | +58 (70) |
+| v19 | +43 (57) | +52 (57) | +62 (56) |
+| v22 | +54 (68) | +68 (71) | +81 (67) |
+| **against the last trader** | | | |
+| v17 | +82 (128) | +120 (126) | +161 (125) |
+| v19 | +86 (111) | +144 (125) | +184 (120) |
+| v22 | +90 (118) | +153 (132) | +210 (115) |
 
-| trades in this market in the last 5 minutes | first at every offer | always 2 s late | against the last trader |
-| --- | --- | --- | --- |
-| none | +8.5 % | +9.8 % | +7.8 % |
-| 1 or 2 | +10.3 % | +10.0 % | +5.5 % |
-| 3 to 10 | +7.5 % | +9.7 % | +5.4 % |
-| 11 to 20 | +6.3 % | +4.6 % | +2.9 % |
-| 21 to 50 | +5.3 % | +2.6 % | +1.1 % |
-| 51 to 100 | +4.8 % | +3.0 % | +1.4 % |
-| more | +2.4 % | -0.7 % | +1.0 % |
+"Against the last trader" is the hardest test: buy when somebody has just *sold* that side, a cent over his price, so no clever trader picks the moment for us. With
+a price one second old v19 and v22 (first in line) had no losing day in the 95. Every second of age costs about $23 a day, so a fresh price matters here too, but
+unlike in the short windows the rule still earns with an old one. $50 an order with a price one second old: v19 +$218, v22 +$233 a day, two seconds late +$93 and +$116.
 
-When the coin has just moved against the buy, the market has overshot our price for a reason. In busy markets only the fastest win. So `coin_min` (what the coin's
-last five seconds must have added to the fair price; -0.01: no buy right after a move of 1c or more against it) and `busy_edge` (the gap asked for while a market had
-more than 20 trades in five minutes, or has not been watched that long). With 2c in quiet markets and 4c in busy ones (`calm2.py`):
+With the old price the rule seemed to have two weak spots: buys right after the coin had moved against them (+1.8 % of the money, first at every offer, and -1.6 %
+against the last trader) and markets with more than 20 trades in five minutes (+5 % and +1 %). Both were the old price, not the market. With a price one second
+old the same buys earn +6.8 % and +7.6 %, those in busy markets +7.1 % and +6.8 % (`cutopp.py`). So the settings made for them, `coin_min` (what the coin's last five
+seconds must have added to the fair price) and `busy_edge` (the gap asked for in busy markets), are a safety net for a bot whose price is late: v21 ($20) and v21b
+($50) take 2c in quiet markets and 4c in busy ones and never buy against the coin's last move. v22 and v22b take 2c everywhere. If v21 earns more a dollar than
+v22, our price is older than we think.
 
-| $20 an order, a day, swing, days up, worst day | before (v19) | with both (v21) |
-| --- | --- | --- |
-| first at every offer | +$117, 64, 98 %, -$20 | +$130, 65, 98 %, -$50 |
-| always 2 s late | +$43, 57, 81 %, -$84 | +$51, 53, 85 %, -$75 |
-| against the last trader | +$86, 111, 79 %, -$188 | +$116, 116, 84 %, -$174 |
-| against the last trader, 2 s late | +$16, 90, 61 %, -$386 | +$31, 71, 68 %, -$332 |
-
-$50 an order (v21b): +$184 and +$77 (2 s late). Hourly strikes long before their hour (60 minutes left and more) and Bitcoin's hourly windows are the weakest
-parts, the 4-hour windows and the noon markets the strongest: they earn the same whether we are late or not. A limit on the net bet on all coins together
-(`portall.py`) does nothing that smaller orders don't do.
+A limit on the net bet on all coins together (`portall.py`) does nothing that smaller orders don't do.
 
 ## Short windows: only for the fast
 
