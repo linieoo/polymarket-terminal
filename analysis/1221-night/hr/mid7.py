@@ -1,0 +1,14 @@
+"""BTC hourly rule with nothing but Binance: price to beat = Binance's own 60 s average before the window (no Chainlink gap). Then: cooler rules, sizes, hours of the day."""
+import sys; sys.path[:0]=["/home/user/audit/hr","/home/user/audit/slow","/home/user/audit/scripts"]; import numpy as np, pandas as pd, slowall, mid4, warnings; warnings.filterwarnings("ignore"); from mid5 import row; from mid6 import one, ln
+if __name__=="__main__":
+    A=pd.read_pickle("M5.pkl"); A["m"]=A.left/60
+    T=A[(A.kind=="1h")&(A.coin=="btc")].copy(); Q=mid4.lead("btc"); X=slowall.Spot("btc"); F=Q.F; cs=np.r_[0,np.cumsum(X.x)]; j=(T.start.values-X.s0).astype(int); Kb=(cs[j]-cs[np.maximum(j-60,0)])/60; t=T.ts.values.astype(float); S=X(t-1); ii=np.minimum(F.idx(t),len(Q.L)-1); h=np.maximum((T.end.values-40.-t)/60,1/3); z=np.log(S/Kb)/np.sqrt(Q.var(ii,h)); p=Q.chance(np.abs(z),60,T.left.values/60); p=np.where(z>=0,p,1-p); B=T.copy(); B["pc"]=np.where(B.buyup,p,1-p); B["z"]=np.where(B.buyup,z,-z); B["edge"]=B.pc-B.q-.01*B.q*(1-B.q); print("fair price: Binance only minus with Chainlink gap, sd in cents",(100*(B.pc-T.pc)).std().round(2),"p95",(100*(B.pc-T.pc)).abs().quantile(.95).round(2))
+    for nm,D in (("with Chainlink gap",T),("Binance only",B)):
+        print("==",nm)
+        for d in (0,5,30):
+            for m in (.02,.03,.04): 
+                for l0,l1 in ((10,50),(7,45),(4,55)): ln(one(D,m,l0,l1,.5,.98,d),f"edge>={m}, {l0}-{l1} min left, {d}s later")
+    P=one(T,.02,7,50,.5,.98,5); P["r"]=P.hret/P.q; P["et"]=pd.to_datetime(P.start,unit="s",utc=True).dt.tz_convert("America/New_York"); print("5 s later, 7-50 min, edge>=2c: by New York hour block",(100*P.groupby(P.et.dt.hour//4*4).r.mean()).round(1).to_dict(),"n",P.groupby(P.et.dt.hour//4*4).size().to_dict(),"weekend",(100*P.groupby(P.et.dt.dayofweek>=5).r.mean()).round(1).to_dict()); print("by week",(100*P.groupby((P.end-1793491200)//(7*86400)).r.mean()).round(1).to_dict(),"by price",(100*P.groupby(pd.cut(P.q,[.5,.6,.7,.8,.9,.98])).r.mean()).round(1).to_dict(),"by edge",(100*P.groupby(pd.cut(P.edge,[.02,.03,.04,.06,.1])).r.mean()).round(1).to_dict(),P.groupby(pd.cut(P.edge,[.02,.03,.04,.06,.1])).size().to_dict())
+    x=T[(T.edge>=.02)&(T.edge<.1)&(T.q>=.5)&(T.q<=.98)&(T.m>=7)&(T.m<=50)]; u=x.groupby("start").usd.sum(); print("dollars takers spent at edge>=2c per window: median",u.median().round(),"mean",u.mean().round(),"q25",u.quantile(.25).round()); 
+    for c in (50,200,500,1000):
+        g=x.sort_values(["start","ts"]); cu=g.groupby("start").usd.cumsum()-g.usd; take=np.clip(c-cu,0,g.usd); k=take>0; r=(g.hret/g.q*take)[k].sum(); rr=(g.ret/g.q*take)[k].sum(); s=take.sum(); dd=(x.end.max()-x.end.min())/86400; print(f"  taking the first ${c} a window: ${s/dd:.0f}/day staked, direction-free {100*r/s:+.2f}% = ${r/dd:+.1f}/day, raw ${rr/dd:+.1f}/day")
