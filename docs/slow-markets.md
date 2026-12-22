@@ -202,20 +202,32 @@ rules pay there. Bitcoin and Ether, at most $20 a buy and no more than the real 
 3 to 12 hours, by parts: November +7.6 %, December +7.7 %; Bitcoin +7.9 %, Ether +7.2 %; favourites +4.1 %, underdogs +23 % (176 buys). 12 hours to
 3 days before noon nothing of this works.
 
-Buys and bids together, everything sold by limit order, as bot v14 does it, 1 November to 20 December (50 days):
+### One order a side, sold to anybody who pays the fair price
 
-| an order | open exposure up to | earned a day | days up | worst day | without Bitcoin's direction |
+The trades of 1 November to 20 December once more, one after the other with one book of positions and with real sizes: a taker who buys ten shares takes
+ten of ours, a buy is no bigger than what the real taker got, Bitcoin and Ether, 12 hours to 15 minutes before noon (`noonseq.py`):
+
+| version | earned a day | swing (sd) | days up | worst day | without the coins' direction |
 | --- | --- | --- | --- | --- | --- |
-| $20 | $80 per 1 % move | +$73 | 74 % | -$432 | +$50 (t 4.9) |
-| $50 | $200 | +$140 | 72 % | -$825 | +$88 (t 4.4) |
-| $100 | $400 | +$198 | 74 % | -$1,215 | +$130 (t 4.1) |
+| v14: $20 an order, up to $100 a side, sold only 2c over the fair price | +$51 | $146 | 74 % | -$454 | +$36 (t 4.3) |
+| v16: $20 an order and a side, sold into any bid that pays the fair price, or by limit order 2c over it | +$39 | $43 | 84 % | -$39 | +$30 (t 10.6) |
+| v16b: the same with $50 | +$66 | $83 | 78 % | -$98 | +$52 (t 9.6) |
+| v16c: the same with $100 | +$97 | $157 | 80 % | -$342 | +$76 (t 8.0) |
 
-At $20 that is 58 trades and $737 a day; half of the positions are sold after less than 3 hours, 53 % of them by the limit order. The sellers to
-our bids were 572 different traders, the ten biggest of them 29 % of the shares. Smaller limits on the exposure lower gain and swing alike, and a hedge on
-perpetuals costs 40 to 70 % of the gain. Bots: v12 (bids), v13 (buys), v14 (both), v14b (both, $100 an order).
+These numbers assume that we are first at an offer or a bid that a real taker took. If we only get to act on the next trade of the kind, two seconds later or
+more, and only when it is still good: v14 +$36, v16 +$22 (72 % of days up, worst day -$100, t 7.0), v16b +$37, v16c +$50. The truth should lie between.
 
-Bot v15 has everything that passed in one balance: v14's rule in the noon markets, v9's in the strikes at every full hour and in the hourly and 4-hour
-windows (`rest_kinds` keeps the resting orders to the noon markets). v15b does it with $50 to $150 a buy.
+Two changes make the difference: more than one order on a side only buys more of what the market keeps disagreeing with, and waiting for 2c more
+leaves half of the money in until the end. v16 needs $110 on a normal day and $300 at most, v16b $250 and $720. All eight weeks were up. On September and
+October (last three hours only, not used to choose anything) one order a side earned +14.9 % of the money put in (t 7.8), cautious +12.6 % (t 6.0), Solana
+October to December +15.9 % (t 3.8). The sellers to our bids were 572 different traders, the ten biggest of them 29 % of the shares. A hedge on perpetuals
+costs 40 to 70 % of the gain. An option market's volatility (Binance BVOL) does not make the fair price better.
+
+In the hourly strikes and windows one order a side changes little: a tenth less gain, a quarter less swing.
+
+Bots: v12 (bids), v13 (buys), v14 (both), v16, v16b, v16c (both, one order a side: `side_usd`). Bot v15 has everything that passed in one balance: resting
+orders in the noon markets (`rest_kinds`), v9's rule in the strikes at every full hour and in the hourly and 4-hour windows, at most $60 a side. v15b does it
+with $50 to $150 a buy.
 
 On paper (`slowrest.py`) a resting order is filled by a real trade at a worse price than ours, by a trade at our price once everybody who was there
 before us is served, or by an offer that appears at our bid; and it is taken whole when our fair price moves past it before we could cancel

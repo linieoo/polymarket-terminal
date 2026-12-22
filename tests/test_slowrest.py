@@ -197,4 +197,26 @@ def test_resting_orders_can_be_kept_to_some_kinds_of_market():
     for m in (noon, hour):
         b.held[m.yes] = Position(m, True, 20.0, 8.0)
     sold = lambda bid: [o["position"].market.slug for o in b.exits(now, {t: book(bid) for t in books}, fair)]
-    assert sold(0.50) == [] and sold(0.51) == ["1h"] and sold(0.53) == ["noon", "1h"]
+    assert sold(0.50) == [] and sold(0.51) == ["noon", "1h"]
+
+
+def test_no_more_than_side_usd_is_held_of_one_side_of_a_market():
+    from polysim.slow import Market, Position
+    kw = dict(kinds="noon", min_hours=0.2, max_hours=12, min_price=0.2, edge_min=0.04, max_exposure=999, max_end_usd=900,
+              max_buys=5, rebuy_min=0, rest_buy=0.05)
+    m = Market("a", "0x", "ev", "btc", 47000.0, float("inf"), END, "Y", "N", 0.01, "noon")
+    now, books = END - 1800, {"Y": Book([(0.30, 500.0)], [(0.40, 500.0)]), "N": Book([(0.60, 500.0)], [(0.70, 500.0)])}
+    spots = {"btc": type("S", (), {"exposure": lambda self, market, t: 0.0})()}
+
+    def orders(held, **more):
+        b = SlowBot.make("r", **kw, **more)
+        if held:
+            b.held["Y"] = Position(m, True, held / 0.40, held)
+        buys = [round(o["usd"], 2) for o in b.wants(now, {"a": m}, books, spots, {"a": 0.5}, {})]
+        price, shares = b.quotes(now, {"a": m}, books, {"a": 0.5}, lambda x: 0.0)["a"][True, True]
+        return buys, round(price * shares, 2)
+
+    assert orders(0) == ([20.0], 20.0) and orders(20) == ([20.0], 20.0)  # up to usd * max_buys
+    assert orders(0, side_usd=20) == ([20.0], 20.0)
+    assert orders(8, side_usd=20) == ([12.0], 12.0)
+    assert orders(20, side_usd=20) == ([], 0.0)

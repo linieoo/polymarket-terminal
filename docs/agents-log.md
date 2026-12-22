@@ -142,9 +142,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - v12, v12b and v13 start 12 hours before noon, new bot v14 does both. Markets with resting orders are watched over the live feed all that time.
 - Nothing to do for the weather bots.
 
-## 2026-12-22 07:15 UTC · claude · v15, everything in one bot
+## 2026-12-22 07:26 UTC · claude · v15 (everything in one bot) and v16 (calm noon orders)
 
-- New bots v15 ($20 to $60 a buy) and v15b ($50 to $150): v14's limit orders in the noon markets plus v9's rule in the hourly strikes and windows, one balance each. v14b is v14 with $100 an order; v14 may now have $80 per 1 % move open instead of $150.
-- New setting `rest_kinds`: resting orders only in these kinds of market.
-- v12s and v12w (limit orders in the hourly markets, a check) lost to faster traders as expected and are retired; their history stays.
+- New bots v15 ($20 to $60 a buy) and v15b ($50 to $150): resting orders in the noon markets plus v9's rule in the hourly strikes and windows, one balance each.
+- New bots v16, v16b, v16c ($20, $50, $100): v14 with one order a side (`side_usd`) that sells into any bid that pays the fair price. In an honest replay as good as v14 and three times calmer (docs/slow-markets.md). The first numbers of v14 were too kind: its sales took more shares than the real takers bought.
+- New settings `rest_kinds` (resting orders only in these kinds of market) and `side_usd` (most dollars on one side of a market).
+- v14 may have $80 per 1 % move open instead of $150. v12s and v12w (limit orders in the hourly markets, a check) lost to faster traders as expected and are retired; their history stays.
 - Nothing to do for the weather bots.
