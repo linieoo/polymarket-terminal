@@ -138,6 +138,19 @@ def test_steps_of_a_tenth_of_a_cent(tmp_path):
     assert (q.bid.price, q.ask.price) == (0.483, 0.499)
 
 
+def test_no_orders_where_nobody_else_quotes_near_the_middle(tmp_path):
+    net = Net(market("empty", rate=500), market("a"))
+    net.book("empty", [(0.30, 500)], [(0.70, 500)])
+    net.book("a", [(0.47, 50)], [(0.53, 50)])
+    s = service(tmp_path, net)
+    look(net, s)
+    b = s.bots["r1"]
+    assert list(b.chosen) == ["a"] and b.quotes["a"][-1].bid.price == 0.48
+    net.book("a", [(0.47, 5), (0.42, 50)], [(0.53, 50)])  # the big bid has gone: so do we
+    look(net, s)
+    assert b.quotes["a"][-1].bid is None and b.quotes["a"][-1].ask is None
+
+
 # --------------------------------------------------------------- the reward
 def test_pay_is_our_share_of_the_pool_minute_by_minute(tmp_path):
     net = Net(market("a", rate=144))  # ten cents a minute

@@ -26,12 +26,15 @@ of our markets was paid $974,000 since November 2024 and keeps $512,000.
 - Once a minute every order scores ((v − distance) / v)² × its shares. Bids for Yes and offers of No are one side, the rest the other; the smaller side counts. One side alone counts a third,
   and nothing where the middle is below 10c or above 90c.
 - The pool of the day is shared by score and paid at midnight UTC. Less than a dollar a day is not paid.
+- The list of markets has the exchange's own figure `market_competitiveness`: the sum of all makers' scores divided by the pool. Our count from the book agrees with it (240 markets on 22 December: correlation 0.95, median
+  ratio 1.06), so the pay on paper follows the same formula.
 - All terms: `GET https://clob.polymarket.com/rewards/markets/multi` (500 a page, the newest markets come last, so read every page).
 
 ## What the bot does
 
 Once a minute it looks at the books of its markets, and every half hour at all markets. It takes the ones where its small quote would get the most: at least a dollar a day, the middle
-between 10c and 90c, little trading (in busy markets others know more), at least 36 hours to the end, at most two markets of an event, no weather (that belongs to the other agent). There it keeps a bid and an offer at the same distance
+between 10c and 90c, somebody else's bid and offer near enough to the middle to count (without them the middle says nothing about the price; the first start of 22 December, without this rule, went straight
+into empty books that promised $1,767 a day), little trading (in busy markets others know more), at least 36 hours to the end, at most two markets of an event, no weather (that belongs to the other agent). There it keeps a bid and an offer at the same distance
 from the middle. It holds at most `most` × `usd` shares of a side, stays away for an hour after the middle has jumped 4c, and takes its orders back 12 hours before the end.
 
 ## How strict the paper version is

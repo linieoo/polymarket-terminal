@@ -106,10 +106,15 @@ def pools(get=fetch, least: float = 0.0) -> dict[str, Pool]:
     return out
 
 
-def middle(book: Book, least: float) -> float | None:
-    """Between the best orders that are big enough to count."""
+def best(book: Book, least: float) -> tuple[float, float] | None:
+    """The best bid and offer that are big enough to count."""
     bid, ask = (next((p for p, size in side if size >= least), None) for side in (book.bids, book.asks))
-    return None if bid is None or ask is None else (bid + ask) / 2
+    return None if bid is None or ask is None else (bid, ask)
+
+
+def middle(book: Book, least: float) -> float | None:
+    x = best(book, least)
+    return x and (x[0] + x[1]) / 2
 
 
 def score(price: float, mid: float, v: float) -> float:
@@ -182,6 +187,7 @@ class RewardBot:
         "pay_min": 1.0,  # dollars a day a market should pay us
         "volume_max": 25_000.0,  # leave out busy markets: there others know more
         "mid_min": 0.10,  # and those close to a decision
+        "gap": 2.0,  # others' best bid and offer are at most this many times the largest distance apart: both of them count
         "end_h": 36.0,  # hours to the end when chosen ...
         "stop_h": 12.0,  # ... and when the last orders go
         "jump": 0.04,  # the middle moved this much ...
@@ -199,10 +205,12 @@ class RewardBot:
         return cls(bot_id, p, p["bankroll"])
 
     def place(self, pool: Pool, book: Book) -> tuple[Order, Order] | None:
-        """A bid and an offer around the middle, never through the other side."""
-        mid = middle(book, pool.least)
-        if mid is None:
+        """A bid and an offer around the middle, never through the other side. None while nobody else quotes near it: then
+        the middle says little about the price, or the others know why they have gone."""
+        others = best(book, pool.least)
+        if others is None or others[1] - others[0] > self.p["gap"] * pool.v + 1e-9:
             return None
+        mid = sum(others) / 2
         tick = 0.001 if any(abs(p * 100 - round(p * 100)) > 1e-6 for p, _ in book.bids[:20] + book.asks[:20]) else 0.01
         d = self.p["back"] * pool.v
         bid = min(math.floor((mid - d) / tick + 1e-6) * tick, book.asks[0][0] - tick)
@@ -429,6 +437,7 @@ class RewardPaper:
         if now >= self.next_choose:  # last, so that nothing is missed that happened to the orders of a market we leave
             self.next_choose = now + CHOOSE_S
             self.find(now)
+            self.next_marks = min(self.next_marks, now + LOOK_S)  # the new orders are on record a look later
 
     def find(self, now: float) -> None:
         paying = pools(self.get, min(b.p["pay_min"] for b in self.bots.values()) / 2)
