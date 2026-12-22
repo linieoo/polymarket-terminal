@@ -53,7 +53,7 @@ class Tape:
         if "/rewards/markets/multi" in url:
             at = self.lists[max(0, bisect.bisect_right(self.lists, self.t) - 1)]
             return {"data": [{"condition_id": r["c"], "question": r["q"], "market_slug": r["slug"], "event_slug": r["event"], "end_date": r["end"], "rewards_config": [{"rate_per_day": r["rate"]}],
-                              "rewards_max_spread": r["v"], "rewards_min_size": r["min"], "volume_24hr": r["vol"], "tokens": [{"token_id": r["token"]}, {"token_id": r["token"] + "-N"}]} for r in self.terms[at]], "next_cursor": "LTE="}
+                              "rewards_max_spread": r["v"], "rewards_min_size": r["min"], "volume_24hr": r["vol"], "created_at": r.get("made"), "tokens": [{"token_id": r["token"]}, {"token_id": r["token"] + "-N"}]} for r in self.terms[at]], "next_cursor": "LTE="}
         if "gamma-api" in url:  # what takers pay: the usual rate of these markets
             return [{"feesEnabled": True, "feeSchedule": {"rate": 0.04}}]
         out = []
