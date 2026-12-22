@@ -3,7 +3,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from polysim.rewards import RewardBot, RewardPaper, middle, read_pool, score, share
+from polysim.rewards import RewardBot, RewardPaper, middle, pools, read_pool, score, share
 from polysim.slowfeed import Book
 
 NOW = 1797963600.0  # 22 Dec 2026 18:20 UTC
@@ -21,14 +21,18 @@ class Net:
 
     def __init__(self, *markets):
         self.t, self.markets, self.books, self.trades, self.results = NOW, list(markets), {}, [], {}
+        self.sorts, self.pages = True, 0
 
     def get(self, url, body=None, timeout=0):
         if url.endswith("/books"):
             return [{"asset_id": b["token_id"], **self.books[b["token_id"]]} for b in body if b["token_id"] in self.books]
         q = {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
         if "/rewards/markets/multi" in url:  # two a page
+            self.pages += 1
+            assert (q["order_by"], q["position"]) == ("rate_per_day", "DESC")
+            ms = sorted(self.markets, key=lambda m: -sum(c["rate_per_day"] for c in m["rewards_config"])) if self.sorts else self.markets
             i = int(q.get("next_cursor", 0))
-            return {"data": self.markets[i:i + 2], "next_cursor": str(i + 2) if i + 2 < len(self.markets) else "LTE="}
+            return {"data": ms[i:i + 2], "next_cursor": str(i + 2) if i + 2 < len(ms) else "LTE="}
         assert "/v2/trades" in url
         wanted = q["condition"].split(",")
         return {"data": sorted((x for x in self.trades if x["condition_id"] in wanted), key=lambda x: -x["timestamp"]), "pagination": {"has_more": False}}
@@ -90,6 +94,14 @@ def test_near_zero_and_one_both_sides_are_needed():
 def test_small_orders_do_not_move_the_middle():
     assert middle(Book([(0.49, 5), (0.40, 50)], [(0.50, 50)]), 20) == pytest.approx(0.45)
     assert middle(Book([(0.49, 5)], [(0.50, 50)]), 20) is None
+
+
+def test_the_list_is_read_only_as_far_as_it_pays():
+    net = Net(*(market(f"m{i}", rate=r) for i, r in enumerate([0, 0, 5, 2, 0, 0, 0.3, 80, 0, 0])))
+    got = pools(net.get, 0.5)
+    assert {p.rate for p in got.values()} == {80, 5, 2, 0.3} and net.pages == 2
+    net.sorts, net.pages = False, 0  # should the exchange stop sorting: read all of it
+    assert {p.rate for p in pools(net.get, 0.5).values()} == {80, 5, 2, 0.3} and net.pages == 5
 
 
 # --------------------------------------------------------------- the quotes
@@ -318,3 +330,10 @@ def test_a_trade_just_before_a_market_is_left_still_counts(tmp_path):
     assert b.chosen == {} and b.signed("a") == 50
     look(net, s)
     assert b.quotes["a"][-1].bid is None
+
+
+def test_weather_is_left_to_the_weather_bots(tmp_path):
+    net = Net(market("a"), market("b") | {"question": "Will the highest temperature in Paris be 6°C on December 26?"})
+    for name in "ab":
+        net.book(name, [(0.48, 50)], [(0.52, 50)])
+    assert list(service(tmp_path, net).bots["r1"].chosen) == ["a"]

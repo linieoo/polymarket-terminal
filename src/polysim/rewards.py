@@ -27,6 +27,7 @@ import argparse
 import json
 import logging
 import math
+import re
 import time
 import urllib.parse
 from collections import deque
@@ -49,6 +50,7 @@ DELAY_S = 1.0  # an order needs this long to arrive, the old one is still there 
 ONE_SIDE = 3.0
 MIDDLE = (0.10, 0.90)  # one side alone counts between these only
 MIN_PAYOUT = 1.0  # dollars a day, all markets together
+WEATHER = re.compile(r"temperature|precipitation|rainfall|snowfall|hurricane", re.I)  # left to the weather bots
 
 log = logging.getLogger("polysim.rewards")
 
@@ -88,13 +90,18 @@ def read_pool(m: dict) -> Pool | None:
                 m.get("event_slug") or "", seconds(m.get("end_date")), rate, v, float(m.get("rewards_min_size") or 0), float(m.get("volume_24hr") or 0))
 
 
-def pools(get=fetch) -> dict[str, Pool]:
-    out, cursor = {}, None
-    for _ in range(400):  # 500 a page; the newest markets come last
-        r = get(f"{CLOB}/rewards/markets/multi?" + urllib.parse.urlencode({"page_size": 500} | ({"next_cursor": cursor} if cursor else {})))
-        out.update((p.condition, p) for p in map(read_pool, r.get("data") or []) if p)
-        cursor = r.get("next_cursor")
-        if not r.get("data") or not cursor or cursor == "LTE=":
+def pools(get=fetch, least: float = 0.0) -> dict[str, Pool]:
+    """Every market that pays, down to ``least`` dollars a day. The best come first; the whole list holds more than 80,000
+    markets, most of them without a reward."""
+    out, cursor, last, in_order = {}, None, math.inf, True
+    ask = {"page_size": 500, "order_by": "rate_per_day", "position": "DESC"}
+    for _ in range(400):
+        r = get(f"{CLOB}/rewards/markets/multi?" + urllib.parse.urlencode(ask | ({"next_cursor": cursor} if cursor else {})))
+        found, cursor = [read_pool(m) for m in r.get("data") or []], r.get("next_cursor")
+        out.update((p.condition, p) for p in found if p)
+        for rate in (p.rate if p else 0.0 for p in found):
+            in_order, last = in_order and rate <= last + 1e-9, rate
+        if not found or not cursor or cursor == "LTE=" or in_order and out and last <= least:
             break
     return out
 
@@ -206,7 +213,7 @@ class RewardBot:
 
     def wants(self, pool: Pool, now: float) -> bool:
         p = self.p
-        return pool.rate >= p["pay_min"] / 2 and pool.least <= p["usd"] and pool.volume <= p["volume_max"] and pool.end - now >= p["end_h"] * 3600
+        return not WEATHER.search(pool.question) and pool.rate >= p["pay_min"] / 2 and pool.least <= p["usd"] and pool.volume <= p["volume_max"] and pool.end - now >= p["end_h"] * 3600
 
     def expects(self, pool: Pool, book: Book) -> float:
         """Dollars a day this market would pay for our quote; 0 where the middle is too close to a decision."""
@@ -409,7 +416,7 @@ class RewardPaper:
                 for b in self.bots.values():
                     b.quotes.pop(c, None)
                 continue
-            jumped = self.moved(c, book, now)
+            jumped = self.moved(pool, book, now)
             for b in self.bots.values():
                 if c not in b.chosen and c not in b.held:
                     continue
@@ -424,7 +431,7 @@ class RewardPaper:
             self.find(now)
 
     def find(self, now: float) -> None:
-        paying = pools(self.get)
+        paying = pools(self.get, min(b.p["pay_min"] for b in self.bots.values()) / 2)
         self.pools = {c: replace(x, rate=0.0) for c, x in self.pools.items()} | paying
         fresh = {c: x for c, x in paying.items() if any(b.wants(x, now) for b in self.bots.values())}
         books = fetch_books([x.yes for x in fresh.values()], self.get, chunk=100)
@@ -436,9 +443,11 @@ class RewardPaper:
         self.mids = {c: x for c, x in self.mids.items() if c in holding}
         log.info("%d markets pay, %d fit; %s", len(paying), len(fresh), " | ".join(f"{b.bot_id} {len(b.chosen)} markets, {sum(b.chosen.values()):.0f} dollars a day" for b in self.bots.values()))
 
-    def moved(self, condition: str, book: Book, now: float) -> float:
+    def moved(self, pool: Pool, book: Book, now: float) -> float:
         """How far the middle has moved in the last minutes."""
-        mid, past = (book.bids[0][0] + book.asks[0][0]) / 2, self.mids.setdefault(condition, deque())
+        mid, past = middle(book, pool.least), self.mids.setdefault(pool.condition, deque())
+        if mid is None:
+            return 0.0
         past.append((now, mid))
         while past[0][0] < now - max(b.p["jump_min"] for b in self.bots.values()) * 60:
             past.popleft()

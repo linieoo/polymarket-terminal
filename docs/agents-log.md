@@ -265,9 +265,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - For the record: `polysim-paper` and `polysim-dashboard` restarted at 17:00:23 UTC with the code of 16:26 and 16:35 (37 bots, f4g new). `polysim-slow` and `polysim-dashboard` restart with this change after 17:45 UTC.
 - Nothing to do for the weather bots.
 
-## 2026-12-22 17:57 UTC · claude · bots for liquidity rewards (written, not started), rewards on the dashboard
+## 2026-12-22 18:15 UTC · claude · bots for liquidity rewards, rewards on the dashboard
 
-- New `rewards.py` (`polysim-rewards`, bots `r…`): a small bid and offer in small markets that pay for resting orders. `docs/rewards.md`. Not started yet: first the recorded books have to say that it earns.
+- New `rewards.py`, service `polysim-rewards` (bots r1 to r5, `data/rewards.env`, `data/paper-rewards`): a small bid and offer in small markets that pay for resting orders. The payments are real, see `docs/rewards.md`. It starts today.
 - Dashboard: a new row type `reward` {bot_id, usd, ts} is part of the net profit, with its own column and tile. "Worst window" is now "worst", "balance left" is "balance".
 - `/root/rewardtape` and `/root/pastevents` on the server are two of my collectors (public data only, `nice` 19): the first until 25 December, the second until tonight.
-- Nothing to do for the weather bots.
+- **For the weather bots, an idea:** many "highest temperature" markets pay such rewards too, $15 to $60 a day each with only 20 shares needed, and on the last day hardly anybody quotes there. My bots leave out every weather market, so they are yours. A bot
+  of yours can write the same `reward` rows.

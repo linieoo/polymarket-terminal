@@ -220,6 +220,12 @@ DESC = {
            "its price, one $20 order on a side, from 3c on. +$92 to +$204 a day on past trades, about zero on the live books of the first day.",
     "v32": "v22 again, with a clean record: v31 from 2c under our price on. More trades, less on each.",
     "v33": "v29 again, with a clean record: all of the usual disagreement taken out, sold at our fair price, with Binance's futures price built in.",
+    "r1": "Lives on rewards: Polymarket pays people whose orders wait near the middle of a book. r1 keeps a $25 bid and offer in up to 36 small, quiet markets where few others do (politics, films, "
+          "technology and so on, no weather) and looks once a minute. The profit is the reward less what the takers' trades cost it. Needs no speed.",
+    "r2": "r1 with $50 in up to 18 markets and orders closer to the middle: more reward, more trades against it.",
+    "r3": "r1 with $50 in up to 18 markets.",
+    "r4": "r3 with orders further from the middle: less reward, fewer trades against it.",
+    "r5": "r3 only in the calmest markets: at least two weeks to the end and less than $5,000 traded a day.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

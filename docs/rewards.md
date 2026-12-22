@@ -1,7 +1,22 @@
 # Bots that live on liquidity rewards
 
 `polysim-rewards` (`src/polysim/rewards.py`), bots `r…`, written on 22 December 2026. The idea needs no speed: Polymarket pays makers for orders that rest near the middle of a
-book, and in small markets hardly anybody collects it. On 22 December, 17:36 UTC, 6,012 markets paid $53,892 a day.
+book, and in small markets hardly anybody collects it. On 22 December, 17:58 UTC, 7,780 markets paid $71,547 a day.
+
+## Do people really earn it?
+
+Yes. Of 700 wallets that trade in such markets 441 were paid more than $5 in the 14 days to 22 December, together $720,000, about $51,000 a day (public activity rows of type `REWARD`; `rewardwho.py`).
+What is left after their trading, from the exchange's own account figures:
+
+| Wallets whose rewards are at least 1 % of what they traded | Number | In profit | Median kept of the rewards |
+|---|---|---|---|
+| more than $5,000 of rewards in 14 days | 29 | 90 % | 25 % |
+| $1,000 to $5,000 | 45 | 84 % | 27 % |
+| $200 to $1,000 | 64 | 53 % | 6 % |
+| $50 to $200 | 24 | 29 % | −38 % |
+
+Since they joined these wallets were paid $7.0 million in rewards and lost $4.4 million in trading. So the rewards are real, the takers take most of them back, and care decides. The largest farmer
+of our markets was paid $974,000 since November 2024 and keeps $512,000.
 
 ## The rules of the exchange
 
@@ -16,7 +31,7 @@ book, and in small markets hardly anybody collects it. On 22 December, 17:36 UTC
 ## What the bot does
 
 Once a minute it looks at the books of its markets, and every half hour at all markets. It takes the ones where its small quote would get the most: at least a dollar a day, the middle
-between 10c and 90c, little trading (in busy markets others know more), at least 36 hours to the end, at most two markets of an event. There it keeps a bid and an offer at the same distance
+between 10c and 90c, little trading (in busy markets others know more), at least 36 hours to the end, at most two markets of an event, no weather (that belongs to the other agent). There it keeps a bid and an offer at the same distance
 from the middle. It holds at most `most` × `usd` shares of a side, stays away for an hour after the middle has jumped 4c, and takes its orders back 12 hours before the end.
 
 ## How strict the paper version is
@@ -24,5 +39,17 @@ from the middle. It holds at most `most` × `usd` shares of a side, stays away f
 - Pay: from the real book of each minute with our orders added. The others' score is the mean of their two sides, which is at least what they really score.
 - A real trade beyond our price fills us before anybody else. A trade at our price serves first what lay there before us. A real order that reaches our price trades with us.
 - What it cannot see: takers who would have come only because of our better price. They may know something. So real fills will be more, and worse.
+
+## The bots
+
+All start with $1,000 on 22 December 2026.
+
+| Bot | A side | Markets | Distance from the middle | Only |
+|---|---|---|---|---|
+| r1 | $25 | 36 | 40 % of `v` | |
+| r2 | $50 | 18 | 20 % | |
+| r3 | $50 | 18 | 40 % | |
+| r4 | $50 | 18 | 70 % | |
+| r5 | $50 | 18 | 40 % | two weeks or more to the end, less than $5,000 a day traded |
 
 `rewardreplay.py` (branch `analysis-data`, `analysis/1222-slowmarkets`) runs the same bots on the tape of `rewardtape.py`: 240 and more reward markets, every minute, with all trades.
