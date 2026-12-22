@@ -1,4 +1,5 @@
-"""Older 4-hour Up/Down windows of BTC and ETH, 1 Sep - 17 Nov 2026: every taker trade of their last 3.2 hours. Same files as hist3.py (task f).    hist4.py OUT"""
+"""1. Strikes at every full hour ("Bitcoin above ___ on December 21, 10PM ET?") of BTC and ETH, as far back as they exist (task s);
+2. older 4-hour Up/Down windows, 1 Sep - 17 Nov 2026 (task f). Every taker trade; same files as hist3.py.    hist4.py OUT"""
 import csv, datetime as dt, gzip, io, json, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -54,7 +55,11 @@ def day_file(task, coin, day):
         sl = {}
         for s in hours:
             d = dt.datetime.fromtimestamp(s, NY); sl[f"{NAME[coin]}-up-or-down-{d.strftime('%B').lower()}-{d.day}-{d.year}-{d.hour % 12 or 12}{'am' if d.hour < 12 else 'pm'}-et"] = (s, s + 3600)
-    elif task == "f": sl = {f"{coin}-updown-4h-{s}": (s + 14400 - 11520, s + 14400) for s in range(-(-int(hours[0]) // 14400) * 14400, int(hours[-1]) + 3600, 14400)}
+    elif task == "f": sl = {f"{coin}-updown-4h-{s}": (s + 14400 - 11520, s + 14400) for s in hours if (s // 3600) % 4 in (0, 1)}  # 4 h from New York midnight, summer and winter
+    elif task == "s":  # strikes at every full hour ("Bitcoin above ___ on December 21, 10PM ET?"), open for about two hours
+        sl = {}
+        for s in hours:
+            d = dt.datetime.fromtimestamp(s, NY); sl[f"{NAME[coin]}-above-on-{d.strftime('%B').lower()}-{d.day}-{d.year}-{d.hour % 12 or 12}{'am' if d.hour < 12 else 'pm'}-et"] = (s - 7500, s)
     elif task == "u": sl = {f"{coin}-updown-1h-{s}": (s, s + 3600) for s in hours}
     elif task == "d": sl = {f"{NAME[coin]}-up-or-down-on-{day.strftime('%B').lower()}-{day.day}-{day.year}": (noon - 11520, noon)}
     elif task == "e": sl = {f"{coin}-updown-1d-{at(day - dt.timedelta(days=1), 12)}": (noon - 11520, noon)}
@@ -62,7 +67,7 @@ def day_file(task, coin, day):
         if e.get("slug") not in sl: continue
         (t0, t1), md = sl[e["slug"]], e.get("eventMetadata") or {}
         for m in e.get("markets") or []:
-            if not m.get("conditionId"): continue
+            if not m.get("conditionId") or task == "s" and (m.get("volumeNum") or 0) < 30: continue
             cw.writerow(["m", n, t0, t1, m.get("slug"), m.get("question"), json.dumps(J(m.get("outcomePrices"))), m.get("volumeNum"), md.get("priceToBeat"), md.get("finalPrice")])
             try:
                 for r in trades(m["conditionId"], t0, t1): cw.writerow(["t", n, *r]); nt += 1
@@ -73,7 +78,8 @@ def day_file(task, coin, day):
 
 D1 = lambda m, d: dt.date(2026, m, d)
 N17, N18, O1, S1, D20 = D1(11, 17), D1(11, 18), D1(10, 1), D1(9, 1), D1(12, 20)
-for task, coin, new, old in (("f", "btc", N17, S1), ("f", "eth", N17, S1)):
+D21 = D1(12, 21)
+for task, coin, new, old in (("s", "btc", D21, D1(11, 18)), ("f", "btc", N17, S1), ("s", "eth", D21, D1(11, 18)), ("s", "btc", N17, S1), ("f", "eth", N17, S1), ("s", "eth", N17, S1)):
     day = new; miss = 0
     while day >= old and miss < 5:
         f = OUT / f"{task}-{coin}-{day.isoformat()}.csv.zst"
