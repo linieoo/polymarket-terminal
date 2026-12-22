@@ -157,7 +157,12 @@ DESC = {
     "v13": "v5 that starts 12 hours before noon instead of 3 (from 20c up), and sells by a limit order 2c over our fair price instead of "
            "taking the bid: +7 to +10% a buy in the tests of November and December.",
     "v14": "v12 and v13 in one, with one balance: buys what costs 4c or more less than our fair price, keeps $20 bids 5c under it, and "
-           "sells by limit order 2c over it, from 12 hours to 15 minutes before noon in New York.",
+           "sells by limit order 2c over it, from 12 hours to 15 minutes before noon in New York. In the tests of November and "
+           "December: +$73 a day, 74% of days up.",
+    "v14b": "v14 with $100 an order.",
+    "v15": "Everything that passed the tests, with one balance: v14's limit orders in the noon markets, and v9's rule in the strikes at "
+           "every full hour and the hourly and 4-hour windows. $20 to $60 a buy.",
+    "v15b": "v15 with $50 to $150 a buy.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

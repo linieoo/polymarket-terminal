@@ -329,7 +329,8 @@ class SlowBot:
         "sweep": 0.0,  # 1: buy through the book for as long as edge_min holds; 0: only at the best ask it saw
         "exit_edge": -1.0,  # sell when the bid, less the fee, is this much over the fair price (-1: hold to the end)
         "rest_buy": 0.0,  # keep a resting bid this far under the fair price on both sides, near the market's end (0: none)
-        "rest_sell": -1.0,  # keep what is held on offer this much over the fair price (-1: not)
+        "rest_sell": -1.0,  # keep what is held on offer this much over the fair price (-1: not); a bid that pays as much is taken
+        "rest_kinds": "",  # resting orders only in these kinds of market (empty: in all of the bot's)
         "coins": "btc,eth",
         # noon: strikes and the daily window, which end at noon; strikes: those at every full hour; 15m, 1h, 4h: Up/Down windows
         "kinds": "noon",
@@ -385,6 +386,9 @@ class SlowBot:
     def rests(self) -> bool:
         return self.p["rest_buy"] > 0 or self.p["rest_sell"] > -1
 
+    def rests_in(self, kind: str) -> bool:
+        return self.rests and kind in (self.p["rest_kinds"] or self.p["kinds"]).split(",")
+
     def quotes(self, now: float, markets: dict[str, Market], books: dict[str, Book], fair: dict[str, float],
                move) -> dict[str, dict[tuple[bool, bool], tuple[float, float]]]:
         """Where its resting orders should lie: market -> (Yes, buy) -> price, shares. ``move``: a market's dollars per 1 % move."""
@@ -396,7 +400,7 @@ class SlowBot:
                 net[x.market.coin] = net.get(x.market.coin, 0.0) + move(x.market) * (1 if x.yes else -1) * x.shares
             for m in markets.values():
                 soonest, latest = self.hours(m.kind)
-                if not self.trades(m) or not soonest <= (m.end - now) / 3600 <= latest:
+                if not self.trades(m) or not self.rests_in(m.kind) or not soonest <= (m.end - now) / 3600 <= latest:
                     continue
                 for yes in (True, False):
                     tok = m.yes if yes else m.no
@@ -413,7 +417,7 @@ class SlowBot:
                         out.setdefault(m.slug, {})[yes, True] = (price, usd / price)
         if p["rest_sell"] > -1:
             for tok, x in self.held.items():
-                if x.market.slug not in markets:
+                if x.market.slug not in markets or not self.rests_in(x.market.kind):
                     continue
                 price = -cents(-(fair[x.market.slug] if x.yes else 1.0 - fair[x.market.slug]) - p["rest_sell"])
                 bids = side_levels(books.get(tok), "bids")
@@ -466,8 +470,6 @@ class SlowBot:
         return out
 
     def exits(self, now: float, books: dict[str, Book], fair: dict[str, float]) -> list[dict]:
-        if self.p["exit_edge"] <= -1:
-            return []
         out = []
         for x in self.held.values():
             bids = side_levels(books.get(x.token), "bids")
@@ -476,7 +478,8 @@ class SlowBot:
             bid = bids[0][0]
             f = fair[x.market.slug] if x.yes else 1.0 - fair[x.market.slug]
             edge = bid - fee_of(bid, x.market.fee_rate) - f
-            if edge >= self.p["exit_edge"]:
+            least = self.p["rest_sell"] if self.rests_in(x.market.kind) and self.p["rest_sell"] > -1 else self.p["exit_edge"]
+            if edge >= least > -1:
                 out.append({"position": x, "bid": bid, "fair": f, "edge": edge})
         return out
 
@@ -497,7 +500,7 @@ class SlowPaper:
         self.next_tape = self.next_write = 0.0
         self.desk = Desk(delay_s)
         # coin, kind -> from how many hours before its end on a market is watched all the time
-        self.watch_h = {(c, k): max([NEAR_H] + [b.hours(k)[1] for b in bots if b.rests and k in b.p["kinds"].split(",") and c in b.coins(k)])
+        self.watch_h = {(c, k): max([NEAR_H] + [b.hours(k)[1] for b in bots if b.rests_in(k) and k in b.p["kinds"].split(",") and c in b.coins(k)])
                         for c in COINS for k in ("noon", "strikes", *SHORT)}
         self.priced: dict[str, tuple[float, float]] = {}  # market -> when worked out, its fair price
         self.moves: dict[str, tuple[float, float]] = {}  # market -> when worked out, its dollars per 1 % move

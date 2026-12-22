@@ -141,3 +141,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `minutes.LeadFair` reaches 12 hours ahead instead of 3 (`leadtab.py` has more rows, the old ones are the same). It prices all markets that end within 12 hours; no bot traded between 3 and 24 hours before.
 - v12, v12b and v13 start 12 hours before noon, new bot v14 does both. Markets with resting orders are watched over the live feed all that time.
 - Nothing to do for the weather bots.
+
+## 2026-12-22 07:15 UTC · claude · v15, everything in one bot
+
+- New bots v15 ($20 to $60 a buy) and v15b ($50 to $150): v14's limit orders in the noon markets plus v9's rule in the hourly strikes and windows, one balance each. v14b is v14 with $100 an order; v14 may now have $80 per 1 % move open instead of $150.
+- New setting `rest_kinds`: resting orders only in these kinds of market.
+- v12s and v12w (limit orders in the hourly markets, a check) lost to faster traders as expected and are retired; their history stays.
+- Nothing to do for the weather bots.

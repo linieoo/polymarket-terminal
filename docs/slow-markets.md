@@ -180,7 +180,9 @@ sold at least one tick cheaper, and only as many shares as he sold, $20 a minute
 
 $50 an order earns $40 a day in November and December, $150 an order $68. Margins of 4 to 8c all work. The danger of resting orders is that they are late: when the coin jumps, somebody faster takes them. If an
 order stays one second too long, that costs $1 to $3 a day in the noon strikes, but $55 a day in Bitcoin's hourly windows, $460 in its hourly strikes and
-$360 in its 15-minute windows, more than the orders earn there. Bots v12s and v12w check that with real reaction times.
+$360 in its 15-minute windows, more than the orders earn there. Two check bots showed the same live (v12s in the hourly strikes, v12w in the hourly and 4-hour windows, 7c under
+the fair price): within half an hour 25 of 36 and 18 of 36 fills were orders that somebody faster took because our price was late, and they lost
+$42 and $23. Both are retired.
 
 Selling by a limit order 2c over the fair price instead of into the bid also makes the noon rule (v5) better: +8.1 % a buy instead of +4.8 %
 (Nov - Dec), +7.8 % instead of +5.1 % (Bitcoin, Sep - Oct), +11.0 % instead of +8.1 % (Ether). In the hourly markets it does not.
@@ -198,7 +200,22 @@ rules pay there. Bitcoin and Ether, at most $20 a buy and no more than the real 
 | 6 - 12 | +3.6 % (t 1.8), $6 | +7.1 % (t 3.0), $12 | +8.8 % (t 2.6), $12 |
 
 3 to 12 hours, by parts: November +7.6 %, December +7.7 %; Bitcoin +7.9 %, Ether +7.2 %; favourites +4.1 %, underdogs +23 % (176 buys). 12 hours to
-3 days before noon nothing of this works. A day's result swings by about $100. Bots: v12 (bids), v13 (buys), v14 (both).
+3 days before noon nothing of this works.
+
+Buys and bids together, everything sold by limit order, as bot v14 does it, 1 November to 20 December (50 days):
+
+| an order | open exposure up to | earned a day | days up | worst day | without Bitcoin's direction |
+| --- | --- | --- | --- | --- | --- |
+| $20 | $80 per 1 % move | +$73 | 74 % | -$432 | +$50 (t 4.9) |
+| $50 | $200 | +$140 | 72 % | -$825 | +$88 (t 4.4) |
+| $100 | $400 | +$198 | 74 % | -$1,215 | +$130 (t 4.1) |
+
+At $20 that is 58 trades and $737 a day; half of the positions are sold after less than 3 hours, 53 % of them by the limit order. The sellers to
+our bids were 572 different traders, the ten biggest of them 29 % of the shares. Smaller limits on the exposure lower gain and swing alike, and a hedge on
+perpetuals costs 40 to 70 % of the gain. Bots: v12 (bids), v13 (buys), v14 (both), v14b (both, $100 an order).
+
+Bot v15 has everything that passed in one balance: v14's rule in the noon markets, v9's in the strikes at every full hour and in the hourly and 4-hour
+windows (`rest_kinds` keeps the resting orders to the noon markets). v15b does it with $50 to $150 a buy.
 
 On paper (`slowrest.py`) a resting order is filled by a real trade at a worse price than ours, by a trade at our price once everybody who was there
 before us is served, or by an offer that appears at our bid; and it is taken whole when our fair price moves past it before we could cancel

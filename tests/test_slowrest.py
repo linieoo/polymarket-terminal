@@ -183,3 +183,18 @@ def test_a_bot_with_resting_orders_has_its_markets_watched_from_its_first_hour_o
         feed.px = 47050.0
         sp.look(near=True)
         assert (sp.fair["a"] != f) == moved
+
+
+def test_resting_orders_can_be_kept_to_some_kinds_of_market():
+    from polysim.slow import Market, Position
+    b = SlowBot.make("r", kinds="noon,1h", by_kind="1h:0.1:0.9", min_hours=0.2, max_hours=12, edge_min=1, max_exposure=99,
+                     rest_buy=0.05, rest_sell=0.02, rest_kinds="noon", exit_edge=0)
+    noon, hour = (Market(k, "0x", "ev", "btc", 47000.0, float("inf"), END, k + "-Y", k + "-N", 0.01, k) for k in ("noon", "1h"))
+    now, fair = END - 1800, {"noon": 0.5, "1h": 0.5}
+    book = lambda bid: Book([(bid, 50.0)], [(0.60, 50.0)])
+    books = {t: book(0.40) for m in (noon, hour) for t in (m.yes, m.no)}
+    assert set(b.quotes(now, {"noon": noon, "1h": hour}, books, fair, lambda m: 0.0)) == {"noon"}
+    for m in (noon, hour):
+        b.held[m.yes] = Position(m, True, 20.0, 8.0)
+    sold = lambda bid: [o["position"].market.slug for o in b.exits(now, {t: book(bid) for t in books}, fair)]
+    assert sold(0.50) == [] and sold(0.51) == ["1h"] and sold(0.53) == ["noon", "1h"]
