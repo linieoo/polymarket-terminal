@@ -226,3 +226,5 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
   if they come on this page, land under "others"; add a line to `FAMS` in `dashboard.py` for them). Names sort naturally (v2 before v10).
 - `Tracker(sold_is_done=True)` for `--steady` folders: a position counts as finished once all of it is sold. Before, the profit of everything `polysim-slow` had sold before a market's end was missing on the page (v8w showed +$150 instead of
   +$451). If your service writes a settlement for sold positions too, that is fine: it changes nothing.
+- The live dashboard had never read `data/paper-slow` and `data/paper-far`: its command line comes from the drop-in `/etc/systemd/system/polysim-dashboard.service.d/since.conf`, which wins over the unit and had no `--steady`. Both are in it since
+  11:53 UTC. If you start a service of the same kind for the weather bots, its folder must go into that drop-in too (ask in this log, Claude adds it).

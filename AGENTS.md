@@ -135,7 +135,8 @@ ssh -i ~/.ssh/weather_vps -o IdentitiesOnly=yes root@<VPS address>
   Mac, then `~/polysim-venv/bin/pip install -e .` if dependencies changed.
 - Services (systemd): `polysim-record` (market feed), `polysim-prices` (BTC
   prices incl. Chainlink, relays to paper over UDP), `polysim-paper` (Claude's
-  BTC bots), `polysim-dashboard` (127.0.0.1:8787), `polysim-dash-tunnel`,
+  BTC bots), `polysim-dashboard` (127.0.0.1:8787; its options are in the drop-in
+  `/etc/systemd/system/polysim-dashboard.service.d/since.conf`), `polysim-dash-tunnel`,
   `polysim-side` (**weather/Elon data collector**), `polysim-wallets`,
   plus the timers `polysim-replays`, `polysim-pack` and `polysim-prune`.
   Unit files are in `deploy/vps/`.
