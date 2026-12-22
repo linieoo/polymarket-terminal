@@ -99,6 +99,7 @@ DESC = {
     "g7": "g8 that also waits: the leader must have been sure enough for 3 s without a break. Fewer buys, fewest wrong ones.",
     "g8": "g6 that never pays more than 98c, so that a loss costs about 25 wins instead of 75. 10-240 s left, $50.",
     "g8b": "g8 at $250 per buy.",
+    "g8f": "g8 that pauses while the exchange's prices reach us more than half a second late, as in the crash of 22 December, 10:18 AM.",
     "g9": "g8 with a stop: it sells at once when the price of its share falls to 50c. A wrong buy then costs about half "
           "of the stake instead of nearly all of it; now and then a right one is sold too.",
     "g10": "g8 that also compares the price with how often such a lead held (25,000 windows): it buys only when the share "

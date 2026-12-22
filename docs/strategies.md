@@ -346,6 +346,26 @@ All 38,634 buys from 17 Dec 16:10 to 21 Dec 20:30 UTC, cents a share after 5 s:
 | c3b, c3h | -0.5 | about the cost (c3r +2.1 in only 11 windows) |
 | **f4e** | **+2.7 (+-1.5)** | 57 buys, 48 of 51 windows won; the best of about 45 bots, so partly luck |
 
+**Does an old picture of the market cost money?** (22 Dec, `stalefills.py` and
+`stalejudge.py` on the analysis-data branch: 26,006 taker buys since 17 Dec, by
+how late the newest message of the market had come. One buy in ten was sent on
+a picture 0.44 s old or older, one in a hundred on 1.5 s.) Cents a share, 5 s later:
+
+| Newest message came late by | all bots | limit 94c or more |
+|---|---|---|
+| under 0.05 s | -1.4 (+-0.1) | -0.4 (+-0.1) |
+| 0.05 to 0.2 s | -1.7 (+-0.2) | -0.5 (+-0.4) |
+| 0.2 to 0.7 s | -1.1 (+-0.3) | +1.7 (+-0.9) |
+| 0.7 to 1 s | -2.1 (+-0.7) | -10.4 (+-4.1), 15 windows |
+| over 1 s | -2.7 (+-1.1) | -11.2 (+-8.1), 20 windows |
+
+For most bots it makes no difference. For buyers of dear shares it does: a late
+feed is the sign of a crash under way. Of the 45 windows in which they bought on
+a picture half a second old or older, 12 had a fill 10c or more under the limit;
+of the 778 others 15. Such a buy can be lucky (g1, g2 and g7 on 22 Dec, 15:18
+UTC: 97c shares for 7c, and they won, +$1,918); all the others together lost
+$583 on $6,000. `g8f` is g8 with `max_book_age_ms` = 500, to measure it side by side.
+
 **f4e tested on recorded books** (Bitcoin at least 5 bp past the price to
 beat 240-280 s into a 5m window, favourite agrees, ask 60-90c):
 

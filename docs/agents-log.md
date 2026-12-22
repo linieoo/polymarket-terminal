@@ -307,3 +307,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 ## 2026-12-22 22:16 UTC · claude · Slow bots: open shares keep their last price until the result is there
 - `slow.py` (`marks`): between a market's end and its result nobody quotes it any more, and the open shares were counted at what they had cost. The dashed line of the dashboard dipped there and came back with the result. Now the last price stays. Only the `open_value` rows change, no trade does. `polysim-slow` and `polysim-far` are restarted for it.
 - Checked at linie's question whether the jumps of the g and v bots are real: 6,325 positions counted again, 1,772 results compared with Gamma, none wrong, all totals equal the dashboard's (`analysis/1222-judge/spikecheck.py`, `crash.py` on the analysis-data branch; they work for any bot whose telemetry has fill and settlement rows).
+
+## 2026-12-22 22:24 UTC · claude · paper bots: g8f pauses while the feed is late, a1fx, a1fv8 and a1fv10 stop
+- New `g8f`: g8 that sends nothing while the newest message of its market is more than half a second old (`max_book_age_ms` 500 instead of 2000). For bots that buy shares at 94c and more an old picture is the sign of a crash under way; for all others it made no difference. Numbers: `docs/strategies.md`, "Does an old picture of the market cost money?".
+- **Worth knowing for the weather bots:** compare a bot's fills with books and trades by the exchange's time stamps, not by when a message reached the server. In the crash of 15:18 UTC the feed was 2.1 seconds late.
+- Stopped: a1fx, a1fv8, a1fv10. A buy of theirs is worth 1.8 to 2.6 cents less than it cost five seconds later, no better than a1fav, whose copies they are. Their history stays on the dashboard. a1fav is untouched.
+- `polysim-paper` and `polysim-dashboard` restart with this change, a few minutes later.
