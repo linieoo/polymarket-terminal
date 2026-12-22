@@ -22,3 +22,12 @@
 07:53:21 err TimeoutError('The read operation timed out') https://clob.polymarket.com/books
 07:57:22 err TimeoutError('The read operation timed out') https://clob.polymarket.com/books
 07:57:58 markets 499 tokens 998
+08:06:25 err TimeoutError('The read operation timed out') https://clob.polymarket.com/books
+08:07:00 err TimeoutError('The read operation timed out') https://clob.polymarket.com/books
+08:09:44 err TimeoutError('The read operation timed out') https://clob.polymarket.com/books
+08:10:41 err TimeoutError('The read operation timed out') https://clob.polymarket.com/books
+08:15:41 err TimeoutError('The read operation timed out') https://clob.polymarket.com/books
+08:16:45 err TimeoutError('The read operation timed out') https://clob.polymarket.com/books
+08:20:43 err TimeoutError('The read operation timed out') https://clob.polymarket.com/books
+08:22:41 err TimeoutError('The read operation timed out') https://clob.polymarket.com/books
+08:23:18 err TimeoutError('The read operation timed out') https://clob.polymarket.com/books
