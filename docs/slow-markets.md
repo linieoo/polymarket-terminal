@@ -8,7 +8,7 @@ Research of 21/22 December 2026 on all trades since 1 November (about 900,000 in
 
 | Kind | How it settles | Open for | Taker fee | Liquidity rewards |
 |---|---|---|---|---|
-| above, between | Binance 1-minute close at 12:00 New York (550 of 550 checked) | 7 days, 11 strikes / buckets a day per coin | 0.01·p·(1−p), at most 0.25c a share | none |
+| above, between | Binance 1-minute close at 12:00 New York (550 of 550 checked) | 7 days, 11 strikes / buckets a day per coin | 0.01·p·(1−p), at most 0.25c a share (**since 21 November; 0.07·p·(1−p) before**, see "The fee before 21 November") | none |
 | hit | Binance 1-minute high or low touches the strike | week, month, year | same | $1-5 a day on a few |
 | hourly, 4-hour, daily Up/Down | Chainlink 60 s average, start against end, like 5m | the window | same | none |
 
@@ -157,6 +157,22 @@ in all ten cases. One order a side costs a seventh of the gain and a third of th
 fair price earns the same with a fifth less swing; long shots from 15c on add $10 a day; holding to the end costs a third of the gain. Bigger stakes add little, because there are not more shares at those prices. In reality others want the same shares: what part of them our bots
 get is what the paper run has to show. Bot v9 trades all of these markets from one $1,000 balance, v9b with $100 to $300 a buy, v17 with one $20 order a
 side and v17b with $50 (both with resting orders in the noon markets, see below).
+
+## The fee before 21 November
+
+Found on 22 December: every past-trade test in this file charges 1 %, but until 20 November 2026 (23:59 UTC) all crypto markets cost 7 % (7c·p·(1−p) a share, 1.75c at 50c). So
+only the days since 21 November show today's conditions. The rules of the calm family again (`calmfee.py`, $20, one order a side, plain dollars a day, coin price 1 s old):
+
+| rule | 17 Sep - 20 Nov with the 7 % of then: first / late / against / hardest | 21 Nov - 20 Dec (30 days, 1 %): first | 2 s late | against the last taker | hardest |
+| --- | --- | --- | --- | --- | --- |
+| v17 | +128 / +45 / +106 / +23 | +147 (± 36) | +69 (± 36) | +143 (± 70) | -3 (± 47) |
+| v19 | +128 / +43 / +114 / +22 | +178 (± 33) | +97 (± 38) | +161 (± 72) | +35 (± 46) |
+| v22 | +144 / +58 / +126 / +30 | +168 (± 34) | +120 (± 44) | +149 (± 67) | +21 (± 54) |
+| v25 | +140 / +43 / +118 / +27 | +194 (± 31) | +132 (± 44) | +157 (± 63) | +40 (± 41) |
+| v28 | +166 / +75 / +145 / +31 | +171 (± 45) | +122 (± 54) | +113 (± 80) | -30 (± 60) |
+
+The picture stays: good when first, half of it when late, about zero in the hardest test, and the rules that listen to the market (v19, v22, v25) are the safer ones. The week since the exchange
+switch (14 to 20 December) is no worse than the weeks before it. All other tables that reach back before 21 November flatter by the difference in the fee.
 
 ## Is it our edge or the takers'?
 
