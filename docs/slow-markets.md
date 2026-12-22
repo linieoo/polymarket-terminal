@@ -343,6 +343,10 @@ plain dollars a day (t over events; `far1.py`, `far3.py`, `far4.py`):
 | both at $50 an order | +183 | +87 | +272 |
 | both with a coin price three seconds old | +86 | +35 | +94 |
 
+The gain comes when Bitcoin moves: the two weeks from 14 to 27 November made half of it, and from 5 to 20 December, a calm time, the rule earned $59 a day first at
+every offer and only $9 always two seconds late (sold from 1c under on). On October's monthly "hit" markets, on which nothing was chosen, it earned +3.9 % of
+the money first at every offer and +3.0 % late (30 days, `far7.py`), against +4.7 % and +4.3 % in November and December.
+
 Positive in every week without the coin's direction, in both coins and for nearly every distance to the end (not in "between" markets 12 to 48 hours ahead when
 late). A buy is sold after half an hour in the middle of the cases, so little money is bound and little depends on where Bitcoin goes. The bigger the gap, the more
 a buy earns: first in line 2c 4 to 5 %, 4c 6 to 8 %, 7c 9 to 11 % of the money (two seconds late that is so in the "hit" markets only). Looking back four hours
@@ -350,7 +354,8 @@ instead of one buys more, holds twice as long and earns a little less per dollar
 as wide as these. The tape of the live bots will show it.
 
 It pays to hold out for a cent more when selling here, because the books are two cents wide: sold only at 1c over the corrected price or more, both groups together
-make +$118, +$56 and +$147 a day instead of +$107, +$44 and +$109, held an hour instead of half an hour. The daily Up/Down windows, 3 to 24 hours before
+make +$118, +$56 and +$147 a day instead of +$107, +$44 and +$109, held an hour instead of half an hour. But the days get rougher: booked on the day of the sale
+(`far8.py`), first at every offer 98 % of the days are up and the worst is -$20 when sold from 1c under on, 86 % and -$208 when sold 1c over. The daily Up/Down windows, 3 to 24 hours before
 their end, pay the same way (28 windows of each coin: +4.3 % of the money without the coin's direction, t 4.8, `far1d.py`). Limit orders do not (`far5.py`: bids 3 to 7c under the
 corrected price earn $2 to $6 a day). At $20 an order the rule binds $185 on average and less than $430 for 95 % of the time, at $50 $400 and $910 (`far6.py`).
 

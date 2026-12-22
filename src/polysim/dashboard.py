@@ -197,7 +197,8 @@ DESC = {
     "v25": "v22 that listens to the market more: everything we disagreed on over the last five minutes is taken out of our price (v22: half), and it sells at our "
            "fair price instead of 1c under it. The calmest version in the tests: +$80 to +$223 a day with $20 an order, a fifth less swing than v22 when it comes late.",
     "v25b": "v25 with $50 an order: +$111 to +$501 a day in the tests.",
-    "v26": "v23 that holds out for 1c more than our fair price before it sells: +$56 to +$147 a day in the tests, sold after an hour on average.",
+    "v26": "v23 that holds out for 1c more than our fair price before it sells, an hour on average. A little more money in the tests (+$56 to +$147 a day), but its worst "
+           "day was -$208 instead of -$20.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
