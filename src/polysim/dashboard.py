@@ -231,6 +231,10 @@ DESC = {
           "but the money is free for new orders.",
     "r8": "r1 with orders closer to the middle, only in markets where one side costs 3 to 15 cents: a filled order hurts least there.",
     "r9": "r1 with orders closer to the middle, but always behind at least 50 shares of other people, so they are hit first. Its paper result should be the closest to the real one.",
+    "r10": "The same $1,000 stands behind orders in up to 150 markets at once, which the exchange allows and the real farmers do. 100 shares a side, no sport, coins or stocks. "
+           "What gets filled is offered near the middle, and sold to the best bid only when cash falls under $300.",
+    "r11": "r10 with only 25 shares a side: less reward, but it should still win when only people who know more trade with us.",
+    "r12": "r10 with 500 shares a side in markets that run for at least two weeks more: like the large wallets that are paid every night and hardly ever filled. The boldest of them.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

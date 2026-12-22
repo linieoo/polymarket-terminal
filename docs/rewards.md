@@ -34,6 +34,22 @@ of our markets was paid $974,000 since November 2024 and keeps $512,000.
 - `pastfarm.py` and `pastfarmsim.py` put our 25 shares into the past week of 1,200 paying markets: a share filled lost 1.1 to 1.6c, like theirs. Orders at 10 to 20 % of `v` did best. Markets with less than $500 of trading a day paid about
   as much as busy ones and were hardly ever hit. The profit itself is too good to be true there: a price that jumps over our order without a trade is not seen, and today's thin books don't stay thin.
 
+### One balance
+
+The docs say that open orders bind the money: an order may be as large as the balance less what other open orders need. In practice one balance stands behind the orders of every market at once. The proof is in the payments
+(`rewardcensus.py`: everybody who was paid in the last nights, from the chain): eleven New York weather markets of October and November were never settled and still pay $654 a day. Ten wallets that hardly trade share that pool. Their orders
+need $1.08 million if each is paid for on its own; the ten hold $137,000. The largest has $39,096 and is paid what orders of $39,041 in each of the eleven markets bring. So $1,000 can quote in hundreds of markets, and small wallets do:
+one with $1,256 trades in 875 markets and is paid $426 a night. What is filled does take money away everywhere, so holdings must not pile up. (`bind=1` gives the rule of the docs.)
+
+### How large, where, how often to move
+
+The past week again, with 1,122 markets and the hardest case added: whenever the price jumps over our order, somebody takes all of it, but only if he is still right six hours later.
+
+- 25 shares a side win even then (paid $1.03 a market and day, lose $0.61), 100 shares only where `v` is 6.5c (paid $2.37, lose $1.86), 500 shares lose (paid $4.92, lose $12.57), except perhaps in the best quiet markets. Without the hardest
+  case all of them win. Orders grow, the reward grows slower, the loss doesn't.
+- Sport, coins and stocks cost the most. They have `v` of 4.5c or less, so `v_min` leaves them out.
+- What pays best now pays 60 % of it half an hour later and half after 45 minutes: others find it too. Always moving to the best 36, every five to ten minutes, brings 20 to 65 % more than staying (`payfade.py`, our tape).
+
 ## The rules of the exchange
 
 [docs.polymarket.com/programs/liquidity-rewards](https://docs.polymarket.com/programs/liquidity-rewards):
@@ -48,7 +64,7 @@ of our markets was paid $974,000 since November 2024 and keeps $512,000.
 
 ## What the bot does
 
-Once a minute it looks at the books of its markets, and every half hour at all markets. It takes the ones where its small quote would get the most: at least a dollar a day, the middle
+Once a minute it looks at the books of its markets, and every ten minutes at all markets. It takes the ones where its small quote would get the most: at least a dollar a day, the middle
 between 10c and 90c, somebody else's bid and offer near enough to the middle to count (without them the middle says nothing about the price; the first start of 22 December, without this rule, went straight
 into empty books that promised $1,767 a day), little trading (in busy markets others know more), at least 36 hours to the end, at most two markets of an event, no weather (that belongs to the other agent). There it keeps a bid and an offer at the same distance
 from the middle. It holds at most `most` × `usd` shares of a side, stays away for an hour after the middle has jumped 4c, and takes its orders back 12 hours before the end.
@@ -61,7 +77,7 @@ from the middle. It holds at most `most` × `usd` shares of a side, stays away f
 
 ## The bots
 
-All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the others. Open orders bind the bot's money.
+All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the others, r10 to r12 at 2:20 PM New York time.
 
 | Bot | A side | Markets | Distance from the middle | Only |
 |---|---|---|---|---|
@@ -74,5 +90,8 @@ All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the other
 | r7 | $25 | 36 | 20 % | sells a fill at once to the best bids, as a taker with the market's fee |
 | r8 | $25 | 36 | 20 % | one side costs 3c to 15c |
 | r9 | $25 | 36 | 20 % | never better than the price where 50 shares of others lie before it |
+| r10 | $100 | 150 | 40 % | `v` of 5.5c or more (no sport, coins, stocks), at least $2 a day; the order that brings a holding down lies at 10 % of `v`; sells the oldest to the best bids while cash is under $300 |
+| r11 | $25 | 150 | 30 % | the same from $1 a day on |
+| r12 | $500 | 150 | 40 % | the same from $4 a day on, two weeks or more to the end, sells while cash is under $600 |
 
 `rewardreplay.py` (branch `analysis-data`, `analysis/1222-slowmarkets`) runs the same bots on the tape of `rewardtape.py`: 240 and more reward markets, every minute, with all trades.

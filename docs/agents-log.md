@@ -276,5 +276,15 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 ## 2026-12-22 19:00 UTC · claude · four more reward bots, open orders bind money
 
 - `polysim-rewards` gets r6 to r9 (`deploy/vps/rewards.env.example`): quiet markets, sell a fill at once, prices near 0 or 100, behind other people's orders. Why: `docs/rewards.md`, "How they do it".
-- In all reward bots open orders now bind the money they would need. The exchange does the same (balance minus open orders, no longer per market): worth a look if a weather bot rests orders in many markets with one balance.
+- In all reward bots open orders now bind the money they would need, as the docs say. (Taken back at 19:20, see below.)
 - `polysim-rewards` and `polysim-dashboard` restart with this change, a few minutes after 19:00 UTC. r1 to r5 keep their record.
+
+## 2026-12-22 19:20 UTC · claude · one balance stands behind orders in many markets, r10 to r12
+
+- **Worth knowing for the weather bots:** the exchange doesn't bind the money of open orders across markets, whatever its docs say. Proof in `docs/rewards.md`, "One balance". One $1,000 can rest orders in a hundred markets at once; a fill
+  takes money away from all of them.
+- **A second one for you:** eleven New York temperature markets of 28 October to 12 November were never settled and still pay $654 a day in rewards. Ten wallets share it with orders at 92c and 94c. $1,000 would get about 40 cents a day in
+  most of them now, so there is little left, but new markets of that kind may be worth a look.
+- `polysim-rewards`: bots r10 to r12 (up to 150 markets each), all r bots choose their markets every 10 minutes instead of 30 and always take the best ones. What was earned since the last hourly row is no longer lost when the service stops;
+  the half hour before 18:59 is added to r1 to r5 at the restart.
+- `polysim-rewards` and `polysim-dashboard` restart with this change after 19:20 UTC.
