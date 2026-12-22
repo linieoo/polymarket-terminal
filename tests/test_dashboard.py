@@ -232,3 +232,27 @@ def test_a_steady_service_keeps_its_open_positions_next_to_the_newest_run(tmp_pa
     assert (bots["v1"]["pnl"], bots["v1"]["open_cost"], bots["v1"]["open_pnl"]) == (4.96, 20.04, 0.96)
     assert bots["v1"]["balance"] == 984.92 and bots["a"]["open_cost"] == 20.04 and bots["a"]["open_pnl"] is None
     assert not (slow / Follower.SIDECAR).exists()
+
+
+def test_a_slow_bots_position_is_finished_when_all_of_it_is_sold():
+    """polysim-slow writes no settlement for what it sold before the market's end."""
+    row = {"type": "fill", "bot_id": "v1", "asset": "Y", "market": "m", "liquidity": "taker"}
+    buy = {**row, "side": "BUY", "price_u": 500_000, "size_u": 20_000_000, "fee": "0.05", "ts": 1}
+    sales = [{**row, "side": "SELL", "price_u": 600_000, "size_u": 15_000_000, "fee": "0.04", "ts": 2},
+             {**row, "side": "SELL", "price_u": 560_000, "size_u": 5_000_000, "fee": "0.01", "ts": 3}]
+    t = Tracker(sold_is_done=True)
+    t.row({"type": "bot_run", "bot_id": "v1", "params": {"bankroll": 1000}})
+    for r in (buy, sales[0]):
+        t.row(r)
+    (b,) = t.snapshot()["bots"]
+    assert (b["pnl"], b["windows"], b["open_cost"]) == (0.0, 0, 1.09)
+    t.row(sales[1])
+    snap = t.snapshot()
+    (b,) = snap["bots"]
+    assert (b["pnl"], b["windows"], b["open_cost"], b["balance"], b["fees"]) == (1.7, 1, 0.0, 1001.7, 0.1)
+    assert snap["series"]["v1"] == [(3, 1.7)] and round(sum(x[2] for x in snap["trades"]["v1"]), 2) == 1.7
+    assert t.positions["v1"][0][3] is True and t.positions["v1"][0][-1] == 1.7
+    t.row({**buy, "ts": 4})  # bought again and held to the end
+    t.row({"type": "settlement", "bot_id": "v1", "asset": "Y", "market": "m", "payout": "0", "winner": False, "ts": 9})
+    (b,) = t.snapshot()["bots"]
+    assert (b["pnl"], b["windows"], b["open_cost"], b["balance"]) == (-8.35, 2, 0.0, 991.65)

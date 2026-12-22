@@ -219,3 +219,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New setting `spread_max` in `slow.py`: a bot buys only while buyers and sellers are at most this far apart. New bot v30: v28 with 2c. In `polysim-slow` with the next restart.
 - docs/slow-markets.md, "The harder test": what a rule still held at the end of a market used to count at our own price, which was too kind. With the real results the v rules come out about even on the live offers of the night, not ahead.
 - Nothing to do for the weather bots.
+
+## 2026-12-22 11:55 UTC · claude · dashboard: new bots show up by themselves, sold positions of the slow bots count
+
+- The page keeps the picked bots in the browser, and a new bot started unpicked, so it was missing from the graphs. Now a bot the browser has not met yet is picked by itself. A new row of buttons shows one family of bots only (your weather bots,
+  if they come on this page, land under "others"; add a line to `FAMS` in `dashboard.py` for them). Names sort naturally (v2 before v10).
+- `Tracker(sold_is_done=True)` for `--steady` folders: a position counts as finished once all of it is sold. Before, the profit of everything `polysim-slow` had sold before a market's end was missing on the page (v8w showed +$150 instead of
+  +$451). If your service writes a settlement for sold positions too, that is fine: it changes nothing.
