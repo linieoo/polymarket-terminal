@@ -361,6 +361,19 @@ From 3 bp on there are about three times the buys and a little less on each
 our own days, and it lost on the 426 windows of 15-20 December. Not proven;
 f4e runs on, and `f4g` (3 bp, 240-285 s) collects answers three times as fast.
 
+**A better rule for the last minute, tested and not built.** The chance that
+the leader wins can be worked out properly: what is already in the final
+average, the price of the moment, today's volatility, fat tails. In the last
+minute that chance holds news the market's price lacks (weights 1.0 for ours
+and 0.5 for the market at 260 s, before and since the switch). Put together
+with weights learned on 21 Nov-12 Dec, bought where it beats the ask and the
+fee by 1 to 8 cents: since the switch 100 to 570 buys and -4 to +4 cents a
+share, never clearly different from zero (all |t| < 2). The difference is
+real, but no larger than the spread and the 5% fee. Two traps on the way: a
+price from the last full second next to a book of this moment makes +20c out
+of nothing, and before the switch everything paid (+10 to +22c), because the
+market followed Bitcoin only after 1.3 to 2 seconds.
+
 ## Known limits
 
 - Our reference is a proxy: the basis and TWAP error say how good it is.
