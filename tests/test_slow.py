@@ -109,6 +109,27 @@ def test_a_cheap_favourite_is_bought_once_and_settled(tmp_path):
     assert not again.bots["v1"].held
 
 
+def test_open_shares_keep_their_last_price_until_the_result_is_there(tmp_path):
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $44,000 on December 24?")]}])
+    net.book("a-Y", 0.78, 0.80)
+    net.book("a-N", 0.20, 0.22)
+    known = {}
+    sp = service(tmp_path, net, SlowBot.make("v1", max_exposure=50), results=lambda toks: known)
+    sp.look()  # buys 25 shares for $20.04
+    net.t = END - 700
+    net.book("a-Y", 0.97, 0.99)
+    net.price["BTCUSDT"] = 47500.0
+    sp.look()
+    assert rows(tmp_path, "open_value")[-1]["value"] == pytest.approx(25 * 0.97)
+    net.t, net.books = END + 700, {}  # over, nobody trades any more, no result yet
+    sp.look()
+    assert rows(tmp_path, "open_value")[-1]["value"] == pytest.approx(25 * 0.97) and "a-Y" in sp.bots["v1"].held
+    known["a-Y"] = ["0xa", True, 5]
+    for net.t in (END + 1400, END + 2100):
+        sp.look()
+    assert rows(tmp_path, "settlement")[-1]["payout"] == "25.0" and rows(tmp_path, "open_value")[-1]["value"] == 0
+
+
 def test_the_fill_uses_the_book_after_the_delay(tmp_path):
     net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $44,000 on December 24?")]}])
     net.book("a-Y", 0.78, 0.80)

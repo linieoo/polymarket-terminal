@@ -329,6 +329,7 @@ class Position:
     yes: bool
     shares: float
     cost: float  # paid, fees included
+    last: tuple[float, float] | None = None  # what a share would fetch and was worth at the last look with a price
 
     @property
     def token(self) -> str:
@@ -988,11 +989,14 @@ class SlowPaper:
         for b in self.bots.values():
             value = fairly = 0.0
             for x in b.held.values():
-                f = fair.get(x.market.slug)
-                at_fair = x.shares * ((f if x.yes else 1 - f) if f is not None else x.cost / x.shares)
-                fairly += at_fair
-                bid = top(x.token, "bids")
-                value += at_fair if bid is None else x.shares * bid
+                f, bid = fair.get(x.market.slug), top(x.token, "bids")
+                if f is not None:
+                    at_fair = f if x.yes else 1 - f
+                    x.last = (at_fair if bid is None else bid, at_fair)
+                # between a market's end and its result there is no price: the last one stays, or the chart would fall to what was paid
+                a_share, at_fair = x.last or (x.cost / x.shares,) * 2
+                value += x.shares * a_share
+                fairly += x.shares * at_fair
             self.write({"type": "open_value", "bot_id": b.bot_id, "value": round(value, 2), "fair": round(fairly, 2),
                         "cost": round(sum(x.cost for x in b.held.values()), 2), "cash": round(b.cash, 2),
                         "exposure": {c: round(b.exposure(c, now, self.spots), 2) for c in self.spots},
