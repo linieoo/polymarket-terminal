@@ -197,6 +197,8 @@ def test_the_strike_chance_changes_smoothly_into_the_last_hours():
     assert near == pytest.approx(f.p_above(NOW, NOW + 182 * 60, 47300, 47000), abs=0.03)
     assert f.p_above(NOW, NOW + 1800, 47300, 47000) < near < 0.5  # less time, less chance
     assert f.p_above(NOW, NOW + 1800, 47000 ** 2 / 47300, 47000) == pytest.approx(1 - f.p_above(NOW, NOW + 1800, 47300, 47000), abs=1e-9)
+    assert f.sd_ahead(NOW, 0.25) == pytest.approx(f.sd_ahead(NOW, 1) / 2)  # the last minute counts second by second
+    assert f.p_above(NOW, NOW + 15, 46980, 47000) > f.p_above(NOW, NOW + 60, 46980, 47000) > 0.5
 
 
 def test_the_daily_up_down_window_is_traded_like_an_above_market(tmp_path):

@@ -20,6 +20,11 @@ It is as good as the market's price on average, not better; it only finds the tr
 In the last three hours `minutes.LeadFair` takes over: the same idea with the moves of the last 5 and 15 minutes in
 it. There it is a little better than the price takers pay (log loss 0.1437 against 0.1483).
 
+Windows that settle on the average of their last minute count as ending 40 seconds earlier. Until 22 December 2026, 11:30 UTC, no forecast
+looked less than a minute ahead, so in the last 100 seconds of such windows the price was too unsure: over 83 5- and 15-minute windows of that
+night its log loss was 0.386, and 0.357 with the mistake repaired (the middle of the book: 0.336; `lastfix.py`, `lastfix3.py`). Bots sold
+winners too cheaply then and kept losers for a price nobody would pay. Older tests of short windows here still have it.
+
 ## What pays and what does not
 
 * Buyers of long shots (5-40c) lose 2-5c a share; favourites at 60-95c are 2-4c too cheap, most of all days before

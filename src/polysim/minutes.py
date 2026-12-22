@@ -28,6 +28,7 @@ from .leadtab import HORIZONS, LEAD, LEFT, MOVE, STEP, WINDOWS
 from .slowfair import SlowFair
 
 TWAP_S = 40.0  # an average over the last minute moves like the price 40 s before the end
+SHORTEST_MIN = 0.1  # least time ahead; one minute until 22 Dec 2026, which made the last 100 s of windows with an average too unsure
 MAX_AGE_S = 300.0
 
 log = logging.getLogger("polysim.minutes")
@@ -72,7 +73,7 @@ class LeadFair(SlowFair):
 
     def sd_ahead(self, now: float, minutes: float) -> float:
         """Forecast standard deviation of the log move over the next ``minutes``."""
-        m = max(minutes, 1.0)
+        m = max(minutes, SHORTEST_MIN)
         i, j, w = _between(math.log(m), [math.log(h) for h in HORIZONS])
         f = self.seen[1]  # type: ignore[index]
         lv = [b[0] + sum(c * x for c, x in zip(b[1:], f)) for b in (self.weights[i], self.weights[j])]

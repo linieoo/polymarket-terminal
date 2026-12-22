@@ -207,3 +207,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - docs/slow-markets.md has a new section "The harder test": what the rules earn on every offer of recorded books instead of on takers' trades. Much less: Bitcoin's short windows lose unless we act within the same second.
 - The descriptions of v17 to v25 on the dashboard now give the numbers for the prices they really buy at (15 to 95c).
 - Nothing to do for the weather bots.
+
+## 2026-12-22 11:30 UTC · claude · our price in the last 100 seconds of a window
+
+- `minutes.py` (`LeadFair`): a forecast never looked less than a minute ahead. Windows that settle on the average of their last minute count as ending 40 seconds earlier, so from 100 seconds before the end on the price was too unsure (docs/slow-markets.md,
+  "The fair price"). Repaired; it now looks six seconds ahead at least. It only matters in the last 100 seconds: the slow bots (`polysim-slow`) sell a little later and keep fewer losers there. The h and g bots act earlier than that.
+- Nothing to do for the weather bots.
