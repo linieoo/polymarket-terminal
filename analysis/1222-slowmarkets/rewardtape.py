@@ -1,4 +1,4 @@
-"""Tape of markets that pay liquidity rewards: every minute the part of the order book that counts for the rewards, every five minutes all new trades, every six hours the list of markets with their terms. Read-only, public data.
+"""Tape of markets that pay liquidity rewards: every minute the part of the order book that counts for the rewards, every five minutes all new trades, every two hours the list of markets with their terms. Read-only, public data.
 
     nice -n 19 ~/polysim-venv/bin/python rewardtape.py /root/rewardtape --hours 72
 
@@ -34,7 +34,7 @@ def post(url, body):
 
 def reward_markets():
     out, cursor = [], None
-    for _ in range(80):
+    for _ in range(400):  # 500 a page; the newest markets come last
         r = get(f"{CLOB}/rewards/markets/multi", {"page_size": 500} | ({"next_cursor": cursor} if cursor else {}))
         out += r.get("data") or []
         cursor = r.get("next_cursor")
@@ -91,9 +91,9 @@ def choose(before, most):
     random.Random(1222).shuffle(rest)
     keep = [c for c in before if c in ms]
     picked = list(dict.fromkeys(keep + best + rest[:most // 3]))[:most * 3 // 2]
-    log(len(ms), "markets pay", round(sum(map(rate, ms.values()))), "dollars a day;", len(picked), "followed; the best 40 would pay", round(sum(w[c][1] for c in best[:40]), 1), "dollars a day before losses")
+    log(len(ms), "markets pay (the newest from", max(str(m.get("created_at"))[:16] for m in ms.values()) + ")", round(sum(map(rate, ms.values()))), "dollars a day;", len(picked), "followed; the best 40 would pay", round(sum(w[c][1] for c in best[:40]), 1), "dollars a day before losses")
     return {c: {"c": c, "token": str(ms[c]["tokens"][0]["token_id"]), "q": ms[c].get("question"), "slug": ms[c].get("market_slug"), "event": ms[c].get("event_slug"), "end": ms[c].get("end_date"), "rate": rate(ms[c]),
-                "v": ms[c].get("rewards_max_spread"), "min": ms[c].get("rewards_min_size"), "vol": ms[c].get("volume_24hr"), "mid": w[c][0] if c in w else None, "income": round(w[c][1], 3) if c in w else None} for c in picked}
+                "v": ms[c].get("rewards_max_spread"), "min": ms[c].get("rewards_min_size"), "vol": ms[c].get("volume_24hr"), "made": ms[c].get("created_at"), "comp": ms[c].get("market_competitiveness"), "mid": w[c][0] if c in w else None, "income": round(w[c][1], 3) if c in w else None} for c in picked}
 
 
 class Out:
@@ -153,7 +153,7 @@ def main():
             try:
                 follow = choose(follow, a.markets)
                 w.write("terms", [x | {"at": round(start)} for x in follow.values()], daily=False)
-                next_list = start + 6 * 3600
+                next_list = start + 2 * 3600
             except Exception as e:
                 log("list", repr(e)[:200])
                 next_list = start + 600
