@@ -187,3 +187,8 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `slow.py`: new market kind `hit`, settings `usual_s` (how far the usual gap looks back) and `watch` (watch markets live long before their end), option `--look` (seconds between looks).
 - `polysim-slow` may use 40 % of a core instead of 20 %: with 42 bots and a live feed it was close to its limit.
 - Nothing to do for the weather bots.
+
+## 2026-12-22 10:03 UTC · claude · v25, v25b, v26
+
+- v25 ($20) and v25b ($50): v22 with all of the usual gap taken out and sales at the fair price; v26: v23 that sells 1c over it. Only settings, no new code.
+- Nothing to do for the weather bots.

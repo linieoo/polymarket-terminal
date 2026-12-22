@@ -288,7 +288,11 @@ seconds must have added to the fair price) and `busy_edge` (the gap asked for in
 ($50) take 2c in quiet markets and 4c in busy ones and never buy against the coin's last move. v22 and v22b take 2c everywhere. If v21 earns more a dollar than
 v22, our price is older than we think.
 
-A limit on the net bet on all coins together (`portall.py`) does nothing that smaller orders don't do.
+A limit on the net bet on all coins together (`portall.py`) does nothing that smaller orders don't do. Stakes that grow with the gap neither: more money, but as
+much more swing. Taking out all of the usual gap instead of half of it, and selling at the fair price instead of from 1c under it on, makes the rule calmer
+without costing anything (2c, $20, price one second old, $ a day and its swing): first at every offer +$179 (62; v22: +$173, 63), always two seconds late +$80 (54;
++$81, 67), against the last trader +$223 (119; +$210, 115), worst day when late -$56 instead of -$113. Since the new exchange, when late, +$61 instead of +$31.
+Bots v25 ($20) and v25b ($50). How far the usual gap looks back (5 minutes to an hour) makes no difference here.
 
 ## Short windows: only for the fast
 
@@ -345,7 +349,12 @@ a buy earns: first in line 2c 4 to 5 %, 4c 6 to 8 %, 7c 9 to 11 % of the money (
 instead of one buys more, holds twice as long and earns a little less per dollar. More than three days before noon there is little to get. Not proven: that offers a cent above the last bid really are there ("against the last trader") in books
 as wide as these. The tape of the live bots will show it.
 
-Bots v23 ($20), v23b ($50) and v24 (4c), in a process of their own (`polysim-far.service`, `data/far.env`, `data/paper-far`): two looks a second instead of four,
+It pays to hold out for a cent more when selling here, because the books are two cents wide: sold only at 1c over the corrected price or more, both groups together
+make +$118, +$56 and +$147 a day instead of +$107, +$44 and +$109, held an hour instead of half an hour. The daily Up/Down windows, 3 to 24 hours before
+their end, pay the same way (28 windows of each coin: +4.3 % of the money without the coin's direction, t 4.8, `far1d.py`). Limit orders do not (`far5.py`: bids 3 to 7c under the
+corrected price earn $2 to $6 a day). At $20 an order the rule binds $185 on average and less than $430 for 95 % of the time, at $50 $400 and $910 (`far6.py`).
+
+Bots v23 ($20), v23b ($50), v24 (4c) and v26 (sells 1c over the fair price), in a process of their own (`polysim-far.service`, `data/far.env`, `data/paper-far`): two looks a second instead of four,
 so that its hundreds of books never slow down the bots near the end. A bot with `usual_s` does not trade a market before it has watched it for six minutes, also
 after a restart and when the price model changes twelve hours before the end.
 

@@ -194,6 +194,10 @@ DESC = {
            "order on a side, sold as soon as somebody pays our fair price again, half an hour later on average. +$44 to +$109 a day on past trades.",
     "v23b": "v23 with $50 an order: +$87 to +$272 a day in the tests.",
     "v24": "v23 that waits for 4c instead of 2c: a third of the buys, half as much again on each.",
+    "v25": "v22 that listens to the market more: everything we disagreed on over the last five minutes is taken out of our price (v22: half), and it sells at our "
+           "fair price instead of 1c under it. The calmest version in the tests: +$80 to +$223 a day with $20 an order, a fifth less swing than v22 when it comes late.",
+    "v25b": "v25 with $50 an order: +$111 to +$501 a day in the tests.",
+    "v26": "v23 that holds out for 1c more than our fair price before it sells: +$56 to +$147 a day in the tests, sold after an hour on average.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
