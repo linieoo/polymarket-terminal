@@ -413,6 +413,37 @@ def test_four_hour_windows_follow_new_yorks_clock():
         assert asked[-1].endswith(f"slug=btc-updown-4h-{int(start.timestamp())}")
 
 
+def test_a_new_quarter_hour_window_is_found_and_traded(tmp_path):
+    def window(start):
+        slug = f"xrp-updown-15m-{int(start)}"
+        return slug, [{"slug": slug, "markets": [
+            {"slug": slug, "conditionId": "0x" + slug, "outcomes": '["Up", "Down"]', "feesEnabled": True,
+             "clobTokenIds": json.dumps([f"U{int(start)}", f"D{int(start)}"]), "feeSchedule": {"rate": 0.01}}]}]
+
+    net = Net([])
+    net.price |= {"XRPUSDT": 0.75}
+    net.t = NOW + 600  # ten minutes into a window
+    net.by_slug |= dict([window(NOW)])
+    sp = service(tmp_path, net, SlowBot.make("v10", kinds="15m", coins="xrp", min_hours=0.025, max_hours=0.24, min_price=0.2,
+                                             max_price=0.9, edge_min=0.04, exit_edge=0, max_exposure=2000))
+    sp.look()
+    m = sp.markets[window(NOW)[0]]
+    assert (m.coin, m.kind, m.end, m.avg_s) == ("xrp", "15m", NOW + 900, 60.0)
+    net.t = NOW + 906
+    net.by_slug |= dict([window(NOW + 900)])
+    sp.look()
+    m = sp.markets[window(NOW + 900)[0]]
+    net.book(f"U{int(NOW + 900)}", 0.39, 0.40)
+    net.book(f"D{int(NOW + 900)}", 0.60, 0.61)
+    net.t += 2
+    sp.look(near=True)  # too early: more than 14.4 minutes left
+    assert not rows(tmp_path, "fill")
+    net.t += 60
+    sp.look(near=True)
+    (b,) = rows(tmp_path, "fill")
+    assert b["asset"] == f"U{int(NOW + 900)}" and b["fair"] - b["edge"] == pytest.approx(0.4024, abs=1e-3)
+
+
 def test_the_feed_keeps_books_and_prices_and_knows_when_it_is_blind(tmp_path):
     from polysim.slowfeed import SILENT_S, SlowFeed
 

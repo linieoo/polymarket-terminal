@@ -59,7 +59,7 @@ DISCOVER_S = 1800
 NEAR_H, NEAR_EVERY_S, FEED_EVERY_S = 3.0, 2.0, 0.25  # markets this close to their end are looked at this often (with a feed)
 NEAR_FAIR = 0.02  # ... while either side still has this chance
 GAP_EDGE, GAP_PRICES = 0.03, (0.05, 0.95)  # log offers this far under the fair price
-SHORT = {k: LENGTHS[k] for k in ("1h", "4h")}  # Up/Down windows by length
+SHORT = {k: LENGTHS[k] for k in ("15m", "1h", "4h")}  # Up/Down windows by length
 MARKS_S = 600  # log every market's fair price, bid and ask this often
 SETTLE_AFTER_S = 180  # ask for results this long after a market's end
 MIN_SHARES = 5.0
@@ -90,7 +90,7 @@ class Market:
     yes: str
     no: str
     fee_rate: float
-    kind: str = "noon"  # "noon" (strikes and the daily window), "strikes" (at every full hour), "1h" or "4h" windows
+    kind: str = "noon"  # "noon" (strikes and the daily window), "strikes" (at every full hour), "15m", "1h" or "4h" windows
     avg_s: float = 0.0  # the final price is an average over this many seconds
 
 
@@ -173,7 +173,7 @@ def daily_window(coin: str, now: float, spot: "Spot", get=fetch) -> Market | Non
 
 
 def short_window(coin: str, kind: str, now: float, spot: "Spot", get=fetch) -> Market | None:
-    """The running hourly or 4-hour window, the same way."""
+    """The running 15-minute, hourly or 4-hour window, the same way."""
     start = window_start(now, SHORT[kind])
     return up_down(f"{coin}-updown-{kind}-{start}", coin, spot.average_before(start), start + SHORT[kind], get, kind, 60.0)
 
@@ -320,7 +320,7 @@ class SlowBot:
         "sweep": 0.0,  # 1: buy through the book for as long as edge_min holds; 0: only at the best ask it saw
         "exit_edge": -1.0,  # sell when the bid, less the fee, is this much over the fair price (-1: hold to the end)
         "coins": "btc,eth",
-        # noon: strikes and the daily window, which end at noon; strikes: those at every full hour; 1h, 4h: Up/Down windows
+        # noon: strikes and the daily window, which end at noon; strikes: those at every full hour; 15m, 1h, 4h: Up/Down windows
         "kinds": "noon",
     }
 
@@ -525,7 +525,7 @@ class SlowPaper:
                             "winner": won, "payout": str(round(x.shares, 6) if won else 0.0), "cost": round(x.cost, 4)})
 
     def find(self, now: float) -> None:
-        """New markets: those of the days ahead every half hour, the short ones at every full hour."""
+        """New markets: those of the days ahead every half hour, the short ones at every quarter of an hour."""
         if now >= self.next_discover:
             found = discover(self.get)
             for c, s in self.spots.items():
@@ -535,7 +535,7 @@ class SlowPaper:
             found.update((k, m) for k, m in self.markets.items() if m.kind != "noon" and m.end > now)
             self.markets, self.next_discover = found, now + DISCOVER_S
         if now >= self.next_windows:
-            self.next_windows = now // 3600 * 3600 + 3605
+            self.next_windows = now // 900 * 900 + 905
             have = {(m.coin, m.kind, m.end) for m in self.markets.values()}
             for c, k in sorted({(c, k) for b in self.bots.values() for k in b.p["kinds"].split(",") if k != "noon"
                                 for c in b.coins(k)}):
