@@ -40,7 +40,8 @@ from pathlib import Path
 
 from .fastjson import loads as _loads
 from .events import PriceTick, WindowInfo
-from .recorder import Archive, GAMMA, SERIES, take_lock
+from .recorder import Archive, GAMMA, take_lock
+from .windows import SERIES, slug_window, window_start
 
 log = logging.getLogger("polysim.prices")
 
@@ -90,7 +91,7 @@ class GammaPoller:
     def wanted(self, now_s: float) -> list[str]:
         out = []
         for prefix, step in self.series:
-            cur = int(now_s) // step * step
+            cur = window_start(now_s, step)
             for start in range(cur - step * (1 + GAMMA_GIVE_UP_S // step), cur + 1, step):
                 slug = f"{prefix}-{start}"
                 last = self.seen.get(slug) or {}
@@ -117,7 +118,7 @@ class GammaPoller:
             if c != self.seen.get(slug):
                 self.seen[slug] = c
                 changed.append(c)
-        for slug in [s for s in self.seen if int(s.rsplit("-", 1)[1]) < now_s - 2 * GAMMA_GIVE_UP_S - 900]:
+        for slug in [s for s in self.seen if sum(slug_window(s) or (0, 0)) < now_s - 2 * GAMMA_GIVE_UP_S]:
             del self.seen[slug]
         return changed
 

@@ -39,11 +39,11 @@ from pathlib import Path
 
 from ..api import RequestRejectedError, UserInputError
 from ..events import BookSnapshot, LevelUpdate, MarketResolved, PriceTick, WindowInfo
+from ..windows import slug_window
 from .fair import Fair, TwapModel, pool
 
 TICK = 0.01
 MIN_SHARES = 5.0
-SERIES_LEN = {"5m": 300, "15m": 900}
 
 
 def taker_fee(p: float, rate: float = 0.05) -> float:
@@ -91,6 +91,7 @@ class Window:
     up: str
     down: str
     k_official: float | None = None
+    k_seen: float | None = None  # Chainlink's own TWAP at the start, kept for windows longer than the tape
     final_official: float | None = None
     winner: str | None = None  # "Up" / "Down"
     k_calibrated: bool = False
@@ -112,17 +113,15 @@ class Window:
 
 def window_from_market(m: dict) -> Window | None:
     slug = m.get("slug", "")
-    head, _, start = slug.rpartition("-")
-    series = head.rsplit("-", 1)[-1]
-    if series not in SERIES_LEN or not start.isdigit():
+    times = slug_window(slug)
+    if times is None:
         return None
     toks, outs = m.get("tokens") or [], m.get("outcomes") or []
     if len(toks) != 2:
         return None
     named = dict(zip(outs, toks)) if len(outs) == 2 else {}
     up, down = named.get("Up", toks[0]), named.get("Down", toks[1])
-    st = int(start)
-    return Window(slug=slug, series=series, start_s=st, end_s=st + SERIES_LEN[series],
+    return Window(slug=slug, series=slug.split("-")[-2], start_s=times[0], end_s=sum(times),
                   market_id=m.get("market_id", ""), up=up, down=down)
 
 
@@ -145,7 +144,7 @@ def share_models(on: bool = True) -> None:
 class StrategyBot:
     strategy = "base"
     defaults: dict = {
-        "series": "5m",  # comma list of 5m, 15m
+        "series": "5m",  # comma list of 5m, 15m, 1h, 4h
         "eval_ms": 250,  # at most one evaluation per window this often
         "features_ms": 1000,  # features row cadence per window; 0 = none (bots on one model log the same rows)
         "hold_log_ms": 10000,  # a hold is logged when its reason first shows in a window, then at most this often
@@ -380,6 +379,10 @@ class StrategyBot:
 
     def fair_for(self, ctx, w: Window) -> tuple[Fair | None, str]:
         k, src = self.model.k_for(w.start_s, w.k_official)
+        if src == "chainlink":
+            w.k_seen = k
+        elif src != "official" and w.k_seen is not None:
+            k, src = w.k_seen, "chainlink"
         if k is None:
             return None, ""
         f = self.model.fair(ctx.now_ms(), w.start_s, w.end_s, k, src)

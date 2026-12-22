@@ -1,4 +1,4 @@
-"""Record the raw Polymarket market feed for BTC Up/Down 5m and 15m.
+"""Record the raw Polymarket market feed for BTC Up/Down windows (5m and 15m; also 1h and 4h).
 
 Every websocket frame is written unchanged with two clocks, so replays can be
 re-parsed later and the exchange-clock offset can be measured:
@@ -43,10 +43,10 @@ from pathlib import Path
 
 from .fastjson import loads as _loads
 from .feed import SeqCursor
+from .windows import SERIES, window_starts
 
 WS_URL = "wss://ws-subscriptions-clob.polymarket.com/ws/market"
 GAMMA = "https://gamma-api.polymarket.com"
-SERIES = {"5m": ("btc-updown-5m", 300), "15m": ("btc-updown-15m", 900)}
 PING_S = 10
 DISCOVER_S = 20
 STATUS_S = 60
@@ -74,11 +74,6 @@ def market_from_gamma(m: dict, start_s: int, step_s: int) -> TrackedMarket:
     outs = json.loads(outs) if isinstance(outs, str) else (outs or [])
     return TrackedMarket(slug=m["slug"], condition_id=m.get("conditionId", ""), assets=tuple(ids),
                          outcomes=tuple(outs), start_s=start_s, end_s=start_s + step_s, meta=m)
-
-
-def window_starts(now_s: float, step_s: int, ahead: int = 1) -> list[int]:
-    cur = int(now_s) // step_s * step_s
-    return [cur + i * step_s for i in range(ahead + 1)]
 
 
 def fetch_market(slug: str, timeout: float = 10.0, closed: bool = False) -> dict | None:

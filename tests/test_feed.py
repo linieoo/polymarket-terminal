@@ -154,3 +154,16 @@ def test_to_u_fast_path_matches_decimal():
     for v in ("0", "0.5", "0.52", "100", "33343.4", "0.000001", "0.0000005", "1.1234567", "12.", "-0.5", "1e-3",
               ".5", "5.00", "007.10", " 1.0", 3, 0.25, Decimal("0.33")) * 2:  # twice: from the cache too
         assert to_u(v) == int((Decimal(str(v)) * D_MICRO).to_integral_value()), v
+
+
+def test_window_starts_follow_new_york():
+    from polysim.windows import slug_window, window_start
+
+    assert window_start(1797890400 + 3599, 3600) == 1797890400
+    # 4-hour windows start at 0, 4, 8 ... o'clock in New York: 05:00 UTC in winter, 04:00 UTC in summer
+    assert window_start(1797890400, 14400) == 1797886800  # 21 Dec 2026 22:00 UTC -> 21:00
+    assert window_start(1783000000, 14400) % 14400 == 0  # July
+    assert window_starts(1797890400, 14400) == [1797886800, 1797901200]
+    assert slug_window("btc-updown-4h-1797886800") == (1797886800, 14400)
+    assert slug_window("btc-updown-15m-1797886800") == (1797886800, 900)
+    assert slug_window("bitcoin-above-80k-on-december-22") is None

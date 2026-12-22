@@ -275,7 +275,7 @@ class LeadTaker(LateTaker):
 
 @functools.lru_cache(maxsize=64)
 def us_open(start_s: int) -> bool:
-    """Does a window starting then fall into 9:30-10:00 New York time on a weekday?"""
+    """Do five minutes starting then fall into 9:30-10:00 New York time on a weekday?"""
     t = datetime.fromtimestamp(start_s, NEW_YORK)
     return t.weekday() < 5 and 9 * 60 + 30 <= t.hour * 60 + t.minute < 10 * 60
 
@@ -388,7 +388,7 @@ class LockTaker(StrategyBot):
             return self.hold(ctx, w, "outside_slice")
         if not exact:
             return self.hold(ctx, w, "k_not_exact", k_src=k_src)
-        if p["skip_us_open"] and us_open(w.start_s):
+        if p["skip_us_open"] and us_open(w.end_s - 300):  # the last five minutes of a longer window
             return self.hold(ctx, w, "us_open")
         age = self._spot_age(now)
         if age is None or age > p["max_spot_age_ms"]:

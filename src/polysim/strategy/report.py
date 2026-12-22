@@ -36,6 +36,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from ..feed import read_records
+from ..windows import slug_window
 
 BUCKETS = ((0, 10), (10, 30), (30, 60), (60, 120), (120, 300), (300, 900))
 HORIZONS = (1, 5, 30, 60)
@@ -130,9 +131,8 @@ def _bucket_order(label: str) -> float:
 
 
 def _end_key(slug: str) -> int:
-    """When a window settles: its start plus its length (5m or 15m)."""
-    head, _, start = slug.rpartition("-")
-    return int(start) + (900 if head.endswith("15m") else 300)
+    """When a window settles: its start plus its length."""
+    return sum(slug_window(slug) or (int(slug.rpartition("-")[2]), 300))
 
 
 def _r(x, n=4):

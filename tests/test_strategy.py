@@ -230,6 +230,24 @@ def test_gamma_poller_and_backfill_lines():
     assert f"btc-updown-5m-{S}" not in calls and f"btc-updown-5m-{S - 300}" in calls
 
 
+def test_gamma_poller_asks_once_for_the_price_to_beat_of_an_hourly_window():
+    calls = []
+
+    def fetch(slug):
+        calls.append(slug)
+        return {"slug": slug, "eventMetadata": {"priceToBeat": 1.0}, "markets": [{}]}
+
+    hour_s = S // 3600 * 3600
+    gp = GammaPoller(["1h"], fetch=fetch)
+    gp.poll_once(hour_s + 30)
+    assert f"btc-updown-1h-{hour_s}" in calls
+    calls.clear()
+    gp.poll_once(hour_s + 3300)  # still known 55 minutes in: neither forgotten nor sent again
+    assert f"btc-updown-1h-{hour_s}" not in calls and f"btc-updown-1h-{hour_s}" in gp.seen
+    gp.poll_once(hour_s + 3600 + 1801)
+    assert f"btc-updown-1h-{hour_s}" not in gp.seen
+
+
 # ----------------------------------------------------------------- bots
 @pytest.fixture
 def hour(tmp_path):
@@ -1106,7 +1124,7 @@ def test_lock_taker_waits_until_the_certainty_has_lasted():
     sent.clear()
     assert act(-2.5, step=1500) == "not_locked_long_enough" and not sent  # not watched for more than a second
     b.p["skip_us_open"] = 1
-    w.start_s = 1797863700  # 21 Dec 14:35 UTC, five minutes after the US open
+    w.end_s = 1797863700 + 300  # the window of 21 Dec 14:35 UTC, five minutes after the US open
     assert act(-2.5, n=7) == "us_open" and not sent
 
 
@@ -1390,3 +1408,24 @@ def test_bots_hold_while_our_own_server_is_behind_the_feed():
     lag[0], w.last_eval = 20.0, -10**12
     asyncio.run(bot._evaluate(ctx, w))
     assert acted == [1]
+
+
+def test_the_safe_bot_trades_an_hourly_window_with_its_own_price_to_beat(tmp_path):
+    from polysim.strategy import LockTaker
+
+    h, end = S // 3600 * 3600, S // 3600 * 3600 + 3600
+    slug, t0 = f"btc-updown-1h-{h}", end - 90
+    frames = [market(slug, "0x1h", "UH", "DH"),
+              frame(t0 * 1000, book(t0 * 1000 - 40, "UH", "0x1h", bids=[("0.90", "200")], asks=[("0.93", "200")])),
+              frame(t0 * 1000, book(t0 * 1000 - 40, "DH", "0x1h", bids=[("0.07", "200")], asks=[("0.10", "200")]))]
+    frames += keepalive(t0, end - 2, [("UH", "0x1h")])
+    frames.append(frame((end + 30) * 1000, resolved((end + 29) * 1000, "0x1h", "UH")))
+    mpath = write(tmp_path / "market-20261214-14.jsonl", sorted(frames, key=lambda r: r.get("recv_ns", 0)))
+    ppath = write(tmp_path / "prices-20261214-14.jsonl", price_lines(end - 500, end + 5, jump_s=end))
+    gam = [gamma_line(h + 20, slug, k=46500.0)]
+    gpath = write(tmp_path / "official-20261214.jsonl", gam)
+    run([mpath], [ppath, gpath], {"h": LockTaker(series="1h", z_min=1.5, usd=20, sigma_floor=4e-5, vol_model=2,
+                                                 max_spot_age_ms=60000, need_nowcast=0)}, sink_path=tmp_path / "t.jsonl")
+    fills = recs(tmp_path / "t.jsonl", "fill")
+    assert len(fills) == 1 and fills[0]["asset"] == "UH" and fills[0]["price_u"] == 930_000
+    assert recs(tmp_path / "t.jsonl", "window_end")[0]["series"] == "1h"

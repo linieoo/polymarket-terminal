@@ -59,6 +59,7 @@ from .events import BID, BookSnapshot, FeedEvent, LevelUpdate, PriceTick, Window
 from .feed import frame_data, parse_data, read_records
 from .prices import parse_price
 from .orders import Order
+from .windows import slug_window
 
 
 # ------------------------------------------------------------------ clock
@@ -490,11 +491,8 @@ async def _replay(paths, bots, ex, deposit, feed_delay_ms, think_ms, lookahead_m
 
     def market_live(mk: str) -> bool:
         """False once the market's window has closed (slug btc-updown-5m-<start>)."""
-        head, _, start = venue.slug_of.get(mk, "").rpartition("-")
-        if not start.isdigit():
-            return True
-        length = 900 if head.endswith("15m") else 300 if head.endswith("5m") else None
-        return length is None or (int(start) + length) * 1000 > ex.hist.watermark
+        w = slug_window(venue.slug_of.get(mk, ""))
+        return w is None or sum(w) * 1000 > ex.hist.watermark
 
     def emit_holes() -> None:
         for mk, a, b, kind in ex.hist.drain_new_holes():

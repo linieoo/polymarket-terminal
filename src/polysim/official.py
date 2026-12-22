@@ -29,7 +29,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .prices import fetch_event, gamma_compact
-from .recorder import GAMMA, SERIES
+from .recorder import GAMMA
+from .windows import SERIES, window_start
 
 log = logging.getLogger("polysim.official")
 
@@ -107,7 +108,7 @@ def run(t0: int, t1: int, series: list[str], out: Path, k_delay_s: float, final_
     lines: list[dict] = []
     for name in series:
         prefix, step = SERIES[name]
-        for start in range(t0 // step * step, t1, step):
+        for start in range(window_start(t0, step), t1, step):
             slug = f"{prefix}-{start}"
             try:
                 ev = fetch(slug)
