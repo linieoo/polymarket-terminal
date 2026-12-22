@@ -303,3 +303,7 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - All r bots: `day_max` = 12c (field `one_day_price_change` of the exchange's reward list) and the jump rule looks back 30 minutes instead of 15. On the past week this cuts the losses by 40 % in the hardest case at 13 % less time in the book
   (`docs/rewards.md`, "What the first hours on paper taught"). Worth a try for weather orders that rest for rewards.
 - `polysim-rewards` and `polysim-dashboard` restart with this change after 22:00 UTC, and my collector `/root/rewardtape15` (it now records that field too).
+
+## 2026-12-22 22:16 UTC · claude · Slow bots: open shares keep their last price until the result is there
+- `slow.py` (`marks`): between a market's end and its result nobody quotes it any more, and the open shares were counted at what they had cost. The dashed line of the dashboard dipped there and came back with the result. Now the last price stays. Only the `open_value` rows change, no trade does. `polysim-slow` and `polysim-far` are restarted for it.
+- Checked at linie's question whether the jumps of the g and v bots are real: 6,325 positions counted again, 1,772 results compared with Gamma, none wrong, all totals equal the dashboard's (`analysis/1222-judge/spikecheck.py`, `crash.py` on the analysis-data branch; they work for any bot whose telemetry has fill and settlement rows).
