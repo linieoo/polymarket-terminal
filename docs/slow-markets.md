@@ -360,7 +360,23 @@ make +$118, +$56 and +$147 a day instead of +$107, +$44 and +$109, held an hour 
 their end, pay the same way (28 windows of each coin: +4.3 % of the money without the coin's direction, t 4.8, `far1d.py`). Limit orders do not (`far5.py`: bids 3 to 7c under the
 corrected price earn $2 to $6 a day). At $20 an order the rule binds $185 on average and less than $430 for 95 % of the time, at $50 $400 and $910 (`far6.py`).
 
-Bots v23 ($20), v23b ($50), v24 (4c) and v26 (sells 1c over the fair price), in a process of their own (`polysim-far.service`, `data/far.env`, `data/paper-far`): two looks a second instead of four,
+**v27: a better measure of the usual gap.** In "hit" markets our price is far from the market's ("Bitcoin reaches $50,000 in December", at $45,371 with nine days to
+go: ours 45c, the market's 28c, because the coin's recent swings were bigger than what the market expects). Such a gap is not the same number of cents at every price: when the coin
+falls and our price goes from 45c to 30c, the market's goes from 28c to about 16c, not to 13c. So take the gap out on the normal curve (`usual_curve=1`: the gap is the difference of the two prices'
+z-values), and look back four hours instead of one. All markets of the table and the daily windows, booked by day (`far9.py`), $20 an order:
+
+| | first at every offer | always 2 s late | against the last trader |
+| --- | --- | --- | --- |
+| v23 (cents, one hour) | +113 a day, 98 % of days up, worst -20 | +45, 75 %, -32 | +111, 80 %, -96 |
+| **v27 (curve in "hit" markets, four hours)** | **+159, 94 %, -18** | **+68, 75 %, -80** | **+150, 84 %, -74** |
+| only the curve in "hit" markets, one hour | +123 | +54 | +120 |
+| October's monthly "hit" markets, not used for choosing: v23 / v27 | +16 / +24 | +5 / +11 | +3 / +9 |
+
+In noon strikes and in the last hours of the slower markets the curve is no better than cents. v27 binds $360 on average and less than $710 for 95 % of the time. Dead ends on the way: a limit on what all
+open positions lose together when the coins move (`far10.py`: profit and swing shrink by the same share), and telling gaps the coin opened from gaps the market opened (`far11.py`: both
+earn 3 to 7 % of the money).
+
+Bots v23 ($20), v23b ($50), v24 (4c), v26 (sells 1c over the fair price) and v27, in a process of their own (`polysim-far.service`, `data/far.env`, `data/paper-far`): two looks a second instead of four,
 so that its hundreds of books never slow down the bots near the end. A bot with `usual_s` does not trade a market before it has watched it for six minutes, also
 after a restart and when the price model changes twelve hours before the end.
 

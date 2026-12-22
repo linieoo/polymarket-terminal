@@ -192,3 +192,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 
 - v25 ($20) and v25b ($50): v22 with all of the usual gap taken out and sales at the fair price; v26: v23 that sells 1c over it. Only settings, no new code.
 - Nothing to do for the weather bots.
+
+## 2026-12-22 10:17 UTC · claude · v27, a better measure of the usual gap
+
+- New setting `usual_curve` in `slow.py`: in "hit" markets the usual gap is measured on the normal curve instead of in cents (docs/slow-markets.md, "Days ahead"). New bot v27 in `polysim-far`: v23 with it and with four hours of look back instead of one.
+- `polysim-slow` may use 60 % of a core in bursts: at 40 % it was still cut short in every sixth tenth of a second. It uses 24 % on average.
+- Nothing to do for the weather bots.

@@ -44,6 +44,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
+from statistics import NormalDist
 from zoneinfo import ZoneInfo
 
 from .leadtab import MOVE
@@ -80,6 +81,7 @@ USUAL_LEAST, USUAL_WIDE = 6, 0.08  # from this many looks on, only at books not 
 BUSY_S, BUSY_TRADES = 300.0, 20  # a market with more trades than this in the last seconds is a busy one (busy_edge)
 COIN_S, COIN_SLACK_S = 5.0, 5.0  # coin_min looks at the coin's price this long ago, or this much longer at most
 NEW_YORK = ZoneInfo("America/New_York")
+NORMAL = NormalDist()
 
 log = logging.getLogger("polysim.slow")
 
@@ -91,6 +93,11 @@ def fetch(url: str, body=None, timeout: float = 15.0):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read()
         return json.loads(gzip.decompress(raw) if r.headers.get("Content-Encoding") == "gzip" else raw)
+
+
+def on_curve(p: float) -> float:
+    """Where a chance sits on the normal curve."""
+    return NORMAL.inv_cdf(min(max(p, 0.0005), 0.9995))
 
 
 # ------------------------------------------------------------------ markets
@@ -346,6 +353,7 @@ class SlowBot:
         # -0.01 = no buy when it just fell by a cent or more (the market is right then), 0.01 = only gaps the coin just opened
         "usual": 0.0,  # take this share of our usual gap to the market (last 5 minutes) out of the fair price first
         "usual_s": 0.0,  # ... of these last seconds instead, and no trade where it is not known yet
+        "usual_curve": 0.0,  # 1: measure it on the normal curve in "hit" markets, where we are far off: in cents it changes with the price
         "min_price": 0.60,
         "max_price": 0.95,
         "min_hours": 24.0,  # time left
@@ -405,12 +413,13 @@ class SlowBot:
         return min(usd * max(edge / self.p["edge_min"], 1.0), top) if top > usd else usd
 
     @property
-    def usual_s(self) -> float:
-        return self.p["usual_s"] or USUAL_S
+    def looks_back(self) -> tuple[float, bool]:
+        """How it measures the usual gap: over how many seconds, and whether on the normal curve in "hit" markets."""
+        return self.p["usual_s"] or USUAL_S, bool(self.p["usual_curve"])
 
-    def own(self, fair: dict[str, float], usual: dict[float, dict[str, float]]) -> dict[str, float]:
-        """The fair prices this bot goes by, less its share of the usual gaps (``usual``: by how far they look back, by market)."""
-        share, gaps = self.p["usual"], usual.get(self.usual_s, {})
+    def own(self, fair: dict[str, float], usual: dict[tuple[float, bool], dict[str, float]]) -> dict[str, float]:
+        """The fair prices this bot goes by, less its share of the usual gaps (``usual``: by how they are measured, by market)."""
+        share, gaps = self.p["usual"], usual.get(self.looks_back, {})
         if not share:
             return fair
         return {k: min(max(f - share * gaps.get(k, 0.0), 0.001), 0.999) for k, f in fair.items() if k in gaps or not self.p["usual_s"]}
@@ -566,7 +575,7 @@ class SlowPaper:
         self.priced: dict[str, tuple[float, float]] = {}  # market -> when worked out, its fair price
         self.moves: dict[str, tuple[float, float]] = {}  # market -> when worked out, its dollars per 1 % move
         # market, how far to look back, early price model -> time, our fair price less the middle of the book
-        self.past: dict[tuple[str, float, bool], deque[tuple[float, float]]] = {}
+        self.past: dict[tuple[str, float, bool, bool], deque[tuple[float, float]]] = {}
         self.deals: dict[str, tuple[float, deque[int]]] = {}  # market -> since when its trades are counted, exchange ms of the last ones
         self.ticks: dict[str, deque[tuple[float, float]]] = {}  # coin -> time, price of the last looks
         self.n, self.out = 0, out
@@ -656,21 +665,26 @@ class SlowPaper:
                     "liquidity": liquidity, "price_u": round(price * 1e6), "size_u": round(got * 1e6), "source": source,
                     "fee": str(fee), "fee_equivalent": "0", "market_info": m.__dict__, "cash": round(b.cash, 2)})
 
-    def usual(self, now: float, live: dict[str, Market], books: dict[str, Book], fair: dict[str, float]) -> dict[float, dict[str, float]]:
-        """How far our fair price of Yes has been over the middle of the book lately: how many seconds of it -> market -> gap."""
-        out: dict[float, dict[str, float]] = {b.usual_s: {} for b in self.bots.values() if b.p["usual"]}
-        for length, known in out.items():
+    def usual(self, now: float, live: dict[str, Market], books: dict[str, Book],
+              fair: dict[str, float]) -> dict[tuple[float, bool], dict[str, float]]:
+        """How far our fair price of Yes has been over the middle of the book lately: how it is measured -> market -> gap."""
+        out: dict[tuple[float, bool], dict[str, float]] = {b.looks_back: {} for b in self.bots.values() if b.p["usual"]}
+        for (length, curve), known in out.items():
             for k, m in live.items():
-                past, book = self.past.setdefault((k, length, self.spots[m.coin].early(m, now)), deque()), books.get(m.yes)
+                bend = curve and m.touch != 0
+                past = self.past.setdefault((k, length, bend, self.spots[m.coin].early(m, now)), deque())
+                book = books.get(m.yes)
                 if (not past or now - past[-1][0] >= length / USUAL_LOOKS) and book and book.bids and book.asks:
                     bid, ask = book.bids[0][0], book.asks[0][0]
                     if ask - bid <= USUAL_WIDE + 1e-9:
-                        past.append((now, fair[k] - (bid + ask) / 2))
+                        mid = (bid + ask) / 2
+                        past.append((now, on_curve(fair[k]) - on_curve(mid) if bend else fair[k] - mid))
                 while past and past[0][0] < now - length:
                     past.popleft()
                 gaps = [g for at, g in past if at <= now - USUAL_SKIP_S]
                 if len(gaps) >= USUAL_LEAST:
-                    known[k] = sum(gaps) / len(gaps)
+                    gap = sum(gaps) / len(gaps)
+                    known[k] = fair[k] - NORMAL.cdf(on_curve(fair[k]) - gap) if bend else gap
         return out
 
     def count(self, live: dict[str, Market], prints: list[Print], now: float) -> dict[str, int]:
@@ -698,7 +712,7 @@ class SlowPaper:
         return None if old is None or m.end <= now else self.spots[m.coin].p_yes(m, now) - self.spots[m.coin].p_yes(m, now, old)
 
     def tend(self, now: float, live: dict[str, Market], books: dict[str, Book], fair: dict[str, float],
-             usual: dict[float, dict[str, float]], prints: list[Print]) -> None:
+             usual: dict[tuple[float, bool], dict[str, float]], prints: list[Print]) -> None:
         """The resting orders: what hit them since the last look, and where they go now."""
         def levels(slug: str, yes: bool, buy: bool) -> list[tuple[float, float]]:
             return side_levels(books.get(live[slug].yes if yes else live[slug].no), "bids" if buy else "asks")

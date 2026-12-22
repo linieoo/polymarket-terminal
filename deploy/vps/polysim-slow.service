@@ -12,7 +12,7 @@ Restart=on-failure
 RestartSec=60
 # four looks a second near a market's end; the 5-minute bots come first
 Nice=10
-CPUQuota=40%
+CPUQuota=60%
 MemoryMax=300M
 StandardOutput=append:__REPO__/data/slow.log
 StandardError=append:__REPO__/data/slow.log

@@ -540,7 +540,7 @@ def test_a_share_of_the_usual_gap_can_be_taken_out_of_the_fair_price(tmp_path):
     sp.look(near=True)
     (first, second) = rows(tmp_path, "fill")
     assert second["bot_id"] == "half" and second["fair"] == pytest.approx(sp.fair["a"] - 0.011, abs=0.002)
-    assert len(sp.past["a", 300.0, False]) == 15
+    assert len(sp.past["a", 300.0, False, False]) == 15
 
 
 class Feed:
@@ -687,7 +687,7 @@ def test_far_ahead_only_gaps_that_just_opened_are_bought(tmp_path):
     net.t = END - 40 * 3600
     for _ in range(7):
         market(0.06, 61)  # 5c cheap by our price from the first minute on: not known yet whether that is usual here
-    assert not rows(tmp_path, "fill") and len(sp.past["a", 3600.0, True]) == 7
+    assert not rows(tmp_path, "fill") and len(sp.past["a", 3600.0, False, True]) == 7
     market(0.06, 61)
     assert not rows(tmp_path, "fill")  # it is
     market(0.10, 1)  # 4c more than usual, 3c of them after half the spread
@@ -697,7 +697,25 @@ def test_far_ahead_only_gaps_that_just_opened_are_bought(tmp_path):
     net.t = END - 11 * 3600  # the other price model from here on: the usual gap to it has to be learned first
     market(0.0, 1)
     market(0.10, 1)
-    assert len(rows(tmp_path, "fill")) == 1 and ("a", 3600.0, False) in sp.past
+    assert len(rows(tmp_path, "fill")) == 1 and ("a", 3600.0, False, False) in sp.past
+
+
+def test_in_hit_markets_the_usual_gap_can_be_measured_on_the_normal_curve(tmp_path):
+    from polysim.slowfeed import Book
+    net = Net([{"slug": "x", "markets": [hit("up", "Will Bitcoin reach $54,000 on December 24?"),
+                                         gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}])
+    kw = dict(kinds="noon,hit", max_hours=2000, usual=1, usual_s=3600)
+    cents, curve = SlowBot.make("cents", **kw), SlowBot.make("curve", **kw, usual_curve=1)
+    sp = service(tmp_path, net, cents, curve)
+    sp.look()
+    books = {t: Book([(0.27, 50.0)], [(0.28, 50.0)]) for t in ("up-Y", "a-Y")}
+    for _ in range(8):  # we say 44.5c, the market 27.5c, for eight minutes
+        net.t += 61
+        sp.usual(net.t, sp.markets, books, {"up": 0.445, "a": 0.445})
+    fair = {"up": 0.30, "a": 0.30}  # the coin falls: what will the market say?
+    usual = sp.usual(net.t + 1, sp.markets, books, fair)
+    assert cents.own(fair, usual) == {"up": pytest.approx(0.13), "a": pytest.approx(0.13)}
+    assert curve.own(fair, usual) == {"up": pytest.approx(0.163, abs=0.001), "a": pytest.approx(0.13)}  # it loses less than we do
 
 
 def test_the_feed_keeps_books_and_prices_and_knows_when_it_is_blind(tmp_path):

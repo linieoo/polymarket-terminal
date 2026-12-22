@@ -199,6 +199,9 @@ DESC = {
     "v25b": "v25 with $50 an order: +$111 to +$501 a day in the tests.",
     "v26": "v23 that holds out for 1c more than our fair price before it sells, an hour on average. A little more money in the tests (+$56 to +$147 a day), but its worst "
            "day was -$208 instead of -$20.",
+    "v27": "v23 that compares with the last four hours instead of one, and in \"will Bitcoin hit $X\" markets takes out what we disagree on in a way that fits their "
+           "prices (we are far off there, and by a different number of cents at every price). The best of the days-ahead bots in the tests: +$68 to +$159 a day with "
+           "$20 an order, also better in October, which was not used for choosing. Binds twice as much money as v23.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
