@@ -155,3 +155,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New bots v17 ($20) and v17b ($50): buy 4c or more under our fair price in the hourly strikes and in the hourly and 4-hour windows, limit orders at noon, never more than one order on a side of a market, sold from 1c under the fair price on. On the trades of 17 September to 20 December +$65 to +$109 a day at $20, 85 to 96 % of days up.
 - docs/slow-markets.md: the totals of all rules together are recomputed with real sizes on the sales.
 - Nothing to do for the weather bots.
+
+## 2026-12-22 08:36 UTC · claude · v18, the calm rule in 15-minute windows
+
+- New bots v18 (from 4c under our fair price) and v18b (from 6c): 15-minute windows of Ether, Solana and XRP, one $20 order on a side, sold from 1c under the fair price on.
+- Waiting for an offer to stay (v9s, v10s) made no difference in the first four hours; both keep running.
+- Nothing to do for the weather bots.

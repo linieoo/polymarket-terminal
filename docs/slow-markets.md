@@ -142,9 +142,11 @@ direction not taken out:
 | $20 | $100 | +$127 | $117 | 89 % | -$121 | +$87 | 80 % | -$199 |
 | $20 | $20 | +$109 | $84 | 96 % | -$45 | +$65 | 85 % | -$70 |
 | $50 | $50 | +$161 | $149 | 91 % | -$117 | +$105 | 81 % | -$162 |
+| $100 | $100 | +$199 | $202 | 91 % | -$242 | +$141 | 78 % | -$241 |
+| $250 | $250 | +$242 | $260 | 91 % | -$445 | +$193 | 77 % | -$215 |
 
 "Two seconds late": we only get to buy or sell on the next trade of the kind, two seconds later or more, and only when it is still good. All 14 weeks were up
-in all six cases. One order a side costs a seventh of the gain and a third of the swing. September +$103 a day, October +$125, November +$110, December +$84
+in all ten cases. One order a side costs a seventh of the gain and a third of the swing. September +$103 a day, October +$125, November +$110, December +$84
 (second line). Changing one thing at a time
 (hourly and 4-hour markets) hardly matters, so nothing is tuned to these days: a gap of 3c earns +$102 a day, 5c +$79, 8c +$43; selling already 1 to 2c under the
 fair price earns the same with a fifth less swing; long shots from 15c on add $10 a day; holding to the end costs a third of the gain. Bigger stakes add little, because there are not more shares at those prices. In reality others want the same shares: what part of them our bots
@@ -237,6 +239,21 @@ with $50 to $150 a buy.
 On paper (`slowrest.py`) a resting order is filled by a real trade at a worse price than ours, by a trade at our price once everybody who was there
 before us is served, or by an offer that appears at our bid; and it is taken whole when our fair price moves past it before we could cancel
 (`source` of the fill: `through`, `queue`, `crossed`, `late`). It needs the live feed: without it no orders rest.
+
+## 15-minute windows of the other coins
+
+Their fee is a fifth of Bitcoin's. The calm rule (one $20 order a side, buys at 15 to 95c, sold from 1c under the fair price on) on all trades since the new
+exchange started, a day, without the coins' direction:
+
+| coin | days | 4c, price 1 s old | 4c, 3 s old | 6c, 1 s old | 6c, 3 s old | next trade 2 s later, 1 s old |
+| --- | --- | --- | --- | --- | --- | --- |
+| Solana | 14 - 21 Dec | +$136 (t 9.0) | +$51 (t 3.9) | +$108 | +$49 | +$40 (t 3.0) |
+| XRP | 14 - 21 Dec | +$56 (t 4.2) | +$11 (t 0.7) | +$37 | +$20 | +$1 |
+| Ether | 19 - 21 Dec | +$132 (t 3.9) | +$29 (t 0.8) | +$118 | +$32 | +$11 |
+
+So here speed decides. The tape of all live offers of the first four hours (`tapeseq.py`, one look every five seconds) says +10 % a buy for Solana (t 3.0) and XRP
+(t 2.6) and +14 % for Ether, and +6 to +10 % when we act one look later. Bots v18 (from 4c) and v18b (from 6c) show what we get. Bitcoin's own 15-minute windows
+stay out: there the market is right (see above).
 
 ## Running
 
