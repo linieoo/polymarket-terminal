@@ -1,0 +1,24 @@
+17:35:34 tag politics new events 4044 | all 4044 | markets worth reading 7413
+17:35:44 tag geopolitics new events 257 | all 4301 | markets worth reading 8129
+17:35:54 tag world new events 29 | all 4330 | markets worth reading 8221
+17:36:14 tag elections new events 12 | all 4342 | markets worth reading 8272
+17:36:25 tag trump new events 33 | all 4375 | markets worth reading 8306
+17:36:42 tag pop-culture new events 1639 | all 6014 | markets worth reading 9888
+17:36:50 tag culture new events 0 | all 6014 | markets worth reading 9888
+17:37:00 tag movies new events 2 | all 6016 | markets worth reading 9889
+17:37:10 tag music new events 0 | all 6016 | markets worth reading 9889
+17:37:21 tag tech new events 592 | all 6608 | markets worth reading 10859
+17:37:31 tag ai new events 28 | all 6636 | markets worth reading 10941
+17:37:39 tag business new events 35 | all 6671 | markets worth reading 10989
+17:39:28 tag finance new events 20928 | all 27599 | markets worth reading 13172
+17:39:38 tag economy new events 238 | all 27837 | markets worth reading 13518
+17:39:46 tag economic-policy new events 0 | all 27837 | markets worth reading 13518
+17:39:54 tag science new events 77 | all 27914 | markets worth reading 13521
+17:40:02 tag space new events 1 | all 27915 | markets worth reading 13521
+17:40:10 tag health new events 0 | all 27915 | markets worth reading 13521
+17:40:18 tag middle-east new events 0 | all 27915 | markets worth reading 13521
+17:40:26 tag ukraine new events 1 | all 27916 | markets worth reading 13524
+17:40:34 tag mentions new events 0 | all 27916 | markets worth reading 13524
+17:40:34 27916 events, 143800 markets, 0 failed pages; 12031 markets to read; the first: {"id": "7083055", "question": "Will Paul C\u00e9zanne's \u201cArlequin\u201d sell for at least $140m at auction?", "conditionId": "0xb6468438e623d6b0b43963f21841df38e5ba2eba6189684b199de4d4804e7e1b", "slug": "will-paul-cezannes-arlequin-sell-for-at-least-140m-at-auction", "createdAt": "2026-11-16T01:53:09.929123Z", "startDate": "2026-11-16T01:53:28Z", "endDate": "2026-11-19T04:59:00Z", "closedTime": "2026-11-19 01:36:43.891185+00", "closed": true, "acceptingOrdersTimestamp": "2026-11-16T01:53:28Z", "outcomes": "[\"Yes\", \"No\"]", "outcomePrices": "[\"0\", \"1\"]", "volumeNum": 7208.529194000001, "clobTokenIds": "[\"1496492348213067354273076585717746745703491568970214255779458332497200985142
+17:40:39 5 markets, 610 trades, 0 errors; last: will-tsla-dip-to-315-in-july-2026 170 prices, 87 trades
+17:41:39 50 markets, 19391 trades, 0 errors; last: will-talk-win-canadas-choice-2027 124 prices, 133 trades
