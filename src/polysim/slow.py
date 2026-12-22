@@ -60,6 +60,7 @@ NEAR_H, NEAR_EVERY_S, FEED_EVERY_S = 3.0, 2.0, 0.25  # markets this close to the
 NEAR_FAIR = 0.02  # ... while either side still has this chance
 GAP_EDGE, GAP_PRICES = 0.03, (0.05, 0.95)  # log offers this far under the fair price
 LATER_S = (1, 5, 30)  # log what a bought share is worth this long after the buy
+TAPE_S, TAPE_WRITE_S = 5.0, 60.0  # keep the prices of the markets near their end this often, write them this often
 AFTER_GAP_S = (0.5, 1, 5, 30, 300)  # log an offer's fair price, bid and ask this long after it turned cheap
 SHORT = {k: LENGTHS[k] for k in ("15m", "1h", "4h")}  # Up/Down windows by length
 MARKS_S = 600  # log every market's fair price, bid and ask this often
@@ -439,7 +440,9 @@ class SlowPaper:
         self.gaps: dict[tuple[str, bool], dict] = {}  # offers well under the fair price: (market, Yes) -> its log row so far
         self.cheap: list[dict] = []  # the same rows until their last look, AFTER_GAP_S after the start
         self.bought: list[dict] = []  # buys whose fair price is still to be logged some seconds later
-        self.n = 0
+        self.tape: list[str] = []  # lines of books-<day>.jsonl.gz not written yet
+        self.next_tape = self.next_write = 0.0
+        self.n, self.out = 0, out
         path = out / "telemetry.jsonl"
         self.restore(path)
         coins = {c for b in bots for c in b.p["coins"].split(",")} | {x.market.coin for b in bots for x in b.held.values()}
@@ -594,6 +597,9 @@ class SlowPaper:
             self.next_marks = now + MARKS_S
             self.marks(now, live, books, fair)
         self.look_back(now)
+        if near and now >= self.next_tape:
+            self.next_tape = now + TAPE_S
+            self.keep_books(now, live, books, fair)
         since = {k: g["from"] for k, g in self.gaps.items()}
         todo = [(b, o) for b in self.bots.values() for o in b.wants(now, live, books, self.spots, fair, since)]
         out = [(b, o) for b in self.bots.values() for o in b.exits(now, books, fair)]
@@ -663,6 +669,22 @@ class SlowPaper:
                   and (len(g["after"]) == len(AFTER_GAP_S) or now - g["from"] > AFTER_GAP_S[-1] + 60)]:
             self.cheap.remove(g)
             self.write({"type": "gap", **{k: v for k, v in g.items() if k != "token"}, "after_s": AFTER_GAP_S})
+
+    def keep_books(self, now: float, live: dict[str, Market], books: dict[str, Book], fair: dict[str, float]) -> None:
+        """Our fair price, the best bid and the best offer (price, dollars) of every market near its end: a tape to test rules on.
+
+        ``books-<day>.jsonl.gz``: [time, {coin: price}, {market: [fair price of Yes, bid, dollars, ask, dollars]}]."""
+        row = {}
+        for k, m in live.items():
+            book = books.get(m.yes)
+            row[k] = [round(fair[k], 4)] + [x for side in ("bids", "asks") for p, size in (side_levels(book, side) or [(None, 0)])[:1]
+                                            for x in (p, round((p or 0) * size, 1))]
+        self.tape.append(json.dumps([round(now, 2), {c: s.price for c, s in self.spots.items()}, row], separators=(",", ":")))
+        if now >= self.next_write:
+            self.next_write = now + TAPE_WRITE_S
+            with open(self.out / f"books-{time.strftime('%Y%m%d', time.gmtime(now))}.jsonl.gz", "ab") as f:
+                f.write(gzip.compress(("\n".join(self.tape) + "\n").encode()))  # one complete piece at a time: safe to stop at any moment
+            self.tape.clear()
 
     def marks(self, now: float, live: dict[str, Market], books: dict[str, Book], fair: dict[str, float]) -> None:
         """Every market's fair price, bid and ask, and what each bot's open shares are worth."""

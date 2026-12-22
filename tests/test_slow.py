@@ -1,3 +1,4 @@
+import gzip
 import json
 import math
 from dataclasses import replace
@@ -363,6 +364,23 @@ def test_how_long_a_cheap_offer_lasts_is_logged(tmp_path):
     assert [(bid, ask) for _, bid, ask in g["after"]] == [(0.40, 0.41)] + [(0.48, 0.52)] * 4
     assert all(abs(fair - f) < 0.02 for fair, _, _ in g["after"]) and g["after_s"] == [0.5, 1, 5, 30, 300]
     assert (g["usd"], g["usd_top"]) == (42.0, 123.0) and g["edge_top"] > g["edge"] == pytest.approx(f - 0.42 - 0.0024, abs=1e-3)
+
+
+def test_a_tape_of_the_markets_near_their_end(tmp_path):
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}])
+    net.t = END - 3600
+    sp = service(tmp_path, net, SlowBot.make("v5", min_hours=0.2, max_hours=3, max_exposure=0))
+    net.book("a-Y", 0.40, 0.42, size=100)
+    net.book("a-N", 0.57, 0.59)
+    sp.look()
+    for _ in range(40):
+        net.t += 2
+        sp.look(near=True)
+    (path,) = tmp_path.glob("books-*.jsonl.gz")
+    tape = [json.loads(line) for line in gzip.open(path, "rt")]
+    t, spot, markets = tape[-1]
+    assert len(tape) == 11 and tape[1][0] - tape[0][0] == 6 and set(spot) == {"btc", "eth"}
+    assert markets["a"] == [round(sp.fair["a"], 4), 0.40, 40.0, 0.42, 42.0]
 
 
 def test_strikes_at_every_full_hour(tmp_path):

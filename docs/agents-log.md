@@ -127,3 +127,4 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New bots v10 (15-minute windows of Ether, Solana, XRP, fee 0.01), v11 (Bitcoin's, fee 0.05), v9s and v10s (only offers that have been cheap for 1 and 0.6 seconds: `wait_s`).
 - New telemetry rows `later`: what a bought share was worth 1, 5 and 30 seconds after the buy.
 - `gap` rows also say what became of each cheap offer: fair price, bid and ask 0.5 s to 5 minutes later.
+- New file data/paper-slow/books-<day>.jsonl.gz: fair price, bid and offer of all markets near their end every 5 seconds (about 5 MB a day).
