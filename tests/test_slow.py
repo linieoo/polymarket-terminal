@@ -354,9 +354,14 @@ def test_how_long_a_cheap_offer_lasts_is_logged(tmp_path):
     sp.look(near=True)
     net.t += 2
     net.book("a-Y", 0.48, 0.52)
-    sp.look(near=True)
+    for wait in (0, 2, 30, 300):  # the row waits for its last look back
+        assert not rows(tmp_path, "gap")
+        net.t += wait
+        sp.look(near=True)
     (g,) = rows(tmp_path, "gap")
     assert (g["slug"], g["yes"], g["ask"], g["looks"], g["lasted"]) == ("a", True, 0.42, 2, 4.0)
+    assert [(bid, ask) for _, bid, ask in g["after"]] == [(0.40, 0.41)] + [(0.48, 0.52)] * 4
+    assert all(abs(fair - f) < 0.02 for fair, _, _ in g["after"]) and g["after_s"] == [0.5, 1, 5, 30, 300]
     assert (g["usd"], g["usd_top"]) == (42.0, 123.0) and g["edge_top"] > g["edge"] == pytest.approx(f - 0.42 - 0.0024, abs=1e-3)
 
 

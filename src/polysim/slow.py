@@ -60,6 +60,7 @@ NEAR_H, NEAR_EVERY_S, FEED_EVERY_S = 3.0, 2.0, 0.25  # markets this close to the
 NEAR_FAIR = 0.02  # ... while either side still has this chance
 GAP_EDGE, GAP_PRICES = 0.03, (0.05, 0.95)  # log offers this far under the fair price
 LATER_S = (1, 5, 30)  # log what a bought share is worth this long after the buy
+AFTER_GAP_S = (0.5, 1, 5, 30, 300)  # log an offer's fair price, bid and ask this long after it turned cheap
 SHORT = {k: LENGTHS[k] for k in ("15m", "1h", "4h")}  # Up/Down windows by length
 MARKS_S = 600  # log every market's fair price, bid and ask this often
 SETTLE_AFTER_S = 180  # ask for results this long after a market's end
@@ -436,6 +437,7 @@ class SlowPaper:
         self.next_discover = self.next_windows = self.next_settle = self.next_marks = 0.0
         self.fair: dict[str, float] = {}  # market -> its fair price at the last look
         self.gaps: dict[tuple[str, bool], dict] = {}  # offers well under the fair price: (market, Yes) -> its log row so far
+        self.cheap: list[dict] = []  # the same rows until their last look, AFTER_GAP_S after the start
         self.bought: list[dict] = []  # buys whose fair price is still to be logged some seconds later
         self.n = 0
         path = out / "telemetry.jsonl"
@@ -624,7 +626,7 @@ class SlowPaper:
             self.write({"type": "later", **x, "at": round(x["at"], 1), "after_s": LATER_S})
 
     def watch_gaps(self, now: float, live: dict[str, Market], books: dict[str, Book], fair: dict[str, float]) -> None:
-        """One row for each offer well under the fair price near a market's end, written when it is gone."""
+        """One row for each offer well under the fair price near a market's end, with what became of it: written some minutes later."""
         seen = set()
         for k, m in live.items():
             if m.end - now > NEAR_H * 3600:
@@ -640,14 +642,27 @@ class SlowPaper:
                 seen.add((k, yes))
                 top = dearest(f, GAP_EDGE, m.fee_rate, GAP_PRICES[1])
                 usd = sum(p * size for p, size in asks if p <= top + 1e-9)
-                g = self.gaps.setdefault((k, yes), {"slug": k, "yes": yes, "from": round(now, 1), "ask": ask, "fair": round(f, 4),
-                                                    "left_h": round((m.end - now) / 3600, 3), "usd": round(usd, 2),
-                                                    "edge": round(edge, 4), "edge_top": 0.0, "usd_top": 0.0, "looks": 0})
+                if (k, yes) not in self.gaps:
+                    g = {"slug": k, "yes": yes, "from": round(now, 1), "ask": ask, "fair": round(f, 4),
+                         "left_h": round((m.end - now) / 3600, 3), "usd": round(usd, 2), "edge": round(edge, 4),
+                         "edge_top": 0.0, "usd_top": 0.0, "looks": 0, "lasted": None, "after": [], "token": m.yes if yes else m.no}
+                    self.gaps[k, yes] = g
+                    self.cheap.append(g)
+                g = self.gaps[k, yes]
                 g["edge_top"], g["usd_top"] = max(g["edge_top"], round(edge, 4)), max(g["usd_top"], round(usd, 2))
                 g["looks"] += 1
         for key in [x for x in self.gaps if x not in seen]:
             g = self.gaps.pop(key)
-            self.write({"type": "gap", **g, "lasted": round(now - g["from"], 1)})
+            g["lasted"] = round(now - g["from"], 1)
+        top_of = lambda tok, side: next(iter(side_levels(books.get(tok), side)), (None,))[0]
+        for g in self.cheap:
+            f = self.fair.get(g["slug"])
+            if f is not None and len(g["after"]) < len(AFTER_GAP_S) and now - g["from"] >= AFTER_GAP_S[len(g["after"])]:
+                g["after"].append([round(f if g["yes"] else 1.0 - f, 4), top_of(g["token"], "bids"), top_of(g["token"], "asks")])
+        for g in [g for g in self.cheap if g["lasted"] is not None
+                  and (len(g["after"]) == len(AFTER_GAP_S) or now - g["from"] > AFTER_GAP_S[-1] + 60)]:
+            self.cheap.remove(g)
+            self.write({"type": "gap", **{k: v for k, v in g.items() if k != "token"}, "after_s": AFTER_GAP_S})
 
     def marks(self, now: float, live: dict[str, Market], books: dict[str, Book], fair: dict[str, float]) -> None:
         """Every market's fair price, bid and ask, and what each bot's open shares are worth."""
