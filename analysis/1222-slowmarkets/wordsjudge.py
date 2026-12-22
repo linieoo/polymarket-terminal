@@ -4,7 +4,10 @@
 
 Moments count from a market's start. Errors in brackets: one standard error, all markets of one event together (they are decided by one speech).
 "at once": what we would pay for No as a taker (the next trade in which somebody bought No or sold Yes, within 12 hours), after the fee; "by waiting": what a waiting order for No would have got (the next trade in which somebody bought Yes
-or sold No). The main question was fixed before the data came: 6 hours after the start, No in every market at 10 to 90 cents, held to the end."""
+or sold No). The main question was fixed before the data came: 6 hours after the start, No in every market at 10 to 90 cents, held to the end.
+
+Answer (494 events, 6,427 markets, May to December 2026): no. Yes was too dear by -0.3c (+-1.2), a waiting order for No earned +0.1c (+-1.5). One to three days after the start +2.6 to +3.1c (+-1.2), but only before mid September; since then -1.4 to +1.2c.
+"At once" flatters: it only counts moments in which somebody else wanted No, and such takers are right a little more often than the price says, in both directions."""
 import json
 import re
 import sys
@@ -35,8 +38,8 @@ def table(folder):
         for h in HOURS:
             t = t0 + h * HOUR
             i = np.searchsorted(px[:, 0], t, "right") - 1 if len(px) else -1
-            row[f"p{h}"] = px[i, 1] if i >= 0 and end > t else np.nan
             j = np.searchsorted(tr[:, 0], t) if len(tr) else 0
+            row[f"p{h}"] = np.nan if end <= t else px[i, 1] if i >= 0 else yes[j - 1] if j else np.nan  # no price history before mid September 2026: the last trade
             for name, side in (("no", ~up), ("yes", up)):
                 k = np.flatnonzero(side[j:] & (tr[j:, 0] <= t + 12 * HOUR)) if row["whole"] and end > t else []
                 row[f"{name}{h}"], row[f"{name}{h}n"] = (yes[j + k[0]], tr[j + k[0], 4]) if len(k) else (np.nan, np.nan)
