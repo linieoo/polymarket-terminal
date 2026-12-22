@@ -1,9 +1,9 @@
-"""Paper bots for slow Bitcoin and Ether markets: "above $K at noon", "between $K1 and $K2" and the daily Up/Down.
+"""Paper bots for slow crypto markets (BTC, ETH, SOL, XRP): "above $K at noon", "between $K1 and $K2" and the daily Up/Down.
 
     polysim-slow --out data/paper-slow --bot v1 --bot v2 --param v2.exit_edge=0
 
-Every day Polymarket opens eleven strikes and eleven buckets for the price at
-noon New York time (Binance's one-minute close), a week ahead. Their prices
+Every day Polymarket opens eleven strikes and eleven buckets per coin for the
+price at noon New York time (Binance's one-minute close), a week ahead. Prices
 move slowly, takers pay a quarter of a cent at most, and nothing here is won
 by speed: the bot looks twice a minute (every 8 seconds at markets in their
 last three hours), compares each ask with the fair price of ``slowfair.py``
@@ -48,7 +48,8 @@ from .telemetry import JsonlSink
 
 CLOB = "https://clob.polymarket.com"
 BINANCE = ("https://data-api.binance.vision", "https://api.binance.com")
-COINS = {"btc": ("bitcoin", "BTCUSDT"), "eth": ("ethereum", "ETHUSDT")}
+COINS = {"btc": ("bitcoin", "BTCUSDT"), "eth": ("ethereum", "ETHUSDT"), "sol": ("solana", "SOLUSDT"),
+         "xrp": ("xrp", "XRPUSDT")}
 DISCOVER_S = 1800
 NEAR_H, NEAR_EVERY_S = 3.0, 8.0  # markets this close to their end are looked at this often
 MARKS_S = 600  # log every market's fair price, bid and ask this often
@@ -290,6 +291,11 @@ class SlowBot:
             p[k] = str(v) if isinstance(p[k], str) else float(v)
         return cls(bot_id, p, cash=p["bankroll"])
 
+    def follows(self, m: Market, now: float) -> bool:
+        """Whether this bot needs the market's prices now."""
+        return (m.yes in self.held or m.no in self.held
+                or m.coin in self.p["coins"].split(",") and m.end - now <= self.p["max_hours"] * 3600)
+
     def exposure(self, coin: str, now: float, spots: dict[str, Spot]) -> float:
         return sum((1 if x.yes else -1) * x.shares * spots[coin].exposure(x.market, now)
                    for x in self.held.values() if x.market.coin == coin and x.market.end > now)
@@ -360,11 +366,12 @@ class SlowPaper:
         self.bots = {b.bot_id: b for b in bots}
         self.delay_s, self.get, self.results, self.clock, self.sleep = delay_s, get, results, clock, sleep
         self.markets: dict[str, Market] = {}
-        self.spots: dict[str, Spot] = {c: Spot(c, get) for c in COINS}
         self.next_discover = self.next_settle = self.next_marks = 0.0
         self.n = 0
         path = out / "telemetry.jsonl"
         self.restore(path)
+        coins = {c for b in bots for c in b.p["coins"].split(",")} | {x.market.coin for b in bots for x in b.held.values()}
+        self.spots: dict[str, Spot] = {c: Spot(c, get) for c in COINS if c in coins}
         self.sink = JsonlSink(path)
         start = int(clock() * 1000)
         for b in bots:
@@ -469,7 +476,8 @@ class SlowPaper:
             self.next_discover = now + DISCOVER_S
         for s in self.spots.values():
             s.update(now)
-        live = {k: m for k, m in self.markets.items() if m.end > now + 60 and (not near or m.end < now + NEAR_H * 3600)}
+        live = {k: m for k, m in self.markets.items() if m.end > now + 60 and (not near or m.end < now + NEAR_H * 3600)
+                and any(b.follows(m, now) for b in self.bots.values())}
         books = fetch_books([t for m in live.values() for t in (m.yes, m.no)], self.get)
         now = self.clock()
         fair = {k: self.spots[m.coin].p_yes(m, now) for k, m in live.items() if self.spots[m.coin].fair.ready}
@@ -512,12 +520,12 @@ class SlowPaper:
                 value += at_fair if bid is None else x.shares * bid
             self.write({"type": "open_value", "bot_id": b.bot_id, "value": round(value, 2), "fair": round(fairly, 2),
                         "cost": round(sum(x.cost for x in b.held.values()), 2), "cash": round(b.cash, 2),
-                        "exposure": {c: round(b.exposure(c, now, self.spots), 2) for c in COINS}})
+                        "exposure": {c: round(b.exposure(c, now, self.spots), 2) for c in self.spots}})
 
     def status(self) -> str:
         now = self.clock()
         return " | ".join(f"{b.bot_id} cash {b.cash:.0f}, {len(b.held)} open, exposure " + " ".join(
-            f"{c} {b.exposure(c, now, self.spots):+.1f}" for c in COINS) for b in self.bots.values())
+            f"{c} {b.exposure(c, now, self.spots):+.1f}" for c in self.spots) for b in self.bots.values())
 
     def run(self, every_s: float = 30.0) -> None:
         next_status, wait = 0.0, every_s
@@ -542,7 +550,7 @@ class SlowPaper:
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="Paper bots for slow Bitcoin and Ether markets")
+    ap = argparse.ArgumentParser(description="Paper bots for slow crypto markets")
     ap.add_argument("--bot", action="append", required=True, help="bot id")
     ap.add_argument("--param", action="append", default=[], help="bot parameter: id.key=value")
     ap.add_argument("--out", default="data/paper-slow")

@@ -58,6 +58,8 @@ it. There it is a little better than the price takers pay (log loss 0.1437 again
 
   By month: +6.4 %, +7.0 %, +4.8 %, +6.0 %. With a Bitcoin price 5 s old and the sale 15 s after the signal still +5.1 %
   (t 4.4). Two thirds of the buys are sold early, after 47 minutes on average; the rest is held to the end.
+* Solana, 12 Nov - 20 Dec: v4's rule 32 buys +7.2 % (t 3.8), v5's 48 buys +11 % (t 9.7), so v4 and v5 trade Solana and
+  XRP too. Small markets: about $3,000 of trades in a day's last three hours (Bitcoin $180,000, Ether $35,000).
 * The limit on dollars per 1 % move costs trades: near the end one $20 buy moves $5 to $20 per 1 %. At 10 a third of v4's
   buys fell away, so v4 and v4c got 40, v5 60.
 * Selling at our fair price (v4c) halves the gain (+3 % to +4.5 % a buy instead of +7 %) and cuts the swings of a day to a

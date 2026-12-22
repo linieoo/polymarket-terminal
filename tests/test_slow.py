@@ -60,7 +60,9 @@ def test_markets_are_read_from_their_questions():
     assert (m.coin, m.lo, m.hi) == ("eth", 1600.0, 1700.0)
     assert parse_market(gamma("c", "Will the price of Bitcoin be less than $36,000 on December 24?"), "ev").lo == 0.0
     assert parse_market(gamma("d", "Will Bitcoin reach $60,000 in December?"), "ev") is None
-    assert parse_market(gamma("e", "Will the price of Solana be above $90 on December 24?"), "ev") is None
+    assert parse_market(gamma("e", "Will the price of Dogecoin be above $0.09 on December 24?"), "ev") is None
+    m = parse_market(gamma("f", "Will the price of XRP be between $0.80 and $0.90 on December 24?"), "ev")
+    assert (m.coin, m.lo, m.hi) == ("xrp", 0.8, 0.9)
 
 
 def test_fair_price_is_a_sane_chance():
@@ -202,6 +204,25 @@ def test_the_daily_up_down_window_is_traded_like_an_above_market(tmp_path):
     s.next_discover = 0
     s.look()
     assert f"btc-updown-1d-{start + 86400}" not in s.markets  # the next window is not on Gamma yet
+
+
+def test_other_coins_are_followed_only_by_bots_that_trade_them(tmp_path):
+    net = Net([{"slug": "x", "markets": [
+        gamma("s", "Will the price of Solana be above $65 on December 24?"),
+        gamma("x", "Will the price of XRP be between $0.80 and $0.90 on December 24?"),
+        gamma("b", "Will the price of Bitcoin be above $44,000 on December 24?")]}])
+    net.price |= {"SOLUSDT": 70.0, "XRPUSDT": 0.85}
+    for t in ("s", "x", "b"):
+        net.book(t + "-Y", 0.79, 0.80)
+        net.book(t + "-N", 0.20, 0.21)
+    kw = dict(max_exposure=99, min_hours=0.25)
+    sp = service(tmp_path, net, SlowBot.make("v1", **kw), SlowBot.make("v5", coins="sol,xrp", max_hours=3, **kw))
+    sp.look()
+    assert {(f["bot_id"], f["slug"]) for f in rows(tmp_path, "fill")} == {("v1", "b")}
+    assert set(rows(tmp_path, "marks")[0]["markets"]) == {"b"}  # nobody asked for the others yet
+    net.t = END - 7200
+    sp.look()
+    assert {(f["bot_id"], f["slug"]) for f in rows(tmp_path, "fill")} == {("v1", "b"), ("v5", "s"), ("v5", "x")}
 
 
 def test_a_bot_may_buy_again_after_a_while_also_after_a_restart(tmp_path):

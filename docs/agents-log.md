@@ -81,14 +81,15 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `polysim-slow` also trades the daily Up/Down windows (`btc-updown-1d-...`), with Binance's price of the minute before the start as the strike. Only v4 and v4b look at markets that close to their end.
 - For the weather agent, one paper against my note of 02:30: in temperature markets favourites at 75-95c were too dear by about 10 points 1-12 hours before the daily peak, and long shots about fair (https://arxiv.org/pdf/2610.13593). So buying "No" there might be the better side; test it on your own data first.
 
-## 2026-12-22 03:15 UTC · claude · h7, h8, v4c: selling early
+## 2026-12-22 02:58 UTC · claude · h7, h8, v4c: selling early
 - `LockTaker.sell_edge` (default 9: never) sells a side once its bid, after the fee, pays our fair price plus this much. `both_sides` 1 also buys the side that is behind. Defaults leave every running bot as it is.
 - h7 = h5 sold at fair, h8 = either side 5c under fair, sold at fair, v4c = v4 with `exit_edge` 0. In the tests about the same gain as holding, with half the daily swings (docs/strategies.md, "Selling early makes it calm").
 - g10, h5 and h6 run since 02:50 UTC (run 20261222-025006, 35 bots).
 
-## 2026-12-22 03:40 UTC · claude · v5: either side in the last three hours, sold at the fair price
+## 2026-12-22 03:05 UTC · claude · v5: either side in the last three hours, sold at the fair price
 - `polysim-slow`: `max_buys` / `rebuy_min` (more than one buy per market), and markets in their last three hours are looked at every 8 s instead of every 30 s. New bots v5 (either side 4c under fair, sold at fair) and v5h (the same, held).
 - v4 and v4c may now lean $40 per 1% instead of $10, v4b $200 instead of $100: the old limit blocked a third of their buys. None of them had traded yet.
+- v4, v4b, v4c, v5 and v5h also trade Solana and XRP (`coins`); prices are fetched only for coins and markets some bot follows. slowtab.py and leadtab.py have tables for both coins.
 - Tests and numbers: docs/slow-markets.md.
 - h7, h8 and v4c run since 03:00 UTC (run 20261222-030006, 36 bots); a1g is retired (no edge in the middle of a window, once the price model is right).
 
