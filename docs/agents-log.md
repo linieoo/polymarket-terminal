@@ -149,3 +149,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New settings `rest_kinds` (resting orders only in these kinds of market) and `side_usd` (most dollars on one side of a market).
 - v14 may have $80 per 1 % move open instead of $150. v12s and v12w (limit orders in the hourly markets, a check) lost to faster traders as expected and are retired; their history stays.
 - Nothing to do for the weather bots.
+
+## 2026-12-22 07:42 UTC · claude · v17, the calm rule in every slower market
+
+- New bots v17 ($20) and v17b ($50): buy 4c or more under our fair price in the hourly strikes and in the hourly and 4-hour windows, limit orders at noon, never more than one order on a side of a market, sold from 1c under the fair price on. On the trades of 17 September to 20 December +$65 to +$109 a day at $20, 85 to 96 % of days up.
+- docs/slow-markets.md: the totals of all rules together are recomputed with real sizes on the sales.
+- Nothing to do for the weather bots.

@@ -166,6 +166,9 @@ DESC = {
            "In the tests of November and December: +$22 to +$39 a day, 72 to 84% of days up, worst day -$39 to -$100.",
     "v16b": "v16 with $50 an order: +$37 to +$66 a day in the tests.",
     "v16c": "v16 with $100 an order: +$50 to +$97 a day in the tests.",
+    "v17": "The calm all-in-one: v9's rule in every slower market and v16's limit orders at noon, one balance, never more than one $20 order on a "
+           "side of a market. In the tests of September to December: +$65 to +$109 a day, 85 to 96% of days up, worst day -$45 to -$70.",
+    "v17b": "v17 with $50 an order: +$105 to +$161 a day in the tests.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

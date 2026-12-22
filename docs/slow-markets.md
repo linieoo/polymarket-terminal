@@ -133,18 +133,23 @@ three).
 
 ## All rules together
 
-A buy is at most the given stake and never more than the real taker got, so this is what being first in line for those shares
-would have paid. 17 September to 20 December, 95 days, 12,651 buys, fees paid, Bitcoin's direction not taken out:
+The same rule in all of these markets on the trades of 17 September to 20 December (95 days), one after the other with one book of positions and with real
+sizes in and out (`seqall.py`): a buy is no bigger than what the real taker got, a sale no bigger than what the real taker sold. Fees paid, the coins'
+direction not taken out:
 
-| stake up to | turnover a day | earned a day | swing (sd) | days up | weeks up | worst day | deepest fall |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| $20 | $1,772 | $117 | $133 | 86 % | 14 of 14 | -$165 | -$165 |
-| $50 | $2,523 | $174 | $202 | 84 % | 14 of 14 | -$163 | -$163 |
+| stake | most on a side | first at every offer (our price 3 s old): a day | swing (sd) | days up | worst day | always two seconds late: a day | days up | worst day |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| $20 | $100 | +$127 | $117 | 89 % | -$121 | +$87 | 80 % | -$199 |
+| $20 | $20 | +$109 | $84 | 96 % | -$45 | +$65 | 85 % | -$70 |
+| $50 | $50 | +$161 | $149 | 91 % | -$117 | +$105 | 81 % | -$162 |
 
-September +$94 a day, October +$137, November +$121, December +$97 (stake $20). The money works for minutes: on average $22 is in open
-positions, hardly ever more than $110. Bigger stakes add little, because there are not more shares at those prices. In reality others
-want the same shares: what part of them our bots get is what the paper run has to show. Bot v9 trades all of these markets from one
-$1,000 balance, v9b with $100 to $300 a buy.
+"Two seconds late": we only get to buy or sell on the next trade of the kind, two seconds later or more, and only when it is still good. All 14 weeks were up
+in all six cases. One order a side costs a seventh of the gain and a third of the swing. September +$103 a day, October +$125, November +$110, December +$84
+(second line). Changing one thing at a time
+(hourly and 4-hour markets) hardly matters, so nothing is tuned to these days: a gap of 3c earns +$102 a day, 5c +$79, 8c +$43; selling already 1 to 2c under the
+fair price earns the same with a fifth less swing; long shots from 15c on add $10 a day; holding to the end costs a third of the gain. Bigger stakes add little, because there are not more shares at those prices. In reality others want the same shares: what part of them our bots
+get is what the paper run has to show. Bot v9 trades all of these markets from one $1,000 balance, v9b with $100 to $300 a buy, v17 with one $20 order a
+side and v17b with $50 (both with resting orders in the noon markets, see below).
 
 ## Is it our edge or the takers'?
 
