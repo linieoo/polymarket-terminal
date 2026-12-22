@@ -157,9 +157,32 @@ fifth of the fee (0.01 instead of 0.05) and draw fewer bots. All 790 hourly BTC 
   (t 2.4), first half +8.5%, second half +2.3%.
 - The cheap prices last: buying at a later taker's price, 2, 5, 10 or 20 seconds on, gave the same result. Takers
   spent a median of $350 per window at such prices, so this is good for a few hundred dollars a window, not more.
-- 791 hourly Ether windows show the same picture (z 0.5-1: +6.0c, z 1-1.5: +1.7c, underdogs -5.4c). Before the last four
-  minutes there is nothing (-0.5 to -1c). 4-hour windows look alike, with too few trades to say more (19 safe buys, none lost).
+- 791 hourly Ether windows show the same picture (z 0.5-1: +6.0c, z 1-1.5: +1.7c, underdogs -5.4c). 4-hour
+  windows look alike, with too few trades to say more (19 safe buys, none lost).
 - Bots: h1 (g8's rules), h2 (`value_edge` 0.01, held to the end), h2b (h2 at $250), all on 1h and 4h windows.
+
+*Earlier in the hour.* The 5-minute model knows nothing beyond 90 minutes, so `minutes.LeadFair` forecasts the volatility
+to the end from moves over 5 minutes to 30 days and the hour of the week, and looks up how often a leader that far ahead
+won in two years of candles (up to 31 October; within half a point everywhere). Against this fair price, all takers'
+trades in hourly and 4-hour windows since 18 November, 10 minutes or more before the end, line up: 3-10c too dear lost
+8-11% of the stake, 1-3c too dear 1-4%, 1-5c too cheap gained 2-4%. To see an edge through the luck of Bitcoin's
+direction, every trade is also counted with that direction hedged out minute by minute on the model's delta (unbiased even
+if the model were wrong, and half the noise):
+
+| BTC hourly, favourite 50-98c, 7-50 min left, one buy per window | Buys | Direction-free | t |
+|---|---|---|---|
+| 2c or more under fair, the first price a taker paid | 688 | +5.1% | 4.0 |
+| the same 5 s later / 30 s later, if still 2c under | 543 / 495 | +4.1% / +4.3% | 3.2 / 3.1 |
+| 3c or more under fair | 620 | +5.3% | 4.0 |
+| 2c under fair on a Bitcoin price 3 s / 5 s / 20 s old | 655-745 | +2.6% / +1.9% / +1.5% | 2.0 / 1.6 / 1.2 |
+| 3c under fair on a Bitcoin price 5 s / 20 s old | 604 / 707 | +4.1% / +3.0% | 3.1 / 2.5 |
+
+- Each of the six weeks was positive. The raw result is noisier (+2% to +7%). Part of the gain is stale asks taken within a
+  second or two, so expect +2% to +4% a buy, 15-20 buys a day. Takers spent a median of $350 a window at such prices.
+- Underdogs lose at almost any price; Ether +1% to +3% (t about 1); 4-hour windows zero once direction is out.
+- One wallet lives from this (0x20f35464...): $640,000 of favourites in 30 days, +2.4%, 77% of days up. Its gain rises with
+  our edge: +1.7% at 0-1c, +3.6% at 1-2c, +5.1% at 2-3c.
+- Bots: h3 (2c, $50), h3b ($250), h4 (3c, $50): `LockTaker` with `slow_fair` 1, hourly windows only.
 
 **Tested on 21 Dec and dropped** (17-21 Dec telemetry, prices real takers
 paid, and order-book tapes with the exact 145 ms from decision to fill):

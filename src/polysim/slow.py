@@ -130,9 +130,9 @@ def discover(get=fetch) -> dict[str, Market]:
 class Spot:
     """Binance minute candles of one coin, and the fair prices made from them."""
 
-    def __init__(self, coin: str, get=fetch) -> None:
+    def __init__(self, coin: str, get=fetch, fair: SlowFair | None = None) -> None:
         self.coin, self.symbol, self.get = coin, COINS[coin][1], get
-        self.fair = SlowFair(coin)
+        self.fair = fair or SlowFair(coin)
         self.price = 0.0
         self.at = 0.0  # when the price was fetched
 

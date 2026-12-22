@@ -1438,6 +1438,64 @@ def test_the_safe_bot_trades_an_hourly_window_with_its_own_price_to_beat(tmp_pat
     assert recs(tmp_path / "t.jsonl", "window_end")[0]["series"] == "1h"
 
 
+def test_lock_taker_buys_hourly_favourites_against_the_minute_history(monkeypatch):
+    from types import SimpleNamespace
+
+    from polysim import minutes
+    from polysim.runner import LocalBook
+    from polysim.strategy import LockTaker
+    from polysim.strategy.base import Window
+    from polysim.strategy.fair import Fair
+    far = [(0.8, 0.80)]
+    asked = []
+    feed = SimpleNamespace(fair=SimpleNamespace(chance=lambda *a: asked.append(a) or far[0]))
+    monkeypatch.setattr(minutes.MinuteFeed, "of", classmethod(lambda cls, coin: feed))
+    h = W5 // 3600 * 3600
+    now = (h + 1800) * 1000
+    b = LockTaker(series="1h", slow_fair=1, z_min=0, value_edge=0.02, min_ask=0.5, max_ask=0.98, min_secs_left=420,
+                  max_secs_left=3000, hold_log_ms=0)
+    b.model = SimpleNamespace(ref=SimpleNamespace(primary="chainlink", last={"chainlink": (now, 100.2)},
+                                                  lead_price=lambda t: (100.2, "x")))
+    w = Window(slug=f"btc-updown-1h-{h}", series="1h", start_s=h, end_s=h + 3600, market_id="0x01", up="U", down="D")
+    up, logs, sent = LocalBook(), [], []
+
+    async def buy_now(ctx, w, tok, usd, limit, did):
+        sent.append((tok, usd, limit))
+
+    b.buy_now = buy_now
+    ctx = SimpleNamespace(bot_id="h3", now_ms=lambda: now, seen_ts=now, seen_recv=now, log=lambda t, **f: logs.append((t, f)),
+                          book=lambda tok: up if tok == "U" else LocalBook())
+
+    def act(ask, left=1800.0, mean=100.2):
+        up.bids, up.asks = {int(ask * 1e6) - 10_000: 500e6}, {int(ask * 1e6): 500e6}
+        asyncio.run(b.act(ctx, w, Fair(p_up=0.5, mean=mean, sd=9.0, k=100.0, secs_left=left), "official"))
+        return [f for t, f in logs if t == "decision"][-1]["reason"]
+
+    assert act(0.78) == "too_dear_for_z" and not sent  # 80 % less 2c and the fee (0.17c) is 77c
+    assert act(0.75) == "locked" and sent == [("U", 50.0, 0.77)]
+    assert asked[-1] == (now / 1000, h + 3600, 100.2, 100.0)
+    assert act(0.75, left=300.0) == "outside_slice"
+    far[0] = None
+    assert act(0.75) == "no_minute_history" and len(sent) == 1
+
+
+def test_leader_chance_from_a_month_of_minutes():
+    from polysim.minutes import LeadFair
+    f, t0 = LeadFair("btc"), 1797872400 - 43300 * 60
+    assert f.chance(t0, t0 + 1800, 101.0, 100.0) is None
+    for i in range(43300):
+        f.add(t0 + i * 60, 45000.0 * (1.0004 if i % 2 else 1.0))  # 4 bp a minute
+    f.refresh()
+    now = t0 + 43300 * 60
+    z, p = f.chance(now, now + 1800, 45090.0, 45000.0)  # 20 bp ahead, half an hour left
+    z2, p2 = f.chance(now, now + 600, 45090.0, 45000.0)
+    assert 0.5 < z < z2 and 0.7 < p < p2 < 1  # the same lead is worth more later
+    assert f.chance(now, now + 1800, 45000.0, 45090.0) == pytest.approx((z, p))  # whichever side leads
+    assert f.chance(now, now + 1800, 45000.0, 45000.0) == (0.0, 0.5)
+    assert f.chance(now + 600, now + 1800, 45090.0, 45000.0) is None  # the newest minute is too old
+    assert f.chance(now - 90 * 60, now, 45090.0, 45000.0) is None  # a replay's clock
+
+
 def test_measured_chance_that_a_leader_loses():
     from polysim.strategy.fair import leader_wrong
     assert leader_wrong(2.0, 60) == pytest.approx(0.00995, abs=2e-5) and leader_wrong(-1.0, 240) == pytest.approx(0.1095, abs=1e-4)

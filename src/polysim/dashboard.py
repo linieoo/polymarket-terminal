@@ -102,6 +102,11 @@ DESC = {
     "h2": "Hourly value: in the last four minutes of an hourly or 4-hour window it buys the favourite whenever its price is 1c "
           "or more under the measured chance that this lead holds. Loses about one buy in ten, $50, held to the end.",
     "h2b": "h2 at $250 per buy, to see how much these smaller markets can take.",
+    "h3": "Hourly value, earlier: 7-50 minutes before the end of an hourly window it buys the favourite once that costs 2c "
+          "or more less than our fair price (from the volatility of the last 5 minutes to 30 days and the hour of the "
+          "week). One $50 buy per window, held to the end; loses about one in four or five, at prices that pay for it.",
+    "h3b": "h3 at $250 per buy, to see how much these smaller markets can take.",
+    "h4": "h3 that asks for more: 3c or more under our fair price.",
     "v1": "Slow value: buys favourites at 60-95c in \"Bitcoin/Ether above\" and \"between\" markets 1-7 days before their "
           "end, when they cost 2c or more less than our fair price, and holds them to the end. $20 a buy, and buys on both "
           "sides of the price so that a 1% move of the coin gains or loses only about $2.",
@@ -115,7 +120,7 @@ DESC = {
            "Worst case a few cents per pair.",
 }
 KEY_PARAMS = ("series", "min_price", "max_price", "min_ask", "max_ask", "edge_min", "half_spread", "usd",
-              "max_order_usd", "max_window_usd", "only_last_s", "z_min", "z_min_95", "z_min_98", "z_for_ms", "exit_z",
+              "max_order_usd", "max_window_usd", "only_last_s", "value_edge", "z_min", "z_min_95", "z_min_98", "z_for_ms", "exit_z",
               "vol_model", "min_move_bp")
 
 

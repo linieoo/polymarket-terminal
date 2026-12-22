@@ -40,6 +40,7 @@ from .base import MIN_SHARES, TICK, StrategyBot, Window, kelly_fraction, max_buy
 from .fair import Fair, leader_wrong, norm_cdf, norm_ppf
 from ..config import rules_of
 from ..events import BookSnapshot, LevelUpdate, PriceTick
+from ..minutes import MinuteFeed
 
 NEW_YORK = ZoneInfo("America/New_York")
 
@@ -323,6 +324,14 @@ class LockTaker(StrategyBot):
     cheap: 790 of them, 18 Nov - 20 Dec, z >= 0.5, one $50 buy at the first
     price a real taker paid: +5.3 % a buy (t 2.1-2.4), 11 % of the buys lost.
     In 5-minute windows prices match these chances and there is nothing to buy.
+    ``slow_fair`` 1 (hourly windows only): from four minutes before the end back
+    to the start, the distance and the chance come from ``minutes.LeadFair``
+    (volatility of the last 5 minutes to 30 days and the hour of the week)
+    instead of the 5-minute model, which knows nothing beyond 90 minutes. With
+    ``value_edge`` 0.02, prices .50-.98 and 7-50 minutes left, one buy a window
+    at the first price a real taker paid (790 BTC windows, 18 Nov - 20 Dec):
+    +5.1 % with Bitcoin's direction hedged out (t 4.0, every week positive),
+    +2 to +4 % when the price is 3-30 s old. Ether +1-3 % (t 1), 4 h nothing.
     ``skip_us_open`` 1: no buys in windows that start in the first half hour of
     US stock trading (9:30-10:00 New York time, Monday to Friday), when BTC
     moves more than the minutes before suggest. Over 90 days of BTC seconds
@@ -348,6 +357,7 @@ class LockTaker(StrategyBot):
                 "z_min_98": 0.0,
                 "z_for_ms": 0,
                 "value_edge": 0.0,
+                "slow_fair": 0,
                 "skip_us_open": 0,
                 "exit_z": -99.0,
                 "exit_for_ms": 0,
@@ -356,13 +366,15 @@ class LockTaker(StrategyBot):
     def __init__(self, **params) -> None:
         super().__init__(**params)
         self.losing_since: dict[str, int] = {}  # token -> when our side's z last fell below exit_z
+        self.minutes = MinuteFeed.of("btc") if self.p["slow_fair"] else None
 
-    def _dearest(self, z: float, w: Window, secs_left: float) -> float:
-        """The highest price this z is sure enough for."""
+    def _dearest(self, z: float, w: Window, secs_left: float, win: float | None = None) -> float:
+        """The highest price this z (or this chance to win) is sure enough for."""
         p = self.p
         if p["value_edge"] > 0:
             rate = float(rules_of(w.slug).fee.rate)
-            return min(p["max_ask"], max_buy_price(1.0 - leader_wrong(z, secs_left), p["value_edge"], rate) or 0.0)
+            win = 1.0 - leader_wrong(z, secs_left) if win is None else win
+            return min(p["max_ask"], max_buy_price(win, p["value_edge"], rate) or 0.0)
         z95 = p["z_min_95"] or p["z_min"]
         return p["max_ask"] if z >= (p["z_min_98"] or z95) else min(p["max_ask"], 0.98 if z >= z95 else 0.95)
 
@@ -394,6 +406,13 @@ class LockTaker(StrategyBot):
             return await self._hold_or_exit(ctx, w, f, k_src)
         now, exact = ctx.now_ms(), k_src in ("official", "chainlink")
         z = low = self._z(f, k_src)
+        win = None
+        if self.minutes is not None and f.secs_left > 240 and f.k > 0:
+            far = self.minutes.fair.chance(now / 1000, w.end_s, f.mean, f.k)
+            if far is None:
+                return self.hold(ctx, w, "no_minute_history")
+            z, win = far
+            low = z
         if p["z_for_ms"] and exact:
             low = self._lasting_z(w, now, f, z)
         if not p["min_secs_left"] <= f.secs_left <= p["max_secs_left"]:
@@ -407,6 +426,8 @@ class LockTaker(StrategyBot):
             return self.hold(ctx, w, "spot_stale", spot_age_ms=age)
         outcome = "Up" if f.mean > f.k else "Down"
         info = {"outcome": outcome, "z": z, "mean": f.mean, "k": f.k, "sd": f.sd, "k_src": k_src, "spot_age_ms": age}
+        if win is not None:
+            info["win"] = win
         if z < p["z_min"]:
             return self.hold(ctx, w, "not_locked", **info)
         if p["z_for_ms"]:
@@ -426,7 +447,7 @@ class LockTaker(StrategyBot):
         ask = ask_u / 1e6
         if not p["min_ask"] <= ask <= p["max_ask"]:
             return self.hold(ctx, w, "ask_out_of_range", ask=ask, **info)
-        limit = self._dearest(low, w, f.secs_left)
+        limit = self._dearest(low, w, f.secs_left, win)
         if ask > limit:
             return self.hold(ctx, w, "too_dear_for_z", ask=ask, limit=limit, **info)
         did = self.decide(ctx, w, "buy", "locked", ask=ask, usd=p["usd"], limit=limit, **info)

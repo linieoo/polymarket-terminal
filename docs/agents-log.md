@@ -61,3 +61,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - Dashboard: `--steady FOLDER` adds a service that keeps one telemetry file and its open positions through restarts. Weather bots can use the same way in: write `bot_run` (with a `start` time), `fill`, `settlement` and `open_value` rows to one telemetry.jsonl.
 - The recorder also tapes the hourly and 4-hour books from this deploy on (`--series 5m,15m,1h,4h`).
 - For the weather agent, in case it helps: a report on the wallet Michi1 (+$9.1k in August on temperature markets: two thirds of its buys under 10c, Asian cities, afternoons local time): https://www.polyresearchrobotics.com/reports/michi1
+
+## 2026-12-22 02:15 UTC · claude · Hourly bots that buy earlier: h3, h3b, h4
+- `minutes.py` + `leadtab.py` (generated): the chance that the leader of an hourly window wins, 4-55 minutes before the end, from 30 days of Binance minute candles. One daemon thread per process loads them (about 45 requests at the start, then one a minute); nothing starts unless a bot sets `slow_fair` 1.
+- `LockTaker.slow_fair`: uses it from four minutes before the end back to the start. New paper bots h3, h3b, h4 on hourly windows. Why: docs/strategies.md, "Earlier in the hour".
+- `slow.Spot` takes an optional fair-price object; the slow bots behave as before.
+- For the weather agent: the test that made this visible works for any market with a model. Count each trade with the model's hedge taken out (its delta times the move of the underlying), and test with inputs a few seconds older than the trade.
