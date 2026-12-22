@@ -15,7 +15,10 @@ distance from the middle. The danger is what hits it: whoever trades with us may
 - Fills: the orders of one look stand until the next one. A real trade beyond our price fills us first, up to its size. A
   trade at our price serves first what lay there before us. A real order that comes to our price or beyond trades with us.
 - An offer that is hit while the bot holds no Yes buys No for a dollar less the price, as on the exchange.
-- No fees (makers pay none) and no maker rebates.
+- Money: open orders bind their full price (docs.polymarket.com/concepts/order-lifecycle), so what is held or waits in one
+  market is missing in the others.
+- No fees (makers pay none) and no maker rebates. A bot that sells its fills at once does it as a taker: at the real best
+  bids, with the fee of the market.
 
 One row a line in ``telemetry.jsonl``, which continues over restarts: ``fill``, ``settlement`` and ``open_value`` like the
 slow bots, ``reward`` once an hour with what each market paid, ``quoting`` with the orders of the moment.
@@ -36,7 +39,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .official import fetch_results
-from .slow import CLOB, fetch, fetch_books
+from .slow import CLOB, GAMMA, fee_of, fetch, fetch_books
 from .slowfeed import Book
 from .telemetry import JsonlSink
 
@@ -71,6 +74,7 @@ class Pool:
     v: float  # largest distance from the middle, dollars
     least: float  # smallest order that counts, shares
     volume: float  # dollars in 24 hours
+    created: float = 0.0  # when the market was made
 
 
 def seconds(iso: str | None) -> float:
@@ -87,7 +91,8 @@ def read_pool(m: dict) -> Pool | None:
     if rate <= 0 or v <= 0 or len(toks) != 2:
         return None
     return Pool(m["condition_id"], str(toks[0]["token_id"]), str(toks[1]["token_id"]), m.get("market_slug") or "", m.get("question") or "",
-                m.get("event_slug") or "", seconds(m.get("end_date")), rate, v, float(m.get("rewards_min_size") or 0), float(m.get("volume_24hr") or 0))
+                m.get("event_slug") or "", seconds(m.get("end_date")), rate, v, float(m.get("rewards_min_size") or 0), float(m.get("volume_24hr") or 0),
+                seconds(m["created_at"]) if m.get("created_at") else 0.0)
 
 
 def pools(get=fetch, least: float = 0.0) -> dict[str, Pool]:
@@ -119,6 +124,15 @@ def middle(book: Book, least: float) -> float | None:
 
 def score(price: float, mid: float, v: float) -> float:
     return max(0.0, (v - abs(price - mid)) / v) ** 2
+
+
+def behind(side: list[tuple[float, float]], shares: float) -> float | None:
+    """The best price with at least so many shares of others in front of whoever comes last."""
+    for price, size in side:
+        shares -= size
+        if shares <= 1e-9:
+            return price
+    return None
 
 
 def counts(bid: float, ask: float, mid: float) -> float:
@@ -160,6 +174,7 @@ class Holding:
     yes: bool
     shares: float
     cost: float
+    since: float = 0.0  # the last time it bought
 
     @property
     def token(self) -> str:
@@ -184,9 +199,15 @@ class RewardBot:
         "back": 0.4,  # how far from the middle, as a part of the largest distance that counts
         "markets": 15,
         "most": 2.0,  # hold at most this many times ``usd`` shares of a side
+        "out": -1.0,  # distance of the order that brings a holding down, as a part of the largest one; negative: like ``back``
+        "sell_min": -1.0,  # so many minutes after a fill sell to the best bids, as a taker who pays the fee; negative: never
+        "sell_loss": 0.05,  # unless a share would bring this much less than it cost
         "pay_min": 1.0,  # dollars a day a market should pay us
         "volume_max": 25_000.0,  # leave out busy markets: there others know more
         "mid_min": 0.10,  # and those close to a decision
+        "mid_max": 0.50,  # only where the less likely side costs at most this
+        "age_h": 0.0,  # only markets that are at least this old: in new ones the price is still being found
+        "cover": 0.0,  # at least this many shares of others are hit before us
         "gap": 2.0,  # others' best bid and offer are at most this many times the largest distance apart: both of them count
         "end_h": 36.0,  # hours to the end when chosen ...
         "stop_h": 12.0,  # ... and when the last orders go
@@ -204,29 +225,35 @@ class RewardBot:
         p = {k: type(d)(kw.get(k, d)) for k, d in cls.DEFAULTS.items()}
         return cls(bot_id, p, p["bankroll"])
 
-    def place(self, pool: Pool, book: Book) -> tuple[Order, Order] | None:
+    def place(self, pool: Pool, book: Book, pos: float = 0.0) -> tuple[Order, Order] | None:
         """A bid and an offer around the middle, never through the other side. None while nobody else quotes near it: then
-        the middle says little about the price, or the others know why they have gone."""
+        the middle says little about the price, or the others know why they have gone. ``pos``: shares of Yes held (No: below zero)."""
         others = best(book, pool.least)
         if others is None or others[1] - others[0] > self.p["gap"] * pool.v + 1e-9:
             return None
         mid = sum(others) / 2
         tick = 0.001 if any(abs(p * 100 - round(p * 100)) > 1e-6 for p, _ in book.bids[:20] + book.asks[:20]) else 0.01
-        d = self.p["back"] * pool.v
-        bid = min(math.floor((mid - d) / tick + 1e-6) * tick, book.asks[0][0] - tick)
-        ask = max(math.ceil((mid + d) / tick - 1e-6) * tick, book.bids[0][0] + tick)
+        near = self.p["out"] if self.p["out"] >= 0 else self.p["back"]
+        bid = min(math.floor((mid - (near if pos < 0 else self.p["back"]) * pool.v) / tick + 1e-6) * tick, book.asks[0][0] - tick)
+        ask = max(math.ceil((mid + (near if pos > 0 else self.p["back"]) * pool.v) / tick - 1e-6) * tick, book.bids[0][0] + tick)
+        if self.p["cover"]:  # an order that brings a holding down needs no cover
+            low, high = behind(book.bids, self.p["cover"]) if pos >= 0 else bid, behind(book.asks, self.p["cover"]) if pos <= 0 else ask
+            if low is None or high is None:
+                return None
+            bid, ask = min(bid, low), max(ask, high)
         there = lambda side, price: sum(size for p, size in side if abs(p - price) < 1e-6)
         n = self.p["usd"]
         return (Order(round(bid, 4), n, there(book.bids, bid)), Order(round(ask, 4), n, there(book.asks, ask))) if bid > 0 and ask < 1 else None
 
     def wants(self, pool: Pool, now: float) -> bool:
         p = self.p
-        return not WEATHER.search(pool.question) and pool.rate >= p["pay_min"] / 2 and pool.least <= p["usd"] and pool.volume <= p["volume_max"] and pool.end - now >= p["end_h"] * 3600
+        return (not WEATHER.search(pool.question) and pool.rate >= p["pay_min"] / 2 and pool.least <= p["usd"] and pool.volume <= p["volume_max"]
+                and pool.end - now >= p["end_h"] * 3600 and now - pool.created >= p["age_h"] * 3600)
 
     def expects(self, pool: Pool, book: Book) -> float:
         """Dollars a day this market would pay for our quote; 0 where the middle is too close to a decision."""
         mid = middle(book, pool.least)
-        o = None if mid is None or not self.p["mid_min"] <= mid <= 1 - self.p["mid_min"] else self.place(pool, book)
+        o = None if mid is None or not self.p["mid_min"] <= min(mid, 1 - mid) <= self.p["mid_max"] else self.place(pool, book)
         return pool.rate * share(pool, book, *((x.price, x.shares) for x in o)) if o else 0.0
 
     def choose(self, all_pools: dict[str, Pool], books: dict[str, Book], now: float) -> None:
@@ -252,7 +279,7 @@ class RewardBot:
     def quote(self, pool: Pool, book: Book, now: float) -> Quote:
         """Where the orders go now: both sides in a chosen market, otherwise only what brings the holding down."""
         q, pos = Quote(now + DELAY_S), self.signed(pool.condition)
-        o = self.place(pool, book)
+        o = self.place(pool, book, pos)
         if o is None or now < self.paused.get(pool.condition, 0.0):
             return q
         most = self.p["most"] * self.p["usd"] if pool.condition in self.chosen and pool.end - now > self.p["stop_h"] * 3600 else 0.0
@@ -267,6 +294,29 @@ class RewardBot:
             setattr(q, name, order)
         return q
 
+    def afford(self, q: Quote, pos: float, money: float) -> float:
+        """What the exchange keeps back for these orders: their full price, except for shares we hold already. With less money at hand only those stay."""
+        orders = [(name, o, o.shares - min(o.shares, max(held, 0.0)), price) for name, o, held, price in
+                  (("bid", q.bid, -pos, q.bid and q.bid.price), ("ask", q.ask, pos, q.ask and 1.0 - q.ask.price)) if o]
+        need = sum(new * price for _, _, new, price in orders)
+        if need <= money:
+            return need
+        for name, o, new, _ in orders:
+            o.shares = round(o.shares - new, 2)
+            if o.shares < 1:
+                setattr(q, name, None)
+        return 0.0
+
+    def requote(self, pools: dict[str, Pool], books: dict[str, Book], now: float) -> None:
+        """New orders everywhere, what we hold first, then the markets that pay most, as far as the money goes."""
+        money = self.cash
+        for c in sorted(self.chosen.keys() | self.held.keys(), key=lambda c: -self.chosen.get(c, math.inf)):
+            book = books.get(pools[c].yes) if c in pools else None
+            if book and book.bids and book.asks:
+                q = self.quote(pools[c], book, now)
+                money -= self.afford(q, self.signed(c), money)
+                self.quotes.setdefault(c, deque(maxlen=4)).append(q)
+
 
 # ------------------------------------------------------------------ service
 Trade = tuple[float, bool, float, float]  # exchange seconds, taker goes Yes, price of Yes, shares
@@ -279,6 +329,7 @@ class RewardPaper:
         self.pools: dict[str, Pool] = {}
         self.books: dict[str, Book] = {}
         self.mids: dict[str, deque[tuple[float, float]]] = {}  # condition -> time, middle of the last minutes
+        self.fees: dict[str, float] = {}  # condition -> what takers pay there
         self.seen: dict[tuple, float] = {}  # trades already used -> their time
         self.since = clock()
         self.last_look = 0.0
@@ -315,7 +366,7 @@ class RewardPaper:
                 if r["type"] == "fill":
                     pool = Pool(**{**r["market_info"], "end": r["market_info"]["end"] or math.inf})
                     self.pools.setdefault(pool.condition, pool)
-                    self._book(b, pool, r["asset"] == pool.yes, r["side"] == "BUY", r["size_u"] / 1e6, r["price_u"] / 1e6)
+                    self._book(b, pool, r["asset"] == pool.yes, r["side"] == "BUY", r["size_u"] / 1e6, r["price_u"] / 1e6, float(r["fee"]), r["ts"] / 1000)
                 elif r["type"] == "settlement":
                     b.cash += float(r["payout"])
                     b.held.pop(r["market"], None)
@@ -384,22 +435,47 @@ class RewardPaper:
         if got >= 0.01:
             self._filled(b, pool, buy, True, got, price, cause)
 
-    def _filled(self, b: RewardBot, pool: Pool, yes: bool, buy: bool, shares: float, price: float, cause: str) -> None:
+    def fee(self, pool: Pool) -> float:
+        """What a taker pays in this market, as the rate in rate x price x (1 - price). The dearest usual one while the exchange doesn't say."""
+        if pool.condition not in self.fees:
+            m = next(iter(self.get(f"{GAMMA}/markets?" + urllib.parse.urlencode({"clob_token_ids": pool.yes})) or []), None)
+            if m is None:
+                return 0.05
+            self.fees[pool.condition] = float((m.get("feeSchedule") or {}).get("rate", 0.05)) if m.get("feesEnabled", True) else 0.0
+        return self.fees[pool.condition]
+
+    def sell(self, b: RewardBot, pool: Pool, book: Book, now: float) -> None:
+        """What was bought goes to the best bids again, so that the money can stand in the book elsewhere. Not at any price."""
+        x = b.held.get(pool.condition)
+        if x is None or b.p["sell_min"] < 0 or now - x.since < b.p["sell_min"] * 60:
+            return
+        rate, least = self.fee(pool), x.cost / x.shares - b.p["sell_loss"]
+        for price, size in book.bids if x.yes else [(round(1.0 - p, 4), size) for p, size in book.asks]:
+            got = math.floor(min(size, x.shares) * 100 + 1e-6) / 100
+            if got < 0.01 or price - fee_of(price, rate) < least - 1e-9:
+                break
+            self._filled(b, pool, x.yes, False, got, price, "sold", round(fee_of(price, rate) * got, 5))
+            if pool.condition not in b.held:
+                break
+
+    def _filled(self, b: RewardBot, pool: Pool, yes: bool, buy: bool, shares: float, price: float, cause: str, fee: float | None = None) -> None:
+        """``fee``: we were the taker."""
         self.n += 1
-        self._book(b, pool, yes, buy, shares, price)
+        self._book(b, pool, yes, buy, shares, price, fee or 0.0, self.clock())
         info = asdict(pool)
         self.write({"type": "fill", "trade_id": f"r-{self.n}", "order_id": f"reward-{self.n}", "bot_id": b.bot_id, "asset": pool.yes if yes else pool.no, "market": pool.condition,
-                    "slug": pool.slug, "side": "BUY" if buy else "SELL", "limit": round(price, 4), "liquidity": "maker", "price_u": round(price * 1e6), "size_u": round(shares * 1e6),
-                    "source": cause, "fee": "0", "fee_equivalent": "0", "market_info": {**info, "end": None if math.isinf(pool.end) else pool.end}, "cash": round(b.cash, 2)})
+                    "slug": pool.slug, "side": "BUY" if buy else "SELL", "limit": round(price, 4), "liquidity": "maker" if fee is None else "taker", "price_u": round(price * 1e6), "size_u": round(shares * 1e6),
+                    "source": cause, "fee": str(fee or 0), "fee_equivalent": "0", "market_info": {**info, "end": None if math.isinf(pool.end) else pool.end}, "cash": round(b.cash, 2)})
 
     @staticmethod
-    def _book(b: RewardBot, pool: Pool, yes: bool, buy: bool, shares: float, price: float) -> None:
+    def _book(b: RewardBot, pool: Pool, yes: bool, buy: bool, shares: float, price: float, fee: float, at: float) -> None:
         x = b.held.get(pool.condition)
+        b.cash -= fee
         if buy:
             b.cash -= shares * price
             if x is None:
                 x = b.held[pool.condition] = Holding(pool, yes, 0.0, 0.0)
-            x.shares, x.cost = x.shares + shares, x.cost + shares * price
+            x.shares, x.cost, x.since = x.shares + shares, x.cost + shares * price, at
         else:
             b.cash += shares * price
             if x is not None:
@@ -431,7 +507,9 @@ class RewardPaper:
                 if jumped >= b.p["jump"]:
                     b.paused[c] = now + b.p["pause_min"] * 60
                 self.pay(b, pool, book, now)
-                b.quotes.setdefault(c, deque(maxlen=4)).append(b.quote(pool, book, now))
+                self.sell(b, pool, book, now)
+        for b in self.bots.values():
+            b.requote(self.pools, self.books, now)
         self.last_look = now
         self.keep(now)
         if now >= self.next_choose:  # last, so that nothing is missed that happened to the orders of a market we leave

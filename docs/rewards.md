@@ -18,6 +18,18 @@ What is left after their trading, from the exchange's own account figures:
 Since they joined these wallets were paid $7.0 million in rewards and lost $4.4 million in trading. So the rewards are real, the takers take most of them back, and care decides. The largest farmer
 of our markets was paid $974,000 since November 2024 and keeps $512,000.
 
+### How they do it
+
+`farmers.py` read all trades of 75 of these wallets (14 days, 178,952 trades), `farmersjudge.py` what each fill was worth later. Together they were paid $25,700 a day and lost $17,000 of it.
+
+- A share they are filled on is worth 1.9c less than they paid ten minutes later, 1.6c after six hours, 1.3c today. It brings about 2c of rewards. That is the whole business: the margin is a quarter.
+- What it costs depends on the market. Near 50c a share loses 2.2c, near 5c or 95c 0.4 to 0.8c. Politics, sport and technology cost most, tweets, war, coins and stock markets least. A hit after a quiet hour is worse than
+  one among many. Takers of more than 100 shares take 2.2c, those of 10 shares or less lose to the maker.
+- The small ones that do well sell a fill again within 2 to 30 seconds, as takers, 1.2 to 2.1c lower. That is no cheaper than holding, but the money is free for orders in other markets: one wallet is paid $258 a day and holds $33 of
+  shares. Others hold for days and need far more money.
+- How far from the middle? On our own tape (463 takers) the score an order gets, divided by its chance to be hit, is about the same between 10% and 50% of `v`, best at 20 to 40%, and half of that at 70%.
+- Yes or No makes no difference.
+
 ## The rules of the exchange
 
 [docs.polymarket.com/programs/liquidity-rewards](https://docs.polymarket.com/programs/liquidity-rewards):
