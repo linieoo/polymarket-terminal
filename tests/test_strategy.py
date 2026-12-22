@@ -1444,6 +1444,12 @@ def test_the_safe_bot_trades_an_hourly_window_with_its_own_price_to_beat(tmp_pat
     assert len(fills) == 2 and fills[1]["ts"] - fills[0]["ts"] >= 20_000
     with pytest.raises(ValueError):
         LockTaker(max_buys=2, exit_z=-0.5)
+    # sell_edge: sold at the bid as soon as it pays enough, nothing left for the end
+    run([mpath], [ppath, gpath], {"h": LockTaker(series="1h", z_min=1.5, usd=20, sigma_floor=4e-5, vol_model=2, sell_edge=-0.2,
+                                                 max_spot_age_ms=60000, need_nowcast=0)}, sink_path=tmp_path / "t3.jsonl")
+    fills = recs(tmp_path / "t3.jsonl", "fill")
+    assert [f["side"] for f in fills] == ["BUY", "SELL"] and fills[1]["price_u"] == 900_000
+    assert fills[1]["size_u"] == pytest.approx(fills[0]["size_u"], abs=10_000)  # whole cents of a share
 
 
 def test_lock_taker_buys_hourly_favourites_against_the_minute_history(monkeypatch):
@@ -1483,8 +1489,65 @@ def test_lock_taker_buys_hourly_favourites_against_the_minute_history(monkeypatc
     assert act(0.75) == "locked" and sent == [("U", 50.0, 0.77)]
     assert asked[-1] == (now / 1000, h + 3600, 100.2, 100.0)
     assert act(0.75, left=300.0) == "outside_slice"
+    # with sell_edge the shares go as soon as the bid, less the fee, pays the fair price
+    sold = []
+
+    async def sell_now(ctx, w, tok, shares, limit, did):
+        sold.append((tok, shares, limit))
+
+    b.sell_now, b.pos["U"], w.spent_usd, w.buys, w.last_buy = sell_now, 66.0, 50.0, 1, now
+    assert act(0.85) == "already_bought" and not sold  # the default holds to the end
+    b.p["sell_edge"] = 0.0
+    assert act(0.81) == "already_bought" and not sold  # a bid of 80c pays 79.8c
+    assert act(0.82) == "dear" and sold == [("U", 66.0, 0.81)]
+    far[0] = (0.8, 0.90)
+    assert act(0.85) == "already_bought" and len(sold) == 1  # worth more by now
     far[0] = None
+    assert act(0.85) == "already_bought" and len(sold) == 1
+    w.spent_usd = 0.0
     assert act(0.75) == "no_minute_history" and len(sent) == 1
+
+
+def test_lock_taker_buys_either_side_when_it_is_cheap(monkeypatch):
+    from types import SimpleNamespace
+
+    from polysim import minutes
+    from polysim.runner import LocalBook
+    from polysim.strategy import LockTaker
+    from polysim.strategy.base import Window
+    from polysim.strategy.fair import Fair
+    feed = SimpleNamespace(fair=SimpleNamespace(chance=lambda *a: (0.5, 0.65)))
+    monkeypatch.setattr(minutes.MinuteFeed, "of", classmethod(lambda cls, coin: feed))
+    h = W5 // 3600 * 3600
+    now = (h + 1800) * 1000
+    b = LockTaker(series="1h", slow_fair=1, z_min=0, value_edge=0.05, both_sides=1, min_ask=0.3, max_ask=0.9, min_secs_left=240,
+                  max_secs_left=3000, hold_log_ms=0)
+    b.model = SimpleNamespace(ref=SimpleNamespace(primary="chainlink", last={"chainlink": (now, 100.2)}))
+    w = Window(slug=f"btc-updown-1h-{h}", series="1h", start_s=h, end_s=h + 3600, market_id="0x01", up="U", down="D")
+    books, logs, sent = {"U": LocalBook(), "D": LocalBook()}, [], []
+
+    async def buy_now(ctx, w, tok, usd, limit, did):
+        sent.append((tok, limit))
+
+    b.buy_now = buy_now
+    ctx = SimpleNamespace(bot_id="h8", now_ms=lambda: now, seen_ts=now, seen_recv=now, log=lambda t, **f: logs.append((t, f)),
+                          book=books.get)
+
+    def act(up_ask, down_ask):
+        books["U"].asks, books["D"].asks = {int(up_ask * 1e6): 500e6}, {int(down_ask * 1e6): 500e6}
+        asyncio.run(b.act(ctx, w, Fair(p_up=0.5, mean=100.2, sd=9.0, k=100.0, secs_left=1800.0), "official"))
+        return [f for t, f in logs if t == "decision"][-1]
+
+    assert act(0.62, 0.39)["reason"] == "too_dear" and not sent
+    r = act(0.58, 0.43)
+    assert r["reason"] == "cheap" and r["outcome"] == "Up" and r["win"] == 0.65 and sent == [("U", 0.59)]
+    r = act(0.72, 0.29)  # the side behind is worth 35c, but under min_ask
+    assert r["reason"] == "too_dear"
+    b.p["min_ask"] = 0.2
+    r = act(0.72, 0.29)
+    assert r["outcome"] == "Down" and r["win"] == pytest.approx(0.35) and sent[-1] == ("D", 0.29)
+    with pytest.raises(ValueError):
+        LockTaker(both_sides=1)
 
 
 def test_leader_chance_from_a_month_of_minutes():

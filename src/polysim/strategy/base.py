@@ -69,6 +69,17 @@ def max_buy_price(q: float, edge_min: float, rate: float = 0.05) -> float | None
     return None
 
 
+def min_sell_price(q: float, edge_min: float, rate: float = 0.05) -> float | None:
+    """The lowest price on the 0.01 grid that pays ``edge_min`` more than ``q`` after the fee."""
+    c = max(1, math.ceil((q + edge_min) * 100 - 1e-9))
+    while c <= 99:
+        p = c / 100.0
+        if p - taker_fee(p, rate) - q >= edge_min - 1e-12:
+            return p
+        c += 1
+    return None
+
+
 def code_version() -> str:
     v = os.environ.get("POLYSIM_GIT_SHA")
     if v:

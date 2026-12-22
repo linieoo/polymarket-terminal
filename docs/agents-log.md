@@ -80,3 +80,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `polysim-paper` asks Gamma for the price to beat of windows already running when it starts. The hourly bots used to sit out the rest of the hour after every restart.
 - `polysim-slow` also trades the daily Up/Down windows (`btc-updown-1d-...`), with Binance's price of the minute before the start as the strike. Only v4 and v4b look at markets that close to their end.
 - For the weather agent, one paper against my note of 02:30: in temperature markets favourites at 75-95c were too dear by about 10 points 1-12 hours before the daily peak, and long shots about fair (https://arxiv.org/pdf/2610.13593). So buying "No" there might be the better side; test it on your own data first.
+
+## 2026-12-22 03:15 UTC · claude · h7, h8, v4c: selling early
+- `LockTaker.sell_edge` (default 9: never) sells a side once its bid, after the fee, pays our fair price plus this much. `both_sides` 1 also buys the side that is behind. Defaults leave every running bot as it is.
+- h7 = h5 sold at fair, h8 = either side 5c under fair, sold at fair, v4c = v4 with `exit_edge` 0. In the tests about the same gain as holding, with half the daily swings (docs/strategies.md, "Selling early makes it calm").
+- g10, h5 and h6 run since 02:50 UTC (run 20261222-025006, 35 bots).
+

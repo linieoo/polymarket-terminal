@@ -36,7 +36,7 @@ from collections import deque
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from .base import MIN_SHARES, TICK, StrategyBot, Window, kelly_fraction, max_buy_price, taker_fee
+from .base import MIN_SHARES, TICK, StrategyBot, Window, kelly_fraction, max_buy_price, min_sell_price, taker_fee
 from .fair import Fair, leader_wrong, norm_cdf, norm_ppf
 from ..config import rules_of
 from ..events import BookSnapshot, LevelUpdate, PriceTick
@@ -339,6 +339,21 @@ class LockTaker(StrategyBot):
     (1,864 windows the rule was not made from) one buy a window made +4.7 % a
     buy with the direction hedged out (t 6.3), five buys 5 minutes apart +5.3 %
     (t 8.8) on 3.5 times as many buys; 18 Nov - 20 Dec +2.9 % and +3.0 %.
+
+    ``sell_edge`` (default 9: never): sell all shares of a side as soon as its
+    best bid, after the fee, is this much over the chance that it wins (0: as
+    soon as the market pays our fair price). It gives up part of the gain for
+    much smaller swings. Hourly windows, five buys as above, sold at the next
+    price somebody got 2 s or more after the signal: 1 Sep - 17 Nov $159 a day
+    with a standard deviation of $199, against $171 and $405 when held to the
+    end; 18 Nov - 20 Dec $42 and $150 against $24 and $360.
+
+    ``both_sides`` 1: buy whichever side is ``value_edge`` or more under its
+    chance to win, also the one that is behind (z bands and the nowcast check
+    don't count then). Only worth it when sold early and with a fresh price:
+    asks of 0.30-0.90, 5c under fair, five buys, sold at fair, $50 each: with a
+    Bitcoin price 1 s old $217 a day (standard deviation $189) in the older
+    windows and $131 ($204) in the newer ones, 5 s old $60 and nothing.
     ``skip_us_open`` 1: no buys in windows that start in the first half hour of
     US stock trading (9:30-10:00 New York time, Monday to Friday), when BTC
     moves more than the minutes before suggest. Over 90 days of BTC seconds
@@ -367,6 +382,8 @@ class LockTaker(StrategyBot):
                 "slow_fair": 0,
                 "max_buys": 1,
                 "rebuy_ms": 0,
+                "sell_edge": 9.0,
+                "both_sides": 0,
                 "skip_us_open": 0,
                 "exit_z": -99.0,
                 "exit_for_ms": 0,
@@ -376,6 +393,8 @@ class LockTaker(StrategyBot):
         super().__init__(**params)
         if self.p["max_buys"] > 1 and (self.p["exit_z"] > -90 or self.p["exit_bid"] > 0):
             raise ValueError("LockTaker: max_buys above 1 is for bots that hold to the end (no exit_z, no exit_bid)")
+        if self.p["both_sides"] and self.p["value_edge"] <= 0:
+            raise ValueError("LockTaker: both_sides needs value_edge")
         self.losing_since: dict[str, int] = {}  # token -> when our side's z last fell below exit_z
         self.minutes = MinuteFeed.of("btc") if self.p["slow_fair"] else None
 
@@ -412,19 +431,24 @@ class LockTaker(StrategyBot):
                 sd = math.sqrt(max(f.sd * f.sd - e2, 0.0) * max(ratio, 1.0) ** 2 + e2)
         return abs(f.mean - f.k) / sd if sd > 0 else float("inf")
 
+    def _leader(self, w: Window, f: Fair, k_src: str, now: int) -> tuple[float | None, float | None]:
+        """(the leader's lead in standard deviations, its chance to win if the minute history says it);
+        (None, None) while that history is needed and missing."""
+        if self.minutes is None or f.secs_left <= 240 or f.k <= 0:
+            return self._z(f, k_src), None
+        return self.minutes.fair.chance(now / 1000, w.end_s, f.mean, f.k) or (None, None)
+
     async def act(self, ctx, w: Window, f: Fair, k_src: str) -> None:
         p = self.p
         now, exact = ctx.now_ms(), k_src in ("official", "chainlink")
+        if w.spent_usd > 0 and p["sell_edge"] < 1 and await self._sell_dear(ctx, w, f, k_src, now):
+            return
         if w.spent_usd > 0 and (max(w.buys, 1) >= p["max_buys"] or now - w.last_buy < p["rebuy_ms"]):
             return await self._hold_or_exit(ctx, w, f, k_src)
-        z = low = self._z(f, k_src)
-        win = None
-        if self.minutes is not None and f.secs_left > 240 and f.k > 0:
-            far = self.minutes.fair.chance(now / 1000, w.end_s, f.mean, f.k)
-            if far is None:
-                return self.hold(ctx, w, "no_minute_history")
-            z, win = far
-            low = z
+        z, win = self._leader(w, f, k_src, now)
+        if z is None:
+            return self.hold(ctx, w, "no_minute_history")
+        low = z
         if p["z_for_ms"] and exact:
             low = self._lasting_z(w, now, f, z)
         if not p["min_secs_left"] <= f.secs_left <= p["max_secs_left"]:
@@ -440,6 +464,8 @@ class LockTaker(StrategyBot):
         info = {"outcome": outcome, "z": z, "mean": f.mean, "k": f.k, "sd": f.sd, "k_src": k_src, "spot_age_ms": age}
         if win is not None:
             info["win"] = win
+        if p["both_sides"]:
+            return await self._buy_cheap(ctx, w, f, 1.0 - leader_wrong(z, f.secs_left) if win is None else win, info)
         if z < p["z_min"]:
             return self.hold(ctx, w, "not_locked", **info)
         if p["z_for_ms"]:
@@ -468,6 +494,49 @@ class LockTaker(StrategyBot):
     def _spot_age(self, now: int) -> int | None:
         prim = self.model.ref.last.get(self.model.ref.primary)
         return now - prim[0] if prim else None
+
+    async def _buy_cheap(self, ctx, w: Window, f: Fair, win: float, info: dict) -> None:
+        """Buy the side, ahead or behind, that costs ``value_edge`` less than its chance to win (the better bargain of two)."""
+        p, best, seen = self.p, None, {}
+        rate = float(rules_of(w.slug).fee.rate)
+        leader = info["outcome"]
+        for outcome, worth in ((leader, win), ("Down" if leader == "Up" else "Up", 1.0 - win)):
+            ask_u = ctx.book(w.token(outcome)).best_ask
+            if ask_u is None:
+                continue
+            ask = seen[f"ask_{outcome.lower()}"] = ask_u / 1e6
+            limit = min(p["max_ask"], max_buy_price(worth, p["value_edge"], rate) or 0.0)
+            if p["min_ask"] <= ask <= limit and (best is None or worth - ask > best[0]):
+                best = (worth - ask, outcome, ask, limit, worth)
+        if best is None:
+            return self.hold(ctx, w, "too_dear" if seen else "no_ask", **{**info, "win": win}, **seen)
+        _, outcome, ask, limit, worth = best
+        did = self.decide(ctx, w, "buy", "cheap", ask=ask, usd=p["usd"], limit=limit, leader=leader,
+                          **{**info, "outcome": outcome, "win": worth})
+        await self.buy_now(ctx, w, w.token(outcome), p["usd"], limit, did)
+
+    async def _sell_dear(self, ctx, w: Window, f: Fair, k_src: str, now: int) -> bool:
+        """Sell a side we hold once the market pays ``sell_edge`` more for it than it is worth."""
+        p, age = self.p, self._spot_age(now)
+        if k_src not in ("official", "chainlink") or f.sd <= 0 or f.secs_left < 60 or age is None or age > p["max_spot_age_ms"]:
+            return False
+        z, win = self._leader(w, f, k_src, now)
+        if z is None:
+            return False
+        win = 1.0 - leader_wrong(z, f.secs_left) if win is None else win
+        up = win if f.mean > f.k else 1.0 - win
+        rate = float(rules_of(w.slug).fee.rate)
+        for outcome, worth in (("Up", up), ("Down", 1.0 - up)):
+            tok = w.token(outcome)
+            shares, bid_u = self.inventory(tok), ctx.book(tok).best_bid
+            limit = min_sell_price(worth, p["sell_edge"], rate)
+            if shares < MIN_SHARES or bid_u is None or limit is None or bid_u / 1e6 < limit:
+                continue
+            did = self.decide(ctx, w, "sell", "dear", outcome=outcome, z=z, win=worth, bid=bid_u / 1e6, limit=limit,
+                              shares=shares, mean=f.mean, k=f.k, sd=f.sd, k_src=k_src)
+            await self.sell_now(ctx, w, tok, shares, limit, did)  # what the bids don't take is tried again next time
+            return True
+        return False
 
     async def _hold_or_exit(self, ctx, w: Window, f: Fair, k_src: str) -> None:
         p = self.p

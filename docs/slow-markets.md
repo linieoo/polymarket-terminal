@@ -43,6 +43,10 @@ it. There it is a little better than the price takers pay (log loss 0.1437 again
   It is one moment a day: 48 days, five buys on a normal day, one loss in ten. The gain is the same with a Bitcoin price
   that is 2 minutes old (+6 %, t 3.8). The daily Up/Down windows (noon to noon) show the same pattern (25 buys, +4 %, t 2.4),
   so v4 trades them too.
+* Out of sample: BTC markets of 21 Sep - 31 Oct, 98 buys, +7.1 % with the direction taken out (t 3.1), 3c or more under
+  fair +8.1 % (t 3.4), both halves up.
+* Selling at our fair price (v4c) halves the gain (+3 % to +4.5 % a buy instead of +7 %) and cuts the swings of a day to a
+  third. Up to five buys 10 minutes apart pay the same per buy as one.
 * The hedge itself is about 14 % too big (regressing results on the hedge gives a slope of 0.86, not 1), which matters for
   sets of trades that all lean one way: Bitcoin fell from $70,000 to $45,000 in these weeks. Results are now read as "what is
   left when Bitcoin's direction paid nothing" (the intercept), v4: +6.7 % (t 3.7).

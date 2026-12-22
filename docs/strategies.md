@@ -191,8 +191,27 @@ behind the fair price were refitted on minutes before 1 September for the older 
 - Ether +1% to +3% (t about 1); 4-hour windows +2% to +4% (t 1 to 2, 100 buys).
 - One wallet lives from this (0x20f35464...): $640,000 of favourites in 30 days, +2.4%, 77% of days up. Its gain rises with
   our edge: +1.7% at 0-1c, +3.6% at 1-2c, +5.1% at 2-3c.
-- Bots: h3 (2c, $50), h3b ($250), h4 (3c, $50), h5 (3c, up to five $20 buys), h6 (5c, up to five $40 buys): `LockTaker` with
-  `slow_fair` 1, hourly windows only.
+- Bots: h3 (2c, $50), h3b ($250), h4 (3c, $50), h5 (3c, up to five $20 buys), h6 (5c, up to five $40 buys), h7 (h5 sold at
+  fair), h8 (either side, 5c, five $20 buys, sold at fair): `LockTaker` with `slow_fair` 1, hourly windows only.
+
+**Selling early makes it calm** (`sell_edge`, bots h7 and h8). Once the market pays our fair price there is no reason left to
+hold. Tested the hard way: the sale happens at the next price somebody really sold at, 2 s or more after the signal, whatever
+it is; decisions on a Bitcoin price 1 s and 3 s old; $50 a buy, up to five buys 5 minutes apart:
+
+| | 1 Sep - 17 Nov: a day / standard deviation / days up | 18 Nov - 20 Dec |
+|---|---|---|
+| favourites 3c under fair, held to the end (h5) | $171 / $405 / 67% | $24 / $360 / 56% |
+| the same, sold at fair (h7) | $159 / $199 / 79% | $42 / $150 / 61% |
+| the same, sold 2c over fair | $172 / $280 / 75% | $59 / $211 / 56% |
+| either side at 30-90c, 5c under fair, sold at fair (h8), price 1 s old | $217 / $189 / 91% | $131 / $204 / 79% |
+| the same with a price 3 s / 5 s old | $157 / $60 | $36 / -$2 |
+
+(Raw dollars, Bitcoin's direction included.) The buys are held for about ten minutes. Underdogs only work like this: with a
+fast price and an early sale. A first test that sold at the very price of the signal looked twice as good and was wrong: the
+best prices of a second belong to whoever is first.
+
+**Resting orders don't beat it.** A bid 3c under our fair price, filled only by takers who sold for less: +2.2% a fill in the
+older windows and +1.6% in the newer ones with a quote 1-2 s old, +0.8% and -0.3% with one 3-5 s old.
 
 **The safe rule at prices real takers paid, 27 Nov - 14 Dec** (1,718 windows of 5 minutes, before the exchange moved to NEX;
 first trade 1-2 s after the signal, a wrong buy costs 89%): g8 +1.8% a buy (t 3.9, 3.0% of the buys wrong), g6 +1.6%, g2 +0.5%,

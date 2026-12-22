@@ -112,6 +112,10 @@ DESC = {
     "h5": "h4 that buys again: up to five $20 buys in an hourly window, 5 minutes apart, 4-50 minutes before the end, on "
           "whichever side is 3c or more under our fair price then. Held to the end.",
     "h6": "h5 that is pickier: 5c or more under our fair price, $40 a buy.",
+    "h7": "h5 that sells again as soon as the market pays our fair price, after about ten minutes on average. Earns about as "
+          "much as h5 in the tests, with half the swings.",
+    "h8": "h7 on both sides: buys whichever side costs 5c or more less than our fair price, also the one that is behind (at "
+          "30-90c), and sells at the fair price. Needs a quick reaction: with prices 5 seconds old the gain is gone.",
     "v1": "Slow value: buys favourites at 60-95c in \"Bitcoin/Ether above\" and \"between\" markets 1-7 days before their "
           "end, when they cost 2c or more less than our fair price, and holds them to the end. $20 a buy, and buys on both "
           "sides of the price so that a 1% move of the coin gains or loses only about $2.",
@@ -119,6 +123,7 @@ DESC = {
     "v3": "v1 that asks for more: at least 4c below our fair price, 2-7 days before the end.",
     "v4": "Last two hours: the same markets and the daily Up/Down, but 15 minutes to 2 hours before they end (noon in New "
           "York), when favourites at 60-98c still cost 2c or more less than our fair price. $20 a buy, held to the end.",
+    "v4c": "v4 that sells as soon as the market pays our fair price. Half the gain of v4 in the tests, a third of its swings.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
@@ -128,7 +133,8 @@ DESC = {
            "Worst case a few cents per pair.",
 }
 KEY_PARAMS = ("series", "min_price", "max_price", "min_ask", "max_ask", "edge_min", "half_spread", "usd",
-              "max_order_usd", "max_window_usd", "only_last_s", "value_edge", "max_buys", "z_min", "z_min_95", "z_min_98", "z_for_ms", "exit_z",
+              "max_order_usd", "max_window_usd", "only_last_s", "value_edge", "max_buys", "sell_edge", "both_sides",
+              "z_min", "z_min_95", "z_min_98", "z_for_ms", "exit_z",
               "vol_model", "min_move_bp")
 
 
