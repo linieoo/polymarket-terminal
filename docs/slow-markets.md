@@ -153,4 +153,6 @@ at markets in their last three hours four times a second over a websocket (`slow
 by asking when that is down), one telemetry file `data/paper-slow/telemetry.jsonl` that keeps positions over restarts. The dashboard reads it with
 `--steady data/paper-slow`. `marks` rows (every 10 minutes: fair price, bid, ask of every market) and `open_value`
 rows (exposure per coin) are there to judge the bots without the luck: subtract the exposure times the coin's move. `gap` rows
-say how long and how many dollars were offered 3c or more under the fair price.
+say how long and how many dollars were offered 3c or more under the fair price, `later` rows what a bought share was worth
+1, 5 and 30 seconds after the buy: a price of ours that was only late shows there at once. `wait_s` makes a bot wait until
+an offer has been cheap for that long (v9s, v10s).

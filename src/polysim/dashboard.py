@@ -140,9 +140,12 @@ DESC = {
           "4-hour windows of four coins). Either side, 4c or more under our fair price, $20 to $60, sold at the fair "
           "price. In the test from September to December every week was up.",
     "v9b": "v9 with $100 to $300 a buy, to see how much money fits into these markets.",
+    "v9s": "v9, but an offer must have been there for a second: right after a jump the market can know the new price before we do, "
+           "and what looks cheap is not.",
     "v10": "15-minute windows of Ether, Solana and XRP (their fee is a fifth of Bitcoin's): either side, 4c or more under our "
            "fair price, $20 to $60, up to five buys a minute apart, sold at the fair price. In the test on XRP it earned 6 % a "
            "buy with prices half a second old and nothing with prices 5 seconds old, so it shows whether we are fast enough.",
+    "v10s": "v10, but an offer must have been there for 0.6 seconds.",
     "v11": "v10 for Bitcoin's 15-minute windows, where the fee is higher and others are faster.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "

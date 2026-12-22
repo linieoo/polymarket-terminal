@@ -413,6 +413,30 @@ def test_four_hour_windows_follow_new_yorks_clock():
         assert asked[-1].endswith(f"slug=btc-updown-4h-{int(start.timestamp())}")
 
 
+def test_an_offer_can_be_required_to_last_and_buys_are_looked_back_at(tmp_path):
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}])
+    net.t = END - 3600
+    kw = dict(min_hours=0.2, max_hours=3, min_price=0.3, edge_min=0.04, max_exposure=500)
+    sp = service(tmp_path, net, SlowBot.make("v9", **kw), SlowBot.make("v9s", wait_s=1, **kw))
+    net.book("a-Y", 0.40, 0.42)
+    net.book("a-N", 0.57, 0.59)
+    sp.look()
+    bought = lambda: [r["bot_id"] for r in rows(tmp_path, "fill")]
+    assert bought() == ["v9"]
+    net.t += 0.5
+    sp.look(near=True)
+    assert bought() == ["v9"]
+    net.t += 0.6
+    sp.look(near=True)
+    assert bought() == ["v9", "v9s"]
+    for dt in (4, 26, 3):
+        net.t += dt
+        sp.look(near=True)
+    v9, v9s = rows(tmp_path, "later")
+    assert (v9["bot_id"], v9["paid"], v9["after_s"]) == ("v9", 0.4224, [1, 5, 30]) and len(v9["fair"]) == len(v9s["fair"]) == 3
+    assert all(f == pytest.approx(sp.fair["a"], abs=0.01) for f in v9["fair"] + v9s["fair"])
+
+
 def test_a_new_quarter_hour_window_is_found_and_traded(tmp_path):
     def window(start):
         slug = f"xrp-updown-15m-{int(start)}"

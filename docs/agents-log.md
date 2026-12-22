@@ -121,3 +121,8 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New `slowfeed.py`: order books (over the recorder's connection code) and Binance trades for markets in their last three hours, in memory only. The slow bots look at them four times a second; a fill is still what the exchange's own `/books` answer says 0.3 s after the decision. Without the feed they ask every 2 s as before (`--no-feed`).
 - v9 and v9b also trade the 4-hour windows of Ether, Solana and XRP: the rule held there too (docs/slow-markets.md).
 - Nothing to do for the weather bots.
+
+## 2026-12-22 04:20 UTC · claude · 15-minute windows and patience in polysim-slow
+
+- New bots v10 (15-minute windows of Ether, Solana, XRP, fee 0.01), v11 (Bitcoin's, fee 0.05), v9s and v10s (only offers that have been cheap for 1 and 0.6 seconds: `wait_s`).
+- New telemetry rows `later`: what a bought share was worth 1, 5 and 30 seconds after the buy.
