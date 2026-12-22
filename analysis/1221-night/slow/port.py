@@ -4,15 +4,15 @@ from vsize import buys; import vexit
 rd=lambda f:pd.read_pickle(f)
 def trades(A,minl,**k):
     P=buys(A,**k); r=vexit.sell(A,P,0.,nxt=2,minl=minl); r["avail"]=(P["size"]*P.q).values; r["edge"]=P.edge.values; return r
-H=dict(gap=300,nmax=5,l0=4,l1=50,q0=.3,q1=.9,m=.05); H4=dict(H,m=.04); N=dict(q0=.3,q1=.95,m=.04,gap=600,nmax=5,l0=15,l1=175); F=dict(gap=300,nmax=5,l0=8,l1=180,q0=.3,q1=.9,m=.04); K=dict(gap=300,nmax=5,l0=4,l1=110,q0=.3,q1=.95,m=.03)
+H=dict(gap=300,nmax=5,l0=4,l1=50,q0=.3,q1=.9,m=.04); H4=H; N=dict(q0=.3,q1=.95,m=.04,gap=600,nmax=5,l0=15,l1=175); F=dict(gap=300,nmax=5,l0=8,l1=180,q0=.3,q1=.9,m=.04); K=dict(gap=300,nmax=5,l0=4,l1=110,q0=.3,q1=.95,m=.04)
 def sets(period):
     if period=="new":
-        hc=pickle.load(open("hc.pkl","rb")); o={"hourly BTC":trades(hc[3],1.,**H),"hourly ETH":trades(rd("w4-1h-eth.pkl"),1.,**H4),"noon BTC+ETH":trades(rd("B3h.pkl"),2.,**N),"noon SOL":trades(rd("oos-n-sol.pkl")[3],2.,**N),"4-hour BTC":trades(rd("w4-4h-btc.pkl"),2.,**F)}
+        hc=pickle.load(open("hc.pkl","rb")); o={"hourly BTC":trades(hc[3],1.,**H),"hourly ETH":trades(rd("w4-1h-eth.pkl"),1.,**H4),"noon BTC+ETH":trades(rd("B3h.pkl"),2.,**N),"noon SOL":trades(rd("oos-n-sol.pkl")[3],2.,**N),"4-hour BTC":trades(rd("w4-4h-btc.pkl"),2.,**F),"hourly SOL":trades(rd("win-u-sol.pkl")[1],1.,**H4)}
         for c in ("btc","eth"):
             if os.path.exists(f"hs-{c}.pkl"): o["strikes "+c.upper()]=trades(rd(f"hs-{c}.pkl")[3],1.,**K)
         a,b=pd.Timestamp("2026-11-18").timestamp(),pd.Timestamp("2026-12-21").timestamp()
     else:
-        o={"hourly BTC":trades(rd("oos-h-btc.pkl")[3],1.,**H),"hourly ETH":trades(rd("oos-h-eth.pkl")[3],1.,**H4),"noon BTC":trades(rd("oos-n-btc.pkl")[3],2.,**N),"noon ETH":trades(rd("oos-n-eth.pkl")[3],2.,**N)}; a,b=pd.Timestamp("2026-09-17").timestamp(),pd.Timestamp("2026-11-01").timestamp()
+        o={"hourly BTC":trades(rd("oos-h-btc.pkl")[3],1.,**H),"hourly ETH":trades(rd("oos-h-eth.pkl")[3],1.,**H4),"noon BTC":trades(rd("oos-n-btc.pkl")[3],2.,**N),"noon ETH":trades(rd("oos-n-eth.pkl")[3],2.,**N),"4-hour BTC":trades(rd("win-f-btc.pkl")[1],2.,**F),"hourly SOL (Oct)":trades(rd("win-h-sol.pkl")[1],1.,**H4),"hourly XRP (Oct)":trades(rd("win-h-xrp.pkl")[1],1.,**H4)}; a,b=pd.Timestamp("2026-09-17").timestamp(),pd.Timestamp("2026-11-01").timestamp()
     return {k:v[(v.ts>=a)&(v.ts<b)] for k,v in o.items()},(b-a)/86400
 if __name__=="__main__":
     caps=[float(x) for x in sys.argv[1:]] or [20.,50.]
