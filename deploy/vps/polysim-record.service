@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 User=__USER__
 WorkingDirectory=__REPO__
-ExecStart=__VENV__/bin/polysim-record --out data/raw
+ExecStart=__VENV__/bin/polysim-record --out data/raw --series 5m,15m,1h,4h
 Restart=always
 RestartSec=5
 TimeoutStopSec=30

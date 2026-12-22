@@ -97,6 +97,11 @@ DESC = {
     "g9": "g8 with a stop: it sells at once when the price of its share falls to 50c. A wrong buy then costs about half "
           "of the stake instead of nearly all of it; now and then a right one is sold too.",
     "a1g": "a1fav on the corrected price model: a test of whether any mid-window edge is left once the model is right.",
+    "h1": "g8 on hourly and 4-hour windows: buys the leader in the last four minutes once the result is all but decided, up "
+          "to 98c, $50. These windows pay a fifth of the fee and fewer bots trade them.",
+    "h2": "Hourly value: in the last four minutes of an hourly or 4-hour window it buys the favourite whenever its price is 1c "
+          "or more under the measured chance that this lead holds. Loses about one buy in ten, $50, held to the end.",
+    "h2b": "h2 at $250 per buy, to see how much these smaller markets can take.",
     "v1": "Slow value: buys favourites at 60-95c in \"Bitcoin/Ether above\" and \"between\" markets 1-7 days before their "
           "end, when they cost 2c or more less than our fair price, and holds them to the end. $20 a buy, and buys on both "
           "sides of the price so that a 1% move of the coin gains or loses only about $2.",

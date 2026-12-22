@@ -6,8 +6,10 @@ it here (or load an override file) and the change is versioned with the code.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
+
+from .windows import slug_window
 
 RULES_VERSION = "2026-12-14"
 
@@ -91,6 +93,15 @@ BTC_UPDOWN = MarketRules(
     # nex/whats-different, checked 2026-12-14). Start of the window assumed.
     taker_delay_changes=((1797606000000, 100),),
 )
+# "Crypto: all other markets", hourly and longer windows included, pay a fifth of the 5m/15m fee
+# (https://docs.polymarket.com/trading/fees.md, checked 2026-12-22)
+CRYPTO_OTHER = replace(BTC_UPDOWN, fee=FeeSchedule(rate=Decimal("0.01")))
+
+
+def rules_of(slug: str) -> MarketRules:
+    """The rules of an Up/Down market, from its slug."""
+    w = slug_window(slug)
+    return CRYPTO_OTHER if w and w[1] > 900 else BTC_UPDOWN
 
 
 @dataclass(frozen=True)

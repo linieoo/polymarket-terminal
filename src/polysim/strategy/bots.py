@@ -37,7 +37,8 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from .base import MIN_SHARES, TICK, StrategyBot, Window, kelly_fraction, max_buy_price, taker_fee
-from .fair import Fair, norm_cdf, norm_ppf
+from .fair import Fair, leader_wrong, norm_cdf, norm_ppf
+from ..config import rules_of
 from ..events import BookSnapshot, LevelUpdate, PriceTick
 
 NEW_YORK = ZoneInfo("America/New_York")
@@ -315,6 +316,13 @@ class LockTaker(StrategyBot):
     break (0 = not asked). Most wrong buys come in the first seconds of a
     spike: with 3000 (10-240 s left) 3 of 506 windows were wrong instead of
     11 of 715, for 13 % less in total.
+    ``value_edge`` > 0: the price may be anything up to ``max_ask`` that is at
+    least this much, after the fee, under the chance that this leader wins
+    (``leader_wrong``, measured on 25,000 windows); the z bands above don't
+    count then. Made for hourly windows, whose takers sell favourites too
+    cheap: 790 of them, 18 Nov - 20 Dec, z >= 0.5, one $50 buy at the first
+    price a real taker paid: +5.3 % a buy (t 2.1-2.4), 11 % of the buys lost.
+    In 5-minute windows prices match these chances and there is nothing to buy.
     ``skip_us_open`` 1: no buys in windows that start in the first half hour of
     US stock trading (9:30-10:00 New York time, Monday to Friday), when BTC
     moves more than the minutes before suggest. Over 90 days of BTC seconds
@@ -339,6 +347,7 @@ class LockTaker(StrategyBot):
                 "z_min_95": 0.0,
                 "z_min_98": 0.0,
                 "z_for_ms": 0,
+                "value_edge": 0.0,
                 "skip_us_open": 0,
                 "exit_z": -99.0,
                 "exit_for_ms": 0,
@@ -348,9 +357,12 @@ class LockTaker(StrategyBot):
         super().__init__(**params)
         self.losing_since: dict[str, int] = {}  # token -> when our side's z last fell below exit_z
 
-    def _dearest(self, z: float) -> float:
+    def _dearest(self, z: float, w: Window, secs_left: float) -> float:
         """The highest price this z is sure enough for."""
         p = self.p
+        if p["value_edge"] > 0:
+            rate = float(rules_of(w.slug).fee.rate)
+            return min(p["max_ask"], max_buy_price(1.0 - leader_wrong(z, secs_left), p["value_edge"], rate) or 0.0)
         z95 = p["z_min_95"] or p["z_min"]
         return p["max_ask"] if z >= (p["z_min_98"] or z95) else min(p["max_ask"], 0.98 if z >= z95 else 0.95)
 
@@ -414,7 +426,7 @@ class LockTaker(StrategyBot):
         ask = ask_u / 1e6
         if not p["min_ask"] <= ask <= p["max_ask"]:
             return self.hold(ctx, w, "ask_out_of_range", ask=ask, **info)
-        limit = self._dearest(low)
+        limit = self._dearest(low, w, f.secs_left)
         if ask > limit:
             return self.hold(ctx, w, "too_dear_for_z", ask=ask, limit=limit, **info)
         did = self.decide(ctx, w, "buy", "locked", ask=ask, usd=p["usd"], limit=limit, **info)

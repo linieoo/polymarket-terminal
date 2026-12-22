@@ -50,6 +50,22 @@ def t5_cdf(z: float) -> float:
     return 0.5 + (th + math.sin(th) * c * (1.0 + 2.0 / 3.0 * c * c)) / math.pi
 
 
+# Logistic fit of "the leader lost" on 25,000 five-minute windows, 22 Sep - 14 Dec 2026 (exact Chainlink
+# seconds, US open left out): constant, a, a·u, a·u², z, z·u, z², u, u², e, z·e with a = the t5 tail's log odds,
+# u = ln(left / 60), e = how far into the last minute (0-1). Script: analysis-data analysis/1221-night/pcal.py
+WRONG = (-0.28303, 0.67178, 0.00124, -0.03758, -0.80828, -0.01944, -0.05745, 0.21057, -0.0263, -0.34043, -0.30797)
+
+
+def leader_wrong(z: float, secs_left: float) -> float:
+    """How often a leader ``z`` sds ahead (corrected model) lost, for the last four minutes of a window.
+    About half of what the model's own tail says at z 2-3: the model is careful there."""
+    left = min(max(secs_left, 10.0), 240.0)
+    tail = min(max(1.0 - t5_cdf(abs(z)), 1e-6), 0.5)
+    a, u, e, z = math.log(tail / (1.0 - tail)), math.log(left / 60.0), max(0.0, 60.0 - left) / 60.0, min(abs(z), 6.0)
+    x = sum(c * v for c, v in zip(WRONG, (1.0, a, a * u, a * u * u, z, z * u, z * z, u, u * u, e, z * e)))
+    return 1.0 / (1.0 + math.exp(-x))
+
+
 def norm_ppf(p: float) -> float:
     """Inverse of the normal CDF (Acklam's rational approximation, |error| < 1.2e-9)."""
     if not 0.0 < p < 1.0:
@@ -473,4 +489,4 @@ class TwapModel:
         return Fair(p_up=p, mean=mean, sd=sd, k=k, secs_left=secs_left)
 
 
-__all__ = ["Fair", "RefPrice", "SecondTape", "TwapModel", "logit", "norm_cdf", "norm_ppf", "pool", "sigmoid", "t5_cdf", "TWAP_S"]
+__all__ = ["Fair", "RefPrice", "SecondTape", "TwapModel", "leader_wrong", "logit", "norm_cdf", "norm_ppf", "pool", "sigmoid", "t5_cdf", "TWAP_S"]

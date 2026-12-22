@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
+from .config import rules_of
 from .engine import SimExchange, make_order
 from .events import FeedEvent
 from .feed import frame_data, is_frame, parse_data, read_records
@@ -83,7 +84,7 @@ def replay(paths: list[str] | list[Path], bots: dict[str, object] | None = None,
             ids = json.loads(ids) if isinstance(ids, str) else (ids or [])
             cid = m.get("conditionId") or rec.get("slug", "")
             if ids and cid not in ex.markets:
-                ex.register_market(cid, tuple(ids))
+                ex.register_market(cid, tuple(ids), rules_of(rec.get("slug") or m.get("slug", "")))
             continue
         if not is_frame(rec):
             continue

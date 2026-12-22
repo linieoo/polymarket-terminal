@@ -116,6 +116,19 @@ as strict as our real Chainlink setup, so read the ratios, not the levels):
 | z >= 2 | 1.2% | 2.0% | 1.6% | 1.0% |
 | z >= 3 | 0.2% | 0.5% | 0.4% | 0.2% |
 
+The same on 85 days of exact Chainlink seconds with the model as it runs live
+(25,476 windows, 22 Sep - 20 Dec, US open left out). This is the table to plan with:
+
+| Leader at | wrong, 14-20 Dec | wrong, 85 days | ... after 3 s without a break | US open |
+|---|---|---|---|---|
+| z >= 1.5 | 1.3-2.6% | 2.3% | 1.8% | 4.7% |
+| z >= 1.75 | | 1.3% | 1.0% | 2.9% |
+| z >= 2 | 0.4-0.5% | 0.8% | 0.5% | 1.6% |
+| z >= 3 | | 0.1% | 0.1% | |
+
+`fair.leader_wrong(z, seconds left)` is the formula fitted on them. 17 more inputs (momentum, volatility ratios,
+jumps, hour, weekend, how far the exchanges stand from Chainlink) did not forecast better on days they had not seen.
+
 - *First half hour of US stocks* (9:30-10:00 New York, weekdays): 11.0% wrong
   at z >= 1.5 against 4.6%, 3.9% at z >= 2 against 1.8%. Hence `skip_us_open`.
 - *Very calm markets* (under 3 bp a minute, a fifth of the 90 days, none of the
@@ -125,6 +138,28 @@ as strict as our real Chainlink setup, so read the ratios, not the levels):
   against 1.4%), but adding them to the volatility did not forecast better on
   the other half of the days. BTC neither trends nor reverts over the minutes
   of a window (R2 0.1-0.8%).
+
+**Hourly and 4-hour windows** settle like the 5-minute ones (Chainlink's 60 s average, start against end) but pay a
+fifth of the fee (0.01 instead of 0.05) and draw fewer bots. All 790 hourly BTC windows since the series started on
+18 Nov, at prices real takers paid in the last four minutes:
+
+| Side bought, by z | Windows | Paid | Won | Per share after the fee |
+|---|---|---|---|---|
+| underdog, z -1 to 0 | 213 | 31.7c | 24.0% | -7.9c |
+| favourite, z 0-0.5 | 146 | 63.3c | 66.1% | +2.5c |
+| z 0.5-1 | 210 | 83.5c | 87.6% | +4.0c |
+| z 1-1.5 | 269 | 92.0c | 94.4% | +2.3c |
+| z 1.5-2 | 296 | 96.9c | 98.9% | +2.0c |
+| z 2-3 | 330 | 98.6c | 98.6% | 0 |
+
+- One $50 buy per window: the safe rule (z >= 1.5, 85-98c) 261 buys, 4 lost, +2.35% (t 2.9), about twice what it
+  earns in 5-minute windows; any favourite priced under `leader_wrong`'s chance (z >= 0.5) 293 buys, 29 lost, +5.4%
+  (t 2.4), first half +8.5%, second half +2.3%.
+- The cheap prices last: buying at a later taker's price, 2, 5, 10 or 20 seconds on, gave the same result. Takers
+  spent a median of $350 per window at such prices, so this is good for a few hundred dollars a window, not more.
+- 791 hourly Ether windows show the same picture (z 0.5-1: +6.0c, z 1-1.5: +1.7c, underdogs -5.4c). Before the last four
+  minutes there is nothing (-0.5 to -1c). 4-hour windows look alike, with too few trades to say more (19 safe buys, none lost).
+- Bots: h1 (g8's rules), h2 (`value_edge` 0.01, held to the end), h2b (h2 at $250), all on 1h and 4h windows.
 
 **Tested on 21 Dec and dropped** (17-21 Dec telemetry, prices real takers
 paid, and order-book tapes with the exact 145 ms from decision to fill):

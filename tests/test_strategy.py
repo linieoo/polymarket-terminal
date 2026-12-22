@@ -1062,6 +1062,12 @@ def test_lock_taker_pays_more_only_when_surer_and_waits_before_it_sells():
     for z, limit in ((1.6, "0.95"), (1.8, "0.98"), (2.0, "0.990")):  # the order never pays more than its z allows
         w.spent_usd, b.pos = 0.0, {}
         assert act(z, 0.94) == "locked" and sent[-1]["max_price"] == limit
+    # value_edge: any price that is this much under the measured chance (z 1, 60 s left: 92.0 %), z bands or not
+    b.p.update(value_edge=0.01, min_ask=0.5, z_min=0.5)
+    w.spent_usd, b.pos, sent[:] = 0.0, {}, []
+    assert act(1.0, 0.92) == "too_dear_for_z" and not sent
+    assert act(1.0, 0.75) == "locked" and sent[-1]["max_price"] == "0.90"
+    b.p.update(value_edge=0.0, min_ask=0.8, z_min=1.5)
     w.spent_usd, b.pos, sent[:] = 50.0, {"U": 53.0}, []
     assert act(-0.6) == "maybe_losing"
     now[0] += 2000
@@ -1428,4 +1434,13 @@ def test_the_safe_bot_trades_an_hourly_window_with_its_own_price_to_beat(tmp_pat
                                                  max_spot_age_ms=60000, need_nowcast=0)}, sink_path=tmp_path / "t.jsonl")
     fills = recs(tmp_path / "t.jsonl", "fill")
     assert len(fills) == 1 and fills[0]["asset"] == "UH" and fills[0]["price_u"] == 930_000
+    assert float(fills[0]["fee"]) == pytest.approx(0.01 * 0.93 * 0.07 * fills[0]["size_u"] / 1e6, abs=2e-5)  # 5m pays 0.05
     assert recs(tmp_path / "t.jsonl", "window_end")[0]["series"] == "1h"
+
+
+def test_measured_chance_that_a_leader_loses():
+    from polysim.strategy.fair import leader_wrong
+    assert leader_wrong(2.0, 60) == pytest.approx(0.00995, abs=2e-5) and leader_wrong(-1.0, 240) == pytest.approx(0.1095, abs=1e-4)
+    for left in (5, 30, 60, 120, 240, 900):
+        chances = [leader_wrong(z, left) for z in (0.3, 0.5, 1, 1.5, 2, 3, 5, 9)]
+        assert chances == sorted(chances, reverse=True) and 0 < chances[-1] and chances[0] < 0.5

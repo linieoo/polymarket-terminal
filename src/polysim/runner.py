@@ -54,6 +54,7 @@ from typing import Any, Callable
 
 from .api import (AcceptedOrder, CancelOrdersResponse, PaperClient, RejectedOrder, answer_from_reply,
                   open_order_view)
+from .config import rules_of
 from .engine import SimExchange
 from .events import BID, BookSnapshot, FeedEvent, LevelUpdate, PriceTick, WindowInfo
 from .feed import frame_data, parse_data, read_records
@@ -620,8 +621,9 @@ def _register(ex: SimExchange, venue: PaperVenue, rec: dict) -> None:
     cid = m.get("conditionId") or rec.get("slug", "")
     if not ids or cid in ex.markets:
         return
-    ex.register_market(cid, tuple(ids))
-    venue.markets[cid] = {"slug": rec.get("slug") or m.get("slug", ""), "tokens": list(ids), "outcomes": list(outs),
+    slug = rec.get("slug") or m.get("slug", "")
+    ex.register_market(cid, tuple(ids), rules_of(slug))
+    venue.markets[cid] = {"slug": slug, "tokens": list(ids), "outcomes": list(outs),
                           "end": m.get("endDate"), "start": m.get("eventStartTime")}
     for a, name in zip(ids, outs):
         venue.outcomes[a] = name

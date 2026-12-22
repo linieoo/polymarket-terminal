@@ -33,6 +33,7 @@ fi
 mkdir -p "$REPO/data/raw" "$REPO/data/prices"
 [ -e "$REPO/data/paper.env" ] || cp "$REPO/deploy/vps/paper.env.example" "$REPO/data/paper.env"
 [ -e "$REPO/data/replay.env" ] || cp "$REPO/deploy/vps/replay.env.example" "$REPO/data/replay.env"
+[ -e "$REPO/data/slow.env" ] || cp "$REPO/deploy/vps/slow.env.example" "$REPO/data/slow.env"
 for f in polysim-record.service polysim-prices.service polysim-prune.service polysim-prune.timer polysim-paper.service \
          polysim-replays.service polysim-replays.timer polysim-side.service polysim-slow.service polysim-pack.service polysim-pack.timer \
          polysim-wallets.service; do
