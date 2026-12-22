@@ -140,7 +140,9 @@ jumps, hour, weekend, how far the exchanges stand from Chainlink) did not foreca
   of a window (R2 0.1-0.8%).
 
 **Hourly and 4-hour windows** settle like the 5-minute ones (Chainlink's 60 s average, start against end) but pay a
-fifth of the fee (0.01 instead of 0.05) and draw fewer bots. All 790 hourly BTC windows since the series started on
+fifth of the fee (0.01 instead of 0.05) and draw fewer bots. **The 1 % only applies since 21 November 2026, before
+that these markets cost 7 % like all others. All results here from before that day charge 1 % and are too good by 0.06·p·(1−p)
+a share and side, 1.5c at 50c** (found 22 December; the calm rules with the right fee: slow-markets.md). All 790 hourly BTC windows since the series started on
 18 Nov, at prices real takers paid in the last four minutes:
 
 | Side bought, by z | Windows | Paid | Won | Per share after the fee |
