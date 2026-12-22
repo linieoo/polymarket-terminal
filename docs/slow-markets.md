@@ -87,10 +87,9 @@ it. There it is a little better than the price takers pay (log loss 0.1437 again
 
 "Bitcoin above 45,800 on December 21, 10PM ET?": 24 events a day with about 20 strikes for Bitcoin and 16 for Ether, open for
 the two hours before, settled on the close of Binance's hourly candle, fee 0.01. About $43,000 a day is traded on Bitcoin's and
-$17,000 on Ether's. The same fair price finds bargains here more often than anywhere else. Ten days (12 to 21 December, 886
-strikes, 9,800 trades), prices real takers paid, up to five buys a strike 5 minutes apart, sold as soon as somebody sold at our
-fair price or more (the sale is booked at the next print, at least 2 seconds later), Bitcoin price 1 to 5 s old, Bitcoin's
-direction taken out:
+$17,000 on Ether's. The same fair price finds bargains here more often than anywhere else. The table is from the first ten days
+we had (12 to 21 December: prices real takers paid, up to five buys a strike 5 minutes apart, sold as soon as somebody sold at
+our fair price or more, the sale booked at the next print, Bitcoin price 1 to 5 s old, Bitcoin's direction taken out):
 
 | gap to the fair price | buys | a buy earns |
 | --- | --- | --- |
@@ -100,25 +99,49 @@ direction taken out:
 | 3 to 4c | 99 | +4.8 % (t 3.7) |
 | 4c and more | 205 | +10.3 % (t 4.9) |
 
-It works at 5 to 15 and at 50 to 110 minutes before the end, at every time of day and on 8 of 9 days, and as well with prices 5
-seconds old (+10.2 %) as with fresh ones (+9.7 %). Only the amounts are small: takers spent $1,300 a day at gaps of 4c and more, a
-typical trade is $15. Bot v8 ($20 to $60, all offers at 3c and more), v8w also buys long shots from 5c.
+The 24 days before, which the rule was not made from, say the same: over all 34 days (18 November to 21 December) 1,012 buys at 4c
+and more earned +8.5 % each (t 8.0), +8.4 % with prices 5 seconds old. Ether, 13 days: 100 buys, +7.7 % (t 2.0). Only the amounts are
+small: takers spent $1,650 a day at gaps of 4c and more, a typical trade is $15. Bot v8 ($20 to $60, all offers at 3c and more), v8w
+also buys long shots from 5c.
+
+## The rule in every slower market
+
+Either side at 30 to 90c, 4c or more under the fair price, up to five buys 5 minutes apart, sold at the fair price, Bitcoin (coin)
+price 3 s old, direction taken out:
+
+| market | days | buys | a buy earns |
+| --- | --- | --- | --- |
+| Bitcoin strikes at every full hour (to 95c) | 18 Nov - 21 Dec | 922 | +9.0 % (t 8.0) |
+| Ether strikes at every full hour (to 95c) | 9 - 21 Dec | 100 | +8.8 % (t 2.6) |
+| Bitcoin 4-hour windows | 1 Sep - 17 Nov | 1,648 | +5.6 % (t 11.6) |
+| | 1 - 20 Dec | 242 | +3.7 % (t 3.0) |
+| Bitcoin hourly windows | 1 Sep - 17 Nov | 4,924 | +5.4 % (t 17.5) |
+| | 18 Nov - 20 Dec | 1,351 | +2.1 % (t 3.9) |
+| Ether hourly windows | 17 Sep - 17 Nov | 1,840 | +6.8 % (t 12.2) |
+| | 18 Nov - 20 Dec | 624 | +4.9 % (t 4.5) |
+| Solana hourly windows | 1 Oct - 17 Nov | 475 | +6.5 % (t 3.5) |
+| | 18 Nov - 21 Dec | 207 | +4.9 % (t 2.2) |
+| XRP hourly windows | 7 Oct - 17 Nov | 160 | +6.7 % (t 2.9) |
+| Bitcoin daily window, last 3 hours | 1 Sep - 17 Nov | 118 | +8.2 % (t 7.0) |
+| Ether daily window, last 3 hours | 1 Sep - 17 Nov | 96 | +5.8 % (t 1.9) |
+
+5-minute windows of XRP, Dogecoin, BNB, HYPE, Ether and Solana: nothing (XRP looked good for nine days and lost it all in the next
+three).
 
 ## All rules together
 
-Hourly windows, strikes at noon and at every full hour and Bitcoin's 4-hour windows, either side, sold at fair, Bitcoin price 2
-to 3 s old. A buy is at most the given stake and never more than the real taker got, so this is what being first in line for
-those shares would have paid (hourly strikes only from 12 December):
+A buy is at most the given stake and never more than the real taker got, so this is what being first in line for those shares
+would have paid. 17 September to 20 December, 95 days, 12,205 buys, fees paid, Bitcoin's direction not taken out:
 
-| | stake up to | turnover a day | earned a day | swing (sd) | days up | worst day |
-| --- | --- | --- | --- | --- | --- | --- |
-| 17 Sep - 31 Oct | $20 | $1,222 | $90 ($81 direction-free) | $92 | 82 % | -$165 |
-| | $50 | $1,736 | $137 ($113) | $144 | 84 % | -$194 |
-| 18 Nov - 20 Dec | $20 | $1,062 | $64 ($49) | $120 | 67 % | -$55 |
-| | $50 | $1,529 | $89 ($71) | $169 | 70 % | -$86 |
+| stake up to | turnover a day | earned a day | swing (sd) | days up | weeks up | worst day | deepest fall |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| $20 | $1,726 | $112 | $129 | 84 % | 14 of 14 | -$165 | -$165 |
+| $50 | $2,465 | $168 | $193 | 82 % | 14 of 14 | -$163 | -$163 |
 
-Bigger stakes add little, because there are not more shares at those prices ($200: $101 to $152 a day direction-free). Bot v9
-trades all of these markets from one $1,000 balance.
+September +$94 a day, October +$137, November +$114, December +$85 (stake $20). The money works for minutes: on average $22 is in open
+positions, hardly ever more than $110. Bigger stakes add little, because there are not more shares at those prices. In reality others
+want the same shares: what part of them our bots get is what the paper run has to show. Bot v9 trades all of these markets from one
+$1,000 balance, v9b with $100 to $300 a buy.
 
 ## Running
 

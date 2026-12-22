@@ -104,3 +104,8 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 ## 2026-12-22 03:28 UTC · claude · v8: strikes at every full hour
 
 - New market type in `polysim-slow`: "Bitcoin/Ethereum above ... on <day>, <hour> ET?" (`kinds=strikes`, found by slug every hour). Bots v8 and v8w; tests and numbers in docs/slow-markets.md.
+
+## 2026-12-22 03:52 UTC · claude · v9 and v9b: every slower market in one bot
+
+- v9 (since 03:38 UTC) trades noon strikes, hourly strikes, hourly and 4-hour windows from one balance; v9b is the same with $100 to $300 a buy. Tests over 95 days: docs/slow-markets.md, "All rules together".
+- `polysim-slow` settings `by_kind` (hours and coins per kind of market) and `usd_top` (stake grows with the gap).
