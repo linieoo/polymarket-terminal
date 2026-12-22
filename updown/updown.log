@@ -1,3 +1,24 @@
 01:18:25 btc 1h 1225 windows, 819 found
 01:18:30 btc 4h 307 windows, 304 found
 01:18:31 btc 1d 51 windows, 34 found
+01:18:50 eth 1h 1225 windows, 817 found
+01:18:54 eth 4h 307 windows, 304 found
+01:18:55 eth 1d 51 windows, 33 found
+01:18:57 fee-rate btc-1h {"base_fee": 1000}
+01:18:57 fee-rate btc-4h {"base_fee": 1000}
+01:18:57 fee-rate btc-1d {"base_fee": 1000}
+01:18:58 fee-rate eth-1h {"base_fee": 1000}
+01:18:58 fee-rate eth-4h {"base_fee": 1000}
+01:18:58 fee-rate eth-1d {"base_fee": 1000}
+01:18:59 fee-rate hit {"base_fee": 1000}
+01:18:59 fee-rate above {"base_fee": 1000}
+01:18:59 fee-rate price-on {"base_fee": 1000}
+01:18:59 fee-rate updown-5m {"base_fee": 1000}
+01:19:00 fee-rate updown-15m {"base_fee": 1000}
+01:23:30 updown-1h-btc.csv.zst 819 markets
+01:25:59 updown-4h-btc.csv.zst 304 markets
+01:26:24 updown-1d-btc.csv.zst 34 markets
+01:30:55 updown-1h-eth.csv.zst 817 markets
+01:32:37 updown-4h-eth.csv.zst 304 markets
+01:32:53 updown-1d-eth.csv.zst 33 markets
+01:32:53 done
