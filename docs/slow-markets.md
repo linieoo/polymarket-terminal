@@ -100,7 +100,7 @@ our fair price or more, the sale booked at the next print, Bitcoin price 1 to 5 
 | 4c and more | 205 | +10.3 % (t 4.9) |
 
 The 24 days before, which the rule was not made from, say the same: over all 34 days (18 November to 21 December) 1,012 buys at 4c
-and more earned +8.5 % each (t 8.0), +8.4 % with prices 5 seconds old. Ether, 13 days: 100 buys, +7.7 % (t 2.0). Only the amounts are
+and more earned +8.5 % each (t 8.0), +8.4 % with prices 5 seconds old. Ether, 34 days: 507 buys, +6.0 % (t 3.6). Only the amounts are
 small: takers spent $1,650 a day at gaps of 4c and more, a typical trade is $15. Bot v8 ($20 to $60, all offers at 3c and more), v8w
 also buys long shots from 5c.
 
@@ -112,9 +112,12 @@ price 3 s old, direction taken out:
 | market | days | buys | a buy earns |
 | --- | --- | --- | --- |
 | Bitcoin strikes at every full hour (to 95c) | 18 Nov - 21 Dec | 922 | +9.0 % (t 8.0) |
-| Ether strikes at every full hour (to 95c) | 9 - 21 Dec | 100 | +8.8 % (t 2.6) |
+| Ether strikes at every full hour (to 95c) | 18 Nov - 21 Dec | 507 | +6.0 % (t 3.6) |
 | Bitcoin 4-hour windows | 1 Sep - 17 Nov | 1,648 | +5.6 % (t 11.6) |
-| | 1 - 20 Dec | 242 | +3.7 % (t 3.0) |
+| | 18 Nov - 21 Dec | 377 | +3.0 % (t 2.8) |
+| Ether 4-hour windows | 18 Nov - 21 Dec | 197 | +3.2 % (t 1.3) |
+| Solana 4-hour windows | 18 Nov - 21 Dec | 83 | +4.2 % (t 1.6) |
+| XRP 4-hour windows | 18 Nov - 21 Dec | 92 | +7.0 % (t 2.6) |
 | Bitcoin hourly windows | 1 Sep - 17 Nov | 4,924 | +5.4 % (t 17.5) |
 | | 18 Nov - 20 Dec | 1,351 | +2.1 % (t 3.9) |
 | Ether hourly windows | 17 Sep - 17 Nov | 1,840 | +6.8 % (t 12.2) |
@@ -131,14 +134,14 @@ three).
 ## All rules together
 
 A buy is at most the given stake and never more than the real taker got, so this is what being first in line for those shares
-would have paid. 17 September to 20 December, 95 days, 12,205 buys, fees paid, Bitcoin's direction not taken out:
+would have paid. 17 September to 20 December, 95 days, 12,651 buys, fees paid, Bitcoin's direction not taken out:
 
 | stake up to | turnover a day | earned a day | swing (sd) | days up | weeks up | worst day | deepest fall |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| $20 | $1,726 | $112 | $129 | 84 % | 14 of 14 | -$165 | -$165 |
-| $50 | $2,465 | $168 | $193 | 82 % | 14 of 14 | -$163 | -$163 |
+| $20 | $1,772 | $117 | $133 | 86 % | 14 of 14 | -$165 | -$165 |
+| $50 | $2,523 | $174 | $202 | 84 % | 14 of 14 | -$163 | -$163 |
 
-September +$94 a day, October +$137, November +$114, December +$85 (stake $20). The money works for minutes: on average $22 is in open
+September +$94 a day, October +$137, November +$121, December +$97 (stake $20). The money works for minutes: on average $22 is in open
 positions, hardly ever more than $110. Bigger stakes add little, because there are not more shares at those prices. In reality others
 want the same shares: what part of them our bots get is what the paper run has to show. Bot v9 trades all of these markets from one
 $1,000 balance, v9b with $100 to $300 a buy.
@@ -146,7 +149,8 @@ $1,000 balance, v9b with $100 to $300 a buy.
 ## Running
 
 `deploy/vps/polysim-slow.service`, bots in `data/slow.env` (example: `slow.env.example`), one look every 30 s,
-every 2 s at markets in their last three hours, one telemetry file `data/paper-slow/telemetry.jsonl` that keeps positions over restarts. The dashboard reads it with
+at markets in their last three hours four times a second over a websocket (`slowfeed.py`; every 2 s
+by asking when that is down), one telemetry file `data/paper-slow/telemetry.jsonl` that keeps positions over restarts. The dashboard reads it with
 `--steady data/paper-slow`. `marks` rows (every 10 minutes: fair price, bid, ask of every market) and `open_value`
 rows (exposure per coin) are there to judge the bots without the luck: subtract the exposure times the coin's move. `gap` rows
 say how long and how many dollars were offered 3c or more under the fair price.

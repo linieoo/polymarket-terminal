@@ -5,9 +5,10 @@
 Every day Polymarket opens eleven strikes and eleven buckets per coin for the
 price at noon New York time (Binance's one-minute close), a week ahead. Prices
 move slowly, takers pay a quarter of a cent at most, and nothing here is won
-by speed: the bot looks twice a minute (every 2 seconds at markets in their
-last three hours whose end is still open), compares each ask with the fair price of ``slowfair.py``
-(last three hours: ``minutes.py``) and buys when it is cheap enough.
+by speed: the bot looks twice a minute, compares each ask with the fair price of ``slowfair.py``
+(last three hours: ``minutes.py``) and buys when it is cheap enough. Markets in
+their last three hours whose end is still open are watched all the time, over
+websockets (``slowfeed.py``), or asked for every 2 seconds when those are down.
 
 What it lives from (real trades of 1 Nov - 20 Dec, see docs/slow-markets.md):
 buyers of long shots pay too much, so favourites at 60-95 cents are 2-3 % too
@@ -46,6 +47,7 @@ from .minutes import LeadFair
 from .official import fetch_results
 from .recorder import GAMMA
 from .slowfair import SlowFair
+from .slowfeed import Book, SlowFeed
 from .telemetry import JsonlSink
 from .windows import LENGTHS, window_start
 
@@ -54,7 +56,7 @@ BINANCE = ("https://data-api.binance.vision", "https://api.binance.com")
 COINS = {"btc": ("bitcoin", "BTCUSDT"), "eth": ("ethereum", "ETHUSDT"), "sol": ("solana", "SOLUSDT"),
          "xrp": ("xrp", "XRPUSDT")}
 DISCOVER_S = 1800
-NEAR_H, NEAR_EVERY_S = 3.0, 2.0  # markets this close to their end are looked at this often ...
+NEAR_H, NEAR_EVERY_S, FEED_EVERY_S = 3.0, 2.0, 0.25  # markets this close to their end are looked at this often (with a feed)
 NEAR_FAIR = 0.02  # ... while either side still has this chance
 GAP_EDGE, GAP_PRICES = 0.03, (0.05, 0.95)  # log offers this far under the fair price
 SHORT = {k: LENGTHS[k] for k in ("1h", "4h")}  # Up/Down windows by length
@@ -252,21 +254,16 @@ class Spot:
 
 
 # -------------------------------------------------------------------- books
-def side_levels(book: dict | None, side: str) -> list[tuple[float, float]]:
-    """(price, size) of one side, best first; kept in the book, because every bot asks for them."""
-    if book is None:
-        return []
-    key = f"{side} sorted"
-    if key not in book:
-        book[key] = sorted(((float(x["price"]), float(x["size"])) for x in book.get(side) or []), reverse=side == "bids")
-    return book[key]
+def side_levels(book: Book | None, side: str) -> list[tuple[float, float]]:
+    """(price, size) of one side, best first."""
+    return getattr(book, side) if book else []
 
 
-def fetch_books(tokens: list[str], get=fetch, chunk: int = 200) -> dict[str, dict]:
-    out: dict[str, dict] = {}
+def fetch_books(tokens: list[str], get=fetch, chunk: int = 200) -> dict[str, Book]:
+    out: dict[str, Book] = {}
     for i in range(0, len(tokens), chunk):
         for b in get(f"{CLOB}/books", [{"token_id": t} for t in tokens[i:i + chunk]]):
-            out[str(b.get("asset_id"))] = b
+            out[str(b.get("asset_id"))] = Book.read(b)
     return out
 
 
@@ -365,7 +362,7 @@ class SlowBot:
         return sum((1 if x.yes else -1) * x.shares * spots[coin].exposure(x.market, now)
                    for x in self.held.values() if x.market.coin == coin and x.market.end > now)
 
-    def wants(self, now: float, markets: dict[str, Market], books: dict[str, dict], spots: dict[str, Spot],
+    def wants(self, now: float, markets: dict[str, Market], books: dict[str, Book], spots: dict[str, Spot],
               fair: dict[str, float]) -> list[dict]:
         """The orders of this look, best edge first, within every limit."""
         p, found = self.p, []
@@ -409,7 +406,7 @@ class SlowBot:
             out.append({**o, "usd": usd, "exposure": d, "exposure_after": after})
         return out
 
-    def exits(self, now: float, books: dict[str, dict], fair: dict[str, float]) -> list[dict]:
+    def exits(self, now: float, books: dict[str, Book], fair: dict[str, float]) -> list[dict]:
         if self.p["exit_edge"] <= -1:
             return []
         out = []
@@ -428,8 +425,8 @@ class SlowBot:
 # ------------------------------------------------------------------ service
 class SlowPaper:
     def __init__(self, out: Path, bots: list[SlowBot], delay_s: float = 1.0, get=fetch, results=fetch_results,
-                 clock=time.time, sleep=time.sleep) -> None:
-        self.bots = {b.bot_id: b for b in bots}
+                 clock=time.time, sleep=time.sleep, feed: SlowFeed | None = None) -> None:
+        self.bots, self.feed = {b.bot_id: b for b in bots}, feed
         self.delay_s, self.get, self.results, self.clock, self.sleep = delay_s, get, results, clock, sleep
         self.markets: dict[str, Market] = {}
         self.next_discover = self.next_windows = self.next_settle = self.next_marks = 0.0
@@ -489,7 +486,7 @@ class SlowPaper:
                 if x.shares < 0.01:
                     del b.held[tok]
 
-    def _fill(self, b: SlowBot, m: Market, yes: bool, buy: bool, book: dict | None, limit: float, usd: float = 0.0,
+    def _fill(self, b: SlowBot, m: Market, yes: bool, buy: bool, book: Book | None, limit: float, usd: float = 0.0,
               shares: float = 0.0, **why) -> None:
         """Fill or kill what the new book offers at the limit or better, level by level."""
         got = paid = 0.0
@@ -567,13 +564,21 @@ class SlowPaper:
             self.find(now)
         live = self.followed(now, near)
         coins = [c for c in self.spots if not near or any(m.coin == c for m in live.values())]
-        with ThreadPoolExecutor(4) as pool:
-            list(pool.map(lambda c: self.spots[c].update(now), coins))
-        books = fetch_books([t for m in live.values() for t in (m.yes, m.no)], self.get)
+        if near and self.feed and self.feed.alive():
+            books = {t: b for m in live.values() for t in (m.yes, m.no) if (b := self.feed.book(t))}
+            live = {k: m for k, m in live.items() if m.yes in books and m.no in books}
+            for c in coins:
+                self.spots[c].price = self.feed.price(c)
+        else:
+            with ThreadPoolExecutor(4) as pool:
+                list(pool.map(lambda c: self.spots[c].update(now), coins))
+            books = fetch_books([t for m in live.values() for t in (m.yes, m.no)], self.get)
         now = self.clock()
         fair = {k: self.spots[m.coin].p_yes(m, now) for k, m in live.items() if self.spots[m.coin].fair.ready}
         live = {k: m for k, m in live.items() if k in fair}
         self.fair = {**self.fair, **fair} if near else fair
+        if self.feed and not near:
+            self.feed.follow({t for m in self.followed(now, near=True).values() for t in (m.yes, m.no)})
         self.watch_gaps(now, live, books, fair)
         if now >= self.next_marks and not near:
             self.next_marks = now + MARKS_S
@@ -583,7 +588,7 @@ class SlowPaper:
         if todo or out:
             self.sleep(self.delay_s)
             toks = {(o["market"].yes if o["yes"] else o["market"].no) for _, o in todo} | {o["position"].token for _, o in out}
-            books = fetch_books(sorted(toks), self.get)
+            books = fetch_books(sorted(toks), self.get)  # asked for, also with a feed: what the exchange itself says now
             for b, o in todo:
                 m = o["market"]
                 self._fill(b, m, o["yes"], True, books.get(m.yes if o["yes"] else m.no), o["limit"], usd=o["usd"],
@@ -598,7 +603,7 @@ class SlowPaper:
             self.next_settle = now + 60
             self.settle(now)
 
-    def watch_gaps(self, now: float, live: dict[str, Market], books: dict[str, dict], fair: dict[str, float]) -> None:
+    def watch_gaps(self, now: float, live: dict[str, Market], books: dict[str, Book], fair: dict[str, float]) -> None:
         """One row for each offer well under the fair price near a market's end, written when it is gone."""
         seen = set()
         for k, m in live.items():
@@ -624,7 +629,7 @@ class SlowPaper:
             g = self.gaps.pop(key)
             self.write({"type": "gap", **g, "lasted": round(now - g["from"], 1)})
 
-    def marks(self, now: float, live: dict[str, Market], books: dict[str, dict], fair: dict[str, float]) -> None:
+    def marks(self, now: float, live: dict[str, Market], books: dict[str, Book], fair: dict[str, float]) -> None:
         """Every market's fair price, bid and ask, and what each bot's open shares are worth."""
         top = lambda tok, side: next(iter(side_levels(books.get(tok), side)), (None,))[0]
         self.write({"type": "marks", "spot": {c: s.price for c, s in self.spots.items()},
@@ -656,8 +661,11 @@ class SlowPaper:
                 if t0 >= next_status:
                     next_status = t0 + 900
                     log.info("%d markets | %s", len(self.markets), self.status())
-                while self.followed(self.clock(), near=True) and self.clock() + NEAR_EVERY_S < t0 + every_s:
-                    self.sleep(NEAR_EVERY_S)
+                while self.followed(self.clock(), near=True):
+                    pause = FEED_EVERY_S if self.feed and self.feed.alive() else NEAR_EVERY_S
+                    if self.clock() + pause >= t0 + every_s:
+                        break
+                    self.sleep(pause)
                     self.look(near=True)
             except OSError as e:  # network trouble: try again, slower
                 wait = min(2 * wait, 300.0)
@@ -675,6 +683,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--out", default="data/paper-slow")
     ap.add_argument("--every", type=float, default=30.0, help="seconds between looks")
     ap.add_argument("--delay", type=float, default=1.0, help="seconds between a decision and its fill")
+    ap.add_argument("--no-feed", action="store_true", help="ask for books and prices instead of watching them live")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     kw: dict[str, dict] = {b: {} for b in args.bot}
@@ -684,7 +693,10 @@ def main(argv: list[str] | None = None) -> None:
         if bid not in kw:
             raise SystemExit(f"--param {s}: no bot {bid!r}")
         kw[bid][k] = v
-    SlowPaper(Path(args.out), [SlowBot.make(b, **k) for b, k in kw.items()], args.delay).run(args.every)
+    sp = SlowPaper(Path(args.out), [SlowBot.make(b, **k) for b, k in kw.items()], args.delay)
+    if not args.no_feed:
+        sp.feed = SlowFeed({c: s.symbol for c, s in sp.spots.items()}, Path(args.out)).start()
+    sp.run(args.every)
 
 
 __all__ = ["Market", "SlowBot", "SlowPaper", "Spot", "discover", "main", "parse_market"]

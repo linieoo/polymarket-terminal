@@ -411,3 +411,70 @@ def test_four_hour_windows_follow_new_yorks_clock():
     for now, start in ((winter, winter.replace(hour=21, minute=0)), (summer, summer.replace(hour=20, minute=0))):
         assert short_window("btc", "4h", now.timestamp(), spot, lambda url: asked.append(url) or []) is None
         assert asked[-1].endswith(f"slug=btc-updown-4h-{int(start.timestamp())}")
+
+
+def test_the_feed_keeps_books_and_prices_and_knows_when_it_is_blind(tmp_path):
+    from polysim.slowfeed import SILENT_S, SlowFeed
+
+    t = [1000.0]
+    f = SlowFeed({"btc": "BTCUSDT", "eth": "ETHUSDT"}, tmp_path, clock=lambda: t[0])
+    level = lambda seq, side, price, size: {"event_type": "price_change", "timestamp": "1", "price_changes": [
+        {"asset_id": "Y", "side": side, "price": price, "size": size, "epoch": "e", "seq": seq}]}
+    book = lambda seq: {"event_type": "book", "asset_id": "Y", "timestamp": "1", "epoch": "e", "seq": seq,
+                        "bids": [{"price": "0.40", "size": "5"}, {"price": "0.41", "size": "7"}], "asks": [{"price": "0.45", "size": "9"}]}
+    f._frame_stats([level(4, "SELL", "0.44", "3")], 0)
+    assert f.book("Y") is None and not f.alive()  # changes without a book to change
+    f._frame_stats([book(5), level(6, "SELL", "0.44", "3")], 0)
+    f._frame_stats(level(7, "BUY", "0.41", "0"), 0)
+    assert (f.book("Y").bids, f.book("Y").asks) == ([(0.40, 5.0)], [(0.44, 3.0), (0.45, 9.0)])
+    f.on_trade('{"stream": "btcusdt@aggTrade", "data": {"s": "BTCUSDT", "p": "45800.10"}}')
+    assert not f.alive()  # no Ether price yet
+    f.on_trade('{"stream": "ethusdt@aggTrade", "data": {"s": "ETHUSDT", "p": "1500.5"}}')
+    assert f.alive() and (f.price("btc"), f.price("eth")) == (45800.10, 1500.5)
+    f._frame_stats(level(9, "SELL", "0.43", "3"), 0)  # number 8 is missing
+    assert f.book("Y") is None
+    f._frame_stats(book(10), 0)
+    assert f.book("Y").asks == [(0.45, 9.0)]
+    t[0] += SILENT_S + 1
+    assert not f.alive()
+
+
+def test_with_a_feed_markets_near_their_end_are_watched_all_the_time(tmp_path):
+    from polysim.slowfeed import Book
+
+    class Feed:
+        up, books, wanted, px = True, {}, set(), 47000.0
+
+        def alive(self):
+            return self.up
+
+        def follow(self, tokens):
+            self.wanted = tokens
+
+        def book(self, token):
+            return self.books.get(token)
+
+        def price(self, coin):
+            return self.px
+
+    net, feed = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}]), Feed()
+    net.t = END - 3600
+    net.book("a-Y", 0.48, 0.52)
+    net.book("a-N", 0.48, 0.52)
+    pauses = []
+    sp = service(tmp_path, net, SlowBot.make("v5", min_hours=0.2, max_hours=3, min_price=0.3, edge_min=0.04, max_exposure=99), feed=feed)
+    sp.sleep = pauses.append
+    sp.look()
+    assert feed.wanted == {"a-Y", "a-N"}
+    asked = net.posts
+    sp.look(near=True)  # the feed has no books yet: nothing to decide on, nothing asked
+    feed.books = {"a-Y": Book([(0.48, 50.0)], [(0.52, 50.0)]), "a-N": Book([(0.48, 50.0)], [(0.52, 50.0)])}
+    sp.look(near=True)
+    assert net.posts == asked and not rows(tmp_path, "fill")
+    feed.px = 47100.0  # the coin moves, the offer stays: bought at what the exchange says 0.3 s later
+    sp.look(near=True)
+    (b,) = rows(tmp_path, "fill")
+    assert net.posts == asked + 1 and pauses == [sp.delay_s] and (b["asset"], b["price_u"], b["spot"]) == ("a-Y", 520000, 47100.0)
+    feed.up = False
+    sp.look(near=True)
+    assert net.posts == asked + 2  # back to asking
