@@ -46,7 +46,7 @@ one with $1,256 trades in 875 markets and is paid $426 a night. What is filled d
 The past week again, with 1,122 markets and the hardest case added: whenever the price jumps over our order, somebody takes all of it, but only if he is still right six hours later.
 
 - 25 shares a side win even then (paid $1.03 a market and day, lose $0.61), 100 shares only where `v` is 6.5c (paid $2.37, lose $1.86), 500 shares lose (paid $4.92, lose $12.57), except perhaps in the best quiet markets. Without the hardest
-  case all of them win. Orders grow, the reward grows slower, the loss doesn't.
+  case all of them win. A larger order earns more, but not in proportion; what it can lose grows in proportion.
 - Sport, coins and stocks cost the most. They have `v` of 4.5c or less, so `v_min` leaves them out.
 - What pays best now pays 60 % of it half an hour later and half after 45 minutes: others find it too. Always moving to the best 36, every five to ten minutes, brings 20 to 65 % more than staying (`payfade.py`, our tape).
 
