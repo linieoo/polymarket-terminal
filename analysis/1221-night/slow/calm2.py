@@ -17,6 +17,7 @@ def one(a):
     c,o=a; lam,mq,mb,nq,ag,fr,usd,yt,late,w=[o.get(k,d) for k,d in (("lam",.5),("quiet",.03),("busy",.03),("nq",21),("ag",9.),("fresh",1.),("usd",20.),("yt",-.01),("late",0),("w","m10"))]; frc=o.get("frc",.03); skip=o.get("skip",0); rec=[]; day={}; put=0.; n=0; kinds={}; held=[]
     for kind,cc,A,kw in pickle.load(open(f"seqtabm{o.get('lag',1)}-{c}.pkl","rb")):
         if o.get('W'): import adjb; A=A.sort_values('ts',kind='stable').reset_index(drop=True); A['yes']=A.yes.astype(bool); A['b']=np.nan_to_num(adjb.base(A,float(o['W'])))
+        if 'q0' in o: kw={**kw,'q0':o['q0'],'q1':o['q1']}
         if o.get('z'):  # the usual gap measured on the normal curve instead of in cents
             import far9; A=A.sort_values('ts',kind='stable').reset_index(drop=True); A['yes']=A.yes.astype(bool); fz,ok=far9.fairs(A,dict(z=1,W=float(o.get('W',300)),lam=lam),kind); A['b']=np.where(ok,A.f.values-fz,0.)/lam
         if o.get('only') and o['only'] not in kind: continue

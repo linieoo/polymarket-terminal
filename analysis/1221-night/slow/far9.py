@@ -16,11 +16,11 @@ def fairs(A,o,kind):
     else: r=mean(A,ND.ppf(fy)-ND.ppf(qy),W); a=ND.cdf(ND.ppf(fy)-lam*np.nan_to_num(r))
     a=np.clip(a,.001,.999); return np.where(y,a,1-a),np.isfinite(r)
 def book(a):
-    kind,c,o=a; o={**o,**(o.get("H",{}) if kind=="hit" else {})}; A=pd.read_pickle(f"far/{kind}{'oct' if o.get('oct') else ''}-{c}.pkl").sort_values("ts",kind="stable").reset_index(drop=True); A["yes"]=A.yes.astype(bool); f,ok=fairs(A,o,kind); q=A.q.values; fr=A.fee.fillna(.01).values; fee=fr*q*(1-q); H=A.left.values/60; h0,h1=(3,72) if kind!="hit" else (o.get("hh",0),2000); m=o.get("m",.02); y=o.get("y",.01); inn=ok&(H>=h0)&(H<h1); yes=A.yes.values; won=A.won.values.astype(float); ret=A.ret.values; hret=A.hret.values; mv=ret-hret
+    kind,c,o=a; o={**o,**(o.get("H",{}) if kind=="hit" else {})}; A=pd.read_pickle(f"far/{kind}{'oct' if o.get('oct') else ''}-{c}{'-last' if o.get('last') else ''}.pkl").sort_values("ts",kind="stable").reset_index(drop=True); A["yes"]=A.yes.astype(bool); f,ok=fairs(A,o,kind); q=A.q.values; fr=A.fee.fillna(.01).values; fee=fr*q*(1-q); H=A.left.values/60; h0,h1=(3,72) if kind!="hit" else (o.get("hh",0),2000); m=o.get("m",.02); y=o.get("y",.01); inn=ok&(H>=o.get("lo",h0))&(H<o.get("hi",h1)); yes=A.yes.values; won=A.won.values.astype(float); ret=A.ret.values; hret=A.hret.values; mv=ret-hret
     ex=ok&(f-q-fee>=y)
     if o.get("opp"): qb=1-q+.01; fb=1-f; sb=~yes; wb=1-won; sz=np.full(len(A),1e6)
     else: qb,fb,sb,wb,sz=q,f,yes,won,A["size"].values
-    feb=fr*qb*(1-qb); en=inn&(fb-qb-feb>=m)&(qb>=.1)&(qb<=.95)
+    feb=fr*qb*(1-qb); en=inn&(fb-qb-feb>=m)&(qb>=o.get("q0",.1))&(qb<=o.get("q1",.95))
     if o.get("late"): en&=later(A.market.values,sb,A.ts.values,en,2.); ex&=later(A.market.values,yes,A.ts.values,ex,2.)
     M,ts,zs,T,ev=A.market.values,A.ts.values,A["size"].values,A["T"].values,A.event.values; pos={}; last={}; R=[]; C=[]; usd=o.get("usd",20.)
     for i in np.nonzero(en|ex)[0]:
