@@ -249,6 +249,15 @@ DESC = {
     "r17": "r15 only where the less likely side costs 10 to 30 cents.",
     "r18": "Everything the other r bots have taught so far: small orders of 25 shares close to the middle, only in markets that promise at least $5 a day (a market costs about the same whatever it pays), a look every 15 seconds. "
            "What it holds is offered near the middle, and the oldest is sold when cash falls under $300.",
+    "t1": "Elon Musk's post counts (\"how many tweets from ... to ...?\"). It takes his posts so far, adds his usual pace for the hours left, and buys a bucket (or its No) for $20 once it "
+          "has cost at least 3c less than that for half an hour. Held to the end. No race: it looks once a minute and waits until he is silent. On the past 13 months: +20% on the money, about $135 a "
+          "week, 70% of the weeks up, August and September down.",
+    "t2": "t1 that trusts its own count only half: the other half of its price is the market's. From 2c on. On past markets +21%, about $105 a week.",
+    "t3": "t1 that sells again when somebody pays 5c more than the fair price. On past markets +27%, about $180 a week.",
+    "t4": "t1 for cheap buckets only: Yes shares that cost at least a quarter less than they are worth. Loses most of its bets, a hit pays many times the stake. On past markets +41%, about $125 a week.",
+    "t5": "t1 with up to four buys of $10 in the same bucket, twelve hours apart. On past markets +22%, about $180 a week.",
+    "t6": "t1 on Donald Trump's posts on Truth Social: the same kind of market and the same counter, but much smaller. On 70 past markets +15% on the money, about $40 a week.",
+    "t7": "t6 that sells again when somebody pays 5c more than the fair price, like t3. On past markets +23%, about $60 a week.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
@@ -285,8 +294,8 @@ def market(run: dict | None) -> str:
     """The kind of market a bot trades, from the settings it started with (CATS on the page)."""
     if not run:
         return "other"
-    if run.get("strategy") == "R-rewards":
-        return "rewards"
+    if own := {"R-rewards": "rewards", "T-tweets": "tweets"}.get(run.get("strategy")):
+        return own
     p = run.get("params") or {}
     noon = "days ahead" if float(p.get("max_hours") or 0) > 24 else "daily"
     names = {"5m": "5 min", "15m": "15 min", "1h": "hourly", "4h": "hourly", "strikes": "hourly", "noon": noon, "hit": "days ahead"}
@@ -1075,7 +1084,7 @@ function meet(d){if(d.loading)return;const run=new Set(d.running||[]),fresh=[...
 const AFTER=[1,5,15,30],LATER=1; // marks.AFTER_S, and the 5 s of the column
 // what a bot trades (dashboard.market), and in the list of bots also how
 const CATS={"5 min":"Up or Down in windows of 5 minutes","15 min":"Up or Down in windows of 15 minutes","5 + 15 min":"windows of 5 and 15 minutes together","hourly":"Up or Down in windows of 1 and 4 hours, and price targets at every full hour",
-  "daily":"price targets at noon in New York, in the last hours before","days ahead":"price targets up to a week before their end","mixed":"all the slower coin markets with one balance","rewards":"orders that rest in the book and earn Polymarket's liquidity rewards, all kinds of markets","other":"no settings on record"};
+  "daily":"price targets at noon in New York, in the last hours before","days ahead":"price targets up to a week before their end","mixed":"all the slower coin markets with one balance","tweets":"how many posts Elon Musk (or Donald Trump) makes in a few days","rewards":"orders that rest in the book and earn Polymarket's liquidity rewards, all kinds of markets","other":"no settings on record"};
 const groups=bs=>Object.keys(CATS).map(c=>[c,bs.filter(b=>(b.market in CATS?b.market:"other")==c)]).filter(([,own])=>own.length);
 const FAMS=[["a1 family",/^[am][0-9]/],["impulses",/^f/],["safe",/^[gls][0-9]/],["others",/./]];
 const famOf=b=>FAMS.findIndex(([,r])=>r.test(b));
@@ -1213,7 +1222,7 @@ function shown(d){const run=new Set(d.running||[]),st=$("showstop").checked;retu
 function kpis(d){const bs=shown(d).filter(b=>sel.has(b.bot)),S=k=>bs.reduce((a,b)=>a+(b[k]||0),0);
   const k=[["Net P&L",sgn(S("pnl")),cls(S("pnl")),`${bs.length} bots selected`],["Trading P&L",sgn(S("trading")),cls(S("trading")),"settled payout − cost, before fees"],
    ["Fees paid",money(S("fees")),"",`${S("taker")} taker fills`],["Rebates","$0.00","",`base ${money(S("rebate_base"))} · 0% at our tier`],["Rewards",money(S("rewards")),"","for resting orders, r bots only"],
-   ["Open now",sgn(S("open_pnl")),cls(S("open_pnl")),`${money(S("open_cost"),0)} in open shares (value: v and r bots only)`],["Capital deployed",money(S("capital"),0),"","buys incl. fees"],["Trades",S("fills").toLocaleString(),"",`${S("maker").toLocaleString()} maker · ${S("taker").toLocaleString()} taker`]];
+   ["Open now",sgn(S("open_pnl")),cls(S("open_pnl")),`${money(S("open_cost"),0)} in open shares (value: v, r and t bots only)`],["Capital deployed",money(S("capital"),0),"","buys incl. fees"],["Trades",S("fills").toLocaleString(),"",`${S("maker").toLocaleString()} maker · ${S("taker").toLocaleString()} taker`]];
   put($("kpis"),k.map(([l,v,c,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`).join(""))}
 function cats(d){const bs=shown(d);
   put($("cats"),groups(bs).map(([c,own])=>{const n=own.filter(b=>sel.has(b.bot)).length;return `<button data-c="${c}" class="${n==own.length?"on":n?"half":""}" title="${esc(CATS[c])} (click: only these, once more: all; with Shift or Cmd: add or remove them)">${c} <span class="mute">${own.length}</span></button>`}).join("")+

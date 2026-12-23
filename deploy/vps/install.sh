@@ -36,8 +36,9 @@ mkdir -p "$REPO/data/raw" "$REPO/data/prices"
 [ -e "$REPO/data/slow.env" ] || cp "$REPO/deploy/vps/slow.env.example" "$REPO/data/slow.env"
 [ -e "$REPO/data/far.env" ] || cp "$REPO/deploy/vps/far.env.example" "$REPO/data/far.env"
 [ -e "$REPO/data/rewards.env" ] || cp "$REPO/deploy/vps/rewards.env.example" "$REPO/data/rewards.env"
+[ -e "$REPO/data/tweets.env" ] || cp "$REPO/deploy/vps/tweets.env.example" "$REPO/data/tweets.env"
 for f in polysim-record.service polysim-prices.service polysim-prune.service polysim-prune.timer polysim-paper.service \
-         polysim-replays.service polysim-replays.timer polysim-side.service polysim-slow.service polysim-far.service polysim-rewards.service polysim-pack.service polysim-pack.timer \
+         polysim-replays.service polysim-replays.timer polysim-side.service polysim-slow.service polysim-far.service polysim-rewards.service polysim-tweets.service polysim-dashboard.service polysim-pack.service polysim-pack.timer \
          polysim-wallets.service; do
     sed -e "s|__USER__|$USER_NAME|g" -e "s|__REPO__|$REPO|g" -e "s|__VENV__|$VENV|g" \
         "$REPO/deploy/vps/$f" | $SUDO tee "/etc/systemd/system/$f" >/dev/null

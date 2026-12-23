@@ -1,0 +1,21 @@
+[Unit]
+Description=Paper bots for the post-count markets of Elon Musk and Donald Trump (polysim-tweets)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=-__REPO__/data/tweets.env
+ExecStart=__VENV__/bin/polysim-tweets --out data/paper-tweets $TWEETS_ARGS
+Restart=on-failure
+RestartSec=60
+# one look a minute, and nothing here is won by speed
+Nice=12
+CPUQuota=15%
+MemoryMax=200M
+StandardOutput=append:__REPO__/data/tweets.log
+StandardError=append:__REPO__/data/tweets.log
+
+[Install]
+WantedBy=multi-user.target

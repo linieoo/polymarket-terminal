@@ -1,0 +1,68 @@
+# Post-count markets: Elon Musk on X, Donald Trump on Truth Social
+
+`polysim-tweets` (`src/polysim/tweets.py`), bots `t…`, written on 23 December 2026 at linie's question whether the fair price idea works for
+the Elon Musk markets and whether a tweet counter would help.
+
+## The markets
+
+"Elon Musk # of tweets December 24 - 26?": how many posts from noon to noon in New York, over two days (ten buckets of 25) or seven (30 buckets
+of 20), or in a month (buckets of 40). About five a week, $0.6 to $3 million each. Trump's are weekly, about $0.1 million. Takers pay
+`0.01 × p × (1 − p)`, makers nothing. Polymarket's own counter settles them (xtracker.polymarket.com): the posts it lists give the official
+result in 267 of the 268 Musk markets since November 2025, and in 71 of 89 of Trump's (his counter lost posts for days in May).
+
+## The fair price
+
+Posts counted so far, plus a negative binomial number of posts in the time left:
+
+- mean = his pace × the share of a usual day that is left × 1.03. The pace forgets half in six days (three to ten days are nearly as good,
+  30 days are clearly worse), the share of each hour comes from the last 60 days.
+- variance = mean + mean² × (0.168 / days left + 0.042) for Musk, 0.39 and 0.071 for Trump. Fitted on posts alone, never on prices, and
+  the same in every month of the year.
+- What he did in the last minutes and hours says almost nothing more about the next hours. Tried and left out.
+
+## What the past says
+
+Every market since November 2025, prices every 3 hours (every 5 minutes since mid October), $20 a buy and 200 shares at most, one buy per side of
+a bucket, from 36 hours before the count starts until an hour before its end, spreads as measured in the live books, fees included:
+
+| Rule | Bot | Buys | Result | A week | t (by week) | Weeks up |
+|---|---|---|---|---|---|---|
+| 3c under our price, held | t1 | 2,300 | +20 % | +$137 | 4.9 | 70 % |
+| half our price, half the market's, 2c | t2 | 1,666 | +21 % | +$106 | 4.3 | 70 % |
+| t1, sold at 5c over our price | t3 | 2,300 | +27 % | +$180 | 5.0 | 70 % |
+| only Yes, 1c and a quarter of the cost | t4 | 1,860 | +41 % | +$127 | 4.6 | 70 % |
+| t1, up to four buys of $10, 12 h apart | t5 | 5,682 | +22 % | +$182 | 4.3 | 67 % |
+| t1 on Trump's markets, twice the spreads | t6 | 737 | +15 % | +$42 | 2.0 | 50 % |
+| t3 on Trump's markets, twice the spreads | t7 | 737 | +23 % | +$62 | 2.4 | 54 % |
+
+- t1 by fifths of the time: +$1,497, +$1,461, +$2,047, **-$439** (mid July to September), +$3,262. Worst week -$325.
+- With three times the spreads still +15 % (t 3.3); without anything under 10c +12 % (t 4.0); only No +4 %, only Yes +44 %.
+- Real takers in December paid what the test assumed (0.3c less on average, 86 buys compared).
+- Trump's markets are the second opinion: the rule was fixed on Musk's before they were looked at.
+- Our count alone is hardly better than the market's prices (as a forecast it is ahead by 0 to 0.05 a market). It earns because the market's
+  mistakes are in the places where the two differ.
+
+**Patience matters.** With a look every five minutes instead of every two hours, +26 % became +13 %: right after a post the price has moved and our
+count has not, so the bot buys what only looks cheap. Bought only what has been cheap for 30 minutes at every look: +28 % again. So `wait_min=30`,
+and nothing within 20 minutes of a new post.
+
+The program itself on the recorded week of 17 to 23 December (`replaybots.py`): t1 +$317 settled and -$190 on what is still open at the best bids. The
+same rule without the patience lost $330 in that week.
+
+## Would a faster counter help?
+
+- The official counter shows a post 36 to 305 seconds late (10 to 90 %), 170 s in the middle. On about ten days a year it hangs for hours.
+- For these bots it hardly matters: since October +23 % with a counter that is five seconds late, +19 % with the official one, and the gap is
+  the days when it hung. The bots do not trade while its last good reading (`lastSync`) is more than 15 minutes old.
+- It would not win the race for fresh posts. In December (282,000 trades) a market's trades jump from 2 to 90 a minute in the first five seconds
+  after a post. Takers earned 1.3 to 1.7c a share in the 2nd and 3rd second, nothing in the 4th and 5th, and lost 0.3 to 0.4c after that. All of them
+  together made about $1,000 a day that way, and five wallets more than half of it.
+- A direct counter would be the X API ($0.005 a post read), which needs a developer account of linie's. Not worth it so far.
+
+## How to judge the bots
+
+One week says little: t1's weeks scatter by about $210 around +$137. Two things are quicker than the profit: `marks` rows in
+`data/paper-tweets/telemetry.jsonl` hold our price and the market's for every bucket every ten minutes (compare them as forecasts once the results
+are in), and `cheap_min` / `offered_usd` in the fills show how long an offer had been there and how much of it.
+
+Studies: branch `analysis-data`, `analysis/1223-elon/` (`history.py` and `tape.py` read the data, `study/` holds the tests).

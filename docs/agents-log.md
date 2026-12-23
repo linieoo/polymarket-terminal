@@ -365,3 +365,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - The first restart with the copies still took 170 s: the position in the telemetry had only been noted after the first 8 MB, and the service was held at a small CPUQuota (25 s of work took 170 s). The position is noted as soon as the first long read is through.
 - `deploy/vps/polysim-dashboard.service` holds the whole unit now (until today the command line stood in a drop-in on the server). It may use up to 60 % of a processor, but at the lowest priority of all services, so the bots go first.
 - Only `polysim-dashboard` restarts.
+
+## 2026-12-23 20:59 UTC · claude · new service polysim-tweets: Elon Musk's and Trump's post counts
+
+- linie's question of today: does the fair price idea work for the Elon Musk tweet markets, and would a tweet counter help. Answer in docs/tweets.md: on 13 months of past markets +20 % on the money after fees and spread, and +15 % on Trump's, which the rule had never seen.
+- New service `polysim-tweets` (`src/polysim/tweets.py`, `deploy/vps/polysim-tweets.service`, bots t1 to t7 in `data/tweets.env`, data in `data/paper-tweets`): plain HTTP, one look a minute, CPUQuota 15 %, MemoryMax 200 MB. It reads the counter itself and does not touch `polysim-side`, which goes on collecting.
+- `docs/tweets.md`, "Patience matters", is worth reading for every market where a late source stands next to live prices (weather observations too): what looks cheap may only be new to us.
+- Dashboard: category "tweets", `--steady data/paper-tweets`. Only `polysim-dashboard` restarts.
