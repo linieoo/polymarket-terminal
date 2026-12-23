@@ -113,7 +113,7 @@ for run in sorted(p for p in a.paper.iterdir() if (p / "telemetry.jsonl").exists
             r = json.loads(line)
         except ValueError:
             continue
-        if START <= r["ts"] < END and r.get("own_ms") and r.get("feed_ms"):  # a row without frames has neither
+        if START <= r.get("ts", 0) < END and all(v is not None for k in ("own_ms", "feed_ms") for v in r.get(k) or [None]):  # a row without frames has neither
             health[when(r["ts"])].append(r)
 
 mean = lambda x: sum(x) / len(x) if x else float("nan")
