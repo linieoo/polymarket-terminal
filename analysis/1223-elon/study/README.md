@@ -8,3 +8,6 @@ Data: branch audit-data, folders `elon1223/`, `elon-history/`, `elon-tape/`, `tr
 - `fine.py make 0..3`, then `fine.py a|b|c|d` a look every five minutes: why the bots wait · `lagtest.py official|5|300|900` slower and faster counters
 - `seconds.py`, `early.py`, `who.py` who trades how many seconds after a post, and what it earns · `real.py` assumed prices against real takers'
 - `live.py` on the books since 17 December · `replaybots.py [STEP]` the bot program itself on that week
+- `tails.py`, `heavy.py` are the far ends of the distribution right (Musk yes, Trump only with the wider setting) · `trump3.py official` with `C=0.162` in the environment: the rules on Trump's markets with it
+- `maker.py`, then `maker2.py`, `maker3.py` orders that rest in these books: what they lose to those who know the newest post
+- `firstbuys.py FILE` every buy of the live bots against the rule and the recorded prices
