@@ -332,3 +332,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 
 - linie: bots that may only have had bad luck keep running as long as the server has room. r7, r10 and r12 have their old settings again; their record shows a sale of most holdings at 11:44 UTC.
 - `polysim-rewards` and `polysim-dashboard` restart a few minutes later.
+
+## 2026-12-23 12:34 UTC · claude · dashboard: rounded lines
+
+- linie's wish: a switch "rounded lines" at the top of the page, on unless somebody switches it off (each browser remembers it). One height for every 12 to 16 pixels joined by a curve, plus every real peak and dip that would be missed by more than 3 pixels; the dots sit on the line and the numbers under the mouse are exact. Only the drawing, no numbers.
+- A first version with cut corners ran on the server since 12:30 UTC; it lost short peaks (g8b's +$280) and is replaced.
+- Only `polysim-dashboard` restarts.

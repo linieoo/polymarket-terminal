@@ -904,7 +904,7 @@ td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#161a23}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{flex:1}
 </style></head><body>
 <header><h1>Polysim · paper trading</h1><span class="pill" id="sub">loading…</span><span class="sp"></span>
-<label class="mute"><input type="checkbox" id="smooth"> rounded lines</label>
+<label class="mute" title="soft curves instead of steps: every real peak and dip stays, and the numbers under the mouse are exact"><input type="checkbox" id="smooth" checked> rounded lines</label>
 <label class="mute"><input type="checkbox" id="showstop" checked> stopped bots</label></header>
 <main>
 <div class="kpis" id="kpis"></div>
@@ -968,15 +968,7 @@ function brokeNear(t,bk){return bk.some(([a,b])=>t>=a&&t<b)?`<span class="mute">
 function refillNear(t,tol,marks){const r=(marks||[]).find(m=>Math.abs(m[0]-t)<=tol);if(!r)return "";
   const when=new Date(r[0]).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
   return `<span style="color:#d29922">new run ${when}: `+r[2].items.map(x=>`${r[2].items.length>1?x.bot+" ":""}balance ${money(x.balance_before)} topped up to $1,000`).join("<br>")+"</span><br>"}
-function setup(c){const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);if(SMOOTH())g.lineJoin=g.lineCap="round";return [g,W,H]}
-// "rounded lines": steps drawn as a curve, each jump over 8 px with rounded corners (display only; localStorage "smooth")
-const SMOOTH=()=>$("smooth").checked;
-function trace(g,P,move){if(!P.length)return;move?g.moveTo(P[0][0],P[0][1]):g.lineTo(P[0][0],P[0][1]);
-  if(!SMOOTH()||P.length<3){for(let i=1;i<P.length;i++)g.lineTo(P[i][0],P[i][1]);return}
-  const q=[P[0]];for(let i=1;i<P.length;i++){const l=q[q.length-1];if(P[i][0]-l[0]<8&&q.length>1)q[q.length-1]=[l[0],P[i][1]];else{if(P[i][0]-l[0]>8)q.push([P[i][0]-8,l[1]]);q.push(P[i])}}P=q; // one value per 8 px, held flat until 8 px before the next: a jump becomes a short rounded slope
-  const d=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
-  for(let i=1;i<P.length-1;i++){const r=Math.min(6,d(P[i-1],P[i])/2,d(P[i],P[i+1])/2);g.arcTo(P[i][0],P[i][1],P[i+1][0],P[i+1][1],r)}
-  const e=P[P.length-1];g.lineTo(e[0],e[1])}
+function setup(c){const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);return [g,W,H]}
 function comboSeries(get,bots,base){const ts=[...new Set(bots.flatMap(b=>get(b.bot).map(p=>p[0])))].sort((a,b)=>a-b);
   return ts.map(t=>[t,+bots.reduce((a,b)=>a+((valAt(get(b.bot),t)??base(b.bot))-base(b.bot)),0).toFixed(2)])}
 // ---- time range of the main chart: a span button (0 = all) or a free zoom [a, b]; series of a range come from /data?from=&to=
@@ -992,6 +984,26 @@ function fetchRange(ms){clearTimeout(fetchT);fetchT=setTimeout(async()=>{const v
   const st=Math.max(1000,Math.round((vr[1]-vr[0])/200)),a=Math.floor(vr[0]/st)*st,b=Math.ceil(vr[1]/st)*st;
   try{RNG=await (await fetch(`data?from=${a}&to=${b}`)).json();big(last);grid(last)}catch(e){}},ms??300)}
 function valAt(s,t){let lo=0,hi=s.length-1,v=null;while(lo<=hi){const m=(lo+hi)>>1;if(s[m][0]<=t){v=s[m][1];lo=m+1}else hi=m-1}return v}
+// ---- rounded lines: the same data drawn softer. One height for every px pixels, the one that stands out most, and besides every peak or dip
+// that would be missed by more than 3 pixels, joined by a curve that never goes past them (monotone cubic).
+// f: height at x; real: hands every real point (x, height) to a function; ya and yb: the heights at both ends
+function curve(f,real,xa,xb,ya,yb,px){
+  const m=Math.max(1,Math.round((xb-xa)/px)),l=(xb-xa)/m,part=[...Array(m)].map((_,k)=>[...Array(6)].map((_,i)=>{const x=xa+l*(k+(i+.5)/6);return [x,f(x)]}));
+  const mean=(q,j)=>q.reduce((v,r)=>v+r[j],0)/q.length;let a=[xa,ya];
+  const one=part.map((q,k)=>{const nx=part[k+1]||[[xb,yb]],cx=mean(nx,0),cy=mean(nx,1);let top=-1,at=q[0];
+    q.forEach(r=>{const area=Math.abs((a[0]-cx)*(r[1]-a[1])-(a[0]-r[0])*(cy-a[1]));if(area>top){top=area;at=r}});return a=at});
+  const lo=[],hi=[];real((x,y)=>{const k=Math.floor((x-xa)/l);if(k<0||k>=m)return;if(!lo[k]||y<lo[k][1])lo[k]=[x,y];if(!hi[k]||y>hi[k][1])hi[k]=[x,y]});
+  const p=[[xa,ya]];one.forEach((r,k)=>{const near=[k?one[k-1][1]:ya,r[1],k<m-1?one[k+1][1]:yb],keep=[r];
+    if(lo[k]&&lo[k][1]<Math.min(...near)-3)keep.push(lo[k]);if(hi[k]&&hi[k][1]>Math.max(...near)+3)keep.push(hi[k]);
+    keep.sort((u,v)=>u[0]-v[0]).forEach(([,y],i)=>p.push([xa+l*(k+(i+1)/(keep.length+1)),y]))});p.push([xb,yb]);
+  const w=[],d=[],e=[];for(let i=0;i<p.length-1;i++){w.push(p[i+1][0]-p[i][0]);d.push((p[i+1][1]-p[i][1])/w[i])}
+  p.forEach((_,i)=>{const a=d[i-1],b=d[i];e.push(a==null?b:b==null?a:a*b<=0?0:3*(w[i-1]+w[i])/((2*w[i]+w[i-1])/a+(w[i]+2*w[i-1])/b))});
+  return {to:g=>w.forEach((h,i)=>g.bezierCurveTo(p[i][0]+h/3,p[i][1]+e[i]*h/3,p[i+1][0]-h/3,p[i+1][1]-e[i+1]*h/3,p[i+1][0],p[i+1][1])),
+    at:x=>{let lo=0,hi=p.length-1;while(hi-lo>1){const c=(lo+hi)>>1;p[c][0]<=x?lo=c:hi=c}const h=w[lo],u=Math.min(1,Math.max(0,(x-p[lo][0])/h)),r=1-u;
+      return p[lo][1]*(1+2*u)*r*r+e[lo]*h*u*r*r+p[hi][1]*u*u*(3-2*u)-e[hi]*h*u*u*r}}}
+const soft=(xa,xb,px)=>$("smooth").checked&&xb-xa>2*px,real=(s,X,Y)=>add=>s.forEach(([t,v])=>add(X(t),Y(v)));
+function between(s,t){let lo=0,hi=s.length-1;while(hi-lo>1){const m=(lo+hi)>>1;s[m][0]<=t?lo=m:hi=m}
+  const [a,b]=[s[lo],s[hi]];return b[0]==a[0]?b[1]:a[1]+(b[1]-a[1])*Math.min(1,Math.max(0,(t-a[0])/(b[0]-a[0])))}
 function big(d,hiT){
   const c=$("big"),[g,W,H]=setup(c),L=64,R=14,T=10,B=26,bots=shown(d).filter(b=>sel.has(b.bot)),S=src(),get=b=>S.series[b]||[];
   const vr=viewRange();let t0=Infinity,t1=-Infinity;
@@ -1004,9 +1016,11 @@ function big(d,hiT){
   const combo=$("combo").checked&&bots.length>1?comboSeries(get,bots,base):null;if(combo)combo.forEach(([t,v])=>{if(t>=t0&&t<=t1)see(v)});
   if(y1==y0)y1=y0+1;const p=(y1-y0)*.08;y0-=p;y1+=p;const marks=bots.length<=3?refillMarks(d,bots):[];const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks);
   BIG={t0,t1,L,R,W,H,T,B};g.save();g.beginPath();g.rect(L,T,W-L-R,H-T-B);g.clip();
-  const line=(s,bs)=>{const v0=valAt(s,t0),sm=SMOOTH();let pv=v0==null?0:v0-bs,x0=v0==null?(s.length?s[0][0]:t0):t0;const P=[[X(x0),Y(pv)]];
-    s.forEach(([t,v])=>{if(t<t0||t>t1)return;if(!sm)P.push([X(t),Y(pv)]);P.push([X(t),Y(v-bs)]);pv=v-bs});
-    const last_=s.length?s[s.length-1][0]:t1;P.push([X(Math.min(t1,Math.max(last_,x0))),Y(pv)]);g.beginPath();trace(g,P,true);g.stroke()};
+  const line=(s,bs)=>{const v0=valAt(s,t0);let pv=v0==null?0:v0-bs,x0=v0==null?(s.length?s[0][0]:t0):t0;g.beginPath();g.moveTo(X(x0),Y(pv));
+    const end=Math.min(t1,Math.max(s.length?s[s.length-1][0]:t1,x0));
+    if(soft(X(x0),X(end),16)){curve(x=>Y((valAt(s,t0+(x-L)/(W-L-R)*(t1-t0))??bs)-bs),real(s,X,v=>Y(v-bs)),X(x0),X(end),Y(pv),Y((valAt(s,end)??bs)-bs),16).to(g);g.stroke();return}
+    s.forEach(([t,v])=>{if(t<t0||t>t1)return;g.lineTo(X(t),Y(pv));g.lineTo(X(t),Y(v-bs));pv=v-bs});
+    g.lineTo(X(end),Y(pv));g.stroke()};
   bots.forEach(b=>{const s=get(b.bot);if(!s.length)return;g.strokeStyle=col(b.bot);g.lineWidth=1.8;line(s,base(b.bot))});
   if(combo&&combo.length){g.strokeStyle="#f0f3f8";g.lineWidth=2.6;g.setLineDash([6,4]);line(combo,0);g.setLineDash([]);g.lineWidth=1}
   SPIKES.forEach(sp=>{if(sp.end<t0||sp.start>t1)return;g.fillStyle="rgba(248,81,73,.10)";g.fillRect(X(sp.start),T,Math.max(2,X(sp.end)-X(sp.start)),H-T-B)});
@@ -1032,16 +1046,19 @@ function panel(c,s,t0,t1,hi,marks,bk,wo){
   const [g,W,H]=setup(c),L=60,R=10,T=8,B=24;let y0=0,y1=0;[...s,...(wo||[])].forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
   if(y1-y0<LEAST){const m=(LEAST-(y1-y0))/2;y0-=m;y1+=m}const pad=(y1-y0)*.1;y0-=pad;y1+=pad;const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks);c._X=X;
   if(!s.length){g.fillStyle="#7d8597";g.fillText(mode=="trade"?"no trades yet":"no settled windows yet",L+10,Y(0)-6);return}
-  const pts=[[s[0][0],0]],z=Y(0);s.forEach(p=>{if(!SMOOTH())pts.push([p[0],pts[pts.length-1][1]]);pts.push(p)}); // steps: between two trades nothing happened
-  const P=pts.map(([t,v])=>[X(t),Y(v)]);
+  const pts=[[s[0][0],0]],z=Y(0);s.forEach(p=>{pts.push([p[0],pts[pts.length-1][1]]);pts.push(p)}); // steps: between two trades nothing happened
+  const time=x=>t0+(x-L)/(W-L-R)*(t1-t0),end=s[s.length-1],xa=X(s[0][0]),xb=X(end[0]),cv=soft(xa,xb,12)?curve(x=>Y(valAt(s,time(x))??0),real(s,X,Y),xa,xb,z,Y(end[1]),12):null;
+  const yAt=p=>cv?cv.at(X(p[0])):Y(p[1]); // the dots sit on the line that is drawn
   for(const [cl,fill,top,h] of [["#3fb950","rgba(63,185,80,.13)",T,z-T],["#f85149","rgba(248,81,73,.13)",z,H-B-z]]){
-    g.save();g.beginPath();g.rect(L,top,W-L-R,h);g.clip();g.beginPath();g.moveTo(X(pts[0][0]),z);trace(g,P,false);g.lineTo(X(pts[pts.length-1][0]),z);g.closePath();g.fillStyle=fill;g.fill();
-    g.beginPath();trace(g,P,true);g.strokeStyle=cl;g.lineWidth=1.8;g.stroke();
-    if(s.length<400)s.forEach(p=>{g.beginPath();g.arc(X(p[0]),Y(p[1]),2.2,0,7);if(mode=="trade"&&p[2]==null){g.strokeStyle=cl;g.lineWidth=1;g.stroke()}else{g.fillStyle=cl;g.fill()}});g.restore()}
+    g.save();g.beginPath();g.rect(L,top,W-L-R,h);g.clip();g.beginPath();g.moveTo(xa,z);cv?cv.to(g):pts.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(xb,z);g.closePath();g.fillStyle=fill;g.fill();
+    g.beginPath();g.moveTo(xa,z);cv?cv.to(g):pts.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.strokeStyle=cl;g.lineWidth=1.8;g.stroke();
+    if(s.length<400)s.forEach(p=>{g.beginPath();g.arc(X(p[0]),yAt(p),2.2,0,7);if(mode=="trade"&&p[2]==null){g.strokeStyle=cl;g.lineWidth=1;g.stroke()}else{g.fillStyle=cl;g.fill()}});g.restore()}
   (bk||[]).forEach(([a,b])=>{const v0=valAt(s,a);if(v0==null)return;const e=Math.min(b,t1,s[s.length-1][0]),seg=s.filter(([t])=>t>=a&&t<=e);
-    g.beginPath();g.moveTo(X(a),Y(v0));seg.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(e),Y(seg.length?seg[seg.length-1][1]:v0));g.strokeStyle="#12151c";g.lineWidth=3.5;g.stroke();g.strokeStyle="#7d8597";g.lineWidth=1.6;g.setLineDash([2,3]);g.stroke();g.setLineDash([]);g.lineWidth=1});
-  if(wo&&wo.length>1){g.beginPath();wo.forEach(([t,v],i)=>i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v)));g.strokeStyle="#cfd5e1";g.lineWidth=1.3;g.setLineDash([4,3]);g.stroke();g.setLineDash([]);g.lineWidth=1}
-  if(hi!=null){const p=s[hi],x=X(p[0]);g.strokeStyle="#8b93a3";g.setLineDash([3,3]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);g.beginPath();g.arc(x,Y(p[1]),4.5,0,7);g.strokeStyle="#fff";g.stroke()}}
+    g.beginPath();if(cv)for(let x=X(a),i=0;x<=X(e);x+=2,i++)i?g.lineTo(x,cv.at(x)):g.moveTo(x,cv.at(x));
+    else{g.moveTo(X(a),Y(v0));seg.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(e),Y(seg.length?seg[seg.length-1][1]:v0))}g.strokeStyle="#12151c";g.lineWidth=3.5;g.stroke();g.strokeStyle="#7d8597";g.lineWidth=1.6;g.setLineDash([2,3]);g.stroke();g.setLineDash([]);g.lineWidth=1});
+  if(wo&&wo.length>1){const a=X(wo[0][0]),b=X(wo[wo.length-1][0]);g.beginPath();g.moveTo(a,Y(wo[0][1]));
+    soft(a,b,12)?curve(x=>Y(between(wo,time(x))),real(wo,X,Y),a,b,Y(wo[0][1]),Y(wo[wo.length-1][1]),12).to(g):wo.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.strokeStyle="#cfd5e1";g.lineWidth=1.3;g.setLineDash([4,3]);g.stroke();g.setLineDash([]);g.lineWidth=1}
+  if(hi!=null){const p=s[hi],x=X(p[0]);g.strokeStyle="#8b93a3";g.setLineDash([3,3]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([]);g.beginPath();g.arc(x,yAt(p),4.5,0,7);g.strokeStyle="#fff";g.stroke()}}
 function tipHtml(b,p){const t=new Date(p[0]).toLocaleTimeString();
   if(mode=="window")return `<b>${b}</b> · ${t}<br>window P&amp;L <span class="${cls(p[2])}">${sgn(p[2])}</span><br>total <span class="${cls(p[1])}">${sgn(p[1])}</span>`;
   const c=x=>(x*100).toFixed(1).replace(/\\.0$/,"")+"c",at=x=>new Date(x).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
@@ -1136,7 +1153,7 @@ document.querySelectorAll("button[data-m]").forEach(bt=>bt.onclick=()=>{mode=bt.
 document.querySelectorAll("button[data-sel]").forEach(bt=>bt.onclick=()=>{const d=last;if(!d)return;const k=bt.dataset.sel;sel=new Set();
   if(k=="all")shown(d).forEach(b=>sel.add(b.bot));if(k=="run")(d.running||[]).forEach(b=>sel.add(b));if(k=="top")[...shown(d)].sort((a,b)=>b.pnl-a.pnl).slice(0,5).forEach(b=>sel.add(b.bot));save();render()});
 ["showstop","sameaxis","showgrid","combo","rebase","sync"].forEach(i=>$(i).onchange=render);
-$("smooth").checked=localStorage.getItem("smooth")=="1";$("smooth").onchange=()=>{localStorage.setItem("smooth",$("smooth").checked?"1":"0");render()};initZoom();
+$("smooth").checked=localStorage.getItem("smooth")!="0";$("smooth").onchange=()=>{localStorage.setItem("smooth",$("smooth").checked?1:0);render()};initZoom();
 tick();setInterval(tick,10000);window.onresize=()=>last&&render();
 </script></body></html>"""
 
