@@ -1,0 +1,10 @@
+# Post-count markets, the tests of 23 December 2026
+
+Data: branch audit-data, folders `elon1223/`, `elon-history/`, `elon-tape/`, `trump-history/` (paths at the top of `load.py`; `WHO=trump` in the environment switches).
+
+- `load.py` posts, events, prices · `model.py` the fair price (the bots' own version is `src/polysim/tweets.py`) · `better.py`, `pool.py`, `trumpfit.py` its settings, from posts alone
+- `versus.py`, `bytime.py`, `trade.py`, `where.py` model against market, by quarter, price and time left
+- `rules.py make`, then `rules.py a|b|c`; `check2.py spread|official|money` the bots' rules on 13 months · `trump2.py official|300` the same on Trump's
+- `fine.py make 0..3`, then `fine.py a|b|c|d` a look every five minutes: why the bots wait · `lagtest.py official|5|300|900` slower and faster counters
+- `seconds.py`, `early.py`, `who.py` who trades how many seconds after a post, and what it earns · `real.py` assumed prices against real takers'
+- `live.py` on the books since 17 December · `replaybots.py [STEP]` the bot program itself on that week
