@@ -51,7 +51,7 @@ def test_thinning_keeps_peaks_and_troughs():
     assert [x for x, _ in t] == sorted(x for x, _ in t)
 
 
-def test_a_restart_goes_on_where_the_last_dashboard_stopped(tmp_path):
+def test_a_restart_goes_on_where_the_last_dashboard_stopped(tmp_path, monkeypatch):
     import json
     import time
 
@@ -82,19 +82,19 @@ def test_a_restart_goes_on_where_the_last_dashboard_stopped(tmp_path):
 
     write(names[0], "10", 0)
     write(names[1], "0", 0)
+    monkeypatch.setattr(Follower, "CHUNK", 800)  # less than a run's rows
     assert load() == (0.0, 2)
-    sides = [tmp_path / n / Kept.NAME for n in names]
+    sides, ends = [tmp_path / n / Kept.NAME for n in names], [(tmp_path / n / "telemetry.jsonl").stat().st_size for n in names]
     assert all(x.exists() and "features" not in x.read_text() for x in sides)
     write(names[1], "25", 1)  # the newest run went on while no dashboard was up
     for x in sides:
         with open(x, "ab") as fh:
             fh.write(b'{"type": "settlement", "bot_id": "a", "market": "m9", "asset": "U9", "pay')  # cut off by a crash
-    for n in names:  # what has been read once is not needed any more
+    for n, side, end in zip(names, sides, ends):  # what has been read once is not needed any more
         tel = tmp_path / n / "telemetry.jsonl"
-        head = json.loads((tmp_path / n / Kept.NAME).read_text().splitlines()[0])["dash_src_size"]
         data = tel.read_bytes()
-        assert 0 < head <= len(data)
-        tel.write_bytes(b" " * (head - 1) + b"\n" + data[head:])
+        assert json.loads(side.read_text().splitlines()[0])["dash_src_size"] == end
+        tel.write_bytes(b" " * (end - 1) + b"\n" + data[end:])
     assert load() == (20.0, 3)
     write(names[1], "0", 2)
     assert load() == (15.0, 4)

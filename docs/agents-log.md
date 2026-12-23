@@ -359,3 +359,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - The dashboard copies the rows it needs (fills, settlements, marks and so on) into `dashboard-rows.jsonl` beside every telemetry file while it reads, also for the running run and the slow services (`Kept` in `dashboard.py`). After a restart it goes on from there instead of reading everything for two minutes. The copy can be deleted at any time; a second dashboard on the same folder only reads it.
 - What the finished runs add to a bot's chart is worked out once: a refresh with 40 changed bots takes less than half the time. The numbers are tested against working everything out anew.
 - Only `polysim-dashboard` restarts (twice, to try it).
+
+## 2026-12-23 20:06 UTC · claude · dashboard: position noted at once, its unit in the repo, a larger share of the processor
+
+- The first restart with the copies still took 170 s: the position in the telemetry had only been noted after the first 8 MB, and the service was held at a small CPUQuota (25 s of work took 170 s). The position is noted as soon as the first long read is through.
+- `deploy/vps/polysim-dashboard.service` holds the whole unit now (until today the command line stood in a drop-in on the server). It may use up to 60 % of a processor, but at the lowest priority of all services, so the bots go first.
+- Only `polysim-dashboard` restarts.

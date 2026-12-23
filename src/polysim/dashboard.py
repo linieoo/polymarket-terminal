@@ -771,6 +771,8 @@ class Kept:
             self.close()
 
     def note(self, pos: int) -> None:
+        if self.fh is None:
+            return
         self.fh.flush()
         os.fsync(self.fh.fileno())
         self.fh.seek(0)
@@ -873,7 +875,7 @@ class Follower(threading.Thread):
         steady = run in self.steady
         folder = Path(run) if steady else self.paper_dir / run
         path = folder / "telemetry.jsonl"
-        if run not in self.pos:
+        if first := run not in self.pos:
             t, kept = Tracker(slow=steady), Kept(folder, self.ROWS)
             pos = kept.load(path.stat().st_size, lambda line: self._row(t, line))
             with self.lock:
@@ -898,6 +900,8 @@ class Follower(threading.Thread):
                 fh.seek(self.pos[run])
                 if len(chunk) < self.CHUNK:
                     break
+        if first:  # the long way is done: note it at once, the next restart may come soon
+            self.kept[run].note(self.pos[run])
 
     def run(self) -> None:
         done: set[str] = set()
