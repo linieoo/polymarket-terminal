@@ -11,3 +11,5 @@ Data: branch audit-data, folders `elon1223/`, `elon-history/`, `elon-tape/`, `tr
 - `tails.py`, `heavy.py` are the far ends of the distribution right (Musk yes, Trump only with the wider setting) · `trump3.py official` with `C=0.162` in the environment: the rules on Trump's markets with it
 - `maker.py`, then `maker2.py`, `maker3.py` orders that rest in these books: what they lose to those who know the newest post
 - `firstbuys.py FILE` every buy of the live bots against the rule and the recorded prices
+- `../others.py` reads six more accounts (audit-data `others/`; put each into its own `<handle>-history/` folder), `six.py make` (WHO=handle) and `six.py show` the third test · `allthree.py`, `allthree2.py x` every rule on all three sets, dearer spreads, single settings
+- `real2.py` assumed sales against real sellers · `fine2.py` a look every five minutes with sales: why the bots wait before a sale too
