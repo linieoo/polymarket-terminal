@@ -338,3 +338,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - linie's wish: a switch "rounded lines" at the top of the page, on unless somebody switches it off (each browser remembers it). One height for every 12 to 16 pixels joined by a curve, plus every real peak and dip that would be missed by more than 3 pixels; the dots sit on the line and the numbers under the mouse are exact. Only the drawing, no numbers.
 - A first version with cut corners ran on the server since 12:30 UTC; it lost short peaks (g8b's +$280) and is replaced.
 - Only `polysim-dashboard` restarts.
+
+## 2026-12-23 17:09 UTC · claude · finer price steps checked, replays stay off
+
+- Three hours after the change (14:00 UTC): no errors, no order refused because of its price step, a1fav still sends whole cents only. BTC 5m and 15m books under 10c and over 90c: the gap between the best bid and offer went from 0.6c to 0.4c, $20 cost 0.1c less above the middle, but the best offer holds about 200 shares instead of 700.
+- g bots: 40 % of their buys are between whole cents now; worth 5 s later, less price and fee: -0.2c (±0.1, 181 buys) against +0.1c (±0.3, 41 buys) in the hour before. No gain to see so far.
+- Script: `analysis/1223-finersteps/finersteps.py` on the branch analysis-data.
+- The packing backlog is gone (only the kept 12 UTC hours and the running one are raw). `polysim-replays.timer` stays stopped: nobody reads the replays at the moment and the live bots need the processor.
