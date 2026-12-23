@@ -218,7 +218,7 @@ class RewardBot:
         "volume_max": 25_000.0,  # leave out busy markets: there others know more
         "mid_min": 0.10,  # and those close to a decision
         "mid_max": 0.50,  # only where the less likely side costs at most this
-        "age_h": 0.0,  # only markets that are at least this old: in new ones the price is still being found
+        "age_h": 24.0,  # only markets that are at least this old: on the first day the price is still being found, and whoever finds it takes our orders
         "words": 0.0,  # 1: also markets on what somebody will say. Whoever knows the script takes 20 to 40 cents from us at once
         "v_min": 0.0,  # only markets with at least this largest distance, in dollars: 0.055 leaves out most of sport, coins and stocks
         "cover": 0.0,  # at least this many shares of others are hit before us

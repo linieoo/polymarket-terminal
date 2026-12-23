@@ -223,7 +223,7 @@ DESC = {
     "v33": "v29 again, with a clean record: all of the usual disagreement taken out, sold at our fair price, with Binance's futures price built in.",
     "r1": "Lives on rewards: Polymarket pays people whose orders wait near the middle of a book. r1 keeps a $25 bid and offer in up to 36 small, quiet markets where few others do (politics, films, "
           "technology and so on, no weather) and looks once a minute. The profit is the reward less what the takers' trades cost it. Needs no speed. Since the evening of 22 December none of the r bots "
-          "goes into markets on what somebody will say in a speech (they made most of the first losses), into the last four days of a market, or where the price has moved more than 12 cents since yesterday.",
+          "goes into a market on its first day (the price is still being found, that made most of the first losses), into markets on what somebody will say, into the last four days of a market, or where the price has moved more than 12 cents since yesterday.",
     "r2": "r1 with $50 in up to 18 markets and orders closer to the middle: more reward, more trades against it.",
     "r3": "r1 with $50 in up to 18 markets.",
     "r4": "r3 with orders further from the middle: less reward, fewer trades against it.",
@@ -240,6 +240,8 @@ DESC = {
     "r13": "r1 that looks every 15 seconds instead of once a minute, to see whether it gets out of the way in time when a price moves.",
     "r14": "r2 that looks every 15 seconds.",
     "r15": "r11 that looks every 15 seconds.",
+    "r16": "r14 in up to 75 markets, but only where the less likely side costs 10 to 30 cents: near 50 cents a filled order costs the most.",
+    "r17": "r15 only where the less likely side costs 10 to 30 cents.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

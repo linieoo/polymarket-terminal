@@ -63,6 +63,24 @@ From 2:15 to 4:42 PM New York time on 22 December the twelve bots were paid at $
 - A market that has moved far since yesterday goes on moving. In the past week (1,034 markets, 110,000 hours), hardest case, 25 shares lost $0.58 a day where the price was within half a cent of the day before, $0.9 at 2 to 3c, $1.4 at
   5 to 8c, $2.5 at 12 to 20c and $3.9 above that, and the pay was the same. Leaving out what moved more than 12c (`day_max`; the exchange's list has it as `one_day_price_change`) cuts the loss by 40 % and the time in the book by 13 %.
   Net a market and day where it pays $1 or more: from −$0.02 to +$0.56 in the hardest case, from +$1.54 to +$1.78 when all jumps count. 25 shares at 20 % and 100 shares at 40 % show the same. The jump rule looks back 30 minutes instead of 15 now.
+- **The first day of a market is the dangerous one** (`age_h` = 24 since the evening of 22 December, 7:15 PM). In the two hours after the rules above came in, orders in markets under a day old lost $225 on 1,981 shares, all others $34 on 4,161
+  (the pay of all bots in the same two hours: $254). "Will The Hunger Games gross at least $5M on its 6th weekend?", six hours old and never traded before, fell from 60c to 29c within a minute and hit eleven bots. The past week says the same (`agelevel.py`, 25 shares at 20 %
+  of `v`, dollars a day in the book, 150 to 280 markets a line):
+
+  | Age of the market | pay | loss, all jumps | loss, hardest case |
+  |---|---|---|---|
+  | first 3 hours | 2.92 | 53.14 | 83.09 |
+  | 3 to 6 hours | 2.99 | 6.23 | 21.10 |
+  | 6 to 12 hours | 3.29 | 3.14 | 11.39 |
+  | 12 to 24 hours | 2.99 | 1.37 | 7.67 |
+  | 1 to 3 days | 2.81 | 0.33 | 3.79 |
+  | 3 to 7 days | 2.14 | 0.59 | 3.27 |
+  | 7 to 30 days | 1.34 | −0.17 | 2.49 |
+  | older | 1.29 | 0.13 | 2.30 |
+
+  The second and third day pay best. The markets on what somebody will say were 1 to 4 hours old when they cost us so much, so part of that was their age.
+- Where the less likely side costs 10 to 30c a fill hurts less than near 50c: in the past week's hardest case ($1.8 to $2.5 a day against $3.0 to $3.3), in the trades of 75 farmers (2.2c a share near 50c, 0.4 to 0.8c near 5 to 10c) and in our own
+  fills in markets a day old or more. r16 and r17 test it.
 - That a market has just become thin is no bad sign in itself (706 hours of tape): what counts is how much it pays. Where 25 shares get $2 a day or more, the pay on the tape is several times the loss.
 
 ## The rules of the exchange
@@ -81,7 +99,7 @@ From 2:15 to 4:42 PM New York time on 22 December the twelve bots were paid at $
 
 Once a minute (`look_s`) it looks at the books of its markets, and every ten minutes at all markets. It takes the ones where its small quote would get the most: at least a dollar a day, the middle
 between 10c and 90c, somebody else's bid and offer near enough to the middle to count (without them the middle says nothing about the price; the first start of 22 December, without this rule, went straight
-into empty books that promised $1,767 a day), little trading (in busy markets others know more), at least four days to the end, at most two markets of an event, no weather (that belongs to the other agent), nothing on what somebody will say. There it keeps a bid and an offer at the same distance
+into empty books that promised $1,767 a day), little trading (in busy markets others know more), at least a day old, at least four days to the end, at most two markets of an event, no weather (that belongs to the other agent), nothing on what somebody will say. There it keeps a bid and an offer at the same distance
 from the middle. It holds at most `most` × `usd` shares of a side, stays away for an hour after the middle has moved 4c within half an hour, leaves a market that has moved more than 12c since yesterday, and takes its orders back 12 hours before the end.
 
 ## How strict the paper version is
@@ -92,7 +110,7 @@ from the middle. It holds at most `most` × `usd` shares of a side, stays away f
 
 ## The bots
 
-All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the others, r10 to r12 at 2:20 PM New York time, r13 to r15 at 4:52 PM. The rules `words`, `end_h` = 96 (4:55 PM) and `day_max` (about 5:05 PM) came in for all of them.
+All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the others, r10 to r12 at 2:20 PM New York time, r13 to r15 at 4:52 PM, r16 and r17 at about 7:15 PM. The rules `words`, `end_h` = 96 (4:55 PM), `day_max` (about 5:05 PM) and `age_h` = 24 (about 7:15 PM) came in for all of them.
 
 | Bot | A side | Markets | Distance from the middle | Only |
 |---|---|---|---|---|
@@ -109,6 +127,8 @@ All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the other
 | r11 | $25 | 150 | 30 % | the same from $1 a day on |
 | r12 | $500 | 150 | 40 % | the same from $4 a day on, two weeks or more to the end, sells while cash is under $600 |
 | r13, r14, r15 | | | | r1, r2 and r11 again, but they look every 15 seconds |
+| r16 | $50 | 75 | 20 % | r14 where the less likely side costs 10c to 30c |
+| r17 | $25 | 150 | 30 % | r15 where the less likely side costs 10c to 30c |
 
 `data/paper-rewards/middles.jsonl` has every change of the middle in their markets, up to six hours after the last fill there, so each fill can be judged later.
 

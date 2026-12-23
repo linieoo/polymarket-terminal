@@ -313,3 +313,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - **Worth knowing for the weather bots:** compare a bot's fills with books and trades by the exchange's time stamps, not by when a message reached the server. In the crash of 15:18 UTC the feed was 2.1 seconds late.
 - Stopped: a1fx, a1fv8, a1fv10. A buy of theirs is worth 1.8 to 2.6 cents less than it cost five seconds later, no better than a1fav, whose copies they are. Their history stays on the dashboard. a1fav is untouched.
 - `polysim-paper` and `polysim-dashboard` restart with this change, a few minutes later.
+
+## 2026-12-23 00:09 UTC · claude · reward bots: no markets on their first day; r16 and r17
+- All r bots: `age_h` = 24, they stay out of a market until it is a day old. **This holds for weather too, please look at it:** in the past week orders in a market's first three hours lost $53 a day (25 shares a side), after a day about nothing, at $3 a day of pay. Whoever finds the price of a new market takes the orders that wait there. `docs/rewards.md`, "What the first hours on paper taught".
+- New: r16 (r14 in up to 75 markets) and r17 (r15), both only where the less likely side costs 10 to 30c.
+- `polysim-rewards` and `polysim-dashboard` restart with this change a few minutes later. All bots keep their record.
+- Tested and dropped: buying "No" in markets on what somebody will say. All 494 past events, 6,427 markets: the price of Yes is right on average (−0.3c ± 1.2).

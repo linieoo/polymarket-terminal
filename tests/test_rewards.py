@@ -176,8 +176,10 @@ def test_only_old_markets_only_prices_near_zero_or_one(tmp_path):
     net.book("mid", [(0.48, 50)], [(0.52, 50)])
     s = service(tmp_path, net, age_h=24, mid_min=0.03, mid_max=0.15)
     assert list(s.bots["r1"].chosen) == ["old"]
-    s = service(tmp_path / "2", net, mid_min=0.03)
+    s = service(tmp_path / "2", net, age_h=0, mid_min=0.03)
     assert set(s.bots["r1"].chosen) == {"old", "new", "mid"}
+    s = service(tmp_path / "3", net, mid_min=0.03)
+    assert set(s.bots["r1"].chosen) == {"old", "mid"}  # a market of today is left out unless a bot asks for it
 
 
 def test_only_markets_with_a_wide_distance(tmp_path):
