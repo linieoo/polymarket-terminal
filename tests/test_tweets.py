@@ -163,6 +163,9 @@ def test_sells_at_fair_settles_and_goes_on_after_a_restart(tmp_path):
     assert again.bots["t1"].cash == pytest.approx(bots.bots["t1"].cash, abs=1e-3)
     w.yes = [0.02, 0.03, 0.05, 0.75, 0.15]  # the market comes round, and goes too far
     again.look()
+    after(w, again, 20)
+    assert "y3" in again.bots["t3"].held  # not at once: the market may know of a post that we don't
+    after(w, again, 15)
     assert "y3" in again.bots["t1"].held and "y3" not in again.bots["t3"].held
     sold = next(r for r in rows(tmp_path, "fill") if r["side"] == "SELL" and r["asset"] == "y3")
     assert sold["price_u"] == 740_000 and sold["bot_id"] == "t3"

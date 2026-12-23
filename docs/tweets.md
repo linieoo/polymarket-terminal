@@ -44,9 +44,26 @@ a bucket, from 36 hours before the count starts until an hour before its end, sp
 - Our count alone is hardly better than the market's prices (as a forecast it is ahead by 0 to 0.05 a market). It earns because the market's
   mistakes are in the places where the two differ.
 
+**The third test: six more accounts.** Until 24 November Polymarket also counted the posts of the White House, Khamenei, Ted Cruz, CZ, Zelenskyy and the mayor of New York: 326 more markets that the rule had never seen
+(`others.py`, `six.py`; the spread of each account's number of posts fitted month by month on its own past, the market's spreads taken as twice Musk's). All three sets, with the counter as late as it really was (`allthree.py`):
+
+| Rule | Bots | Musk, 258 markets | Trump, 70 markets | six others, 326 markets |
+|---|---|---|---|---|
+| 3c under our price, held | t1, t6 | +20 % (t 4.9) | +21 % (t 2.3) | +12 % (t 3.3) |
+| that, sold at 5c over our price | t3, t7 | +24 % (t 5.0) | +24 % (t 2.4) | +24 % (t 4.8) |
+| half our price, half the market's, 2c | t2, t8 | +19 % (t 4.2) | +32 % (t 3.0) | +14 % (t 3.2) |
+| only Yes, 1c and a quarter of the cost | t4 | +38 % (t 4.5) | +41 % (t 2.1) | +20 % (t 2.5) |
+| **either side, 1c and a quarter of the cost, sold at 5c over our price** | **t9, t10** | **+49 %** (t 5.7) | **+48 %** (t 2.9) | **+38 %** (t 4.6) |
+
+- The last one is the best in all three. With spreads twice as dear it makes +46, +37 and +23 %, three times +36, +28 and +11 %; without its five best markets it keeps 78, 54 and 77 % of the gain; every quarter of the time was up in every set.
+  It holds a share for three to four days and has about $200 at work for Musk's markets ($190 a week). t11 buys up to four times.
+- Of the six accounts four were up with t1's rule (+7 to +39 %), New York's mayor was even and the White House down (-11 %).
+- Selling early helps everywhere, whether at our price or 2 to 8c over it. The sales are real: in December those who really sold the same side within five minutes got 0.3c more than the test assumed (31 of 37 sales, `real2.py`).
+
 **Patience matters.** With a look every five minutes instead of every two hours, +26 % became +13 %: right after a post the price has moved and our
 count has not, so the bot buys what only looks cheap. Bought only what has been cheap for 30 minutes at every look: +28 % again. So `wait_min=30`,
-and nothing within 20 minutes of a new post.
+and nothing within 20 minutes of a new post. Sales are the same: sold as soon as somebody pays 5c more, t3 makes +30 % and t9 +41 %; when he has
+paid it for half an hour at every look, +37 and +59 % (`fine2.py`). So `wait_min` holds for both.
 
 The program itself on the recorded week of 17 to 23 December (`replaybots.py`): t1 +$317 settled and -$190 on what is still open at the best bids. The
 same rule without the patience lost $330 in that week.

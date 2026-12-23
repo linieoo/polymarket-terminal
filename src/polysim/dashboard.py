@@ -258,7 +258,11 @@ DESC = {
     "t5": "t1 with up to four buys of $10 in the same bucket, twelve hours apart. On past markets +22%, about $180 a week.",
     "t6": "t1 on Donald Trump's posts on Truth Social: the same kind of market and the same counter, but much smaller. On 70 past markets +21% on the money, about $55 a week.",
     "t7": "t6 that sells again when somebody pays 5c more than the fair price, like t3. On past markets +24%, about $60 a week.",
-    "t8": "t2 on Donald Trump's posts: half our count, half the market's price, from 2c on. The best of these rules on his past markets: +32%, about $70 a week.",
+    "t8": "t2 on Donald Trump's posts: half our count, half the market's price, from 2c on. On past markets +32%, about $70 a week.",
+    "t9": "The best rule of three separate tests (Elon Musk, Donald Trump and six other accounts, 660 past markets): buys Yes or No when it costs at least a quarter less than it is worth, and sells again when somebody pays 5c more than "
+          "the fair price for half an hour. On Musk's past markets +49% on the money, about $190 a week.",
+    "t10": "t9 on Donald Trump's posts. On past markets +48%, about $70 a week.",
+    "t11": "t9 with up to four buys of $10 in the same bucket, twelve hours apart: more money at work.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

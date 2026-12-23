@@ -379,3 +379,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - Trump's posts come in campaigns, so extreme weeks were four times as frequent as our distribution said. Its spread is wider now (0.071 -> 0.162, fitted on posts alone); on his past markets t6 makes +21 % instead of +15 %.
 - New bot t8: t2's rule on Trump's markets. Restarts: `polysim-tweets` (holdings are read back from its telemetry) and `polysim-dashboard` (description of t8).
 - Resting orders in these markets for the liquidity rewards: tested and dropped, see docs/tweets.md.
+
+## 2026-12-23 22:41 UTC · claude · polysim-tweets: bots t9 to t11, patience before a sale
+
+- Third test of the post-count rule, on 326 past markets of six more accounts (docs/tweets.md): up again. The best rule in all three sets buys either side at a quarter under the fair price and sells at 5c over it: t9 (Musk), t10 (Trump), t11 (Musk, four buys of $10).
+- `TweetBot.exits` waits like a buy does: the bid must have been dear enough at every look for `wait_min` minutes. A price that has just jumped may know of a post that the counter doesn't show yet.
+- Restarts: `polysim-tweets` and `polysim-dashboard` only.

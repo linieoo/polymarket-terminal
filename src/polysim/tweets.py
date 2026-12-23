@@ -12,7 +12,8 @@ because they post in bursts: a negative binomial distribution whose spread was m
 
 No race: others trade one to three seconds after a post, and whoever comes five seconds after it earns nothing. The
 counter shows a post up to five minutes late, so an offer that looks cheap may only be new to us. A bot therefore
-buys what has been too cheap for half an hour while he was silent, and nothing at all while the counter hangs.
+buys what has been too cheap for half an hour while he was silent (and sells what has been too dear for as long), and
+does nothing at all while the counter hangs.
 
 Numbers and the tests behind them: docs/tweets.md. Paper fills: decided on one book, filled ``delay_s`` later on a newly
 fetched one, never dearer than the edge allows. One process, one telemetry file that continues over restarts.
@@ -237,6 +238,7 @@ class TweetBot:
     held: dict[str, Holding] = field(default_factory=dict)  # token -> holding
     buys: dict[str, tuple[int, float]] = field(default_factory=dict)  # token -> buys so far, time of the last one
     cheap: dict[str, float] = field(default_factory=dict)  # token -> since when it has been cheap enough at every look
+    dear: dict[str, float] = field(default_factory=dict)  # token held -> since when somebody has paid enough for it at every look
 
     defaults = {
         "bankroll": 1000.0,
@@ -251,7 +253,7 @@ class TweetBot:
         "rebuy_h": 12.0,  # hours between two of them
         "before_h": 36.0,  # from this many hours before the count starts
         "stop_h": 1.0,  # no buys in the last hours
-        "wait_min": 30.0,  # it must have been cheap enough for this long
+        "wait_min": 30.0,  # it must have been cheap enough for this long (or dear enough, for a sale)
         "quiet_min": 20.0,  # and the counter must not have shown a new post for this long
         "exit_edge": -1.0,  # sell when the bid less the fee is this much over the fair price (-1: hold to the end)
     }
@@ -295,17 +297,21 @@ class TweetBot:
                             "offered_usd": sum(x * size for x, size in good)}))
         return out
 
-    def exits(self, buckets: list[Bucket], fair: list[float], books: dict[str, Book]) -> list[Order]:
+    def exits(self, now: float, buckets: list[Bucket], fair: list[float], books: dict[str, Book], quiet: bool) -> list[Order]:
+        """What to sell of one event, with the same patience: a price that has just jumped may know of a post that we don't."""
         out = []
         for b, f_yes in zip(buckets, fair):
             for yes in (True, False):
-                x = self.held.get(b.yes if yes else b.no)
-                bids = side_levels(books.get(b.yes if yes else b.no), "bids") if x else []
-                if self.p["exit_edge"] > -1 and bids and x.shares >= MIN_SHARES:
-                    f = f_yes if yes else 1 - f_yes
-                    edge = bids[0][0] - fee_of(bids[0][0], b.fee_rate) - f
-                    if edge >= self.p["exit_edge"]:
-                        out.append(Order(b, yes, False, bids[0][0], shares=x.shares, why={"fair": f, "edge": edge}))
+                token, f = (b.yes, f_yes) if yes else (b.no, 1 - f_yes)
+                x = self.held.get(token)
+                bids = side_levels(books.get(token), "bids") if x and self.p["exit_edge"] > -1 else []
+                edge = bids[0][0] - fee_of(bids[0][0], b.fee_rate) - f if bids else -math.inf
+                if edge < self.p["exit_edge"]:
+                    self.dear.pop(token, None)
+                    continue
+                since = self.dear.setdefault(token, now)
+                if quiet and now - since >= self.p["wait_min"] * 60 and x.shares >= MIN_SHARES:
+                    out.append(Order(b, yes, False, bids[0][0], shares=x.shares, why={"fair": f, "edge": edge, "dear_min": (now - since) / 60}))
         return out
 
 
@@ -413,11 +419,13 @@ class TweetPaper:
             priced = SUM[0] <= sum(middles) <= SUM[1]
             for b in self.bots.values():
                 if not priced:
-                    b.cheap = {t: at for t, at in b.cheap.items() if t not in {x for y in buckets for x in (y.yes, y.no)}}
+                    for t in (t for y in buckets for t in (y.yes, y.no)):
+                        b.cheap.pop(t, None)
+                        b.dear.pop(t, None)
                     continue
                 fair, quiet = b.fair(ours, middles), counter.works(now) and now - counter.new_at >= b.p["quiet_min"] * 60
                 todo += [(b, o) for o in b.wants(now, buckets, fair, books, quiet)]
-                todo += [(b, o) for o in b.exits(buckets, fair, books)] if quiet else []
+                todo += [(b, o) for o in b.exits(now, buckets, fair, books, quiet)]
         if todo:
             self.sleep(self.delay_s)
             books |= fetch_books(sorted({o.token for _, o in todo}), self.get)
