@@ -47,7 +47,7 @@ a bucket, from 36 hours before the count starts until an hour before its end, sp
 **The third test: six more accounts.** Until 24 November Polymarket also counted the posts of the White House, Khamenei, Ted Cruz, CZ, Zelenskyy and the mayor of New York: 326 more markets that the rule had never seen
 (`others.py`, `six.py`; the spread of each account's number of posts fitted month by month on its own past, the market's spreads taken as twice Musk's). All three sets, with the counter as late as it really was (`allthree.py`):
 
-| Rule | Bots | Musk, 258 markets | Trump, 70 markets | six others, 326 markets |
+| Rule | Bots | Musk, 264 markets | Trump, 70 markets | six others, 326 markets |
 |---|---|---|---|---|
 | 3c under our price, held | t1, t6 | +20 % (t 4.9) | +21 % (t 2.3) | +12 % (t 3.3) |
 | that, sold at 5c over our price | t3, t7 | +24 % (t 5.0) | +24 % (t 2.4) | +24 % (t 4.8) |
