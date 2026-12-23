@@ -16,8 +16,9 @@ Posts counted so far, plus a negative binomial number of posts in the time left:
 
 - mean = his pace × the share of a usual day that is left × 1.03. The pace forgets half in six days (three to ten days are nearly as good,
   30 days are clearly worse), the share of each hour comes from the last 60 days.
-- variance = mean + mean² × (0.168 / days left + 0.042) for Musk, 0.39 and 0.071 for Trump. Fitted on posts alone, never on prices, and
-  the same in every month of the year.
+- variance = mean + mean² × (0.168 / days left + 0.042) for Musk, 0.39 and 0.162 for Trump. Fitted on posts alone, never on prices. Musk's is the
+  same in every month of the year. Trump's posts come in campaigns (190 on election day, 12 a day in December), so his far ends must be wide: with the first
+  setting (0.071) four times as many weeks as expected ended beyond the 99 % mark. A second, wilder state in the distribution brings nothing for either (`tails.py`, `heavy.py`).
 - What he did in the last minutes and hours says almost nothing more about the next hours. Tried and left out.
 
 ## What the past says
@@ -32,13 +33,14 @@ a bucket, from 36 hours before the count starts until an hour before its end, sp
 | t1, sold at 5c over our price | t3 | 2,300 | +27 % | +$180 | 5.0 | 70 % |
 | only Yes, 1c and a quarter of the cost | t4 | 1,860 | +41 % | +$127 | 4.6 | 70 % |
 | t1, up to four buys of $10, 12 h apart | t5 | 5,682 | +22 % | +$182 | 4.3 | 67 % |
-| t1 on Trump's markets, twice the spreads | t6 | 737 | +15 % | +$42 | 2.0 | 50 % |
-| t3 on Trump's markets, twice the spreads | t7 | 737 | +23 % | +$62 | 2.4 | 54 % |
+| t1 on Trump's markets, twice the spreads | t6 | 748 | +21 % | +$54 | 2.3 | 48 % |
+| t3 on Trump's markets, twice the spreads | t7 | 748 | +24 % | +$61 | 2.4 | 52 % |
+| t2 on Trump's markets, twice the spreads | t8 | 637 | +32 % | +$68 | 3.0 | 50 % |
 
 - t1 by fifths of the time: +$1,497, +$1,461, +$2,047, **-$439** (mid July to September), +$3,262. Worst week -$325.
 - With three times the spreads still +15 % (t 3.3); without anything under 10c +12 % (t 4.0); only No +4 %, only Yes +44 %.
 - Real takers in December paid what the test assumed (0.3c less on average, 86 buys compared).
-- Trump's markets are the second opinion: the rule was fixed on Musk's before they were looked at.
+- Trump's markets are the second opinion: the rule was fixed on Musk's before they were looked at (+15 %, +23 % and +25 % for t6 to t8 then; the numbers above are with the wider far ends).
 - Our count alone is hardly better than the market's prices (as a forecast it is ahead by 0 to 0.05 a market). It earns because the market's
   mistakes are in the places where the two differ.
 
@@ -48,6 +50,10 @@ and nothing within 20 minutes of a new post.
 
 The program itself on the recorded week of 17 to 23 December (`replaybots.py`): t1 +$317 settled and -$190 on what is still open at the best bids. The
 same rule without the patience lost $330 in that week.
+
+**Orders that rest in the book instead** (`maker.py`, 17 to 23 December, every trade): no. Each of these events pays $100 a day in liquidity rewards, but in the weekly ones
+the others' orders leave us a few cents of it, and where nobody else stands, in the last 24 hours, 50 shares a side lose $40 to $110 a day in every bucket. Whoever hits us
+knows of a post that the counter has not shown yet: even orders that our own price backed by 3c lost 1.2 to 2.6c a share there, and 0.2 to 0.5c before the last day.
 
 ## Would a faster counter help?
 

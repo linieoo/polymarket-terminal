@@ -66,7 +66,7 @@ class Poster:
 
 POSTERS = {
     "elon": Poster("elon-musk-of-tweets-", "elonmusk", "X", 45.0, 6.0, 1.03, 0.168, 0.042),
-    "trump": Poster("donald-trump-of-truth-social-posts-", "realDonaldTrump", "TRUTH_SOCIAL", 22.0, 6.0, 1.03, 0.39, 0.071),
+    "trump": Poster("donald-trump-of-truth-social-posts-", "realDonaldTrump", "TRUTH_SOCIAL", 22.0, 6.0, 1.03, 0.39, 0.162),
 }
 
 def at(iso: str | None) -> float:

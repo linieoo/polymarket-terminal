@@ -256,8 +256,9 @@ DESC = {
     "t3": "t1 that sells again when somebody pays 5c more than the fair price. On past markets +27%, about $180 a week.",
     "t4": "t1 for cheap buckets only: Yes shares that cost at least a quarter less than they are worth. Loses most of its bets, a hit pays many times the stake. On past markets +41%, about $125 a week.",
     "t5": "t1 with up to four buys of $10 in the same bucket, twelve hours apart. On past markets +22%, about $180 a week.",
-    "t6": "t1 on Donald Trump's posts on Truth Social: the same kind of market and the same counter, but much smaller. On 70 past markets +15% on the money, about $40 a week.",
-    "t7": "t6 that sells again when somebody pays 5c more than the fair price, like t3. On past markets +23%, about $60 a week.",
+    "t6": "t1 on Donald Trump's posts on Truth Social: the same kind of market and the same counter, but much smaller. On 70 past markets +21% on the money, about $55 a week.",
+    "t7": "t6 that sells again when somebody pays 5c more than the fair price, like t3. On past markets +24%, about $60 a week.",
+    "t8": "t2 on Donald Trump's posts: half our count, half the market's price, from 2c on. The best of these rules on his past markets: +32%, about $70 a week.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

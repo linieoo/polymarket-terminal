@@ -372,3 +372,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New service `polysim-tweets` (`src/polysim/tweets.py`, `deploy/vps/polysim-tweets.service`, bots t1 to t7 in `data/tweets.env`, data in `data/paper-tweets`): plain HTTP, one look a minute, CPUQuota 15 %, MemoryMax 200 MB. It reads the counter itself and does not touch `polysim-side`, which goes on collecting.
 - `docs/tweets.md`, "Patience matters", is worth reading for every market where a late source stands next to live prices (weather observations too): what looks cheap may only be new to us.
 - Dashboard: category "tweets", `--steady data/paper-tweets`. Only `polysim-dashboard` restarts.
+
+## 2026-12-23 22:24 UTC · claude · polysim-tweets: Trump's far ends, bot t8
+
+- First 43 buys of t1 to t7 checked against the rule and the recorded prices: all in order.
+- Trump's posts come in campaigns, so extreme weeks were four times as frequent as our distribution said. Its spread is wider now (0.071 -> 0.162, fitted on posts alone); on his past markets t6 makes +21 % instead of +15 %.
+- New bot t8: t2's rule on Trump's markets. Restarts: `polysim-tweets` (holdings are read back from its telemetry) and `polysim-dashboard` (description of t8).
+- Resting orders in these markets for the liquidity rewards: tested and dropped, see docs/tweets.md.
