@@ -1,6 +1,6 @@
 """polysim-dashboard's P&L tracker on made-up telemetry rows."""
 
-from polysim.dashboard import Tracker, merged
+from polysim.dashboard import Tracker, market, merged
 
 
 def test_tracker_books_one_point_per_settled_window():
@@ -83,7 +83,7 @@ def test_finished_runs_are_reloaded_from_a_small_sidecar(tmp_path):
 
 
 def test_balance_left_is_the_newest_runs_deposit_plus_its_settled_pnl():
-    from polysim.dashboard import Tracker, merged
+    from polysim.dashboard import Tracker, market, merged
     old, new = Tracker(), Tracker()
     for t in (old, new):
         t.row({"type": "bot_run", "bot_id": "a1", "strategy": "s", "params": {"bankroll": 1000.0}})
@@ -138,19 +138,99 @@ def test_dashboard_asks_for_a_login_when_one_is_set(tmp_path):
         srv.shutdown()
 
 
-def test_health_rows_come_from_the_newest_runs_in_range(tmp_path):
+def test_lag_rows_are_read_once_and_long_ranges_keep_their_worst(tmp_path):
     import json
-    from polysim.dashboard import health_rows
-    for run, ts in (("20261221-100000", [1000, 2000]), ("20261221-110000", [3000, 4000])):
-        (tmp_path / run).mkdir()
-        with open(tmp_path / run / "health.jsonl", "w") as fh:
-            for t in ts:
-                fh.write(json.dumps({"ts": t, "loop_ms": [1, 2, 3]}) + "\n")
-    assert [r["ts"] for r in health_rows(tmp_path, 1500, 3500)] == [2000, 3000]
-    assert [r["ts"] for r in health_rows(tmp_path, 0, 10**9, runs=1)] == [3000, 4000]
+
+    from polysim.dashboard import HealthLog
+    log = HealthLog(tmp_path, "20261221-1")
+    get = lambda *a, **k: json.loads(log.json(*a, **k))
+    row = lambda ts, own=1.0: {"ts": ts, "own_ms": [1, own, 3], "feed_ms": [1, None, None], "stall_ms": 5, "bots": {"a": 0.5, "b": 0.25}}
+
+    def write(run, rows):
+        (tmp_path / run).mkdir(exist_ok=True)
+        with open(tmp_path / run / "health.jsonl", "a") as fh:
+            fh.write("".join(json.dumps(r) + "\n" for r in rows))
+
+    write("20261220-100000", [row(1)])  # before the first run the page shows
+    write("20261221-100000", [row(1000), row(2000)])
+    write("20261221-110000", [row(3000)])
+    *rows, bots = get(1500, 3500)
+    assert [r["ts"] for r in rows] == [2000, 3000] and "bots" not in rows[0]
+    assert bots == {"type": "bots", "cpu": {"a": 1.5, "b": 0.75}}  # the ten minutes that hold the range
+    write("20261221-110000", [row(4000), {"type": "spike", "start": 3500, "end": 3900}])
     with open(tmp_path / "20261221-110000" / "health.jsonl", "a") as fh:
-        fh.write(json.dumps({"type": "spike", "start": 3500, "end": 3900}) + "\n")
-    assert [r.get("type") for r in health_rows(tmp_path, 3600, 3700)] == ["spike"]
+        fh.write('{"ts": 5000, "own')  # a row that is still being written
+    assert [r.get("type") for r in get(3600, 3700)] == ["spike", "bots"]
+    assert [r.get("ts") for r in get(0, 10**9)[:4]] == [1000, 2000, 3000, 4000]
+    write("20261221-120000", [row(10_000 + i, 900.0 if i == 777 else 1.0) for i in range(2000)])
+    rows = [r for r in get(10_000, 12_000, 100) if "ts" in r]
+    assert len(rows) == 100 and 10_777 in [r["ts"] for r in rows] and rows[-1]["ts"] == 11_999
+
+
+def test_the_kind_of_market_comes_from_the_settings():
+    slow = lambda **p: {"strategy": "V-slow-value", "params": p}
+    assert market({"strategy": "A1-twap-taker", "params": {"series": "5m"}}) == "5 min"
+    assert market({"strategy": "C3-chain-arb", "params": {"series": "5m,15m"}}) == "5 + 15 min"
+    assert market({"strategy": "L1-lock-taker", "params": {"series": "1h,4h"}}) == market(slow(kinds="strikes")) == "hourly"
+    assert market(slow(kinds="noon", max_hours=3.0)) == "daily" and market(slow(kinds="noon", max_hours=168.0)) == "days ahead"
+    assert market(slow(kinds="noon,hit", max_hours=72)) == "days ahead" and market(slow(kinds="noon,1h", max_hours=12)) == "mixed"
+    assert market({"strategy": "R-rewards", "params": {}}) == "rewards" and market(None) == market({}) == "other"
+
+
+def test_only_bots_with_new_rows_are_put_together_again_and_nothing_else_changes(tmp_path):
+    """The page's answer after every batch of rows is what a dashboard that has just started would say."""
+    import json
+    import random
+
+    from polysim.dashboard import Follower
+    rng, ts = random.Random(5), 1_797_000_000_000
+    paper, slow, held = tmp_path / "paper", tmp_path / "slow", {}
+    slow.mkdir()
+
+    def batch(path, bots, n, seller=False):
+        nonlocal ts
+        with open(path / "telemetry.jsonl", "a") as fh:
+            for i in range(n):
+                ts += 1000
+                bot, asset = rng.choice(bots), f"{path.name}-{rng.randrange(12)}"
+                kind = rng.choice(["fill", "fill", "settlement", "mark", "open_value" if seller else "settlement"])
+                r = {"type": kind, "bot_id": bot, "asset": asset, "ts": ts}
+                if kind in ("fill", "mark"):
+                    sell = seller and held.get((bot, asset), 0) > 0 and rng.random() < 0.5
+                    if kind == "fill":
+                        held[bot, asset] = held.get((bot, asset), 0) + (-1 if sell else 1)
+                    r |= {"side": "SELL" if sell else "BUY", "price_u": rng.randrange(50_000, 950_000),
+                          "size_u": 20_000_000, "fee": "0.1", "liquidity": rng.choice(["taker", "maker"]), "worth": [0.5, 0.5, None, 0.4]}
+                elif kind == "settlement":
+                    held.pop((bot, asset), None)
+                    r |= {"market": "of " + asset, "winner": rng.random() < 0.5, "payout": "20"}
+                else:
+                    r |= {"value": rng.random() * 50, "cost": 20.0}
+                fh.write(json.dumps(r) + "\n")
+
+    def start(path, bots):
+        path.mkdir(parents=True, exist_ok=True)
+        with open(path / "telemetry.jsonl", "a") as fh:
+            fh.writelines(json.dumps({"type": "bot_run", "bot_id": b, "ts": ts, "start": ts, "params": {"bankroll": 1000, "series": "5m"}}) + "\n" for b in bots)
+
+    def read(f):
+        for run in f._runs():
+            f._read(run)
+        f._read(str(slow))
+        return f
+
+    order = lambda d: d | {k: sorted(map(json.dumps, d[k])) for k in ("refills", "broke")} | {"updated": None}
+    follower = Follower(paper, None, "2026", steady=[slow])
+    start(slow, ["v1", "v2"])
+    for run in ("20261221-000000", "20261221-060000", "20261222-000000"):
+        start(paper / run, ["a", "b", "c"] if run < "20261222" else ["a", "c"])
+        for _ in range(4):
+            batch(paper / run, ["a", "b", "c"] if run < "20261222" else ["a", "c"], 40)
+            batch(slow, ["v1", "v2"], 30, seller=True)
+            now, fresh = order(read(follower).data()), order(read(Follower(paper, None, "2026", steady=[slow])).data())
+            assert now == fresh and {b["bot"] for b in now["bots"]} >= {"a", "b", "c", "v1", "v2"}
+        frm = ts - 100_000
+        assert follower.range_json(frm, ts) == read(Follower(paper, None, "2026", steady=[slow])).range_json(frm, ts)
 
 
 def test_trades_open_at_a_restart_are_booked_with_the_official_result(tmp_path):

@@ -345,3 +345,11 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - g bots: 40 % of their buys are between whole cents now; worth 5 s later, less price and fee: -0.2c (±0.1, 181 buys) against +0.1c (±0.3, 41 buys) in the hour before. No gain to see so far.
 - Script: `analysis/1223-finersteps/finersteps.py` on the branch analysis-data.
 - The packing backlog is gone (only the kept 12 UTC hours and the running one are raw). `polysim-replays.timer` stays stopped: nobody reads the replays at the moment and the live bots need the processor.
+
+## 2026-12-23 19:45 UTC · claude · dashboard: a quarter of the memory, bots by category, the list can be hidden
+
+- linie's Mac: the page took 2.2 GB in Safari after three days (it built all 150 charts anew every 10 s, seen or not). Now only what changed is built again and only charts near the screen are drawn; a tab in the background asks for nothing. Same numbers, compared control by control with the old page on the same records.
+- The server's side: finished runs are put together once, only bots with new rows are worked out again, and the lag records are read once instead of at every refresh (`HealthLog`). `/health` answers with at most 800 rows (the worst of every stretch) and one row with the bots' share of the processor.
+- linie's wish: categories by the market a bot trades (5 min, 15 min, 5 + 15 min, hourly, daily, days ahead, mixed, rewards), taken from the settings it started with (`market()` in `dashboard.py`), so new bots sort themselves in. Buttons above the chart pick a category, the table and the charts are sorted by it and fold, and the list of bots is hidden until "show the list" is pressed.
+- The red spikes in the lag graph are late data from Polymarket (104 in 31 hours, 1.2 % of the time, mostly 10 s, our own delay under 0.2 s), not this server and not the dashboard.
+- Only `polysim-dashboard` restarts.
