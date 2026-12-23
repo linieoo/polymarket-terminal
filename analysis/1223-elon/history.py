@@ -1,7 +1,8 @@
 """Past "Elon Musk # of tweets" markets further back than polysim-side's backfill (which starts on 1 October 2026):
 events with their results, bucket prices (3-hour steps when older than 90 days) and the official counter's posts.
 
-  PYTHONPATH=~/polymarket-terminal/src python history.py OUT [SINCE] [UNTIL]     (default 2025-07-01 to 2026-10-01)
+  PYTHONPATH=~/polymarket-terminal/src python history.py OUT [SINCE] [UNTIL] [trump]     (default 2025-07-01 to 2026-10-01)
+"trump" as the fourth word: Donald Trump's posts on Truth Social instead (the same kind of market, the same counter).
 Polymarket's own public addresses only, three requests at a time; goes on where it stopped."""
 import gzip
 import json
@@ -15,6 +16,9 @@ from polysim import side
 
 out = Path(sys.argv[1]).expanduser()
 since, until = (sys.argv[2:4] + ["2025-07-01", "2026-10-01"][len(sys.argv) - 2:])[:2]
+trump = "trump" in sys.argv[4:]
+OURS, USER, NET = ("donald-trump-of-truth-social-posts", "realDonaldTrump", "TRUTH_SOCIAL") if trump else ("elon-musk-of-tweets", "elonmusk", "X")
+TAGS = ("tweets-markets", "trump") if trump else ("tweets-markets", "elon-musk")
 (out / "prices").mkdir(parents=True, exist_ok=True)
 t0 = time.time()
 say = lambda *a: print(f"{time.time() - t0:5.0f} s", *a, flush=True)
@@ -35,11 +39,11 @@ path = out / "events.jsonl.gz"
 if not path.exists():
     qs, d, end = [], datetime.fromisoformat(since), datetime.fromisoformat(until)
     while d < end:
-        for tag in ("tweets-markets", "elon-musk"):
+        for tag in TAGS:
             qs.append({"tag_slug": tag, "closed": "true", "limit": 100, "end_date_min": f"{d:%Y-%m-%d}", "end_date_max": f"{d + timedelta(days=5):%Y-%m-%d}"})
         d += timedelta(days=5)
     with ThreadPoolExecutor(3) as ex:
-        found = {ev["slug"]: ev for evs in ex.map(ask, qs) for ev in evs if side.kind_of(ev.get("slug", "")) == "elon"}
+        found = {ev["slug"]: ev for evs in ex.map(ask, qs) for ev in evs if ev.get("slug", "").startswith(OURS)}
     with gzip.open(out / "events.tmp", "wt") as fh:
         for ev in found.values():
             fh.write(json.dumps(side.compact_event(ev, with_rules=True)) + "\n")
@@ -54,7 +58,7 @@ if not posts.exists():
     while d < end:
         e = min(end, d + timedelta(days=15))
         try:
-            r = side.get(f"{side.XTRACKER}/users/elonmusk/posts", {"platform": "X", "startDate": f"{d:%Y-%m-%d}", "endDate": f"{e:%Y-%m-%d}"}, timeout=120)
+            r = side.get(f"{side.XTRACKER}/users/{USER}/posts", {"platform": NET, "startDate": f"{d:%Y-%m-%d}", "endDate": f"{e:%Y-%m-%d}"}, timeout=120)
             ps = r.get("data", r) if isinstance(r, dict) else r
             ps = ps.get("posts", ps) if isinstance(ps, dict) else ps
             for p in ps or []:
