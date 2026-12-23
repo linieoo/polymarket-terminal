@@ -1,0 +1,19 @@
+[Unit]
+Description=polysim live paper P&L dashboard (127.0.0.1:8787, shared only through the login tunnel)
+After=network.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+# POLYSIM_DASH_USER / POLYSIM_DASH_PASS, mode 600, never in the repo
+EnvironmentFile=%h/.polysim-dash.env
+ExecStart=__VENV__/bin/polysim-dashboard --paper-dir data/paper --port 8787 --since 20261217-161250 --steady data/paper-slow --steady data/paper-far --steady data/paper-rewards
+Restart=on-failure
+# loading after a restart may use more of a core; the bots still come first
+Nice=15
+CPUWeight=20
+CPUQuota=60%
+MemoryMax=600M
+
+[Install]
+WantedBy=multi-user.target
