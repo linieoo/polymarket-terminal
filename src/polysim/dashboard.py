@@ -223,25 +223,27 @@ DESC = {
     "v33": "v29 again, with a clean record: all of the usual disagreement taken out, sold at our fair price, with Binance's futures price built in.",
     "r1": "Lives on rewards: Polymarket pays people whose orders wait near the middle of a book. r1 keeps a $25 bid and offer in up to 36 small, quiet markets where few others do (politics, films, "
           "technology and so on, no weather) and looks once a minute. The profit is the reward less what the takers' trades cost it. Needs no speed. Since the evening of 22 December none of the r bots "
-          "goes into a market on its first day (the price is still being found, that made most of the first losses), into markets on what somebody will say, into the last four days of a market, or where the price has moved more than 12 cents since yesterday.",
+          "goes into a market on its first day (the price is still being found, that made most of the first losses), into markets on what somebody will say, into the last four days of a market, or where the price has moved more than 12 cents since yesterday. Since 23 December they sell their oldest shares when cash falls under $300, so that they never run out of money for orders.",
     "r2": "r1 with $50 in up to 18 markets and orders closer to the middle: more reward, more trades against it.",
     "r3": "r1 with $50 in up to 18 markets.",
     "r4": "r3 with orders further from the middle: less reward, fewer trades against it.",
     "r5": "r3 only in the calmest markets: at least two weeks to the end and less than $5,000 traded a day.",
     "r6": "r1 with orders closer to the middle, only in markets where less than $500 is traded a day: they pay about as much, and hardly anybody trades there.",
-    "r7": "Like the best small reward farmers: r1 with orders closer to the middle, and whatever gets filled is sold again at once to the best bid. That costs 1 to 2 cents a share, "
-          "but the money is free for new orders.",
+    "r7": "Winding down since the morning of 23 December, it only sells what it still holds. It was r1 with orders closer to the middle that sold every fill at once to the best bid, like some real reward farmers. "
+          "On the recording of a night that ate the whole reward, while keeping the shares until cash runs short cost less than half of it.",
     "r8": "r1 with orders closer to the middle, only in markets where one side costs 3 to 15 cents: a filled order hurts least there.",
     "r9": "r1 with orders closer to the middle, but always behind at least 50 shares of other people, so they are hit first. Its paper result should be the closest to the real one.",
-    "r10": "The same $1,000 stands behind orders in up to 150 markets at once, which the exchange allows and the real farmers do. 100 shares a side, no sport, coins or stocks. "
+    "r10": "Winding down since the morning of 23 December, it only sells what it still holds. It stood in up to 150 markets at once with 100 shares a side: people who knew more took more than the rewards brought.",
+    "r11": "The same $1,000 stands behind orders in up to 150 markets at once, which the exchange allows and the real farmers do. 25 shares a side, no sport, coins or stocks. "
            "What gets filled is offered near the middle, and sold to the best bid only when cash falls under $300.",
-    "r11": "r10 with only 25 shares a side: less reward, but it should still win when only people who know more trade with us.",
-    "r12": "r10 with 500 shares a side in markets that run for at least two weeks more: like the large wallets that are paid every night and hardly ever filled. The boldest of them.",
+    "r12": "Winding down since the morning of 23 December, it only sells what it still holds. It was r10 with 500 shares a side, the boldest of them, and lost on large orders.",
     "r13": "r1 that looks every 15 seconds instead of once a minute, to see whether it gets out of the way in time when a price moves.",
     "r14": "r2 that looks every 15 seconds.",
     "r15": "r11 that looks every 15 seconds.",
     "r16": "r14 in up to 75 markets, but only where the less likely side costs 10 to 30 cents: near 50 cents a filled order costs the most.",
     "r17": "r15 only where the less likely side costs 10 to 30 cents.",
+    "r18": "Everything the other r bots have taught so far: small orders of 25 shares close to the middle, only in markets that promise at least $5 a day (a market costs about the same whatever it pays), a look every 15 seconds. "
+           "What it holds is offered near the middle, and the oldest is sold when cash falls under $300.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

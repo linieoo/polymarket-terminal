@@ -319,3 +319,11 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New: r16 (r14 in up to 75 markets) and r17 (r15), both only where the less likely side costs 10 to 30c.
 - `polysim-rewards` and `polysim-dashboard` restart with this change a few minutes later. All bots keep their record.
 - Tested and dropped: buying "No" in markets on what somebody will say. All 494 past events, 6,427 markets: the price of Yes is right on average (−0.3c ± 1.2).
+
+## 2026-12-23 11:42 UTC · claude · reward bots: r18, a cash reserve for all, r7, r10 and r12 wind down
+
+- First night with all rules: 15 of 17 r bots up (`docs/rewards.md`, "The first night with all rules"). The two with large orders lost.
+- New: r18 (25 shares at 20 % of the distance, only markets that promise $5 a day or more). All r bots sell their oldest holding to the best bids while cash is under $300, otherwise leftover shares use up the money for orders within a day.
+- r7, r10 and r12 get no new markets any more and only sell what they hold.
+- Only settings and texts, no change of the program. `polysim-rewards` and `polysim-dashboard` restart a few minutes later.
+- Checked at linie's question: the fees of all my taker bots are the exchange's (0.05 for BTC 5m and 15m, 0.01 for all other crypto since 20 November), also against receipts on the chain.

@@ -96,6 +96,36 @@ From 2:15 to 4:42 PM New York time on 22 December the twelve bots were paid at $
 - Larger orders earn more only as long as nobody means them: in the hardest case the 36 best markets give 25 shares at 20 % of `v` +$255 a day, 50 shares +$221, 100 shares +$86 and 200 shares −$388.
 - That a market has just become thin is no bad sign in itself (706 hours of tape): what counts is how much it pays. Where 25 shares get $2 a day or more, the pay on the tape is several times the loss.
 
+### The first night with all rules (23 December, 00:20 to 11:25 UTC)
+
+15 of the 17 bots ended the night higher, open shares counted at the middle. Dollars a day on $1,000 (`rewardmids.py`):
+
+| | r1 | r2 | r3 | r4 | r5 | r6 | r7 | r8 | r9 | r10 | r11 | r12 | r13 | r14 | r15 | r16 | r17 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| paid | 132 | 209 | 141 | 64 | 106 | 160 | 179 | 84 | 96 | 334 | 171 | 115 | 132 | 200 | 164 | 165 | 105 |
+| trading | −76 | −18 | −21 | +34 | −96 | −66 | −168 | −21 | −44 | −441 | −149 | −232 | −19 | −8 | −91 | −23 | −23 |
+| net | 56 | 192 | 120 | 97 | 11 | 94 | 11 | 63 | 53 | −108 | 22 | −117 | 113 | 192 | 73 | 142 | 81 |
+
+- One market ("Shipping targeted in Hormuz on December 19?") gave ten of them $180 together by luck. Without its best event each of the bots with small orders in few markets still made $42 to $161 a day.
+- About half of what the books promise is really paid (r1 49 %, r2 58 %, r14 56 %, r9 85 %): others come to our markets between two looks at all markets.
+- A filled share was worth 2.8c less half an hour later (±0.3, 41,150 shares, 190 events). Worst are orders of others that jump over ours (−3.9c), then trades beyond our price (−2.0c); trades that had to eat the others at our price first cost nothing.
+- What a market costs a day again did not depend on its promise: $1.3 where it promised under $2, $2.8 at $2 to $3, $1.2 at $3 to $5, $4.1 at $5 to $8, a gain above that.
+- **Shares pile up.** Most bots lost $20 to $50 of cash an hour to what they hold, r16 was down to $30 after five hours and could no longer place full orders. The same 13.6 hours on the 15-second tape, r14's rule ($50, 20 %, 18 markets), dollars a day:
+
+  | What happens to a fill | pay | trading | net | net if all is sold to the best bids at the end | cash at the end |
+  |---|---|---|---|---|---|
+  | kept, offered at 20 % of `v` | 229 | −86 | 143 | 58 | 165 |
+  | the oldest sold to the best bids while cash is under $300 | 233 | −109 | 124 | 53 | 347 |
+  | that, at most 50 shares a market, offered at 10 % of `v` | 223 | −92 | 132 | 57 | 300 |
+  | sold to the best bids after 30 minutes | 226 | −213 | 13 | −14 | 753 |
+  | sold to the best bids at once | 224 | −234 | −10 | −26 | 861 |
+
+  So selling at once, as r7 did, eats the reward, and selling the oldest only when cash gets short costs next to nothing. All r bots do that now (`reserve` = 300).
+- Size, distance and smallest promise on the same tape, with that rule and up to 40 markets: 25 shares at 20 % of `v` from $5 a day on net 148 (91 if sold), at 30 % 121 (82), at 40 % 89 (62); 50 shares at 20 % from $10 on 100 (34), from $5 on 122 (45); 100 shares from $20 on 25 to 76 (−49 to 8);
+  25 shares in up to 150 markets from $1 on 79 (−2). It agrees with the past week above. That is **r18**.
+- Looking every 15 seconds instead of once a minute: +$2 to +$18 a day for five rules, 7 % together. Useful, not decisive.
+- r7, r10 and r12 wind down since the morning of 23 December (`markets` = 0): selling at once and large orders don't pay.
+
 ## The rules of the exchange
 
 [docs.polymarket.com/programs/liquidity-rewards](https://docs.polymarket.com/programs/liquidity-rewards):
@@ -123,7 +153,7 @@ from the middle. It holds at most `most` × `usd` shares of a side, stays away f
 
 ## The bots
 
-All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the others, r10 to r12 at 2:20 PM New York time, r13 to r15 at 4:52 PM, r16 and r17 at about 7:15 PM. The rules `words`, `end_h` = 96 (4:55 PM), `day_max` (about 5:05 PM) and `age_h` = 24 (about 7:15 PM) came in for all of them.
+All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the others, r10 to r12 at 2:20 PM New York time, r13 to r15 at 4:52 PM, r16 and r17 at about 7:15 PM, r18 on 23 December at about 7 AM. The rules `words`, `end_h` = 96 (4:55 PM), `day_max` (about 5:05 PM) and `age_h` = 24 (about 7:15 PM) came in for all of them, `reserve` = 300 with `sell_min` = 0 (23 December, about 7 AM: the oldest holding is sold to the best bids while cash is under $300) for all that didn't have it.
 
 | Bot | A side | Markets | Distance from the middle | Only |
 |---|---|---|---|---|
@@ -133,15 +163,16 @@ All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the other
 | r4 | $50 | 18 | 70 % | |
 | r5 | $50 | 18 | 40 % | two weeks or more to the end, less than $5,000 a day traded |
 | r6 | $25 | 36 | 20 % | less than $500 a day traded |
-| r7 | $25 | 36 | 20 % | sells a fill at once to the best bids, as a taker with the market's fee |
+| r7 (winds down) | $25 | 36 | 20 % | sells a fill at once to the best bids, as a taker with the market's fee |
 | r8 | $25 | 36 | 20 % | one side costs 3c to 15c |
 | r9 | $25 | 36 | 20 % | never better than the price where 50 shares of others lie before it |
-| r10 | $100 | 150 | 40 % | `v` of 5.5c or more (no sport, coins, stocks), at least $2 a day; the order that brings a holding down lies at 10 % of `v`; sells the oldest to the best bids while cash is under $300 |
+| r10 (winds down) | $100 | 150 | 40 % | `v` of 5.5c or more (no sport, coins, stocks), at least $2 a day; the order that brings a holding down lies at 10 % of `v`; sells the oldest to the best bids while cash is under $300 |
 | r11 | $25 | 150 | 30 % | the same from $1 a day on |
-| r12 | $500 | 150 | 40 % | the same from $4 a day on, two weeks or more to the end, sells while cash is under $600 |
+| r12 (winds down) | $500 | 150 | 40 % | the same from $4 a day on, two weeks or more to the end, sells while cash is under $600 |
 | r13, r14, r15 | | | | r1, r2 and r11 again, but they look every 15 seconds |
 | r16 | $50 | 75 | 20 % | r14 where the less likely side costs 10c to 30c |
 | r17 | $25 | 150 | 30 % | r15 where the less likely side costs 10c to 30c |
+| r18 | $25 | 40 | 20 % | at least $5 a day, looks every 15 seconds, at most $25 a market, brings a holding down at 10 % of `v`: everything learned so far |
 
 `data/paper-rewards/middles.jsonl` has every change of the middle in their markets, up to six hours after the last fill there, so each fill can be judged later.
 

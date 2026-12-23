@@ -391,6 +391,25 @@ def test_sells_the_oldest_only_while_cash_is_short(tmp_path):
     assert b.held.keys() == {"a", "c"} and b.cash == pytest.approx(52 - 0.04 * 0.48 * 0.52 * 50)  # b was bought first
 
 
+def test_winds_down_without_new_orders(tmp_path):
+    net = Net(market("a"), market("b"))
+    for name in "ab":
+        net.book(name, [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net)
+    look(net, s)
+    net.trade("a", 0.47, 50, buys=False, at=net.t + 30)
+    look(net, s)
+    s.sink.close()
+    b = RewardBot.make("r1", markets=0, sell_min=0, sell_loss=0.1)
+    net.book("a", [(0.48, 30), (0.30, 50)], [(0.52, 50)])
+    s = RewardPaper(tmp_path, [b], get=net.get, results=lambda tokens: {}, clock=lambda: net.t)
+    look(net, s)
+    assert b.chosen == {} and b.signed("a") == 20  # 30 cents would be too large a loss
+    look(net, s)
+    q = b.quotes["a"][-1]
+    assert (q.bid, q.ask.shares) == (None, 20) and not any(x[-1].bid or x[-1].ask for c, x in b.quotes.items() if c != "a")
+
+
 def test_stays_away_after_a_jump(tmp_path):
     net = Net(market("a"))
     net.book("a", [(0.48, 50)], [(0.52, 50)])
