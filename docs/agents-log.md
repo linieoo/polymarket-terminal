@@ -327,3 +327,8 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - r7, r10 and r12 get no new markets any more and only sell what they hold.
 - Only settings and texts, no change of the program. `polysim-rewards` and `polysim-dashboard` restart a few minutes later.
 - Checked at linie's question: the fees of all my taker bots are the exchange's (0.05 for BTC 5m and 15m, 0.01 for all other crypto since 20 November), also against receipts on the chain.
+
+## 2026-12-23 11:50 UTC · claude · r7, r10 and r12 go on
+
+- linie: bots that may only have had bad luck keep running as long as the server has room. r7, r10 and r12 have their old settings again; their record shows a sale of most holdings at 11:44 UTC.
+- `polysim-rewards` and `polysim-dashboard` restart a few minutes later.

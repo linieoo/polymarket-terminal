@@ -229,14 +229,15 @@ DESC = {
     "r4": "r3 with orders further from the middle: less reward, fewer trades against it.",
     "r5": "r3 only in the calmest markets: at least two weeks to the end and less than $5,000 traded a day.",
     "r6": "r1 with orders closer to the middle, only in markets where less than $500 is traded a day: they pay about as much, and hardly anybody trades there.",
-    "r7": "Winding down since the morning of 23 December, it only sells what it still holds. It was r1 with orders closer to the middle that sold every fill at once to the best bid, like some real reward farmers. "
-          "On the recording of a night that ate the whole reward, while keeping the shares until cash runs short cost less than half of it.",
+    "r7": "Like some real reward farmers: r1 with orders closer to the middle, and whatever gets filled is sold again at once to the best bid. That costs 1 to 2 cents a share, "
+          "but the money is free for new orders. (Wound down for a few minutes on the morning of 23 December.)",
     "r8": "r1 with orders closer to the middle, only in markets where one side costs 3 to 15 cents: a filled order hurts least there.",
     "r9": "r1 with orders closer to the middle, but always behind at least 50 shares of other people, so they are hit first. Its paper result should be the closest to the real one.",
-    "r10": "Winding down since the morning of 23 December, it only sells what it still holds. It stood in up to 150 markets at once with 100 shares a side: people who knew more took more than the rewards brought.",
-    "r11": "The same $1,000 stands behind orders in up to 150 markets at once, which the exchange allows and the real farmers do. 25 shares a side, no sport, coins or stocks. "
-           "What gets filled is offered near the middle, and sold to the best bid only when cash falls under $300.",
-    "r12": "Winding down since the morning of 23 December, it only sells what it still holds. It was r10 with 500 shares a side, the boldest of them, and lost on large orders.",
+    "r10": "The same $1,000 stands behind orders in up to 150 markets at once, which the exchange allows and the real farmers do. 100 shares a side, no sport, coins or stocks. "
+           "What gets filled is offered near the middle, and sold to the best bid only when cash falls under $300. (Sold most of what it held on the morning of 23 December.)",
+    "r11": "r10 with only 25 shares a side: less reward, but it should still win when only people who know more trade with us.",
+    "r12": "r10 with 500 shares a side in markets that run for at least two weeks more: like the large wallets that are paid every night and hardly ever filled. The boldest of them. "
+           "(Sold most of what it held on the morning of 23 December.)",
     "r13": "r1 that looks every 15 seconds instead of once a minute, to see whether it gets out of the way in time when a price moves.",
     "r14": "r2 that looks every 15 seconds.",
     "r15": "r11 that looks every 15 seconds.",

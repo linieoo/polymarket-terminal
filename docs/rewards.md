@@ -124,7 +124,7 @@ From 2:15 to 4:42 PM New York time on 22 December the twelve bots were paid at $
 - Size, distance and smallest promise on the same tape, with that rule and up to 40 markets: 25 shares at 20 % of `v` from $5 a day on net 148 (91 if sold), at 30 % 121 (82), at 40 % 89 (62); 50 shares at 20 % from $10 on 100 (34), from $5 on 122 (45); 100 shares from $20 on 25 to 76 (−49 to 8);
   25 shares in up to 150 markets from $1 on 79 (−2). It agrees with the past week above. That is **r18**.
 - Looking every 15 seconds instead of once a minute: +$2 to +$18 a day for five rules, 7 % together. Useful, not decisive.
-- r7, r10 and r12 wind down since the morning of 23 December (`markets` = 0): selling at once and large orders don't pay.
+- Selling at once (r7) and large orders (r10, r12) did worst. They were wound down on the morning of 23 December for less than half an hour (`markets` = 0, about 6:44 AM New York time) and then went on: one night is too little to drop them, and they cost the server next to nothing.
 
 ## The rules of the exchange
 
@@ -163,12 +163,12 @@ All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the other
 | r4 | $50 | 18 | 70 % | |
 | r5 | $50 | 18 | 40 % | two weeks or more to the end, less than $5,000 a day traded |
 | r6 | $25 | 36 | 20 % | less than $500 a day traded |
-| r7 (winds down) | $25 | 36 | 20 % | sells a fill at once to the best bids, as a taker with the market's fee |
+| r7 | $25 | 36 | 20 % | sells a fill at once to the best bids, as a taker with the market's fee |
 | r8 | $25 | 36 | 20 % | one side costs 3c to 15c |
 | r9 | $25 | 36 | 20 % | never better than the price where 50 shares of others lie before it |
-| r10 (winds down) | $100 | 150 | 40 % | `v` of 5.5c or more (no sport, coins, stocks), at least $2 a day; the order that brings a holding down lies at 10 % of `v`; sells the oldest to the best bids while cash is under $300 |
+| r10 | $100 | 150 | 40 % | `v` of 5.5c or more (no sport, coins, stocks), at least $2 a day; the order that brings a holding down lies at 10 % of `v`; sells the oldest to the best bids while cash is under $300 |
 | r11 | $25 | 150 | 30 % | the same from $1 a day on |
-| r12 (winds down) | $500 | 150 | 40 % | the same from $4 a day on, two weeks or more to the end, sells while cash is under $600 |
+| r12 | $500 | 150 | 40 % | the same from $4 a day on, two weeks or more to the end, sells while cash is under $600 |
 | r13, r14, r15 | | | | r1, r2 and r11 again, but they look every 15 seconds |
 | r16 | $50 | 75 | 20 % | r14 where the less likely side costs 10c to 30c |
 | r17 | $25 | 150 | 30 % | r15 where the less likely side costs 10c to 30c |
