@@ -1,0 +1,44 @@
+               total        used        free      shared  buff/cache   available
+Mem:            3915        2299         114           1        1778        1616
+Swap:            511          85         426
+ 20:23:54 up 2 days,  8:31,  3 users,  load average: 5.15, 3.45, 2.74
+    PID   RSS %CPU ELAPSED COMMAND
+ 223340 493064 5.9   24544 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-dashboard --paper-dir data/paper --port 8787 --since 20261
+ 177541 302056 43.2  75492 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-paper --price-relay <ip>:47100 --out data/paper --par
+ 176103 227452 25.9  76075 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-slow --out data/paper-slow --delay 0.3 --bot v1 --bot v2 -
+ 220667 194460 4.4   27162 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-rewards --out data/paper-rewards --bot r1 --param r1.usd=2
+ 176104 194092 13.9  76075 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-slow --out data/paper-far --every 60 --look 0.5 --delay 0.
+ 242814 171348 38.6    707 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-pack --dir /root/polymarket-terminal/data/raw --auto --rep
+   1891 140724 3.1  202878 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-side collect --out data/side
+ 173865 123304 2.3   77099 /root/polysim-venv/bin/python rewardtape.py /root/rewardtape15 --hours 40 --every 15 --list-min 10 --bots 130
+    287 64156  0.0  203483 /usr/lib/systemd/systemd-journald
+  75570 63100 22.3  149329 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-record --out data/raw --series 5m,15m,1h,4h
+  50267 51344  0.1  167606 /usr/bin/python3 /usr/bin/fail2ban-server -xf start
+  65329 46192  0.4  160014 /root/polysim-venv/bin/python /root/research/slowbooks.py /root/slowbooks
+ 144980 37604  0.0  100184 /usr/libexec/fwupd/fwupd
+   1892 35596  3.3  202878 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-wallets live --out /root/polymarket-terminal/data/wallets/
+  75576 31616  1.1  149325 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-record-prices --out data/prices --relay <ip>:47100
+MemoryCurrent=10031104 MemoryPeak=24551424 CPUUsageNSec=1370745934000 Id=polysim-chatgpt-btc.service ActiveEnterTimestamp=Mon 2026-12-21 19:30:29 CET 
+MemoryCurrent=494886912 MemoryPeak=511836160 CPUUsageNSec=1458592542000 Id=polysim-dashboard.service ActiveEnterTimestamp=Wed 2026-12-23 13:34:49 CET 
+MemoryCurrent=26808320 MemoryPeak=58003456 CPUUsageNSec=254081822000 Id=polysim-dash-tunnel.service ActiveEnterTimestamp=Mon 2026-12-21 12:02:36 CET 
+MemoryCurrent=194088960 MemoryPeak=201560064 CPUUsageNSec=10585665565000 Id=polysim-far.service ActiveEnterTimestamp=Tue 2026-12-22 23:15:59 CET 
+MemoryCurrent=5705728 MemoryPeak=7802880 CPUUsageNSec=680046785000 Id=polysim-lagwatch.service ActiveEnterTimestamp=Mon 2026-12-21 12:02:36 CET 
+MemoryCurrent=264798208 MemoryPeak=282918912 CPUUsageNSec=273435697000 Id=polysim-pack.service ActiveEnterTimestamp= 
+Id=polysim-pack.timer ActiveEnterTimestamp=Mon 2026-12-21 23:28:27 CET 
+MemoryCurrent=978137088 MemoryPeak=1019293696 CPUUsageNSec=32625710969000 Id=polysim-paper.service ActiveEnterTimestamp=Tue 2026-12-22 23:25:42 CET 
+MemoryCurrent=79282176 MemoryPeak=90652672 CPUUsageNSec=1683932918000 Id=polysim-prices.service ActiveEnterTimestamp=Tue 2026-12-22 02:55:08 CET 
+MemoryCurrent=[not set] MemoryPeak=[not set] CPUUsageNSec=41710000 Id=polysim-prune.service ActiveEnterTimestamp= 
+Id=polysim-prune.timer ActiveEnterTimestamp=Mon 2026-12-21 12:02:36 CET 
+MemoryCurrent=419176448 MemoryPeak=1411129344 CPUUsageNSec=33304959036000 Id=polysim-record.service ActiveEnterTimestamp=Tue 2026-12-22 02:55:05 CET 
+MemoryCurrent=[not set] MemoryPeak=605290496 CPUUsageNSec=188737357000 Id=polysim-replays.service ActiveEnterTimestamp= 
+Id=polysim-replays.timer ActiveEnterTimestamp=Mon 2026-12-21 12:02:36 CET 
+MemoryCurrent=205230080 MemoryPeak=205860864 CPUUsageNSec=1202619934000 Id=polysim-rewards.service ActiveEnterTimestamp=Wed 2026-12-23 12:51:12 CET 
+MemoryCurrent=270790656 MemoryPeak=351678464 CPUUsageNSec=6307590252000 Id=polysim-side.service ActiveEnterTimestamp=Mon 2026-12-21 12:02:36 CET 
+MemoryCurrent=265740288 MemoryPeak=267149312 CPUUsageNSec=19754473751000 Id=polysim-slow.service ActiveEnterTimestamp=Tue 2026-12-22 23:15:59 CET 
+MemoryCurrent=52338688 MemoryPeak=68812800 CPUUsageNSec=6801114238000 Id=polysim-wallets.service ActiveEnterTimestamp=Mon 2026-12-21 12:02:36 CET 
+MemoryCurrent=[not set] MemoryPeak=[not set] CPUUsageNSec=483219000 Id=polysim-wx-daily.service ActiveEnterTimestamp= 
+Id=polysim-wx-daily.timer ActiveEnterTimestamp=Mon 2026-12-21 12:28:36 CET 
+MemoryCurrent=[not set] MemoryPeak=[not set] CPUUsageNSec=350570000 Id=polysim-wx-depth.service ActiveEnterTimestamp= 
+Id=polysim-wx-depth.timer ActiveEnterTimestamp=Mon 2026-12-21 12:56:18 CET 
+MemoryCurrent=[not set] MemoryPeak=[not set] CPUUsageNSec=449079000 Id=polysim-wx-queue.service ActiveEnterTimestamp= 
+Id=polysim-wx-queue.timer ActiveEnterTimestamp=Mon 2026-12-21 13:12:23 CET 
