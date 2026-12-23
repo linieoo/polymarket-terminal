@@ -904,6 +904,7 @@ td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#161a23}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{flex:1}
 </style></head><body>
 <header><h1>Polysim · paper trading</h1><span class="pill" id="sub">loading…</span><span class="sp"></span>
+<label class="mute"><input type="checkbox" id="smooth"> rounded lines</label>
 <label class="mute"><input type="checkbox" id="showstop" checked> stopped bots</label></header>
 <main>
 <div class="kpis" id="kpis"></div>
@@ -967,7 +968,15 @@ function brokeNear(t,bk){return bk.some(([a,b])=>t>=a&&t<b)?`<span class="mute">
 function refillNear(t,tol,marks){const r=(marks||[]).find(m=>Math.abs(m[0]-t)<=tol);if(!r)return "";
   const when=new Date(r[0]).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
   return `<span style="color:#d29922">new run ${when}: `+r[2].items.map(x=>`${r[2].items.length>1?x.bot+" ":""}balance ${money(x.balance_before)} topped up to $1,000`).join("<br>")+"</span><br>"}
-function setup(c){const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);return [g,W,H]}
+function setup(c){const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*r;c.height=H*r;const g=c.getContext("2d");g.scale(r,r);g.clearRect(0,0,W,H);if(SMOOTH())g.lineJoin=g.lineCap="round";return [g,W,H]}
+// "rounded lines": steps drawn as a curve, each jump over 8 px with rounded corners (display only; localStorage "smooth")
+const SMOOTH=()=>$("smooth").checked;
+function trace(g,P,move){if(!P.length)return;move?g.moveTo(P[0][0],P[0][1]):g.lineTo(P[0][0],P[0][1]);
+  if(!SMOOTH()||P.length<3){for(let i=1;i<P.length;i++)g.lineTo(P[i][0],P[i][1]);return}
+  const q=[P[0]];for(let i=1;i<P.length;i++){const l=q[q.length-1];if(P[i][0]-l[0]<8&&q.length>1)q[q.length-1]=[l[0],P[i][1]];else{if(P[i][0]-l[0]>8)q.push([P[i][0]-8,l[1]]);q.push(P[i])}}P=q; // one value per 8 px, held flat until 8 px before the next: a jump becomes a short rounded slope
+  const d=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
+  for(let i=1;i<P.length-1;i++){const r=Math.min(6,d(P[i-1],P[i])/2,d(P[i],P[i+1])/2);g.arcTo(P[i][0],P[i][1],P[i+1][0],P[i+1][1],r)}
+  const e=P[P.length-1];g.lineTo(e[0],e[1])}
 function comboSeries(get,bots,base){const ts=[...new Set(bots.flatMap(b=>get(b.bot).map(p=>p[0])))].sort((a,b)=>a-b);
   return ts.map(t=>[t,+bots.reduce((a,b)=>a+((valAt(get(b.bot),t)??base(b.bot))-base(b.bot)),0).toFixed(2)])}
 // ---- time range of the main chart: a span button (0 = all) or a free zoom [a, b]; series of a range come from /data?from=&to=
@@ -995,9 +1004,9 @@ function big(d,hiT){
   const combo=$("combo").checked&&bots.length>1?comboSeries(get,bots,base):null;if(combo)combo.forEach(([t,v])=>{if(t>=t0&&t<=t1)see(v)});
   if(y1==y0)y1=y0+1;const p=(y1-y0)*.08;y0-=p;y1+=p;const marks=bots.length<=3?refillMarks(d,bots):[];const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks);
   BIG={t0,t1,L,R,W,H,T,B};g.save();g.beginPath();g.rect(L,T,W-L-R,H-T-B);g.clip();
-  const line=(s,bs)=>{const v0=valAt(s,t0);let pv=v0==null?0:v0-bs,x0=v0==null?(s.length?s[0][0]:t0):t0;g.beginPath();g.moveTo(X(x0),Y(pv));
-    s.forEach(([t,v])=>{if(t<t0||t>t1)return;g.lineTo(X(t),Y(pv));g.lineTo(X(t),Y(v-bs));pv=v-bs});
-    const last_=s.length?s[s.length-1][0]:t1;g.lineTo(X(Math.min(t1,Math.max(last_,x0))),Y(pv));g.stroke()};
+  const line=(s,bs)=>{const v0=valAt(s,t0),sm=SMOOTH();let pv=v0==null?0:v0-bs,x0=v0==null?(s.length?s[0][0]:t0):t0;const P=[[X(x0),Y(pv)]];
+    s.forEach(([t,v])=>{if(t<t0||t>t1)return;if(!sm)P.push([X(t),Y(pv)]);P.push([X(t),Y(v-bs)]);pv=v-bs});
+    const last_=s.length?s[s.length-1][0]:t1;P.push([X(Math.min(t1,Math.max(last_,x0))),Y(pv)]);g.beginPath();trace(g,P,true);g.stroke()};
   bots.forEach(b=>{const s=get(b.bot);if(!s.length)return;g.strokeStyle=col(b.bot);g.lineWidth=1.8;line(s,base(b.bot))});
   if(combo&&combo.length){g.strokeStyle="#f0f3f8";g.lineWidth=2.6;g.setLineDash([6,4]);line(combo,0);g.setLineDash([]);g.lineWidth=1}
   SPIKES.forEach(sp=>{if(sp.end<t0||sp.start>t1)return;g.fillStyle="rgba(248,81,73,.10)";g.fillRect(X(sp.start),T,Math.max(2,X(sp.end)-X(sp.start)),H-T-B)});
@@ -1023,10 +1032,11 @@ function panel(c,s,t0,t1,hi,marks,bk,wo){
   const [g,W,H]=setup(c),L=60,R=10,T=8,B=24;let y0=0,y1=0;[...s,...(wo||[])].forEach(([t,v])=>{y0=Math.min(y0,v);y1=Math.max(y1,v)});
   if(y1-y0<LEAST){const m=(LEAST-(y1-y0))/2;y0-=m;y1+=m}const pad=(y1-y0)*.1;y0-=pad;y1+=pad;const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1,marks);c._X=X;
   if(!s.length){g.fillStyle="#7d8597";g.fillText(mode=="trade"?"no trades yet":"no settled windows yet",L+10,Y(0)-6);return}
-  const pts=[[s[0][0],0]],z=Y(0);s.forEach(p=>{pts.push([p[0],pts[pts.length-1][1]]);pts.push(p)}); // steps: between two trades nothing happened
+  const pts=[[s[0][0],0]],z=Y(0);s.forEach(p=>{if(!SMOOTH())pts.push([p[0],pts[pts.length-1][1]]);pts.push(p)}); // steps: between two trades nothing happened
+  const P=pts.map(([t,v])=>[X(t),Y(v)]);
   for(const [cl,fill,top,h] of [["#3fb950","rgba(63,185,80,.13)",T,z-T],["#f85149","rgba(248,81,73,.13)",z,H-B-z]]){
-    g.save();g.beginPath();g.rect(L,top,W-L-R,h);g.clip();g.beginPath();g.moveTo(X(pts[0][0]),z);pts.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(pts[pts.length-1][0]),z);g.closePath();g.fillStyle=fill;g.fill();
-    g.beginPath();pts.forEach(([t,v],i)=>i?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v)));g.strokeStyle=cl;g.lineWidth=1.8;g.stroke();
+    g.save();g.beginPath();g.rect(L,top,W-L-R,h);g.clip();g.beginPath();g.moveTo(X(pts[0][0]),z);trace(g,P,false);g.lineTo(X(pts[pts.length-1][0]),z);g.closePath();g.fillStyle=fill;g.fill();
+    g.beginPath();trace(g,P,true);g.strokeStyle=cl;g.lineWidth=1.8;g.stroke();
     if(s.length<400)s.forEach(p=>{g.beginPath();g.arc(X(p[0]),Y(p[1]),2.2,0,7);if(mode=="trade"&&p[2]==null){g.strokeStyle=cl;g.lineWidth=1;g.stroke()}else{g.fillStyle=cl;g.fill()}});g.restore()}
   (bk||[]).forEach(([a,b])=>{const v0=valAt(s,a);if(v0==null)return;const e=Math.min(b,t1,s[s.length-1][0]),seg=s.filter(([t])=>t>=a&&t<=e);
     g.beginPath();g.moveTo(X(a),Y(v0));seg.forEach(([t,v])=>g.lineTo(X(t),Y(v)));g.lineTo(X(e),Y(seg.length?seg[seg.length-1][1]:v0));g.strokeStyle="#12151c";g.lineWidth=3.5;g.stroke();g.strokeStyle="#7d8597";g.lineWidth=1.6;g.setLineDash([2,3]);g.stroke();g.setLineDash([]);g.lineWidth=1});
@@ -1125,7 +1135,8 @@ async function tick(){try{const d=await (await fetch("data")).json();last=d;RUNS
 document.querySelectorAll("button[data-m]").forEach(bt=>bt.onclick=()=>{mode=bt.dataset.m;document.querySelectorAll("button[data-m]").forEach(x=>x.classList.toggle("on",x==bt));last&&grid(last)});
 document.querySelectorAll("button[data-sel]").forEach(bt=>bt.onclick=()=>{const d=last;if(!d)return;const k=bt.dataset.sel;sel=new Set();
   if(k=="all")shown(d).forEach(b=>sel.add(b.bot));if(k=="run")(d.running||[]).forEach(b=>sel.add(b));if(k=="top")[...shown(d)].sort((a,b)=>b.pnl-a.pnl).slice(0,5).forEach(b=>sel.add(b.bot));save();render()});
-["showstop","sameaxis","showgrid","combo","rebase","sync"].forEach(i=>$(i).onchange=render);initZoom();
+["showstop","sameaxis","showgrid","combo","rebase","sync"].forEach(i=>$(i).onchange=render);
+$("smooth").checked=localStorage.getItem("smooth")=="1";$("smooth").onchange=()=>{localStorage.setItem("smooth",$("smooth").checked?"1":"0");render()};initZoom();
 tick();setInterval(tick,10000);window.onresize=()=>last&&render();
 </script></body></html>"""
 
