@@ -51,35 +51,62 @@ def test_thinning_keeps_peaks_and_troughs():
     assert [x for x, _ in t] == sorted(x for x, _ in t)
 
 
-def test_finished_runs_are_reloaded_from_a_small_sidecar(tmp_path):
+def test_a_restart_goes_on_where_the_last_dashboard_stopped(tmp_path):
     import json
     import time
 
-    from polysim.dashboard import Follower
-    for run, pay in (("20261218-000000", "10"), ("20261218-010000", "0")):
-        d = tmp_path / run
-        d.mkdir()
+    from polysim.dashboard import Follower, Kept
+    names = ("20261218-000000", "20261218-010000")
+
+    def write(run, pay, i):
+        (tmp_path / run).mkdir(exist_ok=True)
         rows = [{"type": "bot_run", "bot_id": "a", "ts": 0, "strategy": "S", "params": {}},
                 {"type": "features", "bot_id": "a", "ts": 1, "x": "y" * 500},
-                {"type": "fill", "bot_id": "a", "asset": "U", "side": "BUY", "price_u": 500_000,
+                {"type": "fill", "bot_id": "a", "asset": f"U{i}", "side": "BUY", "price_u": 500_000,
                  "size_u": 10_000_000, "fee": "0", "ts": 2},
-                {"type": "settlement", "bot_id": "a", "market": "m", "asset": "U", "payout": pay, "ts": 3}]
-        (d / "telemetry.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+                {"type": "settlement", "bot_id": "a", "market": f"m{i}", "asset": f"U{i}", "payout": pay, "ts": 3}]
+        with open(tmp_path / run / "telemetry.jsonl", "a") as fh:
+            fh.write("".join(json.dumps(r) + "\n" for r in rows))
 
     def load():
         f = Follower(tmp_path, None, "2026")
         f.start()
-        for _ in range(100):
+        for _ in range(200):
             if not f.loading:
                 break
             time.sleep(0.02)
-        return f.data()["bots"]
+        [row] = f.data()["bots"]
+        for k in f.kept.values():
+            k.close()  # as if the process had ended, without a last word
+        return row["pnl"], row["windows"]
 
-    first = load()
-    side = tmp_path / "20261218-000000" / Follower.SIDECAR
-    assert side.exists() and "features" not in side.read_text()
-    assert not (tmp_path / "20261218-010000" / Follower.SIDECAR).exists()  # still running
-    assert load() == first and first[0]["pnl"] == 0.0 and first[0]["windows"] == 2
+    write(names[0], "10", 0)
+    write(names[1], "0", 0)
+    assert load() == (0.0, 2)
+    sides = [tmp_path / n / Kept.NAME for n in names]
+    assert all(x.exists() and "features" not in x.read_text() for x in sides)
+    write(names[1], "25", 1)  # the newest run went on while no dashboard was up
+    for x in sides:
+        with open(x, "ab") as fh:
+            fh.write(b'{"type": "settlement", "bot_id": "a", "market": "m9", "asset": "U9", "pay')  # cut off by a crash
+    for n in names:  # what has been read once is not needed any more
+        tel = tmp_path / n / "telemetry.jsonl"
+        head = json.loads((tmp_path / n / Kept.NAME).read_text().splitlines()[0])["dash_src_size"]
+        data = tel.read_bytes()
+        assert 0 < head <= len(data)
+        tel.write_bytes(b" " * (head - 1) + b"\n" + data[head:])
+    assert load() == (20.0, 3)
+    write(names[1], "0", 2)
+    assert load() == (15.0, 4)
+    sides[1].write_text("nonsense")  # an unusable copy: read the telemetry from its start again
+    (tmp_path / names[1] / "telemetry.jsonl").write_text("")
+    write(names[1], "9", 7)
+    assert load() == (9.0, 2) and load() == (9.0, 2)
+    # copies as they were made before: good for a finished run they cover to the end, else made anew
+    rows = sides[0].read_text().splitlines()[1:]
+    for size, new in (((tmp_path / names[0] / "telemetry.jsonl").stat().st_size, False), (5, True)):
+        sides[0].write_text("\n".join([json.dumps({"dash_src_size": size}), *rows]) + "\n")
+        assert load() == ((9.0, 2) if size > 5 else (4.0, 1)) and ("kinds" in sides[0].read_text()) == new
 
 
 def test_balance_left_is_the_newest_runs_deposit_plus_its_settled_pnl():
@@ -178,7 +205,8 @@ def test_the_kind_of_market_comes_from_the_settings():
 
 
 def test_only_bots_with_new_rows_are_put_together_again_and_nothing_else_changes(tmp_path):
-    """The page's answer after every batch of rows is what a dashboard that has just started would say."""
+    """The page's answer after every batch of rows is what a dashboard that has just started would say, and what comes
+    out when nothing is kept from one answer to the next."""
     import json
     import random
 
@@ -217,20 +245,28 @@ def test_only_bots_with_new_rows_are_put_together_again_and_nothing_else_changes
         for run in f._runs():
             f._read(run)
         f._read(str(slow))
+        f._settle_late()  # markets that were open at a restart end somewhere in the next run
         return f
 
+    def plain(f):
+        m = merged(list(f.trackers.values()), list(f.steady.values()))
+        return json.loads(json.dumps(m.snapshot(500)))
+
     order = lambda d: d | {k: sorted(map(json.dumps, d[k])) for k in ("refills", "broke")} | {"updated": None}
-    follower = Follower(paper, None, "2026", steady=[slow])
+    late = lambda assets: {a: ["of " + a, len(a) % 2 == 0, 1_797_000_000_000 + 25_000 * int(a.split("-")[1])] for a in assets}
+    new = lambda: Follower(paper, None, "2026", late, [slow])
+    follower = new()
     start(slow, ["v1", "v2"])
     for run in ("20261221-000000", "20261221-060000", "20261222-000000"):
         start(paper / run, ["a", "b", "c"] if run < "20261222" else ["a", "c"])
         for _ in range(4):
             batch(paper / run, ["a", "b", "c"] if run < "20261222" else ["a", "c"], 40)
             batch(slow, ["v1", "v2"], 30, seller=True)
-            now, fresh = order(read(follower).data()), order(read(Follower(paper, None, "2026", steady=[slow])).data())
+            now, fresh = order(read(follower).data()), order(read(new()).data())
             assert now == fresh and {b["bot"] for b in now["bots"]} >= {"a", "b", "c", "v1", "v2"}
+            assert plain(follower) == {k: now[k] for k in ("bots", "series", "trades", "worth")}
         frm = ts - 100_000
-        assert follower.range_json(frm, ts) == read(Follower(paper, None, "2026", steady=[slow])).range_json(frm, ts)
+        assert follower.range_json(frm, ts) == read(new()).range_json(frm, ts)
 
 
 def test_trades_open_at_a_restart_are_booked_with_the_official_result(tmp_path):
@@ -286,7 +322,7 @@ def test_a_steady_service_keeps_its_open_positions_next_to_the_newest_run(tmp_pa
     import json
     import time
 
-    from polysim.dashboard import Follower
+    from polysim.dashboard import Follower, Kept
     run, slow = tmp_path / "paper" / "20261222-000000", tmp_path / "slow"
     fill = {"type": "fill", "side": "BUY", "price_u": 800_000, "size_u": 25_000_000, "fee": "0.04"}
     rows = {run: [{"type": "bot_run", "bot_id": "a", "ts": 1, "params": {"bankroll": 1000}},
@@ -311,7 +347,7 @@ def test_a_steady_service_keeps_its_open_positions_next_to_the_newest_run(tmp_pa
     assert d["running"] == ["a", "v1"] and set(bots) == {"a", "old", "v1"}
     assert (bots["v1"]["pnl"], bots["v1"]["open_cost"], bots["v1"]["open_pnl"]) == (4.96, 20.04, 0.96)
     assert bots["v1"]["balance"] == 984.92 and bots["a"]["open_cost"] == 20.04 and bots["a"]["open_pnl"] is None
-    assert not (slow / Follower.SIDECAR).exists()
+    assert (slow / Kept.NAME).exists()  # a restart goes on from there
 
 
 def test_a_slow_bots_position_is_finished_when_all_of_it_is_sold():

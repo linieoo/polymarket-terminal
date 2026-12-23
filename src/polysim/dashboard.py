@@ -16,8 +16,11 @@ import argparse
 import base64
 import bisect
 import calendar
+import fcntl
+import gc
 import hmac
 import json
+import math
 import os
 import threading
 import time
@@ -320,19 +323,14 @@ def thin(pts: list, n: int = 500) -> list:
         return pts
     buckets = max(1, n // 2)
     step = len(pts) / buckets
-    out = [pts[0]]
+    ys = [p[1] for p in pts]
+    keep = {0, len(pts) - 1}
     for i in range(buckets):
-        chunk = pts[int(i * step):int((i + 1) * step)]
-        if not chunk:
-            continue
-        lo = min(range(len(chunk)), key=lambda j: chunk[j][1])
-        hi = max(range(len(chunk)), key=lambda j: chunk[j][1])
-        for j in sorted({lo, hi}):
-            if chunk[j] is not out[-1]:
-                out.append(chunk[j])
-    if out[-1] is not pts[-1]:
-        out.append(pts[-1])
-    return out
+        a = int(i * step)
+        part = ys[a:int((i + 1) * step)]
+        if part:
+            keep |= {a + part.index(min(part)), a + part.index(max(part))}
+    return [pts[i] for i in sorted(keep)]
 
 
 def held(fills: list) -> float:
@@ -378,6 +376,8 @@ class Tracker:
         self.ends: dict[str, int] = {}  # asset -> its market's end (ms), where a fill says so
         # bot -> for each of marks.AFTER_S: fills, shares, dollars their worth then was above what they cost (fee included)
         self.marks: dict[str, list[list[float]]] = defaultdict(nothing)
+        self.past: Tracker | None = None  # the finished runs this one begins with (merged), whose rows come first in every list
+        self.told: dict[tuple[str, str], tuple] = {}  # the part of a bot's chart that only depends on them (_tell)
         self.n = 0  # rows taken in, and how many of each bot: equal numbers mean that nothing changed
         self.changed: dict[str, int] = defaultdict(int)
 
@@ -551,15 +551,22 @@ class Tracker:
     def _view(self, b: str, n: int, frm: int | None, to: int | None, open_cost: float, open_: list, pend: list) -> tuple:
         """One bot's part of a snapshot: its table row, then full and cut to size its settled P&L, its P&L with the
         open shares (None: not known) and its trades."""
-        ws = [x for _, x in sorted(self.windows.get(b, []))]  # by settlement time: rows can come out of order
+        ws = [x for _, x in self.windows.get(b, [])]
         rewards = self.rewards.get(b, [])
-        peak = dd = cum = 0.0
-        full = []
-        for ts, x in sorted([*self.windows.get(b, []), *rewards]):
-            cum += x
-            peak = max(peak, cum)
-            dd = max(dd, peak - cum)
-            full.append((ts, round(cum, 2)))
+
+        def settled(at: list, r: tuple) -> tuple:  # at: the total, its peak, the deepest fall from a peak
+            at[0] += r[1]
+            at[1] = max(at[1], at[0])
+            at[2] = max(at[2], at[1] - at[0])
+            return r[0], round(at[0], 2)
+
+        def trade(at: list, r: list) -> list:
+            ts, pnl, sd, px, sh, won, *more = r
+            if pnl is not None:
+                at[0] += pnl
+            return [ts, round(at[0], 2), None if pnl is None else round(pnl, 2), sd, px, round(sh, 2), won, *more]
+
+        full, (cum, _, dd) = self._tell(b, "windows", rewards, None, settled)
         cut = lambda pts, k: thin(clip(pts, frm, to), k) if n else clip(pts, frm, to)
         # with the open shares at the prices of the moment
         worth = with_open(full, self.worth[b]) if b in self.worth else None
@@ -583,12 +590,30 @@ class Tracker:
                "balance": round(bank + run_pnl - open_cost, 2) if bank else None,
                "strategy": (self.runs.get(b) or {}).get("strategy", ""),
                "desc": describe(b, self.runs.get(b))}
-        cum, trades = 0.0, []
-        for ts, pnl, sd, px, sh, won, *more in sorted(self.trades.get(b, []) + pend, key=lambda x: x[0]):
-            if pnl is not None:
-                cum += pnl
-            trades.append([ts, round(cum, 2), None if pnl is None else round(pnl, 2), sd, px, round(sh, 2), won, *more])
+        trades, _ = self._tell(b, "trades", pend, lambda r: r[0], trade)
         return row, full, cut(full, n), worth, None if worth is None else cut(worth, max(2, n // 4)), trades, cut(trades, n)
+
+
+    def _tell(self, b: str, what: str, more: list, key, tell) -> tuple[list, list]:
+        """A bot's rows of the list ``what`` and ``more``, in the order of time, as points ``tell(state, row)`` of its
+        chart, and the last state. Rows can come out of order, but what the finished runs (``past``) booked before
+        anything newer stays as it is: that part is worked out once."""
+        rows = getattr(self, what).get(b, [])
+        n = len(getattr(self.past, what).get(b, ())) if self.past else 0
+        new = [*rows[n:], *more]
+        if not n:
+            state = [0.0, 0.0, 0.0]
+            return [tell(state, r) for r in sorted(new, key=key)], state
+        first = min((r[0] for r in new), default=None)
+        kept = self.past.told.get((b, what))
+        if kept is None or kept[0] != first:
+            state = [0.0, 0.0, 0.0]
+            old = sorted(rows[:n], key=key)
+            k = n if first is None else bisect.bisect_left(old, first, key=lambda r: r[0])
+            kept = self.past.told[b, what] = (first, [tell(state, r) for r in old[:k]], state, old[k:])
+        _, points, state, late = kept
+        state = [*state]
+        return points + [tell(state, r) for r in sorted([*late, *new], key=key)], state
 
 
 def merged(trackers: list[Tracker], steady: list[Tracker] = []) -> Tracker:
@@ -685,6 +710,85 @@ def run_start_ms(name: str) -> int | None:
         return None
 
 
+class Kept:
+    """The rows of a run that the dashboard reads, copied beside its telemetry on the way through it (a hundredth of the
+    size), so that a restart reads only what came since. The first line says how far the telemetry has been read
+    (``dash_src_size``), how much of this file counts and which kinds of rows it holds; it is brought up to date every
+    minute, once the rows are safe on the disk."""
+
+    NAME, HEAD, EVERY_S = "dashboard-rows.jsonl", 400, 60.0
+
+    def __init__(self, folder: Path, kinds: tuple) -> None:
+        self.path, self.kinds = folder / self.NAME, b"".join(kinds).decode()
+        self.fh = None  # open while this process adds rows
+        self.size, self.noted = 0, -math.inf
+
+    def load(self, src_size: int, row) -> int:
+        """Hands every copied row to ``row``. Returns how far that covers the telemetry (0: no usable copy)."""
+        pos = 0
+        try:
+            self.fh = open(os.open(self.path, os.O_RDWR | os.O_CREAT, 0o644), "r+b")
+            try:
+                fcntl.flock(self.fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                mine = True
+            except OSError:  # another dashboard adds to it
+                mine = False
+            first = self.fh.readline()
+            try:
+                head = loads(first)
+                # copies from before 23 Dec 2026 were made of finished runs and name only the telemetry's size
+                old = "size" not in head
+                size = os.fstat(self.fh.fileno()).st_size if old else head["size"]
+                good = head["dash_src_size"] == src_size if old else head["dash_src_size"] <= src_size and head["kinds"] == self.kinds
+            except (ValueError, KeyError, TypeError):
+                good = old = False
+            self.size = self.HEAD
+            if good:
+                pos, self.size = head["dash_src_size"], len(first)
+                for line in self.fh:
+                    if self.size + len(line) > size:
+                        break
+                    self.size += len(line)
+                    row(line)
+            if not mine or (old and good):
+                self.close()
+        except OSError:
+            self.close()
+        return pos
+
+    def add(self, lines: list[bytes], pos: int) -> None:
+        """``lines`` are the rows since the last call, up to ``pos`` of the telemetry."""
+        if self.fh is None:
+            return
+        try:
+            self.fh.seek(self.size)
+            self.fh.truncate()
+            self.fh.write(b"".join(x + b"\n" for x in lines))
+            self.size = self.fh.tell()
+            if time.monotonic() - self.noted >= self.EVERY_S:
+                self.note(pos)
+        except OSError:  # a full disk: what the first line says still holds, and nothing may be added after a gap
+            self.close()
+
+    def note(self, pos: int) -> None:
+        self.fh.flush()
+        os.fsync(self.fh.fileno())
+        self.fh.seek(0)
+        self.fh.write(json.dumps({"dash_src_size": pos, "size": self.size, "kinds": self.kinds}).encode().ljust(self.HEAD - 1) + b"\n")
+        self.fh.flush()
+        self.noted = time.monotonic()
+
+    def close(self, pos: int | None = None) -> None:
+        if self.fh is not None:
+            try:
+                if pos is not None:
+                    self.note(pos)
+                self.fh.close()
+            except OSError:
+                pass
+            self.fh = None
+
+
 class Follower(threading.Thread):
     """Reads every run since ``since`` (finished runs once, the newest as it grows)."""
 
@@ -705,8 +809,8 @@ class Follower(threading.Thread):
         self.trackers: dict[str, Tracker] = {}  # run name -> tracker, in run order
         self.pos: dict[str, int] = {}
         self.updated = 0.0
-        self.loading = True
-        self.kept: dict[str, list[bytes]] = {}  # rows read per run, written as its sidecar once it finishes  # until every run has been read to its end once
+        self.loading = True  # until every run has been read to its end once
+        self.kept: dict[str, Kept] = {}
         self.version = 0  # bumped whenever new rows are read
         self._cache: tuple[int, bytes, Tracker | None] = (-1, b"", None)
         self._old: tuple[tuple, Tracker] = ((), Tracker())  # the finished runs in one, with their row counts
@@ -719,29 +823,6 @@ class Follower(threading.Thread):
             return [self.run_name]
         return sorted(p.name for p in self.paper_dir.iterdir()
                       if p.name >= self.since and (p / "telemetry.jsonl").exists())
-
-    SIDECAR = "dashboard-rows.jsonl"  # a finished run's fill/settlement/bot_run rows, so restarts skip the rest
-
-    def _sidecar(self, run: str) -> bool:
-        """Load a finished run from its sidecar if it matches the telemetry file's size."""
-        side = self.paper_dir / run / self.SIDECAR
-        try:
-            with open(side, "rb") as fh:
-                head = loads(fh.readline())
-                if head.get("dash_src_size") != (self.paper_dir / run / "telemetry.jsonl").stat().st_size:
-                    return False
-                t = Tracker()
-                for line in fh:
-                    try:
-                        t.row(loads(line))
-                    except (ValueError, KeyError, TypeError):
-                        continue
-        except (OSError, ValueError, AttributeError):
-            return False
-        with self.lock:
-            self.trackers[run] = t
-            self.version += 1
-        return True
 
     LATE = "late-results.json"  # official results of markets that were still open when their run ended
 
@@ -781,70 +862,64 @@ class Follower(threading.Thread):
         with self.lock:
             self.version += sum(t.settle_late(self.late) for t in old)
 
-    def _write_sidecar(self, run: str) -> None:
-        lines = self.kept.pop(run, None)
-        if lines is None:
-            return
-        side = self.paper_dir / run / self.SIDECAR
+    @staticmethod
+    def _row(t: Tracker, line: bytes) -> None:
         try:
-            tmp = side.with_suffix(".tmp")
-            with open(tmp, "wb") as fh:
-                fh.write(json.dumps({"dash_src_size": self.pos.get(run, 0)}).encode() + b"\n")
-                for line in lines:
-                    fh.write(line + b"\n")
-            tmp.replace(side)
-        except OSError:
+            t.row(loads(line))
+        except (ValueError, KeyError, TypeError):
             pass
 
     def _read(self, run: str) -> None:
         steady = run in self.steady
-        path = (Path(run) if steady else self.paper_dir / run) / "telemetry.jsonl"
-        keep = self.kept.setdefault(run, []) if not steady and (self.pos.get(run, 0) == 0 or run in self.kept) else None
+        folder = Path(run) if steady else self.paper_dir / run
+        path = folder / "telemetry.jsonl"
+        if run not in self.pos:
+            t, kept = Tracker(slow=steady), Kept(folder, self.ROWS)
+            pos = kept.load(path.stat().st_size, lambda line: self._row(t, line))
+            with self.lock:
+                (self.steady if steady else self.trackers)[run] = t
+                self.kept[run], self.pos[run] = kept, pos
+                self.version += 1
+        t = self.steady[run] if steady else self.trackers[run]
         with open(path, "rb") as fh:
-            fh.seek(self.pos.get(run, 0))
+            fh.seek(self.pos[run])
             while True:
                 chunk = fh.read(self.CHUNK)
                 end = chunk.rfind(b"\n") + 1  # whole lines only
                 if end == 0:
                     break
+                rows = [line for line in chunk[:end].splitlines() if any(k in line for k in self.ROWS)]
                 with self.lock:
-                    t = self.steady[run] if steady else self.trackers.setdefault(run, Tracker())
-                    for line in chunk[:end].splitlines():
-                        if not any(k in line for k in self.ROWS):
-                            continue
-                        try:
-                            t.row(loads(line))
-                        except (ValueError, KeyError, TypeError):
-                            continue
-                        self.version += 1
-                        if keep is not None:
-                            keep.append(line)
-                    self.pos[run] = self.pos.get(run, 0) + end
+                    for line in rows:
+                        self._row(t, line)
+                    self.pos[run] += end
+                    self.version += len(rows)
+                self.kept[run].add(rows, self.pos[run])
                 fh.seek(self.pos[run])
                 if len(chunk) < self.CHUNK:
                     break
 
     def run(self) -> None:
         done: set[str] = set()
+        gc.disable()  # while the history is read: everything stays
         while True:
             try:
                 runs = self._runs()
                 for i, run in enumerate(runs):
                     if run in done:
                         continue
-                    finished = i < len(runs) - 1  # a newer run exists: this one is finished
-                    if finished and run not in self.pos and self._sidecar(run):
-                        done.add(run)
-                        continue
                     self._read(run)
-                    if finished:
-                        self._write_sidecar(run)
+                    if i < len(runs) - 1:  # a newer run exists: this one is finished
+                        self.kept[run].close(self.pos[run])
                         done.add(run)
                 for path in self.steady:
                     if (Path(path) / "telemetry.jsonl").exists():
                         self._read(path)
                 with self.lock:
                     self.trackers = {r: self.trackers.setdefault(r, Tracker()) for r in runs}
+                    if self.loading:
+                        gc.freeze()  # nor need the garbage collector go through it later, again and again
+                        gc.enable()
                     self.loading = False
                     self.updated = time.time()
                 self._settle_late()
@@ -870,6 +945,7 @@ class Follower(threading.Thread):
             if key != self._old[0]:
                 self._old = (key, merged(runs[:-1]))
             m = merged([self._old[1], *runs[-1:]], list(self.steady.values()))
+            m.past = self._old[1]
             for b in self.before.keys() & (m.known | m.fills.keys()):
                 add(m.marks[b], self.before[b])
             self._cache = (self.version, b"", m)

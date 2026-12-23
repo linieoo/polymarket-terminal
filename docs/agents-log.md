@@ -353,3 +353,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - linie's wish: categories by the market a bot trades (5 min, 15 min, 5 + 15 min, hourly, daily, days ahead, mixed, rewards), taken from the settings it started with (`market()` in `dashboard.py`), so new bots sort themselves in. Buttons above the chart pick a category, the table and the charts are sorted by it and fold, and the list of bots is hidden until "show the list" is pressed.
 - The red spikes in the lag graph are late data from Polymarket (104 in 31 hours, 1.2 % of the time, mostly 10 s, our own delay under 0.2 s), not this server and not the dashboard.
 - Only `polysim-dashboard` restarts.
+
+## 2026-12-23 19:57 UTC · claude · dashboard: quick restarts, less work for each refresh
+
+- The dashboard copies the rows it needs (fills, settlements, marks and so on) into `dashboard-rows.jsonl` beside every telemetry file while it reads, also for the running run and the slow services (`Kept` in `dashboard.py`). After a restart it goes on from there instead of reading everything for two minutes. The copy can be deleted at any time; a second dashboard on the same folder only reads it.
+- What the finished runs add to a bot's chart is worked out once: a refresh with 40 changed bots takes less than half the time. The numbers are tested against working everything out anew.
+- Only `polysim-dashboard` restarts (twice, to try it).
