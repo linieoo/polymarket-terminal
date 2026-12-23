@@ -80,7 +80,20 @@ From 2:15 to 4:42 PM New York time on 22 December the twelve bots were paid at $
 
   The second and third day pay best. The markets on what somebody will say were 1 to 4 hours old when they cost us so much, so part of that was their age.
 - Where the less likely side costs 10 to 30c a fill hurts less than near 50c: in the past week's hardest case ($1.8 to $2.5 a day against $3.0 to $3.3), in the trades of 75 farmers (2.2c a share near 50c, 0.4 to 0.8c near 5 to 10c) and in our own
-  fills in markets a day old or more. r16 and r17 test it.
+  fills in markets a day old or more. r16 and r17 test it. (Counted per dollar of pay it is no advantage once a market is a day old: leaving out 30c to 50c takes away a quarter of the pay and a tenth of the loss.)
+- **What a market costs does not depend on what it pays**, so a small promise is not worth the risk. Past week, markets older than a day, 25 shares at 30 % of `v`, dollars a day in the book (`sizes.py`):
+
+  | The market promises our orders | markets | pay | loss, all jumps | loss, hardest case |
+  |---|---|---|---|---|
+  | $1 to $2 a day | 125 | 1.46 | 0.06 | 3.31 (±0.47) |
+  | $2 to $4 | 55 | 2.82 | −0.21 | 4.10 (±0.60) |
+  | $4 to $8 | 33 | 5.37 | 0.70 | 4.76 (±1.39) |
+  | $8 to $16 | 8 | 13.09 | 4.05 | 7.10 (±2.96) |
+  | more | 7 | 25.19 | 2.12 | 6.01 (±3.13) |
+
+  The first two hours of the live bots look alike: a market cost them roughly $2 to $4 a day whether it promised 30 cents or $6 (young markets included, large errors). Suppose only half of the promise is really paid, as others find our good markets too, and the truth lies halfway between the two cases: then all markets
+  from $1 a day on lose $101 a day together, those from $5 on earn $91 (30 markets). With 50 shares the best limit is $8 to $10. Rule of thumb: about 20 cents a day for each share we offer on a side, which leaves 20 to 40 markets for $1,000.
+- Larger orders earn more only as long as nobody means them: in the hardest case the 36 best markets give 25 shares at 20 % of `v` +$255 a day, 50 shares +$221, 100 shares +$86 and 200 shares −$388.
 - That a market has just become thin is no bad sign in itself (706 hours of tape): what counts is how much it pays. Where 25 shares get $2 a day or more, the pay on the tape is several times the loss.
 
 ## The rules of the exchange
