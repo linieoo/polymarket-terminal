@@ -1,0 +1,37 @@
+    0 s 806 counts of 10 accounts
+  WhiteHouse             X               72 counts,   64 markets found, traded $   4,479,718, 2026-01-16 to 2026-11-24, open 0, e.g. The White House # Tweets from Jan 9 12:00 PM to Jan 16 11:59 AM?
+  cz_binance             X               69 counts,   63 markets found, traded $   1,580,961, 2026-03-27 to 2026-11-24, open 0, e.g. CZ # posts March 20 - March 27, 2026?
+  khamenei_ir            X               70 counts,   64 markets found, traded $   1,369,710, 2026-03-24 to 2026-11-24, open 0, e.g. Khamenei # posts March 17 - March 24, 2026?
+  ZelenskyyUa            X               71 counts,   64 markets found, traded $   1,366,886, 2026-03-27 to 2026-11-24, open 0, e.g. Zelenskyy # posts March 20 - March 27, 2026?
+  tedcruz                X               71 counts,   63 markets found, traded $   1,279,745, 2026-03-12 to 2026-11-24, open 0, e.g. Ted Cruz # Tweets from Mar 5 12:00 PM to Mar 12 11:59 AM?
+  NYCMayor               X               69 counts,   64 markets found, traded $   1,100,211, 2026-03-27 to 2026-11-24, open 0, e.g. NYC Mayor # posts March 20 - March 27, 2026?
+  elonmusk               X              276 counts,    0 markets found, traded $           0, 2025-11-21 to 2027-01-01, open 5, e.g. Elon Musk # tweets November 14 - November 21, 2025?
+  realDonaldTrump        TRUTH_SOCIAL    95 counts,    0 markets found, traded $           0, 2026-01-23 to 2027-01-01, open 3, e.g. Donald J. Trump # Truths from Jan 16 12:00 PM to Jan 23 12:00 PM?
+  Cobratate              X               11 counts,    0 markets found, traded $           0, 2026-01-30 to 2026-03-17, open 0, e.g. Andrew Tate # Tweets from January 23 - January 30, 2026?
+  mctest99035814         X                2 counts,    0 markets found, traded $           0, 2026-08-24 to 2026-08-24, open 0, e.g. MC E2E closed period 99035814
+   11 s WhiteHouse 7663 posts
+   11 s khamenei_ir 173 posts
+   12 s tedcruz 4462 posts
+   13 s cz_binance 929 posts
+   13 s ZelenskyyUa 2939 posts
+   14 s NYCMayor 1288 posts
+   28 s prices of 20 of 382 events
+   43 s prices of 40 of 382 events
+   58 s prices of 60 of 382 events
+   78 s prices of 80 of 382 events
+   97 s prices of 100 of 382 events
+  114 s prices of 120 of 382 events
+  134 s prices of 140 of 382 events
+  152 s prices of 160 of 382 events
+  171 s prices of 180 of 382 events
+  189 s prices of 200 of 382 events
+  205 s prices of 220 of 382 events
+  221 s prices of 240 of 382 events
+  237 s prices of 260 of 382 events
+  251 s prices of 280 of 382 events
+  268 s prices of 300 of 382 events
+  283 s prices of 320 of 382 events
+  298 s prices of 340 of 382 events
+  313 s prices of 360 of 382 events
+  328 s prices of 380 of 382 events
+  329 s done 4703 kB
