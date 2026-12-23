@@ -3,7 +3,7 @@
     python rewardmids.py telemetry.jsonl[.gz] middles.jsonl[.gz] --since "2026-12-22 22:03"
 
 A fill counts as a bet on Yes (bought Yes or sold No) or against it; its worth later is the middle of the book then less the price, cents a share. Fills of all bots in markets of one event count as one (errors in brackets: one standard error).
-The last block pairs bots that differ in one setting, over the same hours."""
+"What a market costs us a day" sets the loss against the time our orders stood there, by what the market promised at the time (`quoting` rows, one every ten minutes): where the loss is larger than the promise, the bots should stay out."""
 import argparse
 import bisect
 import calendar
@@ -93,6 +93,22 @@ for b in sorted(F.bot.unique(), key=lambda b: int(b[1:])):
         worth = (last["cash"] + last["value"] + last["not_booked"]) - (first["cash"] + first["value"] + first["not_booked"])
         got = sum(r["usd"] for r in R if r["type"] == "reward" and r["bot_id"] == b and first["ts"] < r["ts"] <= last["ts"]) + last["not_booked"] - first["not_booked"]
         print(f"  {b:4s} {h:5.2f} h | paid {24 * got / h:6.0f} a day | trading {24 * (worth - got) / h:7.0f} a day | net {24 * worth / h:7.0f} a day | {len(g):4d} fills {g.n.sum():7.0f} shares | pay a share {100 * got / g.n.sum():6.2f}c | 30 min later {cell(g, 'w1800')} | now {cell(g, 'last')}")
+print("what a market costs us a day (loss by the middle now; time our orders stood there), all bots")
+stood = []  # every ten minutes: bot, market, its age and what it promised
+for r in R:
+    if r["type"] == "quoting" and r["ts"] / 1000 >= since:
+        stood += [(r["bot_id"], slug, r["ts"] / 1000, x[2]) for slug, x in r["markets"].items() if x[0] or x[1]]
+S = pd.DataFrame(stood, columns="bot slug t usd".split()).sort_values("t")
+F = pd.merge_asof(F.sort_values("t"), S.rename(columns={"t": "seen", "usd": "promise"}).sort_values("seen"), left_on="t", right_on="seen", by=["bot", "slug"], direction="nearest", tolerance=1200)
+for lo, hi in zip(E := (0, 1, 2, 3, 5, 8, 15, 1e9), E[1:]):
+    x, y = F[(F.promise >= lo) & (F.promise < hi)], S[(S.usd >= lo) & (S.usd < hi)]
+    if len(x):
+        days, usd = len(y) / 144, (x.n * x["last"] / 100).groupby(x.event).sum()
+        print(f"  promised {lo:2.0f} to {hi if hi < 1e9 else np.inf:3.0f} dollars | {days:6.1f} market-days, promised {y.usd.mean():6.2f} a day | cost {-usd.sum() / days:6.2f} a day (±{np.sqrt((usd**2).sum()) / days:5.2f}) | {len(x):4d} fills {x.n.sum():6.0f} shares {x.event.nunique():3d} events, now {cell(x, 'last')}")
+print("age of the market at the fill, days")
+F["age"] = ((F.t - F.created) / 86400).where(F.created > 0, 1e4)  # unknown: an old one
+for lo, hi in zip(E := (0, 0.25, 1, 2, 4, 8, 30, 1e9), E[1:]):
+    show(f"{lo:g} to {hi:g}" if hi < 1e9 else f"over {lo:g}", F[(F.age >= lo) & (F.age < hi)])
 print("the largest losses by event (all bots, by the middle now)")
 E = F.assign(usd=F.n * F["last"] / 100).groupby(["event", "q"]).agg(usd=("usd", "sum"), fills=("n", "size"), shares=("n", "sum"), bots=("bot", "nunique"), first=("p", "first")).sort_values("usd")
 for (e, q), r in pd.concat([E.head(a.worst), E.tail(4)]).iterrows():
