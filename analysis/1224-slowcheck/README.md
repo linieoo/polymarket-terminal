@@ -13,4 +13,5 @@ Data: audit-data `slow1224/` (telemetry and 5-second books of polysim-slow). Fin
 | live53.py, lead15.py | the rule on every offer of the tape, by kind and side, sold or held |
 | pastside.py, pasttab.py, pasthold.py, v34.py | the same split on the trades of 21 Nov to 20 Dec |
 | realbot.py sets1.json | the real SlowBot code on the tape (gives v8w what it really made) |
+| rnow.py ROWS | where every reward bot stands since a time (dashboard rows of paper-rewards) |
 | slowenv.py, v34.sh | the change on the server |
