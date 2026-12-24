@@ -13,3 +13,5 @@ Data: branch audit-data, folders `elon1223/`, `elon-history/`, `elon-tape/`, `tr
 - `firstbuys.py FILE` every buy of the live bots against the rule and the recorded prices
 - `../others.py` reads six more accounts (audit-data `others/`; put each into its own `<handle>-history/` folder), `six.py make` (WHO=handle) and `six.py show` the third test · `allthree.py`, `allthree2.py x` every rule on all three sets, dearer spreads, single settings
 - `real2.py` assumed sales against real sellers · `fine2.py` a look every five minutes with sales: why the bots wait before a sale too
+
+- `tweetlook.py TELEMETRY` the live bots on one page: money, every buy and sale against the rules, does the market come to our price? · `holidays.py` posts on holidays against the usual pace
