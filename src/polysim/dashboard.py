@@ -154,14 +154,16 @@ DESC = {
     "v9": "All in one, with one balance: v5's, v6's, v7's and v8's markets (strikes at noon and at every full hour, hourly and "
           "4-hour windows of four coins). Either side, 4c or more under our fair price, $20 to $60, sold at the fair "
           "price. In the test from September to December every week was up.",
-    "v9b": "v9 with $100 to $300 a buy, to see how much money fits into these markets.",
+    "v9b": "v9 with $100 to $300 a buy, to see how much money fits into these markets. Out of money on 23 December, stopped: a single hour cost $410, "
+           "while v9 came out even with the same rule and smaller buys.",
     "v9s": "v9, but an offer must have been there for a second: right after a jump the market can know the new price before we do, "
            "and what looks cheap is not.",
     "v10": "15-minute windows of Ether, Solana and XRP (their fee is a fifth of Bitcoin's): either side, 4c or more under our "
            "fair price, $20 to $60, up to five buys a minute apart, sold at the fair price. In the test on XRP it earned 6 % a "
-           "buy with prices half a second old and nothing with prices 5 seconds old, so it shows whether we are fast enough.",
-    "v10s": "v10, but an offer must have been there for 0.6 seconds.",
-    "v11": "v10 for Bitcoin's 15-minute windows, where the fee is higher and others are faster.",
+           "buy with prices half a second old and nothing with prices 5 seconds old, so it shows whether we are fast enough. We are not: "
+           "out of money on 23 December (1,786 buys, $37,000 turned over, 2.6% lost on it), stopped.",
+    "v10s": "v10, but an offer must have been there for 0.6 seconds. Out of money on 23 December, stopped.",
+    "v11": "v10 for Bitcoin's 15-minute windows, where the fee is higher and others are faster. Lost 6% of what it put in, buys nothing more since 24 December.",
     "v12": "Limit orders instead of a race: in the last 12 hours before noon in New York it keeps a $20 bid 5c under our fair price on "
            "both sides of every \"above\" and \"between\" market and waits for hasty sellers, then offers what it got 2c over our "
            "fair price. No fees. In the tests from September to December: +3 to +7c a share.",
@@ -230,6 +232,10 @@ DESC = {
            "its price, one $20 order on a side, from 3c on. +$92 to +$204 a day on past trades, about zero on the live books of the first day.",
     "v32": "v22 again, with a clean record: v31 from 2c under our price on. More trades, less on each.",
     "v33": "v29 again, with a clean record: all of the usual disagreement taken out, sold at our fair price, with Binance's futures price built in.",
+    "v34": "What is left of the v bots' rule after two days on paper: only the markets where it held up in every test. Buys what costs 4c or more less than our fair price and "
+           "holds it to the end. In the strikes at every full hour (Bitcoin, Ether) either side, long shots from 5c too; in the noon markets and Bitcoin's 4-hour windows only the "
+           "side that leads. No 15-minute and hourly windows: that is where the others lost. One $20 order on a side. +$19 to +$67 a day on a month of past trades, 60 to 80% of days up.",
+    "v34b": "v34 with $50 an order.",
     "r1": "Lives on rewards: Polymarket pays people whose orders wait near the middle of a book. r1 keeps a $25 bid and offer in up to 36 small, quiet markets where few others do (politics, films, "
           "technology and so on, no weather) and looks once a minute. The profit is the reward less what the takers' trades cost it. Needs no speed. Since the evening of 22 December none of the r bots "
           "goes into a market on its first day (the price is still being found, that made most of the first losses), into markets on what somebody will say, into the last four days of a market, or where the price has moved more than 12 cents since yesterday. Since 23 December they sell their oldest shares when cash falls under $300, so that they never run out of money for orders.",

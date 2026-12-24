@@ -418,6 +418,45 @@ The market did not come to our price: what a 2c gap loses is half the spread and
 
 **Noon** (17:00 UTC, Bitcoin near 45,370, Ether near 1,470): v12 +$320, v12b +$469, v13 +$172, v14 +$229, v14b +$189, v16 +$15, v16b +$41, v16c +$81, v9b +$141. Most of it is one bet: that Bitcoin stays between 44,000 and 46,000 (and above 44,000) and Ether between 1,400 and 1,500. One draw, no proof. v17 -$5, v28 +$19, v30 +$20.
 
+## Two days on paper: what lost on 23 December
+
+v10, v10s and v9b lost their whole $1,000 within a day, v11, v28 and v30 most of it. 53 hours of the record (22 December 04:33 to 24 December 09:13 UTC: 20,561 buys, 1,500 markets
+with a known end) say why (analysis-data `analysis/1224-slowcheck`).
+
+**The loss sits in one place: the side that is behind, in Up/Down windows.** Finished positions of the calm rule (v17, v28, v30 to v33) and of v9, v9s and v15, result per dollar put in:
+
+| | the side that leads (50c and more) | the side that is behind |
+| --- | --- | --- |
+| hourly windows, 4 coins | +1.3 % (± 1.5) | **-12.9 % (± 5.1)** |
+| 4-hour windows, 4 coins | +0.9 % (± 1.6) | **-27.0 % (± 6.5)** |
+| strikes at every full hour | 0.0 % (± 3.0) | +17.2 % (± 11.7) |
+| noon | +1.7 % (± 2.0) | -5.7 % (± 7.9) |
+
+- 23 December was a day of moves that led nowhere: by the minute the coins moved as much as our price expected, but over an hour only half as far (squared move 0.5 to 0.6 of the expected).
+  Offers that looked 4c cheap after a jump were not, because the coin came back, and sides that were behind stayed behind.
+- On that day the market's middle was the better price (weight of our difference to it: -0.5 ± 0.3 in the 15-minute windows; +0.4 ± 0.3 over all 53 hours).
+- **15-minute windows: a rule without an edge.** On every offer of the 53 hours it comes out at -0.9 % (± 2.8). v10 turned $37,000 over in 40 hours on a balance of $1,000: 2.6 % lost on
+  that is the whole balance. Same answer as from v18 and v20 two days before.
+- **v9b was too big.** Same rule as v9, $100 to $300 a buy, up to $870 on one coin and hour. v9 is at +$47, v9s at +$184, v9b lost $410 in one hour and $933 in all.
+- **Selling at our fair price costs money in windows**: 3,810 early sales brought 1.7c a share (± 0.8) less than the shares paid at the end (15 minutes -2.9, hourly -1.6, 4 hours -3.7; strikes
+  +3.1). A bid at our fair price means that the market thinks more of the share than we do.
+- The hourly windows were the only market that lost money in the hardest test on past trades (against the last taker, 2 s late), both sides. Live agrees with that test, not with the kinder ones.
+
+**What holds up**, in all four tests on the trades of 21 November to 20 December ($20 an order, 4c, held to the end) and in the 53 hours: strikes at every full hour on either side, and the side that
+leads in the noon markets and in Bitcoin's 4-hour windows. These parts together are v34 ($20) and v34b ($50):
+
+| v34 | $ a day | days up | worst day |
+| --- | --- | --- | --- |
+| first at every offer | +67 (t 4.9) | 80 % | -57 |
+| always 2 s late | +49 (t 3.9) | 70 % | -107 |
+| against the last taker | +65 (t 4.3) | 80 % | -72 |
+| against and 2 s late | +19 (t 2.0) | 60 % | -169 |
+
+- The parts were chosen on this month, so the month flatters them. Still: every week is up in the first three tests (hardest: all but one), and without
+  the three best days two thirds of the profit remain (hardest: half).
+- The real bot code on the live books of the 53 hours (`realbot.py`; the same harness gives v8w +$1,124 to +$1,322, live it made +$1,265): v34 +$904 to +$1,044, by day +895, +90, +58. Most of it is
+  Bitcoin's direction on 22 December: without it the long shots are between -11 % and +25 % (± 20 to 28).
+
 ## Short windows: only for the fast
 
 The calm rule (one $20 order a side, 4c, 15 to 95c, sold from 1c under the fair price on) in 5- and 15-minute windows on all trades of takers, dollars a day,

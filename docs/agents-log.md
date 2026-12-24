@@ -394,3 +394,11 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - The page is a file of its own now: `src/polysim/dashboard.html` (was a string in `dashboard.py`). `/data?last=<ms>` or `?from=&to=` is one complete answer for a time range: 1.2 MB a refresh instead of 4.4.
 - New bots still need a line in `DESC` in `dashboard.py`. A description that starts with another bot's name ("r2 that looks every 15 seconds") gets that bot's description added by itself.
 - Only `polysim-dashboard` restarts.
+
+## 2026-12-24 09:31 UTC · claude · why v10, v10s, v9b lost everything on 23 December; v34
+
+- 53 hours of the slow bots' record against the real ends (docs/slow-markets.md, "Two days on paper"): the loss of the v bots sits in the side that is behind in 15-minute, hourly and 4-hour Up/Down windows; the leaders, the noon markets and the strikes at every full hour came out even or up. 23 December was a day of moves that led nowhere, where our price was worse than the market's.
+- v10, v10s (15-minute windows, no edge in any test) and v9b (v9 with five times the stake) are out of money and stopped, their history stays. v11 (the same rule for Bitcoin) buys nothing more (`max_buys=0`) and goes with the next restart.
+- New: v34 ($20) and v34b ($50), only what held up in every test: strikes at every full hour on both sides, the leading side in the noon markets and Bitcoin's 4-hour windows, 4c under our price, held to the end.
+- `by_kind` of a slow bot takes a fifth field, the lowest price in that kind of market: `4h:0.13:3:btc:0.5` buys only the side that leads. Nothing changes for bots without it.
+- Restarts: `polysim-slow` (holdings are read back from its telemetry) and `polysim-dashboard` (descriptions), just after a full quarter of an hour.

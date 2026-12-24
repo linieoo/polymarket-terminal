@@ -345,7 +345,7 @@ class SlowBot:
     cash: float = 0.0
     held: dict[str, Position] = field(default_factory=dict)  # token -> position
     traded: dict[str, tuple[int, float]] = field(default_factory=dict)  # market -> (buys so far, time of the last one)
-    limits: dict[str, tuple[float, float, list[str]]] = field(default_factory=dict)  # kind -> hours left, coins (by_kind)
+    limits: dict[str, tuple[float, float, list[str], float]] = field(default_factory=dict)  # kind -> hours left, coins, lowest price (by_kind)
 
     defaults = {
         "bankroll": 1000.0,
@@ -362,7 +362,9 @@ class SlowBot:
         "max_price": 0.95,
         "min_hours": 24.0,  # time left
         "max_hours": 168.0,
-        "by_kind": "",  # other hours (and coins) for some kinds of market: "1h:0.07:0.83:btc+eth,strikes:0.07:1.9"
+        # other hours for some kinds of market, and if wanted other coins and another lowest price (0.5: only the side that leads):
+        # "1h:0.07:0.83:btc+eth,4h:0.13:3:btc:0.5,strikes:0.07:1.9"
+        "by_kind": "",
         "usd": 20.0,  # per buy
         "usd_top": 0.0,  # above usd: the stake grows with the edge, usd at edge_min up to this much
         "max_buys": 1.0,  # per market, counting sold ones
@@ -391,8 +393,9 @@ class SlowBot:
             p[k] = str(v) if isinstance(p[k], str) else float(v)
         bot = cls(bot_id, p, cash=p["bankroll"])
         for x in filter(None, p["by_kind"].split(",")):
-            kind, lo, hi, *coins = x.split(":")
-            bot.limits[kind] = (float(lo), float(hi), coins[0].split("+") if coins else p["coins"].split(","))
+            kind, lo, hi, *more = x.split(":")
+            bot.limits[kind] = (float(lo), float(hi), more[0].split("+") if more else p["coins"].split(","),
+                                float(more[1]) if len(more) > 1 else p["min_price"])
             if not set(bot.coins(kind)) <= set(p["coins"].split(",")):
                 raise ValueError(f"{bot_id}: by_kind names a coin that is not in coins")
         return bot
@@ -403,6 +406,10 @@ class SlowBot:
 
     def coins(self, kind: str) -> list[str]:
         return self.limits[kind][2] if kind in self.limits else self.p["coins"].split(",")
+
+    def lowest(self, kind: str) -> float:
+        """The lowest price it buys at."""
+        return self.limits[kind][3] if kind in self.limits else self.p["min_price"]
 
     def follows(self, m: Market, now: float) -> bool:
         """Whether this bot needs the market's prices now."""
@@ -515,7 +522,7 @@ class SlowBot:
                 edge = f - ask - fee_of(ask, m.fee_rate)
                 if now - since.get((m.slug, yes), now) < p["wait_s"]:
                     continue
-                if edge >= need and p["min_price"] <= ask <= p["max_price"]:
+                if edge >= need and self.lowest(m.kind) <= ask <= p["max_price"]:
                     bids = side_levels(books.get(m.yes if yes else m.no), "bids") if p["spread_max"] else []
                     if p["spread_max"] and (not bids or ask - bids[0][0] > p["spread_max"] + 1e-9):
                         continue

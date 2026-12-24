@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from polysim.slow import Market, SlowBot, SlowPaper, dearest, dollars, parse_hit, parse_market, short_window
+from polysim.slow import Book, Market, SlowBot, SlowPaper, dearest, dollars, parse_hit, parse_market, short_window
 from polysim.slowfair import SlowFair, half_hour
 
 NOW = 1797872400.0  # 21 Dec 2026 17:00 UTC, noon in New York
@@ -450,6 +450,20 @@ def test_one_bot_with_other_hours_and_coins_per_kind_of_market():
     with pytest.raises(ValueError):
         SlowBot.make("x", coins="btc", by_kind="1h:0.07:0.83:eth")
     assert not b.trades(replace(m, kind="4h")) and SlowBot.make("v7", kinds="4h").trades(replace(m, kind="4h"))
+
+
+def test_a_bot_can_buy_only_the_side_that_leads_in_some_kinds_of_market(tmp_path):
+    kw = dict(coins="btc", kinds="noon,strikes", min_hours=0.25, max_hours=3, min_price=0.5, max_price=0.95, edge_min=0.04, max_exposure=400)
+    b = SlowBot.make("v34", by_kind="strikes:0.07:1.9:btc:0.05", **kw)
+    assert [b.lowest(k) for k in ("noon", "strikes")] == [0.5, 0.05] and SlowBot.make("x", by_kind="strikes:0.07:1.9:btc", **kw).lowest("strikes") == 0.5
+    sp = service(tmp_path, Net([]), b)
+    sp.spots["btc"].update(NOW)
+    m = Market("a", "0xa", "e", "btc", 47000.0, math.inf, NOW + 3600, "Y", "N", 0.01, kind="strikes")
+    books = {"Y": Book([(0.14, 500.0)], [(0.15, 500.0)]), "N": Book([(0.85, 500.0)], [(0.86, 500.0)])}
+    buys = lambda kind, fair, books: [(o["yes"], o["ask"]) for o in b.wants(NOW, {"a": replace(m, kind=kind)}, books, sp.spots, {"a": fair}, {})]
+    assert buys("strikes", 0.25, books) == [(True, 0.15)] and buys("noon", 0.25, books) == []  # a long shot: only where they are wanted
+    dear = {"Y": Book([(0.79, 500.0)], [(0.8, 500.0)]), "N": Book([(0.2, 500.0)], [(0.21, 500.0)])}
+    assert buys("strikes", 0.87, dear) == buys("noon", 0.87, dear) == [(True, 0.8)]  # the side that leads: in both
 
 
 def test_four_hour_windows_follow_new_yorks_clock():
