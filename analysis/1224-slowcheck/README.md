@@ -15,4 +15,7 @@ Data: audit-data `slow1224/` (telemetry and 5-second books of polysim-slow). Fin
 | realbot.py sets1.json | the real SlowBot code on the tape (gives v8w what it really made) |
 | rnow.py ROWS | where every reward bot stands since a time (dashboard rows of paper-rewards) |
 | v34look.py TELEMETRY SINCE BOTS | the first hours of v34 and v34b: every buy against the rule |
+| coin.py COIN | does a coin come back after a move, or go on? two years of minutes: hardly |
+| with.py, withtab.py | the month's buys by where the coin came from in the minutes before: no difference |
+| hours.py DIR SHARES BACK PAYMIN | reward orders: what a market costs by the hour of the day (past week) |
 | slowenv.py, v34.sh | the change on the server |
