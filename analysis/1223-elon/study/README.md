@@ -15,3 +15,4 @@ Data: branch audit-data, folders `elon1223/`, `elon-history/`, `elon-tape/`, `tr
 - `real2.py` assumed sales against real sellers · `fine2.py` a look every five minutes with sales: why the bots wait before a sale too
 
 - `tweetlook.py TELEMETRY` the live bots on one page: money, every buy and sale against the rules, does the market come to our price? · `holidays.py` posts on holidays against the usual pace
+- `firstday.py ROWS.pkl` (rows from `rules.py make`) the bots started afresh on each past day: what their buys are worth after 18.5 hours and at the end
