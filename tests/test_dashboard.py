@@ -39,7 +39,7 @@ def test_tracker_splits_trading_fees_and_maker_rebate_base():
     assert (b["pnl"], b["trading"], b["fees"], b["rebate_base"]) == (8.8, 9.0, 0.2, 0.3)
     assert (b["maker"], b["taker"], b["capital"]) == (1, 1, 11.2)
     (p,) = t.positions["m"]
-    assert p[4:8] == [10.0, 10.0, 20.0, 0.55] and p[10] == 1.0 and p[11:] == [11.2, 9.0, 0.2, 8.8]
+    assert p[4:8] == [10.0, 10.0, 20.0, 0.55] and p[10] == 1.0 and p[11:] == [11.2, 9.0, 0.2, 8.8, ""]
 
 
 def test_thinning_keeps_peaks_and_troughs():
@@ -234,7 +234,7 @@ def test_only_bots_with_new_rows_are_put_together_again_and_nothing_else_changes
                     held.pop((bot, asset), None)
                     r |= {"market": "of " + asset, "winner": rng.random() < 0.5, "payout": "20"}
                 else:
-                    r |= {"value": rng.random() * 50, "cost": 20.0}
+                    r |= {"value": rng.random() * 50, "cost": 20.0, "cash": 950.0}
                 fh.write(json.dumps(r) + "\n")
 
     def start(path, bots):
@@ -265,9 +265,9 @@ def test_only_bots_with_new_rows_are_put_together_again_and_nothing_else_changes
             batch(slow, ["v1", "v2"], 30, seller=True)
             now, fresh = order(read(follower).data()), order(read(new()).data())
             assert now == fresh and {b["bot"] for b in now["bots"]} >= {"a", "b", "c", "v1", "v2"}
-            assert plain(follower) == {k: now[k] for k in ("bots", "series", "trades", "worth")}
-        frm = ts - 100_000
-        assert follower.range_json(frm, ts) == read(new()).range_json(frm, ts)
+            assert plain(follower) == {k: now[k] for k in ("bots", "series", "trades", "total")}
+        part, fresh = (order(json.loads(f.data_json(ts - 100_000, ts))) for f in (follower, read(new())))
+        assert part == fresh and part["bots"] == now["bots"] and part["from"] == ts - 100_000
 
 
 def test_trades_open_at_a_restart_are_booked_with_the_official_result(tmp_path):
@@ -333,7 +333,7 @@ def test_a_steady_service_keeps_its_open_positions_next_to_the_newest_run(tmp_pa
                    {**fill, "bot_id": "v1", "asset": "X", "ts": 2}, {**fill, "bot_id": "v1", "asset": "Y", "ts": 3},
                    {"type": "bot_run", "bot_id": "v1", "ts": 4, "start": 4, "params": {"bankroll": 1000}},  # restarted without "old"
                    {"type": "settlement", "bot_id": "v1", "market": "m", "asset": "X", "payout": "25", "winner": True, "ts": 5},
-                   {"type": "open_value", "bot_id": "v1", "value": 21.0, "cost": 20.04, "ts": 6}]}
+                   {"type": "open_value", "bot_id": "v1", "value": 21.0, "cost": 20.04, "cash": 984.92, "ts": 6}]}
     for d, rs in rows.items():
         d.mkdir(parents=True)
         (d / "telemetry.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rs))
@@ -346,8 +346,9 @@ def test_a_steady_service_keeps_its_open_positions_next_to_the_newest_run(tmp_pa
     d = f.data()
     bots = {b["bot"]: b for b in d["bots"]}
     assert d["running"] == ["a", "v1"] and set(bots) == {"a", "old", "v1"}
-    assert (bots["v1"]["pnl"], bots["v1"]["open_cost"], bots["v1"]["open_pnl"]) == (4.96, 20.04, 0.96)
-    assert bots["v1"]["balance"] == 984.92 and bots["a"]["open_cost"] == 20.04 and bots["a"]["open_pnl"] is None
+    assert [bots["v1"][k] for k in ("pnl", "unrealized", "total", "open_worth", "open_cost")] == [4.96, 0.96, 5.92, 21.0, 20.04]
+    assert bots["v1"]["balance"] == 984.92 and bots["a"]["open_cost"] == 20.04
+    assert bots["a"]["unrealized"] is None and bots["a"]["total"] == bots["a"]["pnl"] == 0.0  # a fast bot does not say what its open trade is worth
     assert (slow / Kept.NAME).exists()  # a restart goes on from there
 
 
@@ -371,7 +372,7 @@ def test_a_slow_bots_position_is_finished_when_all_of_it_is_sold():
     assert (b["pnl"], b["windows"], b["open_cost"], b["balance"], b["fees"], b["open_n"]) == (1.7, 1, 0.0, 1001.7, 0.1, 0)
     # one point, when it was finished: bought at 50c, sold at 59c on average, opened at 1
     assert snap["series"]["v1"] == [(3, 1.7)] and snap["trades"]["v1"] == [[3, 1.7, 1.7, "SOLD", 0.5, 20.0, True, 0.59, 1]]
-    assert t.positions["v1"][0][2:4] == ["btc-above", True] and t.positions["v1"][0][-1] == 1.7
+    assert t.positions["v1"][0][2:4] == ["btc-above", True] and t.positions["v1"][0][-2] == 1.7
     t.row({**buy, "ts": 4})  # bought again and held to the end
     t.row({"type": "settlement", "bot_id": "v1", "asset": "Y", "market": "m", "payout": "0", "winner": False, "ts": 9})
     snap = t.snapshot()
@@ -380,17 +381,67 @@ def test_a_slow_bots_position_is_finished_when_all_of_it_is_sold():
     assert snap["trades"]["v1"][1] == [9, -8.35, -10.05, "ENDED", 0.5, 20.0, False, 0.0, 4]
 
 
-def test_the_open_shares_of_a_slow_bot_are_drawn_at_todays_prices():
+def test_the_whole_profit_is_what_the_bot_has_and_holds_less_its_deposit():
+    """Realized is what finished positions made, unrealized what the open ones have made so far, also what was already
+    sold of them; the two always add up to the total, and the total's line ends at the total."""
     t = Tracker(slow=True)
-    fill = {"type": "fill", "bot_id": "v1", "market": "m", "liquidity": "taker", "fee": "0", "side": "BUY", "price_u": 500_000, "size_u": 20_000_000}
-    t.row({**fill, "asset": "A", "ts": 1})
-    t.row({**fill, "asset": "B", "ts": 1})
-    t.row({"type": "open_value", "bot_id": "v1", "value": 26.0, "cost": 20.0, "ts": 5})
-    t.row({**fill, "asset": "A", "ts": 6, "side": "SELL", "price_u": 800_000})
-    t.row({"type": "open_value", "bot_id": "v1", "value": 9.0, "cost": 10.0, "ts": 7})
-    snap = t.snapshot()
-    assert snap["series"]["v1"] == [(6, 6.0)] and snap["worth"]["v1"] == [(5, 6.0), (7, 5.0)]
-    assert merged([], [t]).snapshot()["worth"] == snap["worth"]
+    fill = {"type": "fill", "bot_id": "v1", "market": "m", "liquidity": "taker", "fee": "0"}
+    buy, sell = ({**fill, "side": side, "price_u": px, "size_u": sh} for side, px, sh in (("BUY", 500_000, 20_000_000), ("SELL", 800_000, 10_000_000)))
+
+    def now():
+        snap = t.snapshot()
+        (b,) = snap["bots"]
+        assert merged([], [t]).snapshot()["total"] == snap["total"] and round(b["pnl"] + b["unrealized"], 2) == b["total"] == snap["total"]["v1"][-1][1]
+        return b["pnl"], b["unrealized"], b["total"], b["open_worth"], snap["total"]["v1"]
+
+    t.row({"type": "bot_run", "bot_id": "v1", "params": {"bankroll": 1000}})
+    t.row({**buy, "asset": "A", "ts": 1})
+    t.row({**buy, "asset": "B", "ts": 1})
+    t.row({"type": "open_value", "bot_id": "v1", "value": 26.0, "cost": 20.0, "cash": 980.0, "ts": 5})
+    assert now() == (0.0, 6.0, 6.0, 26.0, [(5, 6.0)])
+    t.row({**sell, "asset": "A", "ts": 6})  # half of A: not finished, but its $3 are in the total
+    t.row({"type": "open_value", "bot_id": "v1", "value": 18.0, "cost": 15.0, "cash": 988.0, "ts": 7})
+    assert now() == (0.0, 6.0, 6.0, 18.0, [(5, 6.0), (7, 6.0)])
+    t.row({**sell, "asset": "A", "ts": 8})  # all of A: finished; the bot looks at its open shares again in ten minutes
+    assert now() == (6.0, 0.0, 6.0, 10.0, [(5, 6.0), (7, 6.0), (8, 6.0)])
+    t.row({"type": "reward", "bot_id": "v1", "usd": 2.0, "ts": 9})  # a reward is money at once
+    assert now()[:3] == (8.0, 0.0, 8.0)
+    t.row({"type": "settlement", "bot_id": "v1", "asset": "B", "market": "m", "payout": "0", "winner": False, "ts": 10})  # nothing open any more
+    assert now() == (-2.0, 0.0, -2.0, None, [(5, 6.0), (7, 6.0), (10, -2.0)])
+
+
+def test_the_page_gets_one_answer_for_the_last_hours_and_the_open_positions_first(tmp_path):
+    import json
+    import threading
+    import time
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from polysim.dashboard import Follower, make_handler
+    now, slow = int(time.time() * 1000), tmp_path / "slow"
+    slow.mkdir()
+    (tmp_path / "paper").mkdir()
+    info = {"yes": "Y", "no": "N", "end": now / 1000 + 3600}
+    fill = {"type": "fill", "bot_id": "v1", "slug": "btc-above", "market_info": info, "price_u": 400_000, "size_u": 10_000_000, "fee": "0.1", "liquidity": "taker"}
+    rows = [{"type": "bot_run", "bot_id": "v1", "start": 1, "params": {"bankroll": 1000}},
+            {**fill, "asset": "Y", "side": "BUY", "ts": now - 7_200_000}, {**fill, "asset": "Y", "side": "SELL", "price_u": 500_000, "ts": now - 60_000},
+            {**fill, "asset": "N", "side": "BUY", "ts": now - 30_000}]
+    (slow / "telemetry.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    f = Follower(tmp_path / "paper", None, "2026", steady=[slow])
+    f._read(str(slow))
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(f))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    get = lambda path: urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/{path}").read()
+    try:
+        d, everything = json.loads(get("data?last=3600000")), json.loads(get("data"))
+        assert d["to"] - d["from"] == 3_600_000 and 0 <= d["to"] - now < 60_000
+        assert d["bots"] == everything["bots"] and d["series"]["v1"] == [[now - 60_000, 0.8]] and "from" not in everything
+        still, done = json.loads(get("trades?bot=v1"))
+        assert still == [now - 30_000, None, "btc-above", None, 0, 10.0, 10.0, 0.4, 0, None, None, 4.1, None, 0.1, None, "No"]
+        assert done[2:4] == ["btc-above", True] and done[-2:] == [0.8, "Yes"]
+        assert b'id="board"' in get("")
+    finally:
+        srv.shutdown()
 
 
 def test_what_a_stopped_slow_bot_still_held_is_booked_with_the_official_result():

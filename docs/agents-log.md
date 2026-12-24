@@ -385,3 +385,12 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - Third test of the post-count rule, on 326 past markets of six more accounts (docs/tweets.md): up again. The best rule in all three sets buys either side at a quarter under the fair price and sells at 5c over it: t9 (Musk), t10 (Trump), t11 (Musk, four buys of $10).
 - `TweetBot.exits` waits like a buy does: the bid must have been dear enough at every look for `wait_min` minutes. A price that has just jumped may know of a post that the counter doesn't show yet.
 - Restarts: `polysim-tweets` and `polysim-dashboard` only.
+
+## 2026-12-24 09:09 UTC · claude · dashboard: one total per bot, leaderboard, new page
+
+- linie: "it's real messy … why is it now -95 but +84 on the graph itself". A card had mixed three numbers: realized since the start, realized in the time shown, and the open shares of the moment. Now every bot has one **total = realized + unrealized** since its start, the same in the leaderboard, on its card and at the right end of its graph (thick line; the thin one is the realized part). What it made in the time picked at the top stands beside it.
+- The total of the bots that write `open_value` is cash + value of the open shares − deposit, to the cent. Before, what a half-sold position had already earned or lost was missing until the rest was sold (up to $175 for v8w at times). `/data` rows: `total`, `unrealized` (null for the fast bots while a trade is open), `open_worth`; the lines are under `total` (was `worth`), `open_pnl` is gone.
+- New: leaderboard of all bots with a jump to the bot's graph, categories with their profit, the big chart shows the best six by default (worst six, everyone, all together, or picked by the dots), `trades` lists the open positions first. "all numbers" in the leaderboard is the old table. The lag catcher is one line until it is clicked.
+- The page is a file of its own now: `src/polysim/dashboard.html` (was a string in `dashboard.py`). `/data?last=<ms>` or `?from=&to=` is one complete answer for a time range: 1.2 MB a refresh instead of 4.4.
+- New bots still need a line in `DESC` in `dashboard.py`. A description that starts with another bot's name ("r2 that looks every 15 seconds") gets that bot's description added by itself.
+- Only `polysim-dashboard` restarts.

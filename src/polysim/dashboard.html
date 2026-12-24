@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Polysim · paper trading</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0b0d12;--card:#12151c;--raise:#191d27;--line:#232835;--mute:#8a93a6;--txt:#e6e9ef;--pos:#3fb950;--neg:#f85149;--acc:#5b8def}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{font:13px/1.45 Inter,system-ui,-apple-system,sans-serif;margin:0;background:var(--bg);color:var(--txt)}
+header{display:flex;align-items:center;gap:12px;padding:10px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#0b0d12f2;z-index:6;flex-wrap:wrap}
+h1{font-size:16px;margin:0;font-weight:650}h2{font-size:14px;margin:0;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+main{padding:14px 22px 60px;max-width:1720px;margin:0 auto}
+.pill{font-size:12px;color:var(--mute)}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--pos);margin-right:6px}
+.sp{flex:1}.mute{color:var(--mute)}.pos{color:var(--pos)}.neg{color:var(--neg)}small{font-size:11px;font-weight:400;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+button{background:var(--raise);color:#cfd5e1;border:1px solid var(--line);border-radius:6px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}
+button:hover{border-color:#3a4256;color:#fff}button:focus-visible,tr:focus-visible{outline:2px solid var(--acc);outline-offset:-1px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--raise)}
+.seg button{border:0;border-radius:0;background:none;padding:4px 10px}.seg button.on{background:#2b3a5e;color:#fff}
+.menu{position:relative}#view{position:absolute;right:0;top:32px;background:#151923;border:1px solid #343b4c;border-radius:8px;padding:8px 14px;box-shadow:0 8px 28px #000a;white-space:nowrap}
+#view label{display:block;padding:4px 0;cursor:pointer}
+/* the numbers of all bots together */
+#sum{display:flex;align-items:center;gap:8px 22px;flex-wrap:wrap;margin-bottom:10px}#sum .l{font-size:12px;color:var(--mute)}#sum .v{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
+#sum .first .v{font-size:26px;line-height:1.2}#sum .s{font-size:11px;color:var(--mute)}#sum .eq{font-size:20px;color:var(--mute);margin:0 -8px}#sum .cut{border-left:1px solid var(--line);padding-left:22px}
+#cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}#cats button{display:flex;flex-direction:column;align-items:flex-start;padding:5px 12px;border-radius:8px;background:var(--card);line-height:1.35}
+#cats button.on{background:#222c45;border-color:#46639f;color:#fff}#cats b{font-weight:600;font-variant-numeric:tabular-nums}
+/* the big chart and the leaderboard */
+#top{display:grid;grid-template-columns:minmax(0,1fr) 590px;gap:10px;margin-bottom:10px}#top.wide{grid-template-columns:minmax(0,1fr)}
+@media(max-width:1180px){#top{grid-template-columns:minmax(0,1fr)}}
+#bigbox{position:relative;margin-top:8px}#big,#over{width:100%;height:400px;display:block}#over{position:absolute;inset:0;pointer-events:none}#big{cursor:grab;transition:opacity .12s}#big.dim{opacity:.32}
+.hint{font-size:11px;color:var(--mute);margin-top:4px;display:flex;gap:10px}
+#board{padding-right:6px}#rows{height:416px;overflow:auto;margin-top:8px}#top.wide #rows{height:auto;max-height:70vh}
+table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}td,th{padding:0 7px;height:30px;text-align:right;white-space:nowrap;border-bottom:1px solid #1b202b}
+th{color:var(--mute);font-weight:500;font-size:12px;cursor:pointer;user-select:none;position:sticky;top:0;background:var(--card);z-index:2}th:hover,th.on{color:var(--txt)}
+#t td:nth-child(2),#t th:nth-child(2),.tr td.l,.tr th.l{text-align:left}#t tbody tr{cursor:pointer}#t tbody tr:hover,#t tbody tr.hot{background:var(--raise)}
+#t td:first-child,#t th:first-child{padding:0 2px 0 4px;text-align:center;width:30px}
+.rk{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;border-radius:10px;padding:0 5px;font-size:11px;font-weight:600;color:var(--mute)}
+.rk.g1{background:#e8c04a;color:#231b00}.rk.g2{background:#b9c2cf;color:#15191f}.rk.g3{background:#c98a54;color:#231303}
+.ln{display:inline-block;width:11px;height:11px;border-radius:50%;border:1.5px solid #4a5368;margin:0 7px 0 0;padding:0;vertical-align:-1px;position:relative}.ln::after{content:"";position:absolute;inset:-9px -7px}
+.ln:hover{border-color:#fff}.nm{font-weight:600}.off{color:var(--mute)}.stop{font-size:10px;color:#d29922;border:1px solid #d2992255;border-radius:4px;padding:0 5px;margin-left:6px;font-weight:400}
+.bar{position:relative;min-width:150px}.bar i{position:absolute;left:10px;top:10px;height:9px;border-radius:0 3px 3px 0;opacity:.75}.bar b{font-weight:650}
+/* server, one line until it is opened */
+#server{padding:7px 14px;margin-bottom:14px}#server h2{font-weight:400;font-size:12px;cursor:pointer;color:var(--mute)}#hc{width:100%;height:150px;display:block;margin-top:8px}.meta{color:var(--mute);font-size:12px}
+.ar{display:inline-block;width:12px;color:var(--mute)}
+/* a chart for every bot */
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}@media(max-width:480px){#grid{grid-template-columns:minmax(0,1fr)}}
+.sec{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;cursor:pointer;padding:8px 2px 0;font-size:15px}.sec b{font-weight:650}
+.bot{scroll-margin:70px;min-width:0}.bot.wide{grid-column:1/-1}.bot h2{flex-wrap:nowrap;font-size:15px}.bot h2 .v{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
+.bot .rk{background:var(--raise);cursor:pointer;border:0}.bot .rk.g1{background:#e8c04a}.bot .rk.g2{background:#b9c2cf}.bot .rk.g3{background:#c98a54}
+.desc{margin:4px 0 6px;font-size:12px;color:var(--mute);height:35px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;cursor:help}
+.nums{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}.nums b{font-weight:600}
+.key{display:inline-block;width:14px;height:0;border-top:1.5px solid #aab3c5;vertical-align:3px;margin-right:5px}.key.all{border-top:3px solid var(--pos)}.key.all.neg{border-color:var(--neg)}
+.bot canvas{width:100%;height:190px;display:block;margin:6px 0 4px}.foot{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);min-height:26px}
+.flash{animation:flash 2.6s ease-out}@keyframes flash{0%,55%{box-shadow:0 0 0 2px var(--acc),0 0 34px #5b8def66;border-color:var(--acc)}100%{box-shadow:0 0 0 2px #5b8def00,0 0 34px #5b8def00}}
+.tr{margin-top:8px;max-height:340px;overflow:auto;border-top:1px solid var(--line)}.tr td,.tr th{height:26px;font-size:12px;cursor:default}.tag{font-size:10px;border-radius:4px;padding:0 4px;border:1px solid #3a4256;color:var(--mute);margin-left:4px}
+#up{position:fixed;right:22px;bottom:18px;z-index:5;padding:8px 14px;border-radius:20px;background:#22304f;border-color:#46639f;color:#fff;box-shadow:0 4px 18px #0009}
+#tip{position:fixed;pointer-events:none;background:#0a0c10f5;border:1px solid #343b4c;border-radius:8px;padding:8px 11px;font-size:12px;line-height:1.5;display:none;z-index:20;max-width:380px;box-shadow:0 6px 24px #0008}
+.kv{display:grid;grid-template-columns:1fr auto;gap:0 18px;font-variant-numeric:tabular-nums}.kv>:nth-child(2n){text-align:right}.kv .sum{border-top:1px solid #343b4c;margin-top:3px;padding-top:3px}
+</style></head><body>
+<header><h1>Polysim</h1><span class="pill" id="sub">loading…</span><span class="sp"></span>
+<span class="seg" id="spans"></span>
+<div class="menu"><button id="viewb" aria-expanded="false">view ▾</button><div id="view" hidden>
+<label title="soft curves instead of steps: every real peak and dip stays, and the numbers under the mouse are exact"><input type="checkbox" data-o="smooth"> rounded lines</label>
+<label><input type="checkbox" data-o="stopped"> stopped bots</label>
+<label title="then every line shows what the bot made in the time you look at"><input type="checkbox" data-o="rebase"> big chart starts at $0 on the left</label>
+<label><input type="checkbox" data-o="sameaxis"> same time axis for all bots</label>
+<label title="one point for every market the bot was in, not for every trade"><input type="checkbox" data-o="perwindow"> one point per market window</label></div></div></header>
+<main>
+<div class="card" id="sum"></div>
+<div id="cats"></div>
+<div id="top">
+<section class="card"><h2><span id="bigt"></span><span class="sp"></span><span class="seg" id="lines"></span></h2>
+<div id="bigbox"><canvas id="big"></canvas><canvas id="over"></canvas></div>
+<div class="hint"><span id="vspan"></span><span class="sp"></span><span>scroll: stretch the time axis · drag: move · shift+drag: zoom in · double-click: back</span></div></section>
+<section class="card" id="board"><h2>Leaderboard <small id="boardt"></small><span class="sp"></span><button id="wide"></button></h2>
+<div id="rows"><table id="t"><thead></thead><tbody></tbody></table></div></section>
+</div>
+<section class="card" id="server"><h2 data-fold="server"></h2><div id="serverbox"><canvas id="hc"></canvas><div id="hspikes" class="meta" style="margin-top:6px"></div><div id="hbots" class="meta" style="margin-top:4px"></div>
+<div class="meta" style="margin-top:4px">Every 10 s: how long prices waited in our process before the bots saw them, how late Polymarket's prices reached us, and the longest freeze of the process. Bots don't order while our delay is over 1 s.</div></div></section>
+<div id="grid"></div>
+</main><button id="up" hidden>↑ leaderboard</button><div id="tip"></div>
+<script>
+// ---- small helpers
+const $=id=>document.getElementById(id),tip=$("tip");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num=(x,d)=>Math.abs(x).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}),zero=(x,d)=>!+x.toFixed(d);
+const money=(x,d=2)=>x==null?"–":(x<0&&!zero(x,d)?"−$":"$")+num(x,d);
+const sgn=(x,d=2)=>x==null?"–":(zero(x,d)?"":x>0?"+":"−")+"$"+num(x,d);
+const cls=x=>x==null||zero(x,2)?"":x>0?"pos":"neg";
+const col=(x,d)=>`<b class="${cls(x)}">${sgn(x,d)}</b>`;
+const cent=x=>(x*100).toFixed(1).replace(/\.0$/,"")+"c";
+const natural=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
+const kept=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+// nothing is built again that did not change: true if e got new content
+const put=(e,h)=>{if(e._h===h)return false;e._h=h;e.innerHTML=h;return true};
+const clock=(t,o)=>new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",...o}),day=t=>new Date(t).toLocaleDateString([],{month:"short",day:"numeric"});
+const when=t=>day(t)+", "+clock(t);
+function showTip(e,html){tip.innerHTML=html;tip.style.display="block";tip.style.left=Math.max(4,Math.min(e.clientX+16,innerWidth-tip.offsetWidth-8))+"px";
+  tip.style.top=Math.max(4,Math.min(e.clientY+16,innerHeight-tip.offsetHeight-8))+"px"}
+const hideTip=()=>{tip.style.display="none"};
+
+// ---- what the page shows
+const CATS={"5 min":"Up or Down in windows of 5 minutes","15 min":"Up or Down in windows of 15 minutes","5 + 15 min":"windows of 5 and 15 minutes together","hourly":"Up or Down in windows of 1 and 4 hours, and price targets at every full hour",
+  "daily":"price targets at noon in New York, in the last hours before","days ahead":"price targets up to a week before their end","mixed":"all the slower coin markets with one balance","tweets":"how many posts Elon Musk (or Donald Trump) makes in a few days",
+  "rewards":"orders that rest in the book and earn Polymarket's liquidity rewards, all kinds of markets","other":"no settings on record"};
+const SPANS=[["15m",9e5,"15 min","last 15 minutes"],["1h",36e5,"1 hour","last hour"],["6h",216e5,"6 hours","last 6 hours"],["12h",432e5,"12 hours","last 12 hours"],["1d",864e5,"24 hours","last 24 hours"],
+  ["3d",2592e5,"3 days","last 3 days"],["7d",6048e5,"7 days","last 7 days"],["30d",2592e6,"30 days","last 30 days"],["All",0,"","since the start"]];
+const OPT={};for(const [k,d] of [["smooth",1],["stopped",1],["rebase",1],["sameaxis",0],["perwindow",0]])OPT[k]=!!kept(k,d);
+let D=null,ALL=[],BOTS=[];                                   // the last answer, the bots in it, and those of the picked categories
+let ONLY=new Set(kept("cats",[])),LINES=kept("lines","top"),PICK=new Set(kept("pick",[])); // picked categories (none: all), the big chart's lines, bots picked by hand
+let SPAN=+kept("span",0),VIEW=null;                          // a span button (0: all), or the stretch the big chart was zoomed to
+let WIDE=!!kept("wideboard",0),sortK="chg",sortD=-1,openTr=new Set(),HOT=null;
+const SHUT=new Set(kept("shut",[]).filter(k=>/^g:/.test(k))),OPEN=new Set(kept("open",[])),arrow=open=>`<span class="ar">${open?"▾":"▸"}</span>`;
+const now=()=>D&&D.updated?D.updated*1000:Date.now();
+const viewRange=()=>VIEW||(D&&D.from!=null?[D.from,D.to]:null),span=()=>SPANS.find(s=>s[1]==SPAN)||SPANS[SPANS.length-1];
+const spanLong=()=>VIEW?when(VIEW[0])+" – "+(day(VIEW[0])==day(VIEW[1])?clock(VIEW[1]):when(VIEW[1])):span()[3],spanShort=()=>VIEW?"in this time":span()[2];
+const ranged=()=>!!viewRange();
+function valAt(s,t){let lo=0,hi=s.length-1,v=null;while(lo<=hi){const m=(lo+hi)>>1;if(s[m][0]<=t){v=s[m][1];lo=m+1}else hi=m-1}return v}
+function between(s,t){let lo=0,hi=s.length-1;while(hi-lo>1){const m=(lo+hi)>>1;s[m][0]<=t?lo=m:hi=m}
+  const [a,b]=[s[lo],s[hi]];return b[0]==a[0]?b[1]:a[1]+(b[1]-a[1])*Math.min(1,Math.max(0,(t-a[0])/(b[0]-a[0])))}
+// a bot's whole profit at the time t (null: before its first trade): what was booked until then, or the way between two looks at its open shares
+const worth=(b,t)=>!b.line.length||t<b.line[0][0]?null:b.looks?between(b.line,t):valAt(b.line,t);
+// every bot's whole profit as a line (b.line: open shares included where the bot says what they are worth), what it made in the time shown (b.chg), and its rank
+function build(){const run=new Set(D.running),vr=viewRange();
+  ALL=D.bots.filter(b=>OPT.stopped||run.has(b.bot));
+  ALL.forEach(b=>{b.run=run.has(b.bot);b.cat=b.market in CATS?b.market:"other";b.looks=!!D.total[b.bot];b.line=D.total[b.bot]||D.series[b.bot]||[];
+    b.chg=vr?+((worth(b,vr[1])??0)-(worth(b,vr[0])??0)).toFixed(2):b.total});
+  if(ONLY.size&&!ALL.some(b=>ONLY.has(b.cat)))ONLY.clear();
+  BOTS=ALL.filter(b=>!ONLY.size||ONLY.has(b.cat));best(BOTS).forEach((b,i)=>b.rank=i+1)}
+const best=bs=>[...bs].sort((a,b)=>b.chg-a.chg||(b.line.length>0)-(a.line.length>0)||natural(a.bot,b.bot)),groups=bs=>Object.keys(CATS).map(c=>[c,bs.filter(b=>b.cat==c)]).filter(([,own])=>own.length);
+function does(b){const out=[b.desc||b.strategy||""],met=new Set([b.bot]);for(let d=out[0];;){const m=d.replace(/^Stopped on.*?Its rule: /,"").match(/^(?:The [a-z ]+ of )?([a-z]+\d+[a-z0-9]*)[ ,']/),x=m&&!met.has(m[1])&&D.bots.find(y=>y.bot==m[1]);if(!x||!x.desc)return out;met.add(x.bot);out.push(x.bot+": "+(d=x.desc))}}
+const total=(bs,k)=>bs.reduce((a,b)=>a+(b[k]||0),0);
+const badge=b=>`<span class="rk ${b.rank<4&&b.chg>0?"g"+b.rank:""}">${b.rank}</span>`;
+
+// ---- numbers of all bots together, and the categories
+const REAL="Trades that are finished, sold or ended, with fees and rewards.",UNREAL="What the open positions have gained or lost so far, at the last prices the bot saw (at most ten minutes old). The fast bots' open trades last a few minutes and count once they finish.";
+function sums(){const S=k=>total(BOTS,k),up=BOTS.filter(b=>b.chg>0).length,down=BOTS.filter(b=>b.chg<0).length,all=S("total"),real=S("pnl");
+  const cell=(l,v,s,c="",t="")=>`<div class="${c}" title="${t}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+  put($("sum"),cell("Total profit",`<span class="${cls(all)}">${sgn(all)}</span>`,`${BOTS.length} bots since their start`,"first")+'<div class="eq">=</div>'+
+    cell("Realized",`<span class="${cls(real)}">${sgn(real)}</span>`,"finished trades","",REAL)+'<div class="eq">+</div>'+cell("Unrealized",`<span class="${cls(all-real)}">${sgn(all-real)}</span>`,"open positions","",UNREAL)+
+    (ranged()?cell(VIEW?"In this time":"L"+spanLong().slice(1),`<span class="${cls(S("chg"))}">${sgn(S("chg"))}</span>`,`${up} bots up, ${down} down`,"cut"):cell("Bots in profit",`${up}<small> of ${BOTS.length}</small>`,`${down} down`,"cut"))+
+    '<span class="sp"></span>'+cell("Rewards earned",money(S("rewards"),0),"part of realized")+cell("Fees paid",money(S("fees"),0),"part of realized")+cell("Trades",S("fills").toLocaleString("en-US"),`${S("maker").toLocaleString("en-US")} maker, ${S("taker").toLocaleString("en-US")} taker`))}
+function cats(){const tab=(c,own,t)=>`<button data-c="${c}" class="${(c?ONLY.has(c):!ONLY.size)?"on":""}" title="${esc(t)}"><span>${c||"All bots"} <small>${own.length}</small></span><b class="${cls(total(own,"chg"))}">${sgn(total(own,"chg"),0)}</b></button>`;
+  put($("cats"),tab("",ALL,"every category")+groups(ALL).map(([c,own])=>tab(c,own,CATS[c]+" (with Shift or Cmd: add to the others)")).join(""))}
+
+// ---- drawing
+function setup(c){const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight,w=Math.round(W*r),h=Math.round(H*r),g=c.getContext("2d");
+  if(c.width!=w||c.height!=h){c.width=w;c.height=h}else g.reset?g.reset():c.width=w;g.scale(r,r);g.font="11px system-ui";return [g,W,H]}
+function axes(g,W,H,L,R,T,B,t0,t1,y0,y1,unit){const X=t=>L+(t-t0)/(t1-t0)*(W-L-R),Y=v=>T+(y1-v)/(y1-y0)*(H-T-B);g.lineWidth=1;g.fillStyle="#7d8597";
+  const raw=(y1-y0)/Math.max(3,Math.min(6,(H-T-B)/45)),m=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,5,10].map(k=>k*m).find(k=>k>=raw);
+  for(let v=Math.ceil(y0/st)*st;v<=y1;v+=st){const y=Y(v);g.strokeStyle="#1b202b";g.beginPath();g.moveTo(L,y);g.lineTo(W-R,y);g.stroke();
+    const n=num(v,st<0.1?2:st<1?1:0),lab=unit?n+" "+unit:(v<-st/2?"−$":"$")+n;g.fillText(lab,L-7-g.measureText(lab).width,y+4)}
+  ticks(t0,t1,(W-L-R)/72).forEach(([t,lab])=>{const x=X(t),w=g.measureText(lab).width;g.strokeStyle="#171b24";g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();if(x-w/2>=L-14&&x+w/2<=W-R+12)g.fillText(lab,x-w/2,H-B+15)});
+  if(y0<0&&y1>0){g.strokeStyle="#4a5263";g.beginPath();g.moveTo(L,Y(0));g.lineTo(W-R,Y(0));g.stroke()}return [X,Y]}
+// at most n round times between t0 and t1 with their names: hours, minutes, and a midnight by its date
+const STEPS=[1,2,5,10,15,30,60,120,180,240,360,720].map(m=>m*6e4);
+function ticks(t0,t1,n){const st=STEPS.find(s=>(t1-t0)/s<=n),out=[],d=new Date(t0);d.setHours(0,0,0,0);
+  if(st)for(let t=+d+Math.ceil((t0-d)/st)*st;t<=t1;t+=st){const x=new Date(t);out.push([t,x.getHours()||x.getMinutes()?clock(t,st%36e5?{}:{minute:undefined}):day(t)])}
+  else{const k=Math.ceil((t1-t0)/864e5/n);for(d.setDate(d.getDate()+1);d<=t1;d.setDate(d.getDate()+k))out.push([+d,day(d)])}return out}
+// Rounded lines: the same data drawn softer. One height for every px pixels, the one that stands out most, and besides every peak or dip
+// that would be missed by more than 3 pixels, joined by a curve that never goes past them (monotone cubic).
+// f: height at x; real: hands every real point (x, height) to a function; ya and yb: the heights at both ends
+function curve(f,real,xa,xb,ya,yb,px){
+  const m=Math.max(1,Math.round((xb-xa)/px)),l=(xb-xa)/m,part=[...Array(m)].map((_,k)=>[...Array(6)].map((_,i)=>{const x=xa+l*(k+(i+.5)/6);return [x,f(x)]}));
+  const mean=(q,j)=>q.reduce((v,r)=>v+r[j],0)/q.length;let a=[xa,ya];
+  const one=part.map((q,k)=>{const nx=part[k+1]||[[xb,yb]],cx=mean(nx,0),cy=mean(nx,1);let top=-1,at=q[0];
+    q.forEach(r=>{const area=Math.abs((a[0]-cx)*(r[1]-a[1])-(a[0]-r[0])*(cy-a[1]));if(area>top){top=area;at=r}});return a=at});
+  const lo=[],hi=[];real((x,y)=>{const k=Math.floor((x-xa)/l);if(k<0||k>=m)return;if(!lo[k]||y<lo[k][1])lo[k]=[x,y];if(!hi[k]||y>hi[k][1])hi[k]=[x,y]});
+  const p=[[xa,ya]];one.forEach((r,k)=>{const near=[k?one[k-1][1]:ya,r[1],k<m-1?one[k+1][1]:yb],keep=[r];
+    if(lo[k]&&lo[k][1]<Math.min(...near)-3)keep.push(lo[k]);if(hi[k]&&hi[k][1]>Math.max(...near)+3)keep.push(hi[k]);
+    keep.sort((u,v)=>u[0]-v[0]).forEach(([,y],i)=>p.push([xa+l*(k+(i+1)/(keep.length+1)),y]))});p.push([xb,yb]);
+  const w=[],d=[],e=[];for(let i=0;i<p.length-1;i++){w.push(p[i+1][0]-p[i][0]);d.push((p[i+1][1]-p[i][1])/w[i])}
+  p.forEach((_,i)=>{const a=d[i-1],b=d[i];e.push(a==null?b:b==null?a:a*b<=0?0:3*(w[i-1]+w[i])/((2*w[i]+w[i-1])/a+(w[i]+2*w[i-1])/b))});
+  return {to:g=>{g.lineTo(xa,ya);w.forEach((h,i)=>g.bezierCurveTo(p[i][0]+h/3,p[i][1]+e[i]*h/3,p[i+1][0]-h/3,p[i+1][1]-e[i+1]*h/3,p[i+1][0],p[i+1][1]))},
+    at:x=>{let lo=0,hi=p.length-1;while(hi-lo>1){const c=(lo+hi)>>1;p[c][0]<=x?lo=c:hi=c}const h=w[lo],u=Math.min(1,Math.max(0,(x-p[lo][0])/h)),r=1-u;
+      return p[lo][1]*(1+2*u)*r*r+e[lo]*h*u*r*r+p[hi][1]*u*u*(3-2*u)-e[hi]*h*u*u*r}}}
+// The line s in the time t0 to t1, less base: {a, b: from when to when it is there, v(t): its value, to(g): its path, at(t): its height on the screen}.
+// steps: between two points nothing happened (profit that is booked); otherwise straight from point to point (a value looked up now and then).
+// A bot begins at $0 with its first trade; live: it goes on to the right edge.
+function trace(s,t0,t1,X,Y,{steps,live,base=0,px=12,soft=OPT.smooth}){
+  if(!s.length||s[0][0]>t1)return null;const v=steps?t=>(valAt(s,t)??0)-base:t=>(t<s[0][0]?0:between(s,t))-base;
+  const a=Math.max(t0,s[0][0]),b=live?t1:Math.min(t1,Math.max(a,s[s.length-1][0])),xa=X(a),xb=X(b),part=s.filter(p=>p[0]>=a&&p[0]<=b),va=v(a-1),time=x=>a+(x-xa)/(xb-xa)*(b-a);
+  if(soft&&xb-xa>2*px){const c=curve(x=>Y(v(time(x))),add=>part.forEach(p=>add(X(p[0]),Y(p[1]-base))),xa,xb,Y(va),Y(v(b)),px);return {a,b,v,to:c.to,at:t=>c.at(X(t))}}
+  return {a,b,v,at:t=>Y(v(t)),to:g=>{let y=Y(va);g.lineTo(xa,y);part.forEach(p=>{const x=X(p[0]);if(steps)g.lineTo(x,y);g.lineTo(x,y=Y(p[1]-base))});g.lineTo(xb,Y(v(b)))}}}
+const stroke=(g,l,color,w)=>{g.beginPath();l.to(g);g.strokeStyle=color;g.lineWidth=w;g.lineJoin="round";g.stroke()};
+const LEAST=10; // dollars a chart spans at least: a loss of $4 must not look like a crash
+function scale(vals,least=LEAST){let y0=Infinity,y1=-Infinity;vals.forEach(v=>{if(v<y0)y0=v;if(v>y1)y1=v});if(y0>y1)y0=y1=0;
+  if(y1-y0<least){const m=(least-(y1-y0))/2;y0-=m;y1+=m}const p=(y1-y0)*.08;return [y0-p,y1+p]}
+// One bot's chart (or that of all bots together): the whole profit, green above zero and red below, and the realized profit as a thin line. The gap between the two is what is open.
+// q: {all, real: the two lines (the same one if nothing says what the open shares are worth), looks, t0, t1, live, marks: refills, broke: stretches without money}
+function panel(c,q,hi,big){const [g,W,H]=setup(c),L=58,R=big?16:12,T=10,B=22,{all,real,t0,t1,live}=q,two=all!==real,inside=s=>{const v0=valAt(s,t0);return [...s.filter(p=>p[0]>=t0&&p[0]<=t1).map(p=>p[1]),...(v0==null?[0]:[v0])]};
+  const [y0,y1]=scale(all.length||real.length?[...inside(all),...(two?inside(real):[])]:[0]),[X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1);c._q={X,L,R,W};
+  const A=trace(all,t0,t1,X,Y,{steps:!q.looks,live}),Z=Math.min(H-B,Math.max(T,Y(0)));
+  if(!A){g.fillStyle="#7d8597";g.font="12px system-ui";g.fillText("no trades yet",L+12,Z-8);return}
+  g.save();g.beginPath();g.rect(L,T-4,W-L-R+6,H-T-B+8);g.clip();
+  (q.broke||[]).forEach(([a,b])=>{const x=X(Math.max(a,t0)),e=X(Math.min(b,t1));if(e>x){g.fillStyle="rgba(138,147,166,.09)";g.fillRect(x,T,e-x,H-T-B)}});
+  (q.marks||[]).forEach(([t])=>{if(t<t0||t>t1)return;const x=Math.round(X(t))+.5;g.strokeStyle="rgba(210,153,34,.55)";g.lineWidth=1;g.setLineDash([2,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([])});
+  const P=two?trace(real,t0,t1,X,Y,{steps:true,live}):null;
+  for(const [color,fill,top,h] of [["#3fb950","rgba(63,185,80,.12)",T-4,Z-T+4],["#f85149","rgba(248,81,73,.12)",Z,H-B-Z+4]]){if(h<=0)continue;
+    g.save();g.beginPath();g.rect(L,top,W-L-R+6,h);g.clip();g.beginPath();g.moveTo(X(A.a),Z);A.to(g);g.lineTo(X(A.b),Z);g.closePath();g.fillStyle=fill;g.fill();stroke(g,A,color,2);g.restore()}
+  if(P)stroke(g,P,"#aab3c5",1.3);
+  const dot=(t,y,color,r=3.5)=>{g.beginPath();g.arc(X(t),y,r,0,7);g.fillStyle=color;g.fill();g.lineWidth=2;g.strokeStyle="#12151c";g.stroke()},sign=t=>A.v(t)<0?"#f85149":"#3fb950";
+  // a dot for every trade while there are few
+  if(q.trades){const few=q.trades.filter(p=>p[0]>=t0&&p[0]<=t1);if(few.length<(W-L-R)/12)few.forEach(p=>{const l=P||A;if(p[0]>=l.a&&p[0]<=l.b)dot(p[0],l.at(p[0]),P?"#aab3c5":sign(p[0]),2.6)})}
+  dot(A.b,A.at(A.b),sign(A.b));
+  if(hi!=null&&hi>=A.a){const t=Math.min(hi,A.b),x=X(hi);g.strokeStyle="#6b7487";g.lineWidth=1;g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();dot(t,A.at(t),sign(t),4.5);if(P)dot(Math.max(P.a,t),P.at(Math.max(P.a,t)),"#aab3c5",4)}
+  g.restore()}
+const three=(all,real,looks)=>`<div class="kv"><span>realized</span>${col(real)}<span>unrealized</span>${looks?col(all-real):'<span class="mute">–</span>'}<span class="sum"><b>total</b></span><span class="sum">${col(all)}</span></div>`;
+
+// ---- the big chart: the best bots, the worst, those picked by hand, everyone, or all of them together
+const HUES=["#338ced","#e76624","#00a888","#d28e05","#e24d8b","#9887ef"],SLOT=new Map(),N=HUES.length;
+const hue=b=>SLOT.has(b)?HUES[SLOT.get(b)]:null;
+// a bot keeps its colour as long as it is in the chart
+function paint(bots){const want=new Set(bots);SLOT.forEach((_,b)=>{if(!want.has(b))SLOT.delete(b)});
+  bots.forEach(b=>{if(SLOT.has(b))return;const used=[...SLOT.values()],n=i=>used.filter(u=>u==i).length;SLOT.set(b,HUES.map((_,i)=>i).sort((i,j)=>n(i)-n(j)||i-j)[0])})}
+function drawn(){const by=best(BOTS.filter(b=>b.line.length));return LINES=="worst"?by.slice(-N).reverse():LINES=="pick"?BOTS.filter(b=>PICK.has(b.bot)&&b.line.length):LINES=="sum"?[]:by.slice(0,N)}
+let BIG=null,DRAG=null;
+function lineOf(b){const vr=viewRange(),base=vr&&OPT.rebase?worth(b,vr[0])??0:0;return {b,base,v:t=>{const v=worth(b,t);return v==null?null:v-base}}}
+function sumLine(get){const step=[],s=[];BOTS.forEach(b=>{let was=0;get(b).forEach(p=>{step.push([p[0],p[1]-was]);was=p[1]})});step.sort((a,b)=>a[0]-b[0]);
+  let sum=0;step.forEach(([t,dv])=>{sum+=dv;const e=s[s.length-1];e&&e[0]==t?e[1]=sum:s.push([t,sum])});return s}
+function big(){const c=$("big"),mode=LINES=="pick"&&!drawn().length?"top":LINES,vr=viewRange();c.classList.remove("dim");
+  put($("lines"),[["top","best "+N],["worst","worst "+N],...(PICK.size?[["pick","picked "+PICK.size]]:[]),["all","everyone"],["sum","all together"]].map(([k,l])=>`<button data-l="${k}" class="${mode==k?"on":""}">${l}</button>`).join(""));
+  put($("bigt"),`${mode=="sum"?"All together":"Profit per bot"} <small>${mode=="sum"?"since the start":spanLong()}, open positions included</small>`+(mode=="sum"?'<small><i class="key all"></i>total</small><small title="finished trades"><i class="key"></i>realized</small>':""));
+  put($("vspan"),VIEW?`<a href="#" id="unzoom" style="color:var(--acc)">back to ${span()[0]=="All"?"all time":"the "+span()[3]}</a>`:"");
+  if(mode=="sum"){const all=sumLine(b=>b.line),real=sumLine(b=>D.series[b.bot]||[]),t0=vr?vr[0]:all.length?all[0][0]:now()-36e5,t1=vr?vr[1]:now();SLOT.clear();
+    BIG={sum:{all,real,looks:true,live:true,t0,t1},t0,t1,L:58,R:16,W:c.clientWidth,H:c.clientHeight,T:10,B:22};panel(c,BIG.sum,null,true);over();return}
+  const [g,W,H]=setup(c),own=drawn(),rest=mode=="all"?BOTS.filter(b=>b.line.length&&!own.includes(b)):[];paint(own.map(b=>b.bot));
+  const L=62,T=10,B=22,R=own.length?24+Math.max(...own.map(b=>g.measureText(b.bot).width)):16;
+  if(!own.length){g.fillStyle="#7d8597";g.font="13px system-ui";g.fillText("no trades yet",W/2-40,H/2);BIG=null;over();return}
+  let [t0,t1]=vr||[Math.min(...own.concat(rest).map(b=>b.line[0][0])),now()];if(t1<=t0)t1=t0+60e3;
+  const lines=[...rest,...own].map(lineOf),vals=[0];lines.forEach(l=>{const v0=l.v(t0);if(v0!=null)vals.push(v0);l.b.line.forEach(p=>{if(p[0]>=t0&&p[0]<=t1)vals.push(p[1]-l.base)})});
+  const [y0,y1]=scale(vals),[X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1);BIG={t0,t1,L,R,W,H,T,B,X,Y,lines};
+  g.save();g.beginPath();g.rect(L,T-4,W-L-R+4,H-T-B+8);g.clip();
+  if(OPEN.has("server"))SPIKES.forEach(s=>{if(s.end<t0||s.start>t1)return;g.fillStyle="rgba(248,81,73,.10)";g.fillRect(X(s.start),T,Math.max(2,X(s.end)-X(s.start)),H-T-B)});
+  const draw=(l,color,w,soft)=>{const x=trace(l.b.line,t0,t1,X,Y,{steps:!l.b.looks,live:l.b.run,base:l.base,px:16,soft:soft&&OPT.smooth});if(x)stroke(g,x,color,w);return x};
+  g.globalAlpha=.5;rest.forEach((_,i)=>draw(lines[i],"#4d566b",1,false));g.globalAlpha=1;
+  const ends=own.map((b,i)=>[draw(lines[rest.length+i],hue(b.bot),2,true),b]).filter(([x])=>x).map(([x,b])=>({b,x:X(x.b),y:x.at(x.b)}));g.restore();
+  // names at the right end of the lines, moved apart where they would cover each other
+  spread(ends,14,T+5,H-B);ends.forEach(e=>{g.fillStyle=hue(e.b.bot);g.fillRect(W-R+6,e.ly-1.5,8,3);g.fillStyle="#cfd5e1";g.fillText(e.b.bot,W-R+18,e.ly+4)});over()}
+function spread(es,gap,top,low){es.sort((a,b)=>a.y-b.y);const heaps=[];es.forEach(e=>{let h={es:[e],mid:e.y};for(let last;(last=heaps[heaps.length-1])&&h.mid-(h.es.length-1)*gap/2<last.mid+(last.es.length-1)*gap/2+gap;){heaps.pop();
+    h={es:[...last.es,...h.es]};h.mid=h.es.reduce((a,x)=>a+x.y,0)/h.es.length}heaps.push(h)});
+  heaps.forEach(h=>{const half=(h.es.length-1)*gap/2,mid=Math.max(top+half,Math.min(low-half,h.mid));h.es.forEach((e,i)=>e.ly=mid-half+i*gap)})}
+// what moves with the mouse lies on a second canvas: the line pointed at (here or in the leaderboard), the time under the mouse
+function over(){const [g]=setup($("over")),q=BIG,m=q&&q.mouse;$("big").classList.toggle("dim",!!(q&&!q.sum&&HOT));
+  document.querySelectorAll("#t tr.hot").forEach(r=>r.dataset.b!=HOT&&r.classList.remove("hot"));if(!q)return;
+  if(DRAG&&DRAG.shift&&DRAG.x2!=null){g.fillStyle="rgba(91,141,239,.18)";g.fillRect(Math.min(DRAG.x,DRAG.x2),q.T,Math.abs(DRAG.x2-DRAG.x),q.H-q.T-q.B)}
+  if(q.sum){return}
+  const hot=HOT&&BOTS.find(b=>b.bot==HOT);if(m){g.strokeStyle="#6b7487";g.lineWidth=1;g.beginPath();g.moveTo(m.x,q.T);g.lineTo(m.x,q.H-q.B);g.stroke()}
+  if(hot){const l=lineOf(hot);g.save();g.beginPath();g.rect(q.L,q.T-4,q.W-q.L-q.R+4,q.H-q.T-q.B+8);g.clip();const x=trace(hot.line,q.t0,q.t1,q.X,q.Y,{steps:!hot.looks,live:hot.run,base:l.base,px:16});if(x)stroke(g,x,hue(HOT)||"#e6e9ef",3);g.restore();
+    if(x){g.font="600 11px system-ui";const y=Math.min(q.H-q.B,Math.max(q.T+6,x.at(x.b))),w=g.measureText(HOT).width;g.fillStyle="#12151c";g.fillRect(q.W-w-8,y-9,w+8,18);g.fillStyle="#fff";g.fillText(HOT,q.W-w-4,y+4)}}}
+function setHot(b){if(HOT!==b){HOT=b;over()}}
+function bigMove(e){const q=BIG,c=$("big"),rc=c.getBoundingClientRect(),x=e.clientX-rc.left,y=e.clientY-rc.top;if(DRAG){dragMove(x);return}if(!q||x<q.L||x>q.W-q.R){bigLeave();return}
+  const t=q.t0+(x-q.L)/(q.W-q.L-q.R)*(q.t1-q.t0);
+  if(q.sum){panel(c,q.sum,t,true);showTip(e,`<span class="mute">${when(t)}, all ${BOTS.length} bots</span>${three(valAt(q.sum.all,t)??0,valAt(q.sum.real,t)??0,true)}`);return}
+  let near=null,d=26;q.lines.forEach(l=>{const v=l.v(t);if(v==null)return;const k=Math.abs(q.Y(v)-y);if(k<=d){d=k;near=l.b.bot}});q.mouse={x};HOT=near;over();c.style.cursor=near?"pointer":"";
+  const rows=q.lines.filter(l=>hue(l.b.bot)||l.b.bot==near).map(l=>[l.b.bot,l.v(t)]).filter(r=>r[1]!=null).sort((a,b)=>b[1]-a[1]);
+  showTip(e,`<span class="mute">${when(t)}${ranged()&&OPT.rebase?", since the left edge":""}</span><div class="kv">`+rows.map(([b,v])=>`<span style="${b==near?"font-weight:650":near?"color:var(--mute)":""}"><i class="key" style="border-top:3px solid ${hue(b)||"#7d8597"}"></i>${esc(b)}</span>${col(v)}`).join("")+"</div>"+(near?`<span class="mute">click: to the chart of ${esc(near)}</span>`:""))}
+function bigLeave(){hideTip();if(!BIG)return;if(BIG.sum)panel($("big"),BIG.sum,null,true);BIG.mouse=null;HOT=null;over()}
+// stretching and moving the time axis: the picture follows at once, the finer lines of the new range come from the server
+const past=(a,b)=>{const n=now();return b>n?[a-(b-n),n]:[a,b]};
+function zoomTo(a,b){const min=5*60e3;if(b-a<min){const m=(a+b)/2;a=m-min/2;b=m+min/2}VIEW=past(a,b);spanBar();build();big();fetchSoon()}
+function dragMove(x){if(!BIG)return;if(DRAG.shift){DRAG.x2=x;over();return}const dt=(x-DRAG.x)/(BIG.W-BIG.L-BIG.R)*(DRAG.b-DRAG.a);if(Math.abs(x-DRAG.x)<4&&!DRAG.moved)return;DRAG.moved=true;VIEW=past(DRAG.a-dt,DRAG.b-dt);spanBar();build();big()}
+function unzoom(){VIEW=null;spanBar();fetchSoon(0)}
+{const c=$("big"),at=e=>e.clientX-c.getBoundingClientRect().left;let click=null;c.onmousemove=bigMove;c.onmouseleave=()=>DRAG||bigLeave();
+  c.addEventListener("wheel",e=>{if(!BIG)return;e.preventDefault();const {t0,t1,L,R,W}=BIG,tc=t0+Math.min(1,Math.max(0,(at(e)-L)/(W-L-R)))*(t1-t0),f=Math.exp(Math.max(-1,Math.min(1,e.deltaY*.0015)));hideTip();zoomTo(tc-(tc-t0)*f,tc+(t1-tc)*f)},{passive:false});
+  c.addEventListener("mousedown",e=>{if(!BIG||e.button)return;DRAG={x:at(e),a:BIG.t0,b:BIG.t1,shift:e.shiftKey,x2:null,bot:HOT};hideTip();e.preventDefault()});
+  addEventListener("mouseup",()=>{if(!DRAG)return;const d=DRAG;DRAG=null;if(d.shift){if(d.x2!=null&&Math.abs(d.x2-d.x)>5&&BIG){const {t0,t1,L,R,W}=BIG,t=x=>t0+(x-L)/(W-L-R)*(t1-t0);zoomTo(t(Math.min(d.x,d.x2)),t(Math.max(d.x,d.x2)))}else over()}
+    else if(d.moved)fetchSoon();else if(d.bot){clearTimeout(click);click=setTimeout(()=>jump(d.bot),260)}});
+  c.addEventListener("dblclick",()=>{clearTimeout(click);unzoom()})}
+function spanBar(){put($("spans"),SPANS.map(([l,ms])=>`<button data-span="${ms}" class="${!VIEW&&SPAN==ms?"on":""}">${l}</button>`).join(""))}
+
+// ---- the leaderboard: one row per bot, a click goes to its chart
+const AFTER=[1,5,15,30],LATER=1; // marks.AFTER_S, and the 5 s of the column
+const cents=v=>v==null?"–":(v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(1)+"¢";
+// what a share was worth a few seconds after each trade, less what it cost
+function laterTip(b){const m=b.marks||[];return m.length?`What a share was worth after the trade, less price and fee:\n${AFTER.map((s,i)=>`${s} s later: ${cents(m[i][1])}`).join("\n")}\n${m[LATER][0]} trades. Below zero: the bot pays more than the market says a moment later.`:"no trades measured yet"}
+const plain=(k,f)=>b=>`<td>${b[k]==null?"–":f(b[k])}</td>`,signed=(k,d=2)=>b=>`<td class="${cls(b[k])}">${sgn(b[k],d)}</td>`;
+// [what it sorts by, its name, what it means, how it looks, only with "all numbers"]
+const COLS=[["rank","#","Rank by profit in the time shown",b=>`<td>${badge(b)}</td>`],
+  ["bot","bot","",b=>`<td><button class="ln" data-ln="${esc(b.bot)}" title="its line in the big chart: on or off" style="${hue(b.bot)?`background:${hue(b.bot)};border-color:${hue(b.bot)}`:""}"></button><span class="nm ${b.run?"":"off"}" data-b="${esc(b.bot)}">${esc(b.bot)}</span>${ONLY.size==1?"":` <small>${b.cat}</small>`}${b.run||!WIDE?"":'<span class="stop">stopped</span>'}</td>`],
+  ["chg","","Profit in the time shown, open positions included",b=>`<td class="bar"><i class="${cls(b.chg)}" style="width:${(58*Math.abs(b.chg)/MOST).toFixed(1)}px;background:currentColor"></i><b class="${cls(b.chg)}">${sgn(b.chg)}</b></td>`],
+  ["total","total","Whole profit since the bot's start: realized and unrealized",signed("total")],["pnl","realized",REAL,signed("pnl")],["unrealized","unrealized",UNREAL,signed("unrealized")],
+  ["fills","trades","",plain("fills",v=>v.toLocaleString("en-US"))],
+  ["win_rate","won","Windows or finished positions with a profit",plain("win_rate",v=>(v*100).toFixed(0)+"%"),1],["roi","ROI","Total profit against all the money spent on shares",b=>`<td class="${cls(b.roi)}">${b.roi==null?"–":(b.roi*100).toFixed(1)+"%"}</td>`,1],
+  ["later","5 s later","What a share was worth 5 seconds after the trade, less price and fee. Little luck in it: a bot that stays below zero pays too much, whatever its profit says.",b=>`<td class="${cls(b.later)}" title="${laterTip(b)}">${cents(b.later)}</td>`,1],
+  ["trading","before fees","Realized profit from trading alone, before fees and without rewards",signed("trading"),1],["fees","fees","",plain("fees",v=>money(v)),1],["rewards","rewards","What the exchange would pay for orders that rest near the middle of the book (r bots). Part of the realized profit.",plain("rewards",v=>money(v)),1],
+  ["maker","maker","",plain("maker",v=>v),1],["taker","taker","",plain("taker",v=>v),1],["capital","money used","All buys with fees",plain("capital",v=>money(v,0)),1],["worst","worst","The worst window, or the worst finished position of a slow bot",signed("worst"),1],
+  ["max_drawdown","deepest fall","From a peak of the realized profit",plain("max_drawdown",v=>money(v)),1],["open_n","open","Open positions",plain("open_n",v=>v),1],["balance","cash left","What is left of the bot's deposit",b=>`<td class="${b.balance!=null&&b.balance<50?"neg":""}">${money(b.balance,0)}</td>`,1],
+  ["rebate_base","rebate base","The fee that takers paid on our resting orders. A rebate tier would pay a share of it, at our volume 0%.",plain("rebate_base",v=>money(v)),1]];
+let MOST=1;
+function board(){const t=$("t"),body=t.tBodies[0],r=ranged();if(!r&&sortK=="total")sortK="chg";put($("wide"),WIDE?"fewer numbers":"all numbers");
+  put($("boardt"),`${r?spanLong():"profit since the start"} · click a bot to see its chart`);
+  const cols=COLS.filter(([k,,,,w])=>(WIDE||!w)&&!(k=="total"&&!r)&&!(k=="fills"&&r&&!WIDE));MOST=Math.max(1,...BOTS.map(b=>Math.abs(b.chg)));
+  put(t.tHead,"<tr>"+cols.map(([k,l,d])=>`<th data-k="${k}" class="${sortK==k?"on":""}" title="${esc(d)}">${k=="chg"?(r?spanShort():"total"):l}${sortK==k&&k!="rank"?(sortD>0?" ▲":" ▼"):""}</th>`).join("")+"</tr>");
+  const rows=best(BOTS);if(sortK!="chg"||sortD>0)rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];return (typeof x=="string"?natural(x,y):(x??-1e18)-(y??-1e18))*sortD});
+  while(body.rows.length>rows.length)body.deleteRow(-1);
+  rows.forEach((b,i)=>{const tr=body.rows[i]||body.insertRow();tr.dataset.b=b.bot;tr.tabIndex=0;put(tr,cols.map(c=>c[3](b)).join(""))})}
+// to a bot's chart, whatever is folded away or picked
+function jump(bot){const b=ALL.find(x=>x.bot==bot);if(!b)return;if(ONLY.size&&!ONLY.has(b.cat)){ONLY.clear();keep("cats",[])}SHUT.delete("g:"+b.cat);keep("shut",[...SHUT]);hideTip();HOT=null;render();
+  const k=CARDS.get(bot);if(!k)return;k.el.scrollIntoView({behavior:"smooth",block:"center"});k.el.classList.remove("flash");void k.el.offsetWidth;k.el.classList.add("flash")}
+
+// ---- a card per bot, kept from one refresh to the next. Its chart is drawn only while it is near the screen and something in it changed; away from the screen it gives its picture memory back.
+const CARDS=new Map(),SECS=new Map(),NEAR=new IntersectionObserver(es=>es.forEach(e=>{const k=e.target.card;k.near=e.isIntersecting;if(k.near)draw(k);else{k.c.width=k.c.height=0;k.drawn=null}}),{rootMargin:"300px"});
+let ORDER=null; // the cards keep their places until something is picked: nothing jumps away under the mouse
+function deed(p){const [,,pnl,side,px,sh,won,out,since]=p; // a trade in words
+  if(side==null)return "";if(side=="REWARD")return pnl<0?"under a dollar a day is not paid":"reward for an hour of resting orders";
+  if(side=="SOLD"||side=="ENDED")return `${sh} shares bought at ${cent(px)} (${when(since)}), ${side=="SOLD"?"sold at "+cent(out):`kept to the end: ${won?"won":"lost"}, ${cent(out)} a share`}`;
+  return `${side=="BUY"?"bought":"sold"} ${sh} shares at ${cent(px)}${pnl==null?", still open":side=="BUY"?won?", won":", lost":""}`}
+function card(b){const el=document.createElement("div");el.className="card bot";el.innerHTML='<h2></h2><div class="desc"></div><div class="nums"></div><canvas></canvas><div class="foot"></div><div class="tr"></div>';
+  const [h,desc,nums,c,foot,tr]=el.children,k=el.card={bot:b,el,h,desc,nums,c,foot,tr,near:false};CARDS.set(b,k);NEAR.observe(el);
+  c.onmousemove=e=>{const q=k.q,s=c._q;if(!q||!s||!q.all.length)return;const x=e.clientX-c.getBoundingClientRect().left;if(x<s.L||x>s.W-s.R){c.onmouseleave();return}
+    let t=q.t0+(x-s.L)/(s.W-s.L-s.R)*(q.t1-q.t0),near=null,d=14;q.trades.forEach(p=>{const k=Math.abs(s.X(p[0])-x);if(k<d){d=k;near=p}});if(near)t=near[0];
+    t=Math.max(t,q.all[0][0]);draw(k,t);const refill=(q.marks||[]).find(m=>Math.abs(s.X(m[0])-x)<6),dry=(q.broke||[]).some(([a,b])=>t>=a&&t<b);
+    showTip(e,`<b>${esc(b)}</b> <span class="mute">${day(t)}, ${clock(t,{second:"2-digit"})}</span>`+(near?`<div>${deed(near)}${near[2]==null?"":(near[3]==null?"this window ":": ")+col(near[2])}</div>`:"")+
+      three(q.looks?between(q.all,t):valAt(q.all,t)??0,valAt(q.real,t)??0,q.looks)+(refill?`<div style="color:#d29922">new run: balance ${money(refill[1].balance_before)} topped up to $1,000</div>`:"")+(dry?'<div class="mute">out of money: orders not sent</div>':""))};
+  c.onmouseleave=()=>{hideTip();draw(k)};return k}
+function draw(k,hi){if(!k.near||(hi==null&&k.drawn===k.sig&&k.w==k.c.clientWidth))return;k.w=k.c.clientWidth;if(k.got!==k.sig){k.q=k.make();k.got=k.sig}panel(k.c,k.q,hi??null);k.drawn=hi==null?k.sig:null}
+function holds(b){if(!b.open_n)return "nothing open";if(b.open_worth==null)return `${b.open_n} open trade${b.open_n>1?"s":""}`;
+  const e=b.open_ends||[],f=e.length&&e[e.length-1];return `<span title="${f?`they end ${when(e[0])}${e.length>1?" to "+when(f):""}`:""}">holds ${b.open_n} position${b.open_n>1?"s":""} worth ${money(b.open_worth,0)}</span>`}
+function grid(){const g=$("grid"),vr=viewRange(),lines=OPT.perwindow?D.series:D.trades,gs=groups(BOTS);
+  if(!ORDER)ORDER=new Map(best(BOTS).sort((a,b)=>b.run-a.run).map((b,i)=>[b.bot,i]));gs.forEach(([,own])=>own.sort((a,b)=>(ORDER.get(a.bot)??1e9)-(ORDER.get(b.bot)??1e9)));
+  const want=new Set(gs.flatMap(([c,own])=>SHUT.has("g:"+c)?[]:own.map(b=>b.bot)));CARDS.forEach((k,b)=>{if(!want.has(b)){NEAR.unobserve(k.el);k.el.remove();CARDS.delete(b)}});
+  SECS.forEach((el,c)=>{if(!gs.some(x=>x[0]==c)){el.remove();SECS.delete(c)}});let at=0;const place=el=>{if(g.children[at]!==el)g.insertBefore(el,g.children[at]||null);at++};
+  let from=Infinity;if(OPT.sameaxis&&!vr)BOTS.forEach(b=>{const r=lines[b.bot];if(r&&r.length)from=Math.min(from,r[0][0])});
+  const how=[OPT.perwindow,OPT.sameaxis,OPT.smooth,innerWidth,devicePixelRatio,vr?vr.join():from].join(),end=r=>r.length?r.length+":"+r[r.length-1].slice(0,3):0;
+  gs.forEach(([c,own])=>{let el=SECS.get(c);if(!el){el=document.createElement("div");el.className="sec";el.dataset.fold="g:"+c;SECS.set(c,el)}
+    put(el,`<span>${arrow(!SHUT.has("g:"+c))}<b>${c}</b></span>${col(total(own,"total"))}${ranged()?`<small>${spanShort()} ${sgn(total(own,"chg"))}</small>`:""}<small>${own.length} bots, ${CATS[c]}</small>`);place(el);if(SHUT.has("g:"+c))return;
+    own.forEach(b=>{const n=b.bot,k=CARDS.get(n)||card(n),real=lines[n]||[],open=openTr.has(n),marks=D.refills.filter(r=>r.bot==n).map(r=>[r.ts,r]),broke=D.broke.filter(r=>r.bot==n).map(r=>[r.from,r.to==null?Infinity:r.to]);
+      put(k.h,`<button class="rk ${b.rank<4&&b.chg>0?"g"+b.rank:""}" data-up title="rank by profit ${ranged()?"in the time shown":"since the start"}, click: back to the leaderboard">${b.rank}</button><span class="${b.run?"":"off"}">${esc(n)}</span>${b.run?"":'<span class="stop">stopped</span>'}<span class="sp"></span><small title="realized and unrealized, since the bot's start: the thick line"><i class="key all ${cls(b.total)}"></i>total</small><span class="v ${cls(b.total)}">${sgn(b.total)}</span>`);
+      put(k.desc,does(b).map(esc).join(" · "));k.desc.dataset.b=n;
+      put(k.nums,`<span title="${REAL}">${b.looks?'<i class="key"></i>':""}realized ${col(b.pnl)}</span><span title="${UNREAL}">unrealized ${b.unrealized==null?"–":col(b.unrealized)}</span><span class="sp"></span>${ranged()?`<span title="what the total gained or lost ${VIEW?"in this time":"in the "+spanLong()}">${spanShort()} ${col(b.chg)}</span>`:""}`);
+      put(k.foot,`<span>${holds(b)} · ${b.fills.toLocaleString("en-US")} trade${b.fills==1?"":"s"}${b.rewards!=null?` · rewards ${money(b.rewards)}`:b.win_rate==null?"":` · ${(b.win_rate*100).toFixed(0)}% won`}</span><span class="sp"></span><button data-tr="${esc(n)}" class="${open?"on":""}">${open?"close":"trades"}</button>`);
+      k.el.classList.toggle("wide",open);k.tr.style.display=open?"block":"none";place(k.el);
+      k.sig=[how,open,end(real),real.reduce((x,p)=>x+(p[2]==null),0),end(b.line),b.run,vr||!b.run?"":Math.floor(now()/6e4),marks.length,broke.join()].join("|");
+      k.make=()=>{const s=lines[n]||[],all=b.looks?b.line:s;let was=0;const trades=OPT.perwindow?s.map(p=>{const r=[p[0],p[1],+(p[1]-was).toFixed(2)];was=p[1];return r}):s;
+        let t0=vr?vr[0]:Math.min(from,...[all,s].filter(x=>x.length).map(x=>x[0][0])),t1=vr?vr[1]:b.run||OPT.sameaxis?now():Math.max(...[all,s].filter(x=>x.length).map(x=>x[x.length-1][0]));if(!isFinite(t0)||!isFinite(t1))[t0,t1]=[now()-36e5,now()];if(t1-t0<6e5)t0=t1-6e5;
+        return {all,real:s,looks:b.looks,trades,t0,t1,live:b.run,marks,broke}};
+      draw(k)})});
+  openTr.forEach(loadTrades)}
+const trCache={};
+async function loadTrades(b){const k=CARDS.get(b);if(!k)return;if(trCache[b]&&trCache[b].v==D.updated){put(k.tr,trCache[b].h);return}
+  try{const v=D.updated,ps=await (await fetch("trades?bot="+encodeURIComponent(b)+"&limit=300")).json(),slow=ps.some(p=>p[15]);
+    const h=ps.length?`<table><thead><tr><th class="l">opened</th><th class="l">finished</th>${slow?'<th class="l">market</th><th class="l">side</th>':""}<th>shares</th><th>bought at</th><th>sold or ended at</th><th>paid</th><th>fees</th><th>profit</th></tr></thead><tbody>`+
+      ps.map(p=>{const out=p[9]!=null&&p[10]!=null?`${cent(p[9])}, rest ${cent(p[10])}`:p[9]!=null?cent(p[9]):p[10]!=null?cent(p[10]):"–";
+        return `<tr><td class="l mute">${when(p[0])}</td><td class="l">${p[3]==null?"<b>open</b>":day(p[1])==day(p[0])?clock(p[1]):when(p[1])}</td>${slow?`<td class="l" style="white-space:normal">${esc(p[2]).replaceAll("-"," ")}</td><td class="l">${p[15]}</td>`:""}<td>${p[6]}${p[4]>0?'<span class="tag" title="our resting order was filled, no fee">maker</span>':""}</td>`+
+          `<td>${p[7]==null?"–":cent(p[7])}</td><td>${p[3]==null&&p[9]!=null?`${p[8]} at ${cent(p[9])}`:out}</td><td>${money(p[11])}</td><td class="mute">${money(p[13])}</td><td>${p[14]==null?"–":col(p[14])}</td></tr>`}).join("")+"</tbody></table>":'<div class="mute" style="padding:8px">no trades yet</div>';
+    trCache[b]={v,h};put(k.tr,h)}catch(e){put(k.tr,"could not load the trades: "+esc(e))}}
+
+// ---- server: /health rows, one per 10 s or the worst of a stretch (own_ms/feed_ms = [p50, p90, max], stall_ms, gc_ms, cpu, load, lag, cause),
+// {"type":"spike", start, end, own_p90_ms, feed_p90_ms, stall_ms, cause, top} rows and {"type":"bots", cpu: bot -> seconds}
+let HEALTH=[],SPIKES=[],SHARE={},HLAST=0;
+async function healthTick(){const open=OPEN.has("server"),vr=viewRange(),b=vr&&open?vr[1]:Date.now(),a=vr&&open?vr[0]:b-(open?6*36e5:9e5);$("serverbox").hidden=!open;
+  if(!open&&Date.now()-HLAST<55e3){serverLine();return}HLAST=Date.now();
+  try{const rs=await (await fetch(`health?from=${Math.floor(a)}&to=${Math.ceil(b)}`)).json(),was=SPIKES.length;HEALTH=rs.filter(r=>!r.type);SPIKES=rs.filter(r=>r.type=="spike");SHARE=(rs.find(r=>r.type=="bots")||{}).cpu||{};serverLine();if(open){drawHealth(a,b);if(SPIKES.length!=was)big()}}catch(e){}}
+function serverLine(){const r=HEALTH[HEALTH.length-1],age=r?Date.now()-r.ts:1e12;
+  const st=age>180e3?["#f85149",r?"no sign of life for "+Math.round(age/6e4)+" min: is polysim-paper running?":"no sign of life"]:age>60e3?["#d29922","last sign of life "+Math.round(age/1e3)+" s ago"]:r.lag?["#f85149","late now: "+r.cause]:(r.own_ms[1]||0)>200||(r.stall_ms||0)>250?["#d29922","slow"]:["#3fb950","fine"];
+  put($("server").firstElementChild,`${arrow(OPEN.has("server"))}Server <span><span class="dot" style="background:${st[0]}"></span>${esc(st[1])}</span>`+(r?`<span>our delay ${r.own_ms[1]??"–"} ms · Polymarket's ${r.feed_ms[1]??"–"} ms · longest freeze ${r.stall_ms} ms · load ${r.load}</span>`:""))}
+function drawHealth(t0,t1){const c=$("hc"),[g,W,H]=setup(c),L=64,R=14,T=8,B=22,rs=HEALTH,sec={second:"2-digit"};
+  if(!rs.length){g.fillStyle="#7d8597";g.font="13px system-ui";g.fillText("nothing measured in this time",W/2-90,H/2);put($("hspikes"),"");put($("hbots"),"");return}
+  const S=[["our delay","#eb6263",r=>r.own_ms[1]],["Polymarket's delay","#338ced",r=>r.feed_ms[1]],["longest freeze","#d28e05",r=>r.stall_ms]],cap=3000;let y1=200;rs.forEach(r=>S.forEach(([,,f])=>{const v=f(r);if(v!=null)y1=Math.max(y1,Math.min(cap,v))}));
+  const [X,Y]=axes(g,W,H,L,R,T,B,t0,t1,0,y1*1.08,"ms");SPIKES.forEach(s=>{g.fillStyle="rgba(248,81,73,.18)";g.fillRect(X(s.start),T,Math.max(3,X(s.end)-X(s.start)),H-T-B)});
+  S.forEach(([,color,f])=>{g.strokeStyle=color;g.lineWidth=1.4;g.beginPath();let on=false;rs.forEach(r=>{const v=f(r);if(v==null){on=false;return}const x=X(r.ts),y=Y(Math.min(cap,v));on?g.lineTo(x,y):g.moveTo(x,y);on=true});g.stroke()});
+  S.forEach(([n,color],i)=>{const x=L+10+i*150;g.fillStyle=color;g.fillRect(x,T+7,14,3);g.fillStyle="#cfd5e1";g.fillText(n,x+19,T+12)});
+  const sp=SPIKES.slice(-8).reverse(),busy=s=>(s.top||[]).slice(0,3).map(p=>`${esc(p.name)} ${Math.round(100*p.cpu)}%`).join(", ")||"–";
+  put($("hspikes"),SPIKES.length?`<b>${SPIKES.length} late stretch${SPIKES.length>1?"es":""} in this time</b>, newest first:<br>`+sp.map(s=>`${day(s.start)}, ${clock(s.start,sec)} – ${clock(s.end,sec)} · <b>${esc(s.cause)}</b> · our delay ${s.own_p90_ms} ms · Polymarket's ${s.feed_p90_ms} ms · freeze ${s.stall_ms} ms · busiest: ${busy(s)}`).join("<br>"):"nothing late in this time");
+  const sum=Object.values(SHARE).reduce((a,b)=>a+b,0)||1;put($("hbots"),"Share of the bots' processor time: "+Object.entries(SHARE).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([b,v])=>`${esc(b)} ${Math.round(100*v/sum)}%`).join(" · "));
+  c.onmousemove=e=>{const t=t0+(e.clientX-c.getBoundingClientRect().left-L)/(W-L-R)*(t1-t0);let q=rs[0];rs.forEach(r=>{if(Math.abs(r.ts-t)<Math.abs(q.ts-t))q=r});
+    showTip(e,`<b>${day(q.ts)}, ${clock(q.ts,sec)}</b>${q.lag?` <span class="neg">late: ${esc(q.cause)}</span>`:""}<br>our delay ${q.own_ms.join(" / ")} ms (half / 90% / worst)<br>Polymarket's ${q.feed_ms.join(" / ")} ms<br>longest freeze ${q.stall_ms} ms<br>process CPU ${Math.round(100*q.cpu)}% · load ${q.load} · free ${q.mem_free_mb} MB`+((q.top||[]).length?"<br>busiest: "+busy(q):""))};c.onmouseleave=hideTip}
+
+// ---- putting it together
+const wide=()=>$("top").classList.toggle("wide",WIDE);
+function render(){if(!D)return;wide();build();spanBar();sums();cats();big();board();grid();healthTick()}
+let ASK=0,fetchT=null;
+async function load(){const n=++ASK,url="data"+(VIEW?`?from=${Math.floor(VIEW[0])}&to=${Math.ceil(VIEW[1])}`:SPAN?"?last="+SPAN:"");
+  try{const d=await (await fetch(url)).json();if(n!=ASK||DRAG)return;D=d;put($("sub"),`<span class="dot" style="${d.loading?"background:#d29922":""}"></span>${d.loading?"loading older runs · ":""}${d.running.length} bots running · ${new Date(d.updated*1000).toLocaleTimeString()}`);render()}
+  catch(e){if(n==ASK)put($("sub"),`<span class="dot" style="background:var(--neg)"></span>no data: ${esc(e)}`)}}
+function fetchSoon(ms=300){clearTimeout(fetchT);fetchT=setTimeout(load,ms)}
+const act=(id,type,css,f)=>$(id).addEventListener(type,e=>{const x=e.target.closest(css);if(x&&D)f(x.dataset,x,e)}),again=()=>{ORDER=null;$("rows").scrollTop=0;render()};
+act("spans","click","button",x=>{SPAN=+x.span;VIEW=null;ORDER=null;$("rows").scrollTop=0;keep("span",SPAN);spanBar();fetchSoon(0)});
+act("cats","click","button",(x,_,e)=>{if(!x.c)ONLY.clear();else if(e.shiftKey||e.metaKey||e.ctrlKey)ONLY.has(x.c)?ONLY.delete(x.c):ONLY.add(x.c);else ONLY=new Set(ONLY.size==1&&ONLY.has(x.c)?[]:[x.c]);keep("cats",[...ONLY]);again()});
+act("lines","click","button",x=>{LINES=x.l;keep("lines",LINES);big();board()});
+act("t","click","th",x=>{sortD=sortK==x.k?-sortD:x.k=="bot"||x.k=="rank"?1:-1;sortK=x.k;board()});
+act("t","click",".ln",(x,_,e)=>{e.stopPropagation();if(LINES!="pick")PICK=new Set(drawn().map(b=>b.bot));PICK.has(x.ln)?PICK.delete(x.ln):PICK.add(x.ln);LINES=PICK.size?"pick":"top";keep("lines",LINES);keep("pick",[...PICK]);big();board()});
+act("t","click","tbody tr",(x,_,e)=>{if(!e.target.closest(".ln"))jump(x.b)});
+$("t").addEventListener("keydown",e=>{if(e.key=="Enter"&&e.target.tagName=="TR")jump(e.target.dataset.b)});
+act("t","mouseover","tbody tr",(x,tr)=>{tr.classList.add("hot");setHot(x.b)});$("t").addEventListener("mouseleave",()=>setHot(null));
+act("grid","click","button[data-tr]",x=>{openTr.has(x.tr)?openTr.delete(x.tr):openTr.add(x.tr);grid();CARDS.get(x.tr).el.scrollIntoView({block:"nearest"})});
+const toBoard=()=>scrollTo({top:Math.max(0,scrollY+$("board").getBoundingClientRect().bottom-innerHeight+10),behavior:"smooth"});act("grid","click","[data-up]",toBoard);$("up").onclick=toBoard;
+addEventListener("scroll",()=>{$("up").hidden=scrollY<900},{passive:true});
+$("wide").onclick=()=>{WIDE=!WIDE;keep("wideboard",+WIDE);wide();big();board()};
+$("vspan").onclick=e=>{e.preventDefault();if(e.target.id=="unzoom")unzoom()};
+document.addEventListener("click",e=>{const x=e.target.closest("[data-fold]");if(!x||!D)return;const k=x.dataset.fold;if(k=="server"){OPEN.has(k)?OPEN.delete(k):OPEN.add(k);HLAST=0;keep("open",[...OPEN]);healthTick();big()}else{SHUT.has(k)?SHUT.delete(k):SHUT.add(k);keep("shut",[...SHUT]);grid()}});
+$("viewb").onclick=e=>{const m=$("view");m.hidden=!m.hidden;$("viewb").setAttribute("aria-expanded",!m.hidden)};document.addEventListener("click",e=>{if(!e.target.closest(".menu"))$("view").hidden=true});
+document.querySelectorAll("[data-o]").forEach(i=>{const k=i.dataset.o;i.checked=OPT[k];i.onchange=()=>{OPT[k]=i.checked;keep(k,+i.checked);again()}});
+let INFO=false;document.addEventListener("mousemove",e=>{const i=e.target.closest&&e.target.closest(".nm,.desc"),b=i&&D&&D.bots.find(x=>x.bot==i.dataset.b);if(b)showTip(e,`<b>${esc(b.bot)}</b><br>`+does(b).map(esc).join('<div style="height:6px"></div>'));else if(INFO)hideTip();INFO=!!b});
+spanBar();load();setInterval(()=>{if(!document.hidden&&!DRAG)load()},10000);document.addEventListener("visibilitychange",()=>document.hidden||load());
+let sizeT;addEventListener("resize",()=>{clearTimeout(sizeT);sizeT=setTimeout(render,80)});
+</script></body></html>
