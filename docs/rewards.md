@@ -123,6 +123,7 @@ From 2:15 to 4:42 PM New York time on 22 December the twelve bots were paid at $
   So selling at once, as r7 did, eats the reward, and selling the oldest only when cash gets short costs next to nothing. All r bots do that now (`reserve` = 300).
 - Size, distance and smallest promise on the same tape, with that rule and up to 40 markets: 25 shares at 20 % of `v` from $5 a day on net 148 (91 if sold), at 30 % 121 (82), at 40 % 89 (62); 50 shares at 20 % from $10 on 100 (34), from $5 on 122 (45); 100 shares from $20 on 25 to 76 (−49 to 8);
   25 shares in up to 150 markets from $1 on 79 (−2). It agrees with the past week above. That is **r18**.
+- The hour of the day hardly matters (past week, 25 shares, 147 markets that promise $2 or more, `hours.py`): in every two hours of the day a market costs $0 to $1.1 a day by trades alone and $3.1 to $4.8 in the hardest case. On the weekend the hardest case is about a third lower.
 - Looking every 15 seconds instead of once a minute: +$2 to +$18 a day for five rules, 7 % together. Useful, not decisive.
 - Selling at once (r7) and large orders (r10, r12) did worst. They were wound down on the morning of 23 December for less than half an hour (`markets` = 0, about 6:44 AM New York time) and then went on: one night is too little to drop them, and they cost the server next to nothing.
 

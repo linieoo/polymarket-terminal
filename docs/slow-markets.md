@@ -456,6 +456,10 @@ leads in the noon markets and in Bitcoin's 4-hour windows. These parts together 
   the three best days two thirds of the profit remain (hardest: half).
 - The real bot code on the live books of the 53 hours (`realbot.py`; the same harness gives v8w +$1,124 to +$1,322, live it made +$1,265): v34 +$904 to +$1,044, by day +895, +90, +58. Most of it is
   Bitcoin's direction on 22 December: without it the long shots are between -11 % and +25 % (± 20 to 28).
+- Can a day of moves that lead nowhere be seen coming? Not from the coin: after a move of the last 1 to 60 minutes Bitcoin and Ether come back or go on by less than 2c on a share at 50c, except
+  after the largest 1.4 % of moves, which go on a little (two years of minutes, `coin.py`). And on the past month's trades it made no difference to these buys whether the coin had just moved
+  towards our side or away from it (`with.py`).
+- First hours live, 24 December 4:45 AM to 12:20 PM in New York: v34 -$70 on 43 buys, v34b -$147, v8w -$88, most of it between 10 and 11 AM. No buy against the rule, nothing sold early.
 
 ## Short windows: only for the fast
 
