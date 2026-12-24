@@ -88,4 +88,8 @@ One week says little: t1's weeks scatter by about $210 around +$137. Two things 
 `data/paper-tweets/telemetry.jsonl` hold our price and the market's for every bucket every ten minutes (compare them as forecasts once the results
 are in), and `cheap_min` / `offered_usd` in the fills show how long an offer had been there and how much of it.
 
+Holidays are no trap for the bots that hold the high counts (t9, t11): against his pace of the weeks before, Musk posted 1.37 times as much at
+Thanksgiving 2025, 1.31 times on 24 to 26 December 2025, 1.19 times at New Year and as much as usual at Thanksgiving 2026; only on 4 July it was
+half (`study/holidays.py`).
+
 Studies: branch `analysis-data`, `analysis/1223-elon/` (`history.py` and `tape.py` read the data, `study/` holds the tests).
