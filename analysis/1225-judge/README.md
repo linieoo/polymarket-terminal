@@ -33,7 +33,7 @@ and the first tape `rewardtape15/`.
 | cutnoon.py | cuts the server's records of that morning (audit-data `noon1225/`) |
 | noon.py FOLDER, five.py, perbot.py | what the v bots lost that morning by end, side and bot; all five days together; every bot by side, with the cost of its early sales |
 | lasted.py | offers that were gone within a second against those that stayed: no clear difference |
-| cap3.json | a limit over all coins that end together (`all_end_usd`) on the three tapes, for realbot25.py |
+| cap3.json, exit4.json | a limit over all coins that end together (`all_end_usd`), and early sales only well above our price, on the three tapes, for realbot25.py |
 | byhour.py, side.py | reward bots by the hour: rewards against trading, the dearest events |
 | dates.py | markets whose question names an earlier day than the listing's end: 161 fills less than four days before that day lost 10.3c a share after half an hour, all others 2.7c |
 | deploy1225b.sh | the change on the server (date rule, `all_end_usd` for v35 and v35b, v9h and v30 buy nothing more) |
