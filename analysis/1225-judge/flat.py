@@ -65,4 +65,8 @@ try:
     late = sorted((b for b in ends if b in run and ends[b] < NOW - 1800), key=lambda b: -ends[b])
     print(f"{sum(b in run for b in ends)} running bots on the page, {sum(b in run and ends[b] >= NOW - 1800 for b in ends)} with a point in the last 30 minutes")
     print("running, but the line ends earlier (a fast bot has one point a finished trade):", " ".join(f"{b}({time.strftime('%d %H:%M', time.gmtime(ends[b] - 5 * 3600)) if ends[b] else 'none'})" for b in late) or "none")
+    left = lambda r: r["balance"] + (r["open_worth"] if r.get("open_worth") is not None else r.get("open_cost") or 0)
+    print("out of money (under $25, open shares counted):", " ".join(f"{r['bot']}(${left(r):.0f})" for r in d["bots"] if r["bot"] in run and r.get("balance") is not None and left(r) < 25) or "none")
+    old = sorted((r for r in d["bots"] if r["bot"] in run and (r.get("last_fill") or 0) / 1000 < NOW - 6 * 3600), key=lambda r: -(r.get("last_fill") or 0))
+    print("last trade more than 6 hours ago:", " ".join(f"{r['bot']}({time.strftime('%d %H:%M', time.gmtime(r['last_fill'] / 1000 - 5 * 3600)) if r.get('last_fill') else 'never'}, ${r['balance'] or 0:.0f} left)" for r in old) or "none")
 except Exception as e: print("dashboard:", type(e).__name__, str(e)[:200])
