@@ -24,3 +24,18 @@ and the first tape `rewardtape15/`.
 | early.py | what early sales cost against holding to the end |
 | realbot25.py SETS.json | the real SlowBot code on a tape (TD = folder of the books, RES = folder of results.json, FROM = first second); lead.json, hold.json, hold2.json are the rules tried |
 | deploy1225.sh | the change on the server (r19, r20, v9h, v35, v35b in; r10, r12 wound down; v11, v32, v33 out) |
+
+## The morning of 25 December: flat graphs, v9h's loss, the reward bots' sideways hours
+
+| script | what it answers |
+| --- | --- |
+| flat.py HOURS | on the server: which bots have gone quiet, by the hour, and the last points that the dashboard draws. **Run it after every deploy** |
+| cutnoon.py | cuts the server's records of that morning (audit-data `noon1225/`) |
+| noon.py FOLDER, five.py, perbot.py | what the v bots lost that morning by end, side and bot; all five days together; every bot by side, with the cost of its early sales |
+| lasted.py | offers that were gone within a second against those that stayed: no clear difference |
+| cap3.json | a limit over all coins that end together (`all_end_usd`) on the three tapes, for realbot25.py |
+| byhour.py, side.py | reward bots by the hour: rewards against trading, the dearest events |
+| dates.py | markets whose question names an earlier day than the listing's end: 161 fills less than four days before that day lost 10.3c a share after half an hour, all others 2.7c |
+| deploy1225b.sh | the change on the server (date rule, `all_end_usd` for v35 and v35b, v9h and v30 buy nothing more) |
+
+Docs: repo docs/slow-markets.md, "The fifth day"; docs/rewards.md, "A sideways morning, and the day in the question".

@@ -1,6 +1,6 @@
 """Takes bots out of polysim-slow and starts rules again under a new name, in one line of settings. Safe to run twice.
 
-slowenv.py data/slow.env --stop v18,v18b --again v19=v31,v22=v32 --still v11 --new v34,v34b --example deploy/vps/slow.env.example"""
+slowenv.py data/slow.env --stop v18,v18b --again v19=v31,v22=v32 --still v11 --new v34,v34b --set v35.all_end_usd=160 --example deploy/vps/slow.env.example"""
 import argparse
 import shlex
 import shutil
@@ -37,6 +37,7 @@ def main() -> None:
     ap.add_argument("--again", default="", help="old=new,old=new: the old one stops, the new one gets its rule")
     ap.add_argument("--still", default="", help="these buy nothing more, but sell or settle what they hold")
     ap.add_argument("--new", default="", help="these come in with their settings from the example file")
+    ap.add_argument("--set", default="", help="bot.setting=value,... : other settings for bots that go on")
     ap.add_argument("--example", type=Path)
     a = ap.parse_args()
     text = a.file.read_text()
@@ -60,6 +61,12 @@ def main() -> None:
     for b in filter(None, a.still.split(",")):
         if b in bots:
             bots[b]["max_buys"] = "0"
+    for x in filter(None, a.set.split(",")):
+        key, value_ = x.split("=", 1)
+        b, name = key.split(".", 1)
+        if b not in bots:
+            sys.exit(f"{b} is not in the settings, nothing changed")
+        bots[b][name] = value_
     for old, new in (x.split("=") for x in a.again.split(",") if x):
         if new not in bots:
             if old not in bots:
@@ -77,7 +84,7 @@ def main() -> None:
     shutil.copy2(a.file, tmp)  # keeps the file's mode
     tmp.write_text("".join(lines))
     tmp.replace(a.file)
-    print(f"{len(before)} bots before, {len(bots)} now; out: {' '.join(b for b in before if b not in bots)}; new: {' '.join(b for b in bots if b not in before)}")
+    print(f"{len(before)} bots before, {len(bots)} now; out: {' '.join(b for b in before if b not in bots)}; new: {' '.join(b for b in bots if b not in before)}; changed: {' '.join(b for b in bots if b in was and bots[b] != was[b])}")
 
 
 if __name__ == "__main__":
