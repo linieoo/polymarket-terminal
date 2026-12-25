@@ -393,6 +393,7 @@ class Tracker:
         self.cost: dict[tuple[str, str], float] = defaultdict(float)  # (bot, asset) -> money in (fees included)
         self.fees: dict[str, float] = defaultdict(float)
         self.fills: dict[str, int] = defaultdict(int)
+        self.last_fill: dict[str, int] = defaultdict(int)  # ms
         self.maker: dict[str, int] = defaultdict(int)  # maker fills
         self.rebate_base: dict[str, float] = defaultdict(float)  # taker fee our maker fills generated
         self.capital: dict[str, float] = defaultdict(float)  # buys incl. fees
@@ -441,6 +442,7 @@ class Tracker:
             self.cost[(bot, asset)] += (notional if buy else -notional) + fee
             self.fees[bot] += fee
             self.fills[bot] += 1
+            self.last_fill[bot] = max(self.last_fill[bot], r.get("ts") or 0)
             if liq == "maker":
                 self.maker[bot] += 1
                 self.rebate_base[bot] += float(r.get("fee_equivalent") or 0)
@@ -640,7 +642,7 @@ class Tracker:
                "windows": len(ws),
                "win_rate": round(sum(1 for x in ws if x > 0) / len(ws), 3) if ws else None,
                "worst": round(min(ws), 2) if ws else None, "max_drawdown": round(dd, 2),
-               "fills": fills, "maker": maker, "taker": fills - maker,
+               "fills": fills, "maker": maker, "taker": fills - maker, "last_fill": self.last_fill.get(b),
                "fees": round(self.fees.get(b, 0.0), 2), "rebates": 0.0,
                "rebate_base": round(self.rebate_base.get(b, 0.0), 2), "capital": round(cap, 2),
                "rewards": round(sum(usd for _, usd in rewards), 2) if rewards else None,
@@ -707,6 +709,8 @@ def merged(trackers: list[Tracker], steady: list[Tracker] = []) -> Tracker:
                          (t.capital, m.capital)):
             for b, x in src.items():
                 dst[b] += x
+        for b, ts in t.last_fill.items():
+            m.last_fill[b] = max(m.last_fill[b], ts)
         m.runs.update(t.runs)
         m.bankroll.update(t.bankroll)
         m.known |= t.known

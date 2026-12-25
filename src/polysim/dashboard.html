@@ -110,6 +110,9 @@ let SPAN=+kept("span",0),VIEW=null;                          // a span button (0
 let WIDE=!!kept("wideboard",0),sortK="chg",sortD=-1,openTr=new Set(),HOT=null;
 const SHUT=new Set(kept("shut",[]).filter(k=>/^g:/.test(k))),OPEN=new Set(kept("open",[])),arrow=open=>`<span class="ar">${open?"▾":"▸"}</span>`;
 const now=()=>D&&D.updated?D.updated*1000:Date.now();
+const ago=ms=>{const m=Math.max(0,now()-ms)/6e4;return m<1.5?"just now":m<90?Math.round(m)+" min ago":m<2880?Math.round(m/60)+" hours ago":Math.round(m/1440)+" days ago"};
+// a running bot that can't pay for its usual order any more (ORDER_USD in dashboard.py)
+const dry=b=>b.run&&b.balance!=null&&b.balance+(b.open_worth??b.open_cost??0)<25?'<span class="stop" title="Less than $25 left, not enough for its usual order: it does not trade any more. Nothing is broken.">out of money</span>':"";
 const viewRange=()=>VIEW||(D&&D.from!=null?[D.from,D.to]:null),span=()=>SPANS.find(s=>s[1]==SPAN)||SPANS[SPANS.length-1];
 const spanLong=()=>VIEW?when(VIEW[0])+" – "+(day(VIEW[0])==day(VIEW[1])?clock(VIEW[1]):when(VIEW[1])):span()[3],spanShort=()=>VIEW?"in this time":span()[2];
 const ranged=()=>!!viewRange();
@@ -275,7 +278,7 @@ function laterTip(b){const m=b.marks||[];return m.length?`What a share was worth
 const plain=(k,f)=>b=>`<td>${b[k]==null?"–":f(b[k])}</td>`,signed=(k,d=2)=>b=>`<td class="${cls(b[k])}">${sgn(b[k],d)}</td>`;
 // [what it sorts by, its name, what it means, how it looks, only with "all numbers"]
 const COLS=[["rank","#","Rank by profit in the time shown",b=>`<td>${badge(b)}</td>`],
-  ["bot","bot","",b=>`<td><button class="ln" data-ln="${esc(b.bot)}" title="its line in the big chart: on or off" style="${hue(b.bot)?`background:${hue(b.bot)};border-color:${hue(b.bot)}`:""}"></button><span class="nm ${b.run?"":"off"}" data-b="${esc(b.bot)}">${esc(b.bot)}</span>${ONLY.size==1?"":` <small>${b.cat}</small>`}${b.run||!WIDE?"":'<span class="stop">stopped</span>'}</td>`],
+  ["bot","bot","",b=>`<td><button class="ln" data-ln="${esc(b.bot)}" title="its line in the big chart: on or off" style="${hue(b.bot)?`background:${hue(b.bot)};border-color:${hue(b.bot)}`:""}"></button><span class="nm ${b.run?"":"off"}" data-b="${esc(b.bot)}">${esc(b.bot)}</span>${dry(b)&&!WIDE?dry(b):(ONLY.size==1?"":` <small>${b.cat}</small>`)+(b.run||!WIDE?dry(b):'<span class="stop">stopped</span>')}</td>`],
   ["chg","","Profit in the time shown, open positions included",b=>`<td class="bar"><i class="${cls(b.chg)}" style="width:${(58*Math.abs(b.chg)/MOST).toFixed(1)}px;background:currentColor"></i><b class="${cls(b.chg)}">${sgn(b.chg)}</b></td>`],
   ["total","total","Whole profit since the bot's start: realized and unrealized",signed("total")],["pnl","realized",REAL,signed("pnl")],["unrealized","unrealized",UNREAL,signed("unrealized")],
   ["fills","trades","",plain("fills",v=>v.toLocaleString("en-US"))],
@@ -324,10 +327,10 @@ function grid(){const g=$("grid"),vr=viewRange(),lines=OPT.perwindow?D.series:D.
   gs.forEach(([c,own])=>{let el=SECS.get(c);if(!el){el=document.createElement("div");el.className="sec";el.dataset.fold="g:"+c;SECS.set(c,el)}
     put(el,`<span>${arrow(!SHUT.has("g:"+c))}<b>${c}</b></span>${col(total(own,"total"))}${ranged()?`<small>${spanShort()} ${sgn(total(own,"chg"))}</small>`:""}<small>${own.length} bots, ${CATS[c]}</small>`);place(el);if(SHUT.has("g:"+c))return;
     own.forEach(b=>{const n=b.bot,k=CARDS.get(n)||card(n),real=lines[n]||[],open=openTr.has(n),marks=D.refills.filter(r=>r.bot==n).map(r=>[r.ts,r]),broke=D.broke.filter(r=>r.bot==n).map(r=>[r.from,r.to==null?Infinity:r.to]);
-      put(k.h,`<button class="rk ${b.rank<4&&b.chg>0?"g"+b.rank:""}" data-up title="rank by profit ${ranged()?"in the time shown":"since the start"}, click: back to the leaderboard">${b.rank}</button><span class="${b.run?"":"off"}">${esc(n)}</span>${b.run?"":'<span class="stop">stopped</span>'}<span class="sp"></span><small title="realized and unrealized, since the bot's start: the thick line"><i class="key all ${cls(b.total)}"></i>total</small><span class="v ${cls(b.total)}">${sgn(b.total)}</span>`);
+      put(k.h,`<button class="rk ${b.rank<4&&b.chg>0?"g"+b.rank:""}" data-up title="rank by profit ${ranged()?"in the time shown":"since the start"}, click: back to the leaderboard">${b.rank}</button><span class="${b.run?"":"off"}">${esc(n)}</span>${b.run?dry(b):'<span class="stop">stopped</span>'}<span class="sp"></span><small title="realized and unrealized, since the bot's start: the thick line"><i class="key all ${cls(b.total)}"></i>total</small><span class="v ${cls(b.total)}">${sgn(b.total)}</span>`);
       put(k.desc,does(b).map(esc).join(" · "));k.desc.dataset.b=n;
       put(k.nums,`<span title="${REAL}">${b.looks?'<i class="key"></i>':""}realized ${col(b.pnl)}</span><span title="${UNREAL}">unrealized ${b.unrealized==null?"–":col(b.unrealized)}</span><span class="sp"></span>${ranged()?`<span title="what the total gained or lost ${VIEW?"in this time":"in the "+spanLong()}">${spanShort()} ${col(b.chg)}</span>`:""}`);
-      put(k.foot,`<span>${holds(b)} · ${b.fills.toLocaleString("en-US")} trade${b.fills==1?"":"s"}${b.rewards!=null?` · rewards ${money(b.rewards)}`:b.win_rate==null?"":` · ${(b.win_rate*100).toFixed(0)}% won`}</span><span class="sp"></span><button data-tr="${esc(n)}" class="${open?"on":""}">${open?"close":"trades"}</button>`);
+      put(k.foot,`<span>${holds(b)} · ${b.fills.toLocaleString("en-US")} trade${b.fills==1?"":"s"}${b.last_fill?`, <span title="the last trade: ${when(b.last_fill)}">last ${ago(b.last_fill)}</span>`:""}${b.rewards!=null?` · rewards ${money(b.rewards)}`:b.win_rate==null?"":` · ${(b.win_rate*100).toFixed(0)}% won`}</span><span class="sp"></span><button data-tr="${esc(n)}" class="${open?"on":""}">${open?"close":"trades"}</button>`);
       k.el.classList.toggle("wide",open);k.tr.style.display=open?"block":"none";place(k.el);
       k.sig=[how,open,end(real),real.reduce((x,p)=>x+(p[2]==null),0),end(b.line),b.run,vr||!b.run?"":Math.floor(now()/6e4),marks.length,broke.join()].join("|");
       k.make=()=>{const s=lines[n]||[],all=b.looks?b.line:s;let was=0;const trades=OPT.perwindow?s.map(p=>{const r=[p[0],p[1],+(p[1]-was).toFixed(2)];was=p[1];return r}):s;

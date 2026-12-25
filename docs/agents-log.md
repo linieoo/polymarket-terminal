@@ -427,3 +427,8 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `rewards.py`: the end of a market is the day named in its question if that comes before the listing's end ("Shipping targeted in Hormuz on December 26, 2026?" is listed until 31 December). It holds for the rule "not in the last four days" and for taking the orders back
   12 hours before the end. docs/rewards.md, "A sideways morning".
 - Restarts: `polysim-rewards`, `polysim-slow` (just after a full quarter of an hour) and `polysim-dashboard`.
+
+## 2026-12-25 19:11 UTC · claude · dashboard: when a bot traded last, and which one is out of money
+
+- linie took flat lines for bots that don't trade. Every card says now how long ago the bot's last trade was (`last_fill` in `/data`), and a running bot with less than $25 left, open shares included, carries "out of money" on its card and in the leaderboard.
+- Only `polysim-dashboard` restarts.

@@ -478,6 +478,17 @@ def test_a_bot_without_rewards_shows_none():
     assert t.snapshot()["bots"][0]["rewards"] is None
 
 
+def test_the_last_trade_is_named_whatever_run_it_was_in():
+    old, new = Tracker(), Tracker()
+    old.row({"type": "fill", "ts": 5000, "bot_id": "a1", "asset": "x", "side": "BUY", "price_u": 500_000, "size_u": 10_000_000})
+    old.row({"type": "fill", "ts": 4000, "bot_id": "a1", "asset": "y", "side": "BUY", "price_u": 500_000, "size_u": 10_000_000})  # rows can come out of order
+    for t in (old, new):
+        t.row({"type": "bot_run", "ts": 9000, "bot_id": "a1"})
+        t.row({"type": "bot_run", "ts": 9000, "bot_id": "a2"})
+    rows = {r["bot"]: r["last_fill"] for r in merged([old, new]).snapshot()["bots"]}
+    assert rows == {"a1": 5000, "a2": None}
+
+
 def test_the_last_crumb_of_a_sold_position_is_money_and_nothing_else():
     """r16 on 25 December 2026: 0.01 of a share was left of a position that counted as sold, and was sold an hour later."""
     fill = {"type": "fill", "bot_id": "r1", "asset": "Y", "market": "m", "liquidity": "maker", "price_u": 500_000, "fee": "0"}
