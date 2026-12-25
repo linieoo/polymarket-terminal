@@ -127,6 +127,22 @@ From 2:15 to 4:42 PM New York time on 22 December the twelve bots were paid at $
 - Looking every 15 seconds instead of once a minute: +$2 to +$18 a day for five rules, 7 % together. Useful, not decisive.
 - Selling at once (r7) and large orders (r10, r12) did worst. They were wound down on the morning of 23 December for less than half an hour (`markets` = 0, about 6:44 AM New York time) and then went on: one night is too little to drop them, and they cost the server next to nothing.
 
+### Are the rewards worth what paper says? (23 to 25 December)
+
+linie asked: "why reward bots look so good. do you take into account that somebody can just buy shares?" Yes, a trade with us is in the numbers, but not every one. Scripts: `analysis-data`, `analysis/1225-judge`.
+
+- **60 hours, 10,121 fills:** 16 of 18 bots are up, $19 to $144 a day on $1,000 (r14 144, r18 124, r13 119, r6 117, r3 113; r12 −71, r10 −85). Since their start all 18 have lost money on trading; the rewards pay for it: 7 times over at r13, 3 times at r14,
+  not at all at r10 and r12. A filled share is worth 3.1c less after half an hour (± 0.3). What decides is how much is paid per filled share: 7.6c at r13, 6.5c at r18, 1.8c at r10, 1.4c at r12.
+- **Buyers whom paper cannot see** come only because our order is the best one, which it is 35 to 77 % of the time, by 1 to 2c. In 40 hours of recorded books and trades (an own level for every market and side, `elastic.py`) 11 to 25 % more takers came for each cent
+  that the best offer was better, and the middle then moved 1 to 2c their way within half an hour. Added to the bots (`attract.py`) that is 20 to 80 % more fills. Even if each of these buyers knows 3c, it costs r1, r3, r5 and r13 less than $3 a day, r6, r8, r14 and r17 about
+  $20 and r18 $29. With three times as many of them: r13 −9, r1 −10, r8 −59, r6 −80, r18 −117. Orders further out and small orders care least.
+- **26 hours on which no rule was chosen** (recorded 23 December 11:30 to 24 December 13:59 UTC, replayed), net a day: r6 126, r1 116, r13 114, r5 107, r18 102, r3 98, r17 90, r8 88 … r9 −5, r16 −31, r12 −39, r10 −133.
+- **Do the others leave us less when we come?** After 38,636 newcomers with a pair of orders the score of all others was between 4 % lower and 11 % higher half an hour later than in as good a market without a newcomer (`react.py`). So hardly.
+- **Real wallets** that get as much reward per dollar traded as r1, r5, r6, r8, r13, r14 and r18 (8c or more; 22 of the wallets above): 20 of 22 are up, but they keep about 45 % of the rewards. Our bots show 72 to 95 %. **So half of what paper shows, about $50 to $80 a day on $1,000, is a sober guess.**
+- **A sturdier rule.** 20 settings on both tapes (`grid.py`), judged by what is left if the loss on every fill were twice as large. Best: r13's orders (25 shares, 40 % of `v`) only where less than $2,000 a day is traded. Net 131 and 124 a day, with doubled losses 107 and 101. At 50 % of `v`
+  it is 119 and 108, doubled 113 and 94. At 20 to 30 % of `v`, or with more markets that pay less, doubled losses leave −38 to 52. Larger orders are worse again (50 shares: 60, doubled −97).
+  With only $300 (24 markets, 50 % of `v`): 119 and 87, doubled 106 and 72. These are **r19** and **r20**. r10 and r12 have lost in every test but one and only sell what they still hold.
+
 ## The rules of the exchange
 
 [docs.polymarket.com/programs/liquidity-rewards](https://docs.polymarket.com/programs/liquidity-rewards):
@@ -150,7 +166,7 @@ from the middle. It holds at most `most` × `usd` shares of a side, stays away f
 
 - Pay: from the real book of each minute with our orders added. The others' score is the mean of their two sides, which is at least what they really score.
 - A real trade beyond our price fills us before anybody else. A trade at our price serves first what lay there before us. A real order that reaches our price trades with us.
-- What it cannot see: takers who would have come only because of our better price. They may know something. So real fills will be more, and worse.
+- What it cannot see: takers who would have come only because of our better price. They may know something. So real fills will be more, and worse: how much is measured in "Are the rewards worth what paper says?".
 
 ## The bots
 
@@ -174,6 +190,10 @@ All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the other
 | r16 | $50 | 75 | 20 % | r14 where the less likely side costs 10c to 30c |
 | r17 | $25 | 150 | 30 % | r15 where the less likely side costs 10c to 30c |
 | r18 | $25 | 40 | 20 % | at least $5 a day, looks every 15 seconds, at most $25 a market, brings a holding down at 10 % of `v`: everything learned so far |
+| r19 | $25 | 36 | 40 % | r13 where less than $2,000 a day is traded |
+| r20 | $25 | 24 | 50 % | the same on a balance of $300, sells while cash is under $100: a rehearsal for a small test with real money |
+
+r19 and r20 started on 25 December. Since then r10 and r12 place nothing new (`markets` = 0) and sell what they hold (`reserve` = 1e9).
 
 `data/paper-rewards/middles.jsonl` has every change of the middle in their markets, up to six hours after the last fill there, so each fill can be judged later.
 

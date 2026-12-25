@@ -461,6 +461,42 @@ leads in the noon markets and in Bitcoin's 4-hour windows. These parts together 
   towards our side or away from it (`with.py`).
 - First hours live, 24 December 4:45 AM to 12:20 PM in New York: v34 -$70 on 43 buys, v34b -$147, v8w -$88, most of it between 10 and 11 AM. No buy against the rule, nothing sold early.
 
+## Four days on paper: the side that is ahead, held to the end
+
+28 more hours (24 December 09:13 to 25 December 13:06 UTC, 298 markets with a known end) that no rule had seen. Scripts: `analysis-data`, `analysis/1225-judge`. Every offer the bots took
+counted once a market, side and five minutes, held to the end, cents a share (± one standard error, clustered by end):
+
+| | first 53 hours and since, together | since 24 December only |
+| --- | --- | --- |
+| **side that is ahead (50c or more)** | **+6.0c (± 1.8), +8.3 % of the price** | **+8.5c (± 2.7), +11.3 %** |
+| hourly windows | +4.2 (± 2.6) | +5.7 (± 4.0) |
+| 4-hour windows | +8.2 (± 3.6) | +10.0 (± 4.3) |
+| strikes at every full hour | +0.7 (± 2.0) | +6.0 (± 2.6) |
+| noon (3 ends) | +18.8 | +18.9 |
+| side that is behind | −0.6c (± 1.6) | +1.5c (± 3.2) |
+
+- The side that is ahead was up on each of the four days: 22 December (Bitcoin up 3.6 % with a swing of 10 %) +3.9c, 23 December (moves that led nowhere) +10.0c, 24 December (Bitcoin up 4.6 %) +6.1c, 25 December until 8 AM +10.0c. The side that is behind swung between −7.0c and +7.9c.
+- The hourly windows came back: the calm bots made good a part of what they had lost (v15b +$727, v9 +$454, v28 +$397, v15 +$385, v17 +$353 since Thursday morning). So "their loss sits in the side that is behind" was right about 23 December, but it was that day more than a law.
+  Only the 4-hour windows' side that is behind lost in both parts (−27 % and −62 %).
+- **Selling at our fair price cost money again**: 3.1c a share (± 2.4) against holding to the end, after 1.7c (± 0.8) in the first 53 hours. v32 lost its last $1,171 that way; its buys, held to the end, would have made $642.
+- The real bot code on the recorded books (`realbot25.py`), $20 an order, 4c, first 53 hours | 28 new hours, at once and 5 s late:
+
+| rule | first 53 hours | 28 new hours |
+| --- | --- | --- |
+| **ahead only, all four kinds, held (v35)** | **+271, +313** | **+259, +128** |
+| the same, $50 an order (v35b) | +531, +679 | +566, +191 |
+| the same, sold at our price | +85, +93 | +56, −33 |
+| the same from 3c on | +198, +237 | +221, +146 |
+| the same from 2c on | −97, +193 | +466, +333 |
+| v9 | +373, +218 | +268, +50 |
+| **v9 held to the end (v9h)** | **+648, +347** | **+459, +312** |
+| v34 | +1,044, +904 | +39, −105 |
+| v8w | +1,322, +1,124 | −4, −192 |
+
+- On the trades of 21 November to 20 December the side that is ahead, held to the end, made +$63 a day at every offer (t 4.4, 77 % of days up), +24 two seconds late, +17 against the last taker and −1 in the hardest test. That is less than live so far, and four days are few. v35 is the calmest of
+  these rules (its worst hour cost $41, its cash never fell under $790), not a proven one.
+- v11 holds nothing, v32 and v33 are out of money: they leave. v9h, v35 and v35b come in their place (25 December).
+
 ## Short windows: only for the fast
 
 The calm rule (one $20 order a side, 4c, 15 to 95c, sold from 1c under the fair price on) in 5- and 15-minute windows on all trades of takers, dollars a day,

@@ -402,3 +402,12 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New: v34 ($20) and v34b ($50), only what held up in every test: strikes at every full hour on both sides, the leading side in the noon markets and Bitcoin's 4-hour windows, 4c under our price, held to the end.
 - `by_kind` of a slow bot takes a fifth field, the lowest price in that kind of market: `4h:0.13:3:btc:0.5` buys only the side that leads. Nothing changes for bots without it.
 - Restarts: `polysim-slow` (holdings are read back from its telemetry) and `polysim-dashboard` (descriptions), just after a full quarter of an hour.
+
+## 2026-12-25 13:26 UTC · claude · reward bots checked, r19 and r20 in, r10 and r12 out; v9h, v35 and v35b in, v11, v32 and v33 out
+
+- linie asked why the reward bots look so good. Checked against 40 hours of recorded books and trades, 26 of them never used for a rule, and against 22 real wallets of the same kind: about half of what paper shows is left (docs/rewards.md, "Are the rewards worth what paper says?").
+- `polysim-rewards`: new r19 (r13 in quiet markets only) and r20 (the same with a balance of $300, a rehearsal for a small test with real money). r10 and r12 (large orders) place nothing new and sell what they hold.
+- `polysim-slow`: 28 more hours judged (docs/slow-markets.md, "Four days on paper"). The side that is ahead has earned on each of the four days, early sales have cost money twice. New v9h (v9 held to the end), v35 ($20) and v35b ($50), only the side that is ahead. v11 holds nothing, v32 and v33 are out of
+  money: they leave, their history stays.
+- New test `tests/test_examples.py`: every bot of the example settings loads and has a description on the dashboard.
+- Restarts: `polysim-rewards`, `polysim-slow` (just after a full quarter of an hour) and `polysim-dashboard`.

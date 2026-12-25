@@ -163,7 +163,7 @@ DESC = {
            "buy with prices half a second old and nothing with prices 5 seconds old, so it shows whether we are fast enough. We are not: "
            "out of money on 23 December (1,786 buys, $37,000 turned over, 2.6% lost on it), stopped.",
     "v10s": "v10, but an offer must have been there for 0.6 seconds. Out of money on 23 December, stopped.",
-    "v11": "v10 for Bitcoin's 15-minute windows, where the fee is higher and others are faster. Lost 6% of what it put in, buys nothing more since 24 December.",
+    "v11": "v10 for Bitcoin's 15-minute windows, where the fee is higher and others are faster. Lost 6% of what it put in.",
     "v12": "Limit orders instead of a race: in the last 12 hours before noon in New York it keeps a $20 bid 5c under our fair price on "
            "both sides of every \"above\" and \"between\" market and waits for hasty sellers, then offers what it got 2c over our "
            "fair price. No fees. In the tests from September to December: +3 to +7c a share.",
@@ -236,6 +236,12 @@ DESC = {
            "holds it to the end. In the strikes at every full hour (Bitcoin, Ether) either side, long shots from 5c too; in the noon markets and Bitcoin's 4-hour windows only the "
            "side that leads. No 15-minute and hourly windows: that is where the others lost. One $20 order on a side. +$19 to +$67 a day on a month of past trades, 60 to 80% of days up.",
     "v34b": "v34 with $50 an order.",
+    "v9h": "v9 that never sells early: every share is held to the end. A buyer who pays our fair price usually knows more than we do, so early sales cost the v bots 2 to 3c a share. "
+           "On the recorded prices of 22 to 25 December that made about 1.7 times as much as v9.",
+    "v35": "Only the side that is ahead (50c or more) in all of v9's markets, from 4c under our fair price on, one $20 order on a side, held to the end. From 22 to 25 December that side made "
+           "6c a share (±1.8) and was up on each of the four days, while the side that is behind made nothing. On the recorded prices of these days its cash never fell under $790. "
+           "On a month of past trades +$63 a day if it is first at every offer, about zero in the hardest test.",
+    "v35b": "v35 with $50 an order.",
     "r1": "Lives on rewards: Polymarket pays people whose orders wait near the middle of a book. r1 keeps a $25 bid and offer in up to 36 small, quiet markets where few others do (politics, films, "
           "technology and so on, no weather) and looks once a minute. The profit is the reward less what the takers' trades cost it. Needs no speed. Since the evening of 22 December none of the r bots "
           "goes into a market on its first day (the price is still being found, that made most of the first losses), into markets on what somebody will say, into the last four days of a market, or where the price has moved more than 12 cents since yesterday. Since 23 December they sell their oldest shares when cash falls under $300, so that they never run out of money for orders.",
@@ -260,6 +266,8 @@ DESC = {
     "r17": "r15 only where the less likely side costs 10 to 30 cents.",
     "r18": "Everything the other r bots have taught so far: small orders of 25 shares close to the middle, only in markets that promise at least $5 a day (a market costs about the same whatever it pays), a look every 15 seconds. "
            "What it holds is offered near the middle, and the oldest is sold when cash falls under $300.",
+    "r19": "r13 only where less than $2,000 is traded a day. The sturdiest of 20 rules on 40 hours of recorded prices: about $125 a day, and still $100 if every filled order had lost twice as much.",
+    "r20": "r19 with only $300, in up to 24 markets and with orders a little further out (half of the largest distance that is paid). A rehearsal for a small test with real money.",
     "t1": "Elon Musk's post counts (\"how many tweets from ... to ...?\"). It takes his posts so far, adds his usual pace for the hours left, and buys a bucket (or its No) for $20 once it "
           "has cost at least 3c less than that for half an hour. Held to the end. No race: it looks once a minute and waits until he is silent. On the past 13 months: +20% on the money, about $135 a "
           "week, 70% of the weeks up, August and September down.",
@@ -282,14 +290,18 @@ DESC = {
     "c3h": "c3r's pair, also when it costs up to 3c over $1 if the chance of the $2 band makes it worth it. "
            "Worst case a few cents per pair.",
 }
-for _bots, _why in (
-    ("v18 v18b v18c v18d v18e v20 v20b v20c",
+for _day, _bots, _why in (
+    (22, "v18 v18b v18c v18d v18e v20 v20b v20c",
      "together the eight bots for 5- and 15-minute windows of small coins lost 7.5% (±1.5) of the money they put in: others are faster there."),
-    ("v19 v19b v21 v21b v22 v22b v25 v25b v29 v29b",
+    (22, "v19 v19b v21 v21b v22 v22b v25 v25b v29 v29b",
      "our simulator filled its limit orders at noon at prices nobody offered, so its record is too good. v31, v32 and v33 run the rules again."),
+    (25, "v11", "it holds nothing any more and there is nothing to win here."),
+    (25, "v32", "out of money. Selling at our fair price cost it 7c a share against waiting for the end, $1,170 in its last 28 hours."),
+    (25, "v33", "out of money. What it bought was worth less than it paid, held to the end or not."),
+    (25, "r10 r12", "it only sells what it still holds. People who know more take the large orders, and in three days that cost more than the rewards brought."),
 ):
     for _b in _bots.split():
-        DESC[_b] = f"Stopped on 22 December: {_why} Its rule: {DESC[_b]}"
+        DESC[_b] = f"Stopped on {_day} December: {_why} Its rule: {DESC[_b]}"
 KEY_PARAMS = ("series", "min_price", "max_price", "min_ask", "max_ask", "edge_min", "half_spread", "usd",
               "max_order_usd", "max_window_usd", "only_last_s", "value_edge", "max_buys", "sell_edge", "both_sides",
               "z_min", "z_min_95", "z_min_98", "z_for_ms", "exit_z",
