@@ -30,6 +30,7 @@ and the first tape `rewardtape15/`.
 | script | what it answers |
 | --- | --- |
 | flat.py HOURS | on the server: which bots have gone quiet, by the hour, and the last points that the dashboard draws. **Run it after every deploy** |
+| holds.py a1,a1fav,f4 [MB] | on the server: why fast bots don't trade (their written reasons), last fill, cash |
 | cutnoon.py | cuts the server's records of that morning (audit-data `noon1225/`) |
 | noon.py FOLDER, five.py, perbot.py | what the v bots lost that morning by end, side and bot; all five days together; every bot by side, with the cost of its early sales |
 | lasted.py | offers that were gone within a second against those that stayed: no clear difference |
