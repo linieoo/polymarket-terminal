@@ -368,9 +368,10 @@ function drawHealth(t0,t1){const c=$("hc"),[g,W,H]=setup(c),L=64,R=14,T=8,B=22,r
 // ---- putting it together
 const wide=()=>$("top").classList.toggle("wide",WIDE);
 function render(){if(!D)return;wide();build();spanBar();sums();cats();big();board();grid();healthTick()}
-let ASK=0,fetchT=null;
+let ASK=0,fetchT=null;const SERVICE={paper:"fast bots","paper-slow":"v bots","paper-far":"days-ahead bots","paper-rewards":"reward bots","paper-tweets":"tweet bots"};
 async function load(){const n=++ASK,url="data"+(VIEW?`?from=${Math.floor(VIEW[0])}&to=${Math.ceil(VIEW[1])}`:SPAN?"?last="+SPAN:"");
-  try{const d=await (await fetch(url)).json();if(n!=ASK||DRAG)return;D=d;put($("sub"),`<span class="dot" style="${d.loading?"background:#d29922":""}"></span>${d.loading?"loading older runs · ":""}${d.running.length} bots running · ${new Date(d.updated*1000).toLocaleTimeString()}`);render()}
+  try{const r=await fetch(url),d=await r.json(),old=JSON.parse(r.headers.get("X-Silent")||"[]");if(n!=ASK||DRAG)return;D=d;  // old: services without a new row for 25 minutes
+    put($("sub"),`<span class="dot" style="${old.length?"background:var(--neg)":d.loading?"background:#d29922":""}"></span>${d.loading?"loading older runs · ":""}${d.running.length} bots running · ${new Date(d.updated*1000).toLocaleTimeString()}${old.map(([s,t])=>` · <b class="neg">${esc(SERVICE[s]||s)}: nothing new since ${day(t)}, ${clock(t)}</b>`).join("")}`);render()}
   catch(e){if(n==ASK)put($("sub"),`<span class="dot" style="background:var(--neg)"></span>no data: ${esc(e)}`)}}
 function fetchSoon(ms=300){clearTimeout(fetchT);fetchT=setTimeout(load,ms)}
 const act=(id,type,css,f)=>$(id).addEventListener(type,e=>{const x=e.target.closest(css);if(x&&D)f(x.dataset,x,e)}),again=()=>{ORDER=null;$("rows").scrollTop=0;render()};

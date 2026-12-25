@@ -476,3 +476,70 @@ def test_a_bot_without_rewards_shows_none():
     t = Tracker()
     t.row({"type": "bot_run", "bot_id": "a1", "params": {}, "start": 1})
     assert t.snapshot()["bots"][0]["rewards"] is None
+
+
+def test_the_last_crumb_of_a_sold_position_is_money_and_nothing_else():
+    """r16 on 25 December 2026: 0.01 of a share was left of a position that counted as sold, and was sold an hour later."""
+    fill = {"type": "fill", "bot_id": "r1", "asset": "Y", "market": "m", "liquidity": "maker", "price_u": 500_000, "fee": "0"}
+    t = Tracker(slow=True)
+    t.row({"type": "bot_run", "bot_id": "r1", "params": {"bankroll": 1000}})
+    for ts, side, size in ((1, "BUY", 25_000_000), (2, "SELL", 24_990_001), (3, "SELL", 9_999)):
+        t.row({**fill, "side": side, "size_u": size, "ts": ts})
+    assert len(t.trades["r1"]) == len(t.positions["r1"]) == 1 and not t.open_fills
+    assert abs(sum(usd for _, usd in t.windows["r1"])) < 1e-9  # bought and sold at the same price, to the last crumb
+
+
+def test_one_odd_row_does_not_stop_the_reader(tmp_path, monkeypatch, caplog):
+    import json
+
+    from polysim.dashboard import Follower
+    slow, other = tmp_path / "slow", tmp_path / "other"
+    fill = {"type": "fill", "side": "BUY", "price_u": 500_000, "size_u": 20_000_000, "fee": "0", "liquidity": "taker"}
+    for d in (slow, other):
+        d.mkdir()
+        rows = [{"type": "bot_run", "bot_id": d.name, "start": 1, "params": {"bankroll": 1000}, "ts": 1}, *({**fill, "bot_id": d.name, "asset": a, "ts": i} for i, a in enumerate("ABC", 2))]
+        (d / "telemetry.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    (tmp_path / "paper").mkdir()
+    row = Tracker.row
+
+    def odd(self, r):
+        if r.get("asset") == "B":
+            raise ZeroDivisionError("a row nobody has thought of")
+        row(self, r)
+
+    monkeypatch.setattr(Tracker, "row", odd)
+    f = Follower(tmp_path / "paper", None, "2026", steady=[slow, other])
+    f._look(set())
+    assert not f.loading and {b["bot"]: b["fills"] for b in f.data()["bots"]} == {"slow": 2, "other": 2}
+    assert f.odd == 2 and "a row nobody has thought of" in caplog.text
+    monkeypatch.setattr(Follower, "_read", lambda self, run: 1 / 0 if run == str(slow) else None)  # a whole file that can't be read
+    f._look(set())
+    assert f.odd == 3 and f.updated > 0
+
+
+def test_the_page_is_told_which_service_has_gone_silent(tmp_path):
+    import json
+    import threading
+    import time
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    from polysim.dashboard import Follower, make_handler
+    now, folders = time.time(), {}
+    for name, age_s in (("paper-slow", 60), ("paper-rewards", 7200), ("paper-gone", 9 * 86400)):
+        folders[name] = tmp_path / name
+        folders[name].mkdir()
+        rows = [{"type": "bot_run", "bot_id": name, "start": 1, "params": {"bankroll": 1000}, "ts": 1},
+                {"type": "open_value", "bot_id": name, "value": 0.0, "cost": 0.0, "cash": 1000.0, "ts": int((now - age_s) * 1000)}]
+        (folders[name] / "telemetry.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    (tmp_path / "paper").mkdir()
+    f = Follower(tmp_path / "paper", None, "2026", steady=[*folders.values()])
+    assert f.silent() == []  # nothing is read yet
+    f._look(set())
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(f))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        told = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/data").headers["X-Silent"])
+        assert told == [["paper-rewards", int((now - 7200) * 1000)]]
+    finally:
+        srv.shutdown()

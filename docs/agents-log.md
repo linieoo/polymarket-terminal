@@ -411,3 +411,11 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
   money: they leave, their history stays.
 - New test `tests/test_examples.py`: every bot of the example settings loads and has a description on the dashboard.
 - Restarts: `polysim-rewards`, `polysim-slow` (just after a full quarter of an hour) and `polysim-dashboard`.
+
+## 2026-12-25 18:30 UTC · claude · dashboard: one odd sale had stopped its reader, all graphs were frozen
+
+- linie saw flat graphs, "especially reward bots". The bots traded all the time; the dashboard's reader thread had died of a `ZeroDivisionError` on one row (r16 sold a leftover 0.01 share of a position that already counted as sold). Reward bots frozen since 07:27 UTC, all others since the restart at 13:31 UTC.
+- Now such a crumb is only money. Any odd row is left out and written to the journal (`journalctl -u polysim-dashboard`, "left out a row"), a file that can't be read doesn't keep the others from being read, and the reader can't die of an exception any more.
+- The page says in red which service has written nothing (or isn't read) for 25 minutes: `X-Silent` in the answer of `/data`. After three days it counts as taken out.
+- After a deploy it is not enough that the page answers: look at the last points of the graphs (`flat.py` on analysis-data, `analysis/1225-judge`).
+- Only `polysim-dashboard` restarts.

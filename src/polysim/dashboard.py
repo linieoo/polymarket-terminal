@@ -25,6 +25,7 @@ import fcntl
 import gc
 import hmac
 import json
+import logging
 import math
 import os
 import threading
@@ -37,6 +38,8 @@ from urllib.parse import parse_qs, urlparse
 from .fastjson import dumps, loads
 from .health import SPIKE_FEED_P90_MS, SPIKE_OWN_P90_MS, SPIKE_STALL_MS
 from .marks import AFTER_S, BEFORE, add, gained, nothing
+
+log = logging.getLogger(__name__)
 
 LATER = AFTER_S.index(5)  # the price 5 s after a trade: its own column
 
@@ -411,12 +414,14 @@ class Tracker:
         self.marks: dict[str, list[list[float]]] = defaultdict(nothing)
         self.past: Tracker | None = None  # the finished runs this one begins with (merged), whose rows come first in every list
         self.told: dict[tuple[str, str], tuple] = {}  # the part of a bot's chart that only depends on them (_tell)
+        self.last = 0  # the newest row's time, ms
         self.n = 0  # rows taken in, and how many of each bot: equal numbers mean that nothing changed
         self.changed: dict[str, int] = defaultdict(int)
 
     def row(self, r: dict) -> None:
         t = r.get("type")
         self.n += 1
+        self.last = max(self.last, r.get("ts") or 0)
         self.changed[r.get("bot_id", "")] += 1
         if t == "bot_run":
             self.known.add(r["bot_id"])
@@ -484,17 +489,21 @@ class Tracker:
             self.worth[r["bot_id"]].append((r["ts"], r["cash"] + r["value"] - self.bankroll.get(r["bot_id"], 0.0)))
 
     def _sold_out(self, bot: str, asset: str, r: dict) -> None:
-        """Book a slow bot's position at its last sale (``r``)."""
+        """Book a slow bot's position at its last sale (``r``). What is left of a position that counts as sold is less than a
+        cent of a share; when the bot sells that too, it is only money, not a position of its own."""
         fills = self.open_fills.pop((bot, asset))
         pnl, fees = -self.cost.pop((bot, asset)), sum(f[4] for f in fills)
-        self._finished(bot, fills, "SOLD", 0.0, pnl, pnl > 0, r["ts"])
-        self.positions[bot].append(self._position({**r, "winner": pnl > 0}, fills, 0.0, pnl, fees, self.about.get(asset)))
+        if any(f[1] == "BUY" for f in fills):
+            self._finished(bot, fills, "SOLD", 0.0, pnl, pnl > 0, r["ts"])
+            self.positions[bot].append(self._position({**r, "winner": pnl > 0}, fills, 0.0, pnl, fees, self.about.get(asset)))
         self.windows[bot].append((r["ts"], pnl))
         self.wfees[bot] += fees
 
     def _finished(self, bot: str, fills: list, how: str, payout: float, pnl: float, won: bool, ts: int) -> None:
         """A slow bot's position as one point of its chart: average price in and out, shares, and when it was opened."""
         bought = sum(f[3] for f in fills if f[1] == "BUY")
+        if not bought:
+            return
         paid = sum(f[2] * f[3] for f in fills if f[1] == "BUY")
         got = sum(f[2] * f[3] for f in fills if f[1] != "BUY") + payout
         self.trades[bot].append([ts, pnl, how, round(paid / bought, 4), bought, won, round(got / bought, 4), fills[0][0]])
@@ -860,6 +869,7 @@ class Follower(threading.Thread):
         self.updated = 0.0
         self.loading = True  # until every run has been read to its end once
         self.kept: dict[str, Kept] = {}
+        self.odd = 0  # rows and looks that went wrong (complain)
         self.version = 0  # bumped whenever new rows are read
         self._cache: tuple[int, dict | None, Tracker | None] = (-1, None, None)  # (version, /data without its lines, merged view)
         self._old: tuple[tuple, Tracker] = ((), Tracker())  # the finished runs in one, with their row counts
@@ -911,12 +921,30 @@ class Follower(threading.Thread):
         with self.lock:
             self.version += sum(t.settle_late(self.late) for t in old)
 
-    @staticmethod
-    def _row(t: Tracker, line: bytes) -> None:
+    def complain(self, what: str) -> None:
+        """Puts the exception that is being handled into the service's journal, but not thousands of times."""
+        self.odd += 1
+        if self.odd <= 20 or self.odd % 1000 == 0:
+            log.exception("%s (number %d)", what, self.odd)
+
+    def _row(self, t: Tracker, line: bytes) -> None:
+        """One row. Whatever is odd about it, the next ones must still be read: on 25 December 2026 a single sale stopped
+        the reader for eleven hours, while the page went on showing its last numbers."""
         try:
             t.row(loads(line))
-        except (ValueError, KeyError, TypeError):
-            pass
+        except Exception:
+            self.complain(f"left out a row: {line[:300]!r}")
+
+    def _try(self, read, *args) -> bool:
+        """One file that can't be read must not keep the others from being read."""
+        try:
+            read(*args)
+            return True
+        except OSError:  # it is just being replaced: at the next look
+            return False
+        except Exception:
+            self.complain(f"{read.__name__} {args}")
+            return False
 
     def _read(self, run: str) -> None:
         steady = run in self.steady
@@ -954,30 +982,38 @@ class Follower(threading.Thread):
         done: set[str] = set()
         gc.disable()  # while the history is read: everything stays
         while True:
-            try:
-                runs = self._runs()
-                for i, run in enumerate(runs):
-                    if run in done:
-                        continue
-                    self._read(run)
-                    if i < len(runs) - 1:  # a newer run exists: this one is finished
-                        self.kept[run].close(self.pos[run])
-                        done.add(run)
-                for path in self.steady:
-                    if (Path(path) / "telemetry.jsonl").exists():
-                        self._read(path)
-                with self.lock:
-                    self.trackers = {r: self.trackers.setdefault(r, Tracker()) for r in runs}
-                    if self.loading:
-                        gc.freeze()  # nor need the garbage collector go through it later, again and again
-                        gc.enable()
-                        self.loading, self.version = False, self.version + 1
-                    self.updated = time.time()
-                self._settle_late()
-                self._read_before()
-            except OSError:
-                pass
+            self._try(self._look, done)
             time.sleep(5)
+
+    def _look(self, done: set[str]) -> None:
+        """Everything that is new since the last look."""
+        runs = self._runs()
+        for i, run in enumerate(runs):
+            if run not in done and self._try(self._read, run) and i < len(runs) - 1:  # a newer run exists: this one is finished
+                self.kept[run].close(self.pos[run])
+                done.add(run)
+        for path in self.steady:
+            if (Path(path) / "telemetry.jsonl").exists():
+                self._try(self._read, path)
+        with self.lock:
+            self.trackers = {r: self.trackers.setdefault(r, Tracker()) for r in runs}
+            if self.loading:
+                gc.freeze()  # nor need the garbage collector go through it later, again and again
+                gc.enable()
+                self.loading, self.version = False, self.version + 1
+            self.updated = time.time()
+        self._try(self._settle_late)
+        self._try(self._read_before)
+
+    QUIET_S, GONE_S = 1500.0, 3 * 86400.0  # every service writes what its bots hold at least every ten minutes; after three days it was taken out
+
+    def silent(self) -> list[list]:
+        """[folder, time of its newest row in ms] of every service without a new row for so long: it has stopped, or its
+        file is not read any more. The page says so instead of showing old numbers as if they were new."""
+        with self.lock:
+            now, newest = time.time(), list(self.trackers)[-1:]
+            on = {self.paper_dir.name: self.trackers[r] for r in newest} | {Path(p).name: t for p, t in self.steady.items() if t.known}
+            return [] if self.loading else [[name, t.last] for name, t in on.items() if self.QUIET_S < now - t.last / 1000 < self.GONE_S]
 
     def _read_before(self) -> None:
         path = self.paper_dir / BEFORE
@@ -1123,7 +1159,7 @@ def make_handler(follower: Follower, user: str = "", password: str = ""):
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
-            url = urlparse(self.path)
+            url, more = urlparse(self.path), {}
             if url.path == "/data":
                 q = parse_qs(url.query)
                 try:
@@ -1137,7 +1173,7 @@ def make_handler(follower: Follower, user: str = "", password: str = ""):
                 except (KeyError, ValueError):
                     frm = to = None
                 body = follower.data_json(frm, to)
-                ctype = "application/json"
+                ctype, more = "application/json", {"X-Silent": json.dumps(follower.silent())}  # not in the body, which is kept while nothing new comes
             elif url.path == "/health":
                 q = parse_qs(url.query)
                 now = int(time.time() * 1000)
@@ -1160,6 +1196,8 @@ def make_handler(follower: Follower, user: str = "", password: str = ""):
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
+            for name, value in more.items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(body)
 
