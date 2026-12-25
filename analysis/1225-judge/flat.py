@@ -58,9 +58,11 @@ try:
     env = dict(x.replace("export ", "").strip().split("=", 1) for x in open("/root/.polysim-dash.env") if "=" in x and not x.startswith("#")); login = ":".join(env[k].strip("'\"") for k in ("POLYSIM_DASH_USER", "POLYSIM_DASH_PASS"))
     d = json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8787/data", headers={"Authorization": "Basic " + base64.b64encode(login.encode()).decode()}), timeout=90))
     print("\nDASHBOARD loading", d.get("loading"), "updated", ny(d.get("updated") or 0), "running", len(d.get("running", [])))
-    P = d.get("total") or {}
-    for r in d["bots"]:
-        x = P.get(r["bot"]) or []; e = x[-1][0] / 1000 if x and isinstance(x[-1], (list, tuple)) else 0
-        if r["bot"][0] in "rtvhg" or r["bot"] in ("a1fav", "f1s", "f4e"): print(f"{r['bot']} {r.get('total')} last point {ny(e) if e else '-'}", end="; ")
-    print()
+    run = {b["bot"] if isinstance(b, dict) else b for b in d.get("running", [])}; ends = {}
+    for r in d["bots"]:  # a line of its own total, or for the fast bots one point a finished trade
+        x = (d.get("total") or {}).get(r["bot"]) or (d.get("series") or {}).get(r["bot"]) or []
+        ends[r["bot"]] = x[-1][0] / 1000 if x and isinstance(x[-1], (list, tuple)) else 0
+    late = sorted((b for b in ends if b in run and ends[b] < NOW - 1800), key=lambda b: -ends[b])
+    print(f"{sum(b in run for b in ends)} running bots on the page, {sum(b in run and ends[b] >= NOW - 1800 for b in ends)} with a point in the last 30 minutes")
+    print("running, but the line ends earlier (a fast bot has one point a finished trade):", " ".join(f"{b}({time.strftime('%d %H:%M', time.gmtime(ends[b] - 5 * 3600)) if ends[b] else 'none'})" for b in late) or "none")
 except Exception as e: print("dashboard:", type(e).__name__, str(e)[:200])
