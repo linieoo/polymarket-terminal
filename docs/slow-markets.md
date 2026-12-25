@@ -497,6 +497,34 @@ counted once a market, side and five minutes, held to the end, cents a share (±
   these rules (its worst hour cost $41, its cash never fell under $790), not a proven one.
 - v11 holds nothing, v32 and v33 are out of money: they leave. v9h, v35 and v35b come in their place (25 December).
 
+### The fifth day (until 25 December, 18:30 UTC): v9h leaves again
+
+v9h lost $421 of its $1,000 in its first five hours. All four coins moved the same way in the hours that ended at 11 AM and noon in New York, each time against it. It had $223 on the first of these ends and lost all of it,
+and $417 on the second and lost $242. `max_end_usd` counts every coin by itself, but four coins that move together are one bet. And the side that is behind, 220 of the 265 offers of that morning, is the half of the rule that earns nothing. v35 lost $33, v35b $54.
+
+What each bot bought in all five days, held to the end, and what its early sales changed:
+
+| | side that is ahead | side that is behind | early sales against holding |
+| --- | --- | --- | --- |
+| v9 | +8.0 % (± 3.9) | −10.3 % (± 11.6) | +$47 |
+| v9s | +10.1 % (± 3.8) | −7.0 % (± 12.7) | −$214 |
+| v15 | +9.0 % (± 5.7) | −5.7 % (± 11.2) | −$445 |
+| v15b | +8.5 % (± 7.3) | −8.0 % (± 12.1) | −$832 |
+| v17 | +5.8 % (± 5.9) | +5.0 % (± 13.1) | −$878 |
+| v17b | +7.5 % (± 6.8) | −7.6 % (± 12.7) | −$1,037 |
+| v28 | +7.3 % (± 3.8) | +2.4 % (± 10.5) | −$2,072 |
+| v30 | +10.8 % (± 4.7) | −5.7 % (± 13.9) | −$1,425 |
+| v31 | +0.8 % (± 4.8) | +3.8 % (± 13.9) | −$1,130 |
+| v34 | +8.1 % (± 9.3) | −36.9 % (± 19.8) | |
+| v8w | +2.8 % (± 5.8) | +45.8 % (± 35.5) | −$164 |
+
+- The bots buy mostly the same offers, so these rows are one result seen many times, not eleven. Every offer counted once: ahead +6.3c a share (± 2.1, 66 % of the ends up), behind −0.9c (± 1.9, 40 % of the ends up).
+- **Most of what v28, v30 and v31 have lost went into early sales.** They are also an insurance: on that one morning they saved v9 about $400 against v9h. On average the insurance costs more than it pays.
+- **One hour, one bet:** the new setting `all_end_usd` limits what a bot has in the markets of all coins that end together: $160 for v35, $255 for v35b. On the recorded books that costs nothing: v35 +317, +387 instead of +271, +313 in the first 53 hours and +287, +148 instead of +259, +128 since;
+  v35b +439, +621 instead of +531, +679 and +545, +282 instead of +566, +191. With $105 v35 makes a sixth less. v9h with $105 makes +92, +103 instead of +648, +347: most of its paper profit came from single hours with a lot of money on them.
+- The recorded books are kinder than the real thing when it is hectic: they have one look every 5 seconds, and v9h's rule loses $73 to $187 on them that morning, not $421.
+- v9h and v30 (out of money) are stopped: they buy nothing more and leave when what they hold is settled.
+
 ## Short windows: only for the fast
 
 The calm rule (one $20 order a side, 4c, 15 to 95c, sold from 1c under the fair price on) in 5- and 15-minute windows on all trades of takers, dollars a day,

@@ -612,3 +612,18 @@ def test_follows_the_price_for_six_hours_after_a_fill(tmp_path):
     look(net, s, 5)
     seen = [r["m"]["a"] for r in map(json.loads, open(tmp_path / "middles.jsonl")) if "a" in r["m"]]
     assert seen == [0.5, 0.4, 0.3]
+
+
+def test_a_market_is_over_on_the_day_its_question_names():
+    from polysim.rewards import known_by, seconds
+    end = seconds("2026-12-31T23:59:00Z")
+    day = lambda s: seconds(s + "T05:00:00Z")  # midnight in New York
+    assert known_by("Shipping targeted in Hormuz on December 26, 2026?", end) == day("2026-12-27")
+    assert known_by("Will Ukraine target Moscow on December 27?", end) == day("2026-12-28")  # no year: the last one before the end
+    assert known_by("Will it happen by February 28?", seconds("2027-03-02T00:00:00Z")) == day("2027-03-01")
+    assert known_by("Neither on December 3 nor on December 9, 2026?", end) == day("2026-12-10")
+    # nothing earlier than the listing's end, no day at all, no end
+    assert known_by("Will Trump pardon Maxwell by December 31, 2026?", end) == end
+    assert known_by("Will inflation be over 3% in December?", end) == end and known_by("By May 5?", float("inf")) == float("inf")
+    assert known_by("By May 5, 2027?", float("inf")) == day("2027-05-06")
+    assert known_by("Will he resign on June 31, 2026?", end) == end

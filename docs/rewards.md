@@ -143,6 +143,17 @@ linie asked: "why reward bots look so good. do you take into account that somebo
   it is 119 and 108, doubled 113 and 94. At 20 to 30 % of `v`, or with more markets that pay less, doubled losses leave −38 to 52. Larger orders are worse again (50 shares: 60, doubled −97).
   With only $300 (24 markets, 50 % of `v`): 119 and 87, doubled 106 and 72. These are **r19** and **r20**. r10 and r12 have lost in every test but one and only sell what they still hold.
 
+### A sideways morning, and the day in the question (25 December)
+
+From 8 AM to 1:30 PM in New York most of the bots went sideways: $20 to $80 of rewards each, and about as much lost on filled orders. Since 1 AM the fills of all bots together had cost $736, measured at the newest middle.
+
+- **One surprise hits all bots, because they quote the same markets.** "Shipping targeted in Hormuz on December 26, 2026?" fell from 83c to 41c within minutes at 11:57 AM: 13 bots, −$166. "Emily in Paris" as the top show of the week on Netflix went from 50c to 2c between
+  3 AM and noon: 11 bots, −$112. For one bot alone that is $10 to $15 each.
+- The first of the two should have been out of bounds: the bots stay away from the last four days of a market, but that market is listed until 31 December and only its question says that it is about tomorrow. Since 23 December 161 fills (7 events) were of this kind, less than four days before the
+  day in the question. After half an hour they had lost 10.3c a share (± 4.0), all others 2.7c (± 0.3). These markets paid 2 % of all rewards.
+- **So the day named in the question now counts as the end if it comes before the listing's end** (`known_by`). On 26 hours of recorded books every rule earns the same with and without it (within $7 a day), so it costs nothing and keeps such surprises out. It is no proof of more profit: thanks to one
+  lucky ship market (+$274) these fills are even up $66 in total.
+
 ## The rules of the exchange
 
 [docs.polymarket.com/programs/liquidity-rewards](https://docs.polymarket.com/programs/liquidity-rewards):
@@ -159,7 +170,7 @@ linie asked: "why reward bots look so good. do you take into account that somebo
 
 Once a minute (`look_s`) it looks at the books of its markets, and every ten minutes at all markets. It takes the ones where its small quote would get the most: at least a dollar a day, the middle
 between 10c and 90c, somebody else's bid and offer near enough to the middle to count (without them the middle says nothing about the price; the first start of 22 December, without this rule, went straight
-into empty books that promised $1,767 a day), little trading (in busy markets others know more), at least a day old, at least four days to the end, at most two markets of an event, no weather (that belongs to the other agent), nothing on what somebody will say. There it keeps a bid and an offer at the same distance
+into empty books that promised $1,767 a day), little trading (in busy markets others know more), at least a day old, at least four days to the end (or to the day that the question names), at most two markets of an event, no weather (that belongs to the other agent), nothing on what somebody will say. There it keeps a bid and an offer at the same distance
 from the middle. It holds at most `most` × `usd` shares of a side, stays away for an hour after the middle has moved 4c within half an hour, leaves a market that has moved more than 12c since yesterday, and takes its orders back 12 hours before the end.
 
 ## How strict the paper version is

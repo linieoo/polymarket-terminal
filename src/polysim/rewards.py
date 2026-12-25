@@ -61,6 +61,8 @@ MIDDLE = (0.10, 0.90)  # one side alone counts between these only
 MIN_PAYOUT = 1.0  # dollars a day, all markets together
 WEATHER = re.compile(r"temperature|precipitation|rainfall|snowfall|hurricane", re.I)  # left to the weather bots
 WORDS = re.compile(r"\b(say|says|mention|mentions|mentioned)\b", re.I)  # "Will X say Y during Z?"
+MONTHS = "january february march april may june july august september october november december".split()
+DAY = re.compile(rf"\b(?:on|by|before|until|through) ({'|'.join(MONTHS)}) (\d{{1,2}})\b(?:,? (\d{{4}}))?", re.I)
 
 log = logging.getLogger("polysim.rewards")
 
@@ -93,13 +95,32 @@ def seconds(iso: str | None) -> float:
     return (t if t.tzinfo else t.replace(tzinfo=timezone.utc)).timestamp()
 
 
+def known_by(question: str, end: float) -> float:
+    """When the answer is out at the latest: the listing's end, or the end of the last day that the question names (in New
+    York). "Shipping targeted in Hormuz on December 26, 2026?" is listed until 31 December, and whoever sees the news on the
+    26th takes our orders."""
+    days = []
+    last = time.gmtime(end).tm_year if math.isfinite(end) else None
+    for month, day, year in DAY.findall(question):
+        for y in [int(year)] if year else [last, last - 1] if last else []:
+            try:
+                t = datetime(y, MONTHS.index(month.lower()) + 1, int(day), 5, tzinfo=timezone.utc).timestamp() + 86400
+            except ValueError:  # 31 June
+                continue
+            if year or t <= end + 86400:  # without a year: the last such day before the end
+                days.append(t)
+                break
+    return min(end, max(days, default=end))
+
+
 def read_pool(m: dict) -> Pool | None:
     rate = sum(float(c.get("rate_per_day") or 0) for c in m.get("rewards_config") or [])
     v, toks = float(m.get("rewards_max_spread") or 0) / 100, m.get("tokens") or []
     if rate <= 0 or v <= 0 or len(toks) != 2:
         return None
-    return Pool(m["condition_id"], str(toks[0]["token_id"]), str(toks[1]["token_id"]), m.get("market_slug") or "", m.get("question") or "",
-                m.get("event_slug") or "", seconds(m.get("end_date")), rate, v, float(m.get("rewards_min_size") or 0), float(m.get("volume_24hr") or 0),
+    asked = m.get("question") or ""
+    return Pool(m["condition_id"], str(toks[0]["token_id"]), str(toks[1]["token_id"]), m.get("market_slug") or "", asked,
+                m.get("event_slug") or "", known_by(asked, seconds(m.get("end_date"))), rate, v, float(m.get("rewards_min_size") or 0), float(m.get("volume_24hr") or 0),
                 seconds(m["created_at"]) if m.get("created_at") else 0.0, abs(float(m.get("one_day_price_change") or 0)))
 
 

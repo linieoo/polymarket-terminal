@@ -243,11 +243,12 @@ DESC = {
            "On the recorded prices of 22 to 25 December that made about 1.7 times as much as v9.",
     "v35": "Only the side that is ahead (50c or more) in all of v9's markets, from 4c under our fair price on, one $20 order on a side, held to the end. From 22 to 25 December that side made "
            "6c a share (±1.8) and was up on each of the four days, while the side that is behind made nothing. On the recorded prices of these days its cash never fell under $790. "
+           "At most $160 on everything that ends in the same hour (since the afternoon of 25 December): the four coins move together, so that is one bet. "
            "On a month of past trades +$63 a day if it is first at every offer, about zero in the hardest test.",
-    "v35b": "v35 with $50 an order.",
+    "v35b": "v35 with $50 an order, at most $255 on everything that ends in the same hour.",
     "r1": "Lives on rewards: Polymarket pays people whose orders wait near the middle of a book. r1 keeps a $25 bid and offer in up to 36 small, quiet markets where few others do (politics, films, "
           "technology and so on, no weather) and looks once a minute. The profit is the reward less what the takers' trades cost it. Needs no speed. Since the evening of 22 December none of the r bots "
-          "goes into a market on its first day (the price is still being found, that made most of the first losses), into markets on what somebody will say, into the last four days of a market, or where the price has moved more than 12 cents since yesterday. Since 23 December they sell their oldest shares when cash falls under $300, so that they never run out of money for orders.",
+          "goes into a market on its first day (the price is still being found, that made most of the first losses), into markets on what somebody will say, into the last four days of a market (since 25 December also: of the day its question asks about), or where the price has moved more than 12 cents since yesterday. Since 23 December they sell their oldest shares when cash falls under $300, so that they never run out of money for orders.",
     "r2": "r1 with $50 in up to 18 markets and orders closer to the middle: more reward, more trades against it.",
     "r3": "r1 with $50 in up to 18 markets.",
     "r4": "r3 with orders further from the middle: less reward, fewer trades against it.",
@@ -301,6 +302,9 @@ for _day, _bots, _why in (
     (25, "v11", "it holds nothing any more and there is nothing to win here."),
     (25, "v32", "out of money. Selling at our fair price cost it 7c a share against waiting for the end, $1,170 in its last 28 hours."),
     (25, "v33", "out of money. What it bought was worth less than it paid, held to the end or not."),
+    (25, "v9h", "it counted every coin by itself, but the four coins move together, so an hour was one bet of up to $417. Two hours in a row went against it, and after five hours $420 of its $1,000 were gone. "
+                 "v35 keeps the half of its rule that earns: only the side that is ahead."),
+    (25, "v30", "out of money. Selling at our fair price cost it $1,425 in three and a half days: with every share held to the end it would be up about $500."),
     (25, "r10 r12", "it only sells what it still holds. People who know more take the large orders, and in three days that cost more than the rewards brought."),
 ):
     for _b in _bots.split():

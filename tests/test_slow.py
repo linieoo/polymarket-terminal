@@ -307,6 +307,28 @@ def test_other_coins_are_followed_only_by_bots_that_trade_them(tmp_path):
     assert {(f["bot_id"], f["slug"]) for f in rows(tmp_path, "fill")} == {("v1", "b"), ("v5", "s"), ("v5", "x")}
 
 
+def test_coins_that_move_together_are_one_bet(tmp_path):
+    net = Net([{"slug": "x", "markets": [
+        gamma("s", "Will the price of Solana be above $65 on December 24?"),
+        gamma("e", "Will the price of Ethereum be above $1,000 on December 24?"),
+        gamma("b", "Will the price of Bitcoin be above $44,000 on December 24?")]}])
+    net.price |= {"SOLUSDT": 70.0}
+    for t in ("s", "e", "b"):
+        net.book(t + "-Y", 0.79, 0.80)
+        net.book(t + "-N", 0.20, 0.21)
+    net.t = END - 7200
+    kw = dict(coins="btc,eth,sol", min_hours=0.25, max_hours=3, max_exposure=99, usd=20, max_end_usd=20, edge_min=-1, min_price=0.5)
+    sp = service(tmp_path, net, SlowBot.make("v1", **kw), SlowBot.make("v5", all_end_usd=45, **kw))
+    for _ in range(3):
+        sp.look()
+        net.t += 30
+    count = lambda: {b: sum(f["bot_id"] == b for f in rows(tmp_path, "fill")) for b in ("v1", "v5")}
+    assert count() == {"v1": 3, "v5": 2}  # $20 on each coin, but only $45 on all together
+    sp = service(tmp_path, net, SlowBot.make("v1", **kw), SlowBot.make("v5", all_end_usd=45, **kw))
+    sp.look()
+    assert count() == {"v1": 3, "v5": 2}  # and it knows after a restart
+
+
 def test_a_bot_may_buy_again_after_a_while_also_after_a_restart(tmp_path):
     net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $44,000 on December 24?")]}])
     net.book("a-Y", 0.78, 0.80)

@@ -371,6 +371,7 @@ class SlowBot:
         "side_usd": 0.0,  # most dollars held of one side of a market (0: usd times max_buys)
         "rebuy_min": 10.0,  # minutes between two buys in one market
         "max_end_usd": 160.0,  # into one coin's markets of one day
+        "all_end_usd": 0.0,  # into the markets of all coins that end together: coins that move together are one bet (0: no limit)
         "max_exposure": 2.0,  # dollars per 1 % move of a coin, over all open positions
         "wait_s": 0.0,  # an offer must have been GAP_EDGE too cheap for this long: not just our price being late
         "sweep": 0.0,  # 1: buy through the book for as long as edge_min holds; 0: only at the best ask it saw
@@ -451,6 +452,11 @@ class SlowBot:
             out[key] = out.get(key, 0.0) + x.cost
         return out
 
+    def end_room(self, m: Market, spent: dict[tuple[str, float], float]) -> float:
+        """How many more dollars may go into the markets that end with this one, by what ``by_end`` says is in them."""
+        room = self.p["max_end_usd"] - spent.get((m.coin, m.end), 0.0)
+        return min(room, self.p["all_end_usd"] - sum(v for (_, end), v in spent.items() if end == m.end)) if self.p["all_end_usd"] else room
+
     @property
     def rests(self) -> bool:
         return self.p["rest_buy"] > 0 or self.p["rest_sell"] > -1
@@ -479,7 +485,7 @@ class SlowBot:
                         price = min(price, cents(asks[0][0] - 0.01))  # it must rest, not take
                     if not REST_PRICES[0] <= price <= REST_PRICES[1]:
                         continue
-                    usd = min(p["usd"], self.side_room(tok), p["max_end_usd"] - spent.get((m.coin, m.end), 0.0), self.cash)
+                    usd = min(p["usd"], self.side_room(tok), self.end_room(m, spent), self.cash)
                     after = net[m.coin] + move(m) * (1 if yes else -1) * usd / price
                     if abs(after) <= p["max_exposure"] or abs(after) < abs(net[m.coin]):
                         out.setdefault(m.slug, {})[yes, True] = (price, usd / price)
@@ -539,15 +545,14 @@ class SlowBot:
                 usd = min(usd, self.side_room(m.yes if o["yes"] else m.no))
                 if usd < MIN_SHARES * o["ask"]:
                     continue
-            key = (m.coin, m.end)
-            if any(q["market"].slug == m.slug for q in out) or cash < usd or by_end.get(key, 0.0) + usd > p["max_end_usd"]:
+            if any(q["market"].slug == m.slug for q in out) or cash < usd or usd > self.end_room(m, by_end):
                 continue
             d = spots[m.coin].exposure(m, now) * (1 if o["yes"] else -1) * usd / o["ask"]
             after = net[m.coin] + d
             if abs(after) > p["max_exposure"] and abs(after) >= abs(net[m.coin]):
                 continue
             net[m.coin], cash = after, cash - usd
-            by_end[key] = by_end.get(key, 0.0) + usd
+            by_end[m.coin, m.end] = by_end.get((m.coin, m.end), 0.0) + usd
             out.append({**o, "usd": usd, "exposure": d, "exposure_after": after})
         return out
 

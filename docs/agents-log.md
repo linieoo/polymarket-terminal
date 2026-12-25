@@ -419,3 +419,11 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - The page says in red which service has written nothing (or isn't read) for 25 minutes: `X-Silent` in the answer of `/data`. After three days it counts as taken out.
 - After a deploy it is not enough that the page answers: look at the last points of the graphs (`flat.py` on analysis-data, `analysis/1225-judge`).
 - Only `polysim-dashboard` restarts.
+
+## 2026-12-25 18:41 UTC · claude · v9h and v30 out, v35 and v35b with a limit per hour, reward bots read the day in the question
+
+- v9h lost $421 in five hours: up to $417 on one hour, because `max_end_usd` counts every coin by itself, and the four coins are one bet. New setting `all_end_usd` for `slow.py` (all coins together, 0 = no limit, nothing changes for bots without it): $160 for v35, $255 for v35b.
+- v9h and v30 (out of money) buy nothing more (`max_buys=0`) until what they hold is settled, then they leave. Five days of buys by bot and side: docs/slow-markets.md, "The fifth day".
+- `rewards.py`: the end of a market is the day named in its question if that comes before the listing's end ("Shipping targeted in Hormuz on December 26, 2026?" is listed until 31 December). It holds for the rule "not in the last four days" and for taking the orders back
+  12 hours before the end. docs/rewards.md, "A sideways morning".
+- Restarts: `polysim-rewards`, `polysim-slow` (just after a full quarter of an hour) and `polysim-dashboard`.
