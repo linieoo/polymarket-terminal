@@ -520,6 +520,7 @@ What each bot bought in all five days, held to the end, and what its early sales
 
 - The bots buy mostly the same offers, so these rows are one result seen many times, not eleven. Every offer counted once: ahead +6.3c a share (± 2.1, 66 % of the ends up), behind −0.9c (± 1.9, 40 % of the ends up).
 - **Most of what v28, v30 and v31 have lost went into early sales.** They are also an insurance: on that one morning they saved v9 about $400 against v9h. On average the insurance costs more than it pays.
+  It is free only if a buyer has to pay 4 to 6c more than our price: v35 on the recorded books with `exit_edge` 0.04 +346, +375 and +211, +104, with 0.06 +345, +366 and +244, +149, held +317, +387 and +287, +148 (at our price +111, +142 and +54, −33). That is no gain either, so v35 keeps holding.
 - **One hour, one bet:** the new setting `all_end_usd` limits what a bot has in the markets of all coins that end together: $160 for v35, $255 for v35b. On the recorded books that costs nothing: v35 +317, +387 instead of +271, +313 in the first 53 hours and +287, +148 instead of +259, +128 since;
   v35b +439, +621 instead of +531, +679 and +545, +282 instead of +566, +191. With $105 v35 makes a sixth less. v9h with $105 makes +92, +103 instead of +648, +347: most of its paper profit came from single hours with a lot of money on them.
 - The recorded books are kinder than the real thing when it is hectic: they have one look every 5 seconds, and v9h's rule loses $73 to $187 on them that morning, not $421.
