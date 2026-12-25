@@ -111,8 +111,8 @@ let WIDE=!!kept("wideboard",0),sortK="chg",sortD=-1,openTr=new Set(),HOT=null;
 const SHUT=new Set(kept("shut",[]).filter(k=>/^g:/.test(k))),OPEN=new Set(kept("open",[])),arrow=open=>`<span class="ar">${open?"▾":"▸"}</span>`;
 const now=()=>D&&D.updated?D.updated*1000:Date.now();
 const ago=ms=>{const m=Math.max(0,now()-ms)/6e4;return m<1.5?"just now":m<90?Math.round(m)+" min ago":m<2880?Math.round(m/60)+" hours ago":Math.round(m/1440)+" days ago"};
-// a running bot that can't pay for its usual order any more (ORDER_USD in dashboard.py)
-const dry=b=>b.run&&b.balance!=null&&b.balance+(b.open_worth??b.open_cost??0)<25?'<span class="stop" title="Less than $25 left, not enough for its usual order: it does not trade any more. Nothing is broken.">out of money</span>':"";
+// a running bot that can't pay for its usual order any more
+const dry=b=>b.run&&b.balance!=null&&b.balance+(b.open_worth??b.open_cost??0)<b.order?`<span class="stop" title="${money(b.balance)} left, and its usual order is ${money(b.order,0)}: it does not trade any more. Nothing is broken.">out of money</span>`:"";
 const viewRange=()=>VIEW||(D&&D.from!=null?[D.from,D.to]:null),span=()=>SPANS.find(s=>s[1]==SPAN)||SPANS[SPANS.length-1];
 const spanLong=()=>VIEW?when(VIEW[0])+" – "+(day(VIEW[0])==day(VIEW[1])?clock(VIEW[1]):when(VIEW[1])):span()[3],spanShort=()=>VIEW?"in this time":span()[2];
 const ranged=()=>!!viewRange();

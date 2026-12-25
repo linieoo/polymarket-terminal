@@ -133,6 +133,12 @@ def test_refills_and_out_of_balance_stretches_come_from_full_windows():
     assert out == [{"bot": "a1", "ts": 2000, "added": 130.0, "balance_before": 870.0},  # -130 in run 1
                    {"bot": "a1", "ts": 4000, "added": 990.0, "balance_before": 10.0}]  # run 2's -10 is no refill
     assert broke == [{"bot": "a1", "from": 3020, "to": 4000}]  # $10 left: under one order until the restart
+    t = Tracker()  # $245 left is nothing for a bot that buys for $250
+    for b, usd in (("h2", 50.0), ("h2b", 250.0)):
+        t.row({"type": "bot_run", "bot_id": b, "params": {"bankroll": 1000.0, "usd": usd}})
+        t.windows[b].append((1010, -755.0))
+    assert refills([(1000, t)])[1] == [{"bot": "h2b", "from": 1010, "to": None}]
+    assert {r["bot"]: (r["balance"], r["order"]) for r in t.snapshot()["bots"]} == {"h2": (245.0, 50.0), "h2b": (245.0, 250.0)}
 
 
 def test_clip_keeps_the_range_and_the_value_at_its_left_edge():

@@ -651,7 +651,7 @@ class Tracker:
                "open_cost": round(open_cost, 2), "open_worth": worth,
                "open_n": len(open_), "open_ends": sorted({end for a in open_ if (end := self.about.get(a, ("", "", None))[2])}),
                "slow": b in self.slow,
-               "balance": round(bank + run_pnl - open_cost, 2) if bank else None,
+               "balance": round(bank + run_pnl - open_cost, 2) if bank else None, "order": order_usd(self.runs.get(b)),
                "strategy": (self.runs.get(b) or {}).get("strategy", ""),
                "desc": describe(b, self.runs.get(b))}
         trades, _ = self._tell(b, "trades", pend, lambda r: r[0], trade)
@@ -726,12 +726,15 @@ def merged(trackers: list[Tracker], steady: list[Tracker] = []) -> Tracker:
     return m
 
 
-ORDER_USD = 25.0  # under this much left a bot cannot place its usual order
+def order_usd(run: dict | None) -> float:
+    """The dollars of a bot's usual order: with less than that left it does not trade any more."""
+    p = (run or {}).get("params") or {}
+    return float(p.get("usd") or p.get("max_order_usd") or 25.0)
 
 
 def refills(runs: list[tuple[int | None, "Tracker"]], found: dict | None = None) -> tuple[list[dict], list[dict]]:
     """From full (unthinned) settled windows, per bot: a refill at a run's start where the run before
-    used up at least $100 of its deposit, and the stretches where a run's balance was under one order.
+    used up at least $100 of its deposit, and the stretches where a run's balance was under one order of the bot.
     ``runs`` is [(start ms, tracker)] in run order. ``found`` keeps every run's part from one call to the next."""
     out, broke = [], []
     found = {} if found is None else found
@@ -756,7 +759,7 @@ def _run_refills(t: Tracker, nxt: int | None) -> tuple[list[dict], list[dict]]:
         cum = 0.0
         for ts, x in sorted(t.windows.get(bot, [])):
             cum += x
-            if bank + cum < ORDER_USD:
+            if bank + cum < order_usd(t.runs.get(bot)):
                 broke.append({"bot": bot, "from": ts, "to": nxt})
                 break
         if nxt is not None:

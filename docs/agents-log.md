@@ -430,5 +430,5 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 
 ## 2026-12-25 19:11 UTC · claude · dashboard: when a bot traded last, and which one is out of money
 
-- linie took flat lines for bots that don't trade. Every card says now how long ago the bot's last trade was (`last_fill` in `/data`), and a running bot with less than $25 left, open shares included, carries "out of money" on its card and in the leaderboard.
+- linie took flat lines for bots that don't trade. Every card says now how long ago the bot's last trade was (`last_fill` in `/data`), and a running bot with less left than its usual order, open shares included, carries "out of money" on its card and in the leaderboard (a1 $6, a1fav $7, h2b $245 with orders of $250).
 - Only `polysim-dashboard` restarts.
