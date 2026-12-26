@@ -535,6 +535,10 @@ class TempBot:
         p = {k: type(v)(kw.get(k, v)) for k, v in cls.defaults.items()}
         return cls(bot_id, p, cash=p["bankroll"])
 
+    @property
+    def sells(self) -> bool:
+        return self.p["exit_edge"] > -1 or self.p["exit_h"] > 0
+
     def looks_at(self, r: Range, now: float) -> bool:
         return ("high" if r.high else "low") in self.p["kinds"].split(",") and self.p["from_h"] <= (now - r.start) / HOUR < self.p["to_h"]
 
@@ -610,9 +614,9 @@ class TempPaper(Desk):
             self.reports.update(now)
             self.next_reports = now + REPORTS_S
         self.weather.update(now, self.reports)
-        views_due = now >= self.next_views
-        live = {k: v for k, v in self.events.items() if now < v[0].end and (views_due or any(b.looks_at(v[0], now) or any(
-            x.bucket.event == k for x in b.held.values()) for b in self.bots.values()))}
+        views_due, values_due = now >= self.next_views, now >= self.next_values
+        held = {x.bucket.event for b in self.bots.values() if values_due or b.sells for x in b.held.values()}
+        live = {k: v for k, v in self.events.items() if now < v[0].end and (views_due or k in held or any(b.looks_at(v[0], now) for b in self.bots.values()))}
         books = fetch_books([t for v in live.values() for r in v for t in (r.yes, r.no)], self.get)
         now = self.clock()
         fresh = max((self.weather.read_at.get(m, 0.0) for m in BIG), default=0.0)
@@ -642,7 +646,7 @@ class TempPaper(Desk):
             self.next_views = now + VIEWS_S
             with gzip.open(self.out / f"views-{datetime.fromtimestamp(now, timezone.utc):%Y%m%d}.jsonl.gz", "at") as f:
                 f.write(json.dumps({"ts": round(now), "views": rows}, separators=(",", ":")) + "\n")
-        if now >= self.next_values:
+        if values_due:
             self.next_values = now + VALUES_S
             self.values()
         if now >= self.next_settle:
