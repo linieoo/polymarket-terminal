@@ -19,6 +19,7 @@ for nm,(k,R) in SETS.items():
             rest=set(fav)-hit-near; out.append(f"{lab}: end in the favourite range {z(hit)[1]:+6.1f} a market ({z(hit)[2]:+.0f}%), next to it {z(near)[1]:+6.1f} ({z(near)[2]:+.0f}%), further off {z(rest)[1]:+6.1f} ({z(rest)[2]:+.0f}%)")
         print(f"{nm:7s}{'from 44 h before the end' if H<1e8 else 'all buys':26s} {len(fav)} markets: favourite 36 h before the end came in {100*len(hit)/len(fav):.0f}% (its price said {100*np.mean([v[2] for v in fav.values()]):.0f}%), next to it {100*len(near)/len(fav):.0f}% | "+" | ".join(out))
 # how normal is such a start?
+rules.HS=base  # Musk's spreads again
 import firstday as f; Z=pickle.load(open("/tmp/all3-elon.pkl","rb")); Z=sorted(Z,key=lambda x:x["now"]); f.R=Z; f.N=np.array([x["now"] for x in Z]); days=np.arange(f.N[0]-f.N[0]%86400+21*3600,f.N[-1]-4*86400,86400.)
 for lab,th,rel,out,(paid,made) in (("t1",.03,0.,9.,(560,-142)),("t9",.01,.25,.05,(300,-170))):
     A=np.array([f.start(s,th,rel,out,hours=69.5) for s in days]); A=A[A[:,0]>80]; q=A[:,1]/A[:,0]; w=q<=made/paid; d=A[:,1]<=made
