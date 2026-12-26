@@ -370,7 +370,7 @@ def market(run: dict | None) -> str:
     """The kind of market a bot trades, from the settings it started with (CATS on the page)."""
     if not run:
         return "other"
-    if own := {"R-rewards": "rewards", "T-tweets": "tweets"}.get(run.get("strategy")):
+    if own := {"R-rewards": "rewards", "T-tweets": "tweets", "W-weather": "weather"}.get(run.get("strategy")):
         return own
     p = run.get("params") or {}
     noon = "days ahead" if float(p.get("max_hours") or 0) > 24 else "daily"

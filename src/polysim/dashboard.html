@@ -102,7 +102,7 @@ const hideTip=()=>{tip.style.display="none"};
 
 // ---- what the page shows
 const CATS={"5 min":"Up or Down in windows of 5 minutes","15 min":"Up or Down in windows of 15 minutes","5 + 15 min":"windows of 5 and 15 minutes together","hourly":"Up or Down in windows of 1 and 4 hours, and price targets at every full hour",
-  "daily":"price targets at noon in New York, in the last hours before","days ahead":"price targets up to a week before their end","mixed":"all the slower coin markets with one balance","tweets":"how many posts Elon Musk (or Donald Trump) makes in a few days",
+  "daily":"price targets at noon in New York, in the last hours before","days ahead":"price targets up to a week before their end","mixed":"all the slower coin markets with one balance","tweets":"how many posts Elon Musk (or Donald Trump) makes in a few days","weather":"the highest and lowest temperature of a day in 48 cities",
   "rewards":"orders that rest in the book and earn Polymarket's liquidity rewards, all kinds of markets","other":"no settings on record"};
 const SPANS=[["15m",9e5,"15 min","last 15 minutes"],["1h",36e5,"1 hour","last hour"],["6h",216e5,"6 hours","last 6 hours"],["12h",432e5,"12 hours","last 12 hours"],["1d",864e5,"24 hours","last 24 hours"],
   ["3d",2592e5,"3 days","last 3 days"],["7d",6048e5,"7 days","last 7 days"],["30d",2592e6,"30 days","last 30 days"],["All",0,"","since the start"]];
@@ -387,7 +387,7 @@ function drawHealth(t0,t1){const c=$("hc"),[g,W,H]=setup(c),L=64,R=14,T=8,B=22,r
 // ---- putting it together
 const wide=()=>$("top").classList.toggle("wide",WIDE);
 function render(){if(!D)return;wide();build();spanBar();sums();cats();big();board();grid();healthTick()}
-let ASK=0,fetchT=null;const SERVICE={paper:"fast bots","paper-slow":"v bots","paper-far":"days-ahead bots","paper-rewards":"reward bots","paper-tweets":"tweet bots"};
+let ASK=0,fetchT=null;const SERVICE={paper:"fast bots","paper-slow":"v bots","paper-far":"days-ahead bots","paper-rewards":"reward bots","paper-tweets":"tweet bots","paper-temps":"weather bots"};
 async function load(){const n=++ASK,url="data"+(VIEW?`?from=${Math.floor(VIEW[0])}&to=${Math.ceil(VIEW[1])}`:SPAN?"?last="+SPAN:"");
   try{const r=await fetch(url),d=await r.json(),old=JSON.parse(r.headers.get("X-Silent")||"[]");if(n!=ASK||DRAG)return;D=d;  // old: services without a new row for 25 minutes
     put($("sub"),`<span class="dot" style="${old.length?"background:var(--neg)":d.loading?"background:#d29922":""}"></span>${d.loading?"loading older runs · ":""}${d.running.length} bots running · ${new Date(d.updated*1000).toLocaleTimeString()}${old.map(([s,t])=>` · <b class="neg">${esc(SERVICE[s]||s)}: nothing new since ${day(t)}, ${clock(t)}</b>`).join("")}`);render()}

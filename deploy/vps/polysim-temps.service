@@ -1,0 +1,21 @@
+[Unit]
+Description=Paper bots for the daily temperature markets (polysim-temps)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=-__REPO__/data/temps.env
+ExecStart=__VENV__/bin/polysim-temps --out data/paper-temps $TEMPS_ARGS
+Restart=on-failure
+RestartSec=60
+# one look a minute at up to 4,500 books, and nothing here is won by speed
+Nice=12
+CPUQuota=30%
+MemoryMax=300M
+StandardOutput=append:__REPO__/data/temps.log
+StandardError=append:__REPO__/data/temps.log
+
+[Install]
+WantedBy=multi-user.target

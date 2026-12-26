@@ -35,6 +35,7 @@ polysim-side = "polysim.side:main"
 polysim-slow = "polysim.slow:main"
 polysim-rewards = "polysim.rewards:main"
 polysim-tweets = "polysim.tweets:main"
+polysim-temps = "polysim.temps:main"
 polysim-pack = "polysim.pack:main"
 polysim-wallets = "polysim.wallets:main"
 polysim-fillalign = "polysim.fillalign:main"
@@ -47,7 +48,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-polysim = ["*.html"]
+polysim = ["*.html", "*.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
