@@ -1,6 +1,6 @@
 """Fifteen months of day-old forecasts with clouds, wind and moisture, and the airports' reports of the same time: to learn on which kind of day the models are wrong, and where.
 (on the server, in ~/polymarket-terminal)
-wxmos.py OUT reports              routine reports from Iowa's archive: OUT/rep-ICAO.json.gz = [[time, temperature (tenths C), dew point (C), wind from, wind (kt), clouds (0..8)], ...]
+wxmos.py OUT reports              all reports from Iowa's archive (outside the US it files half of the routine ones as special: tell them apart by their minute): OUT/rep-ICAO.json.gz = [[time, temperature (tenths C), dew point (C), wind from, wind (kt), clouds (0..8)], ...]
 wxmos.py OUT probe                which models and variables the archive of earlier runs has, one airport, ten days
 wxmos.py OUT forecasts MODEL...   OUT/MODEL-ICAO.json.gz = {"t0": first hour, "v": {variable: [every hour]}}; waits so that no more than RATE calls an hour are used; resumes"""
 import csv, gzip, io, json, re, sys, time, urllib.error, urllib.parse, urllib.request
@@ -42,7 +42,7 @@ def reports():
         if p.exists(): continue
         try:
             (y1, m1, d1), (y2, m2, d2) = A.split("-"), "2026-10-02".split("-")
-            b = get(IEM, {"station": s[1:] if s[0] == "K" else s, "data": "metar", "year1": y1, "month1": m1, "day1": d1, "year2": y2, "month2": m2, "day2": d2, "tz": "Etc/UTC", "format": "onlycomma", "latlon": "no", "report_type": 3}, raw=True)
+            b = get(IEM, {"station": s[1:] if s[0] == "K" else s, "data": "metar", "year1": y1, "month1": m1, "day1": d1, "year2": y2, "month2": m2, "day2": d2, "tz": "Etc/UTC", "format": "onlycomma", "latlon": "no", "report_type": [3, 4]}, raw=True)
             rows = []
             for r in csv.DictReader(io.StringIO(b)):
                 try: t = int(datetime.strptime(r["valid"], "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc).timestamp())
