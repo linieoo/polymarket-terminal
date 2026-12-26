@@ -5,7 +5,7 @@ linie: "come through each and every bot's trade and find when they lost and won 
 
 Order: `load.py FOLDER` (one row per buy, one per position), `fastbuys.py`, `slowtape.py`, `results.py`, `entries.py`, `slowlater.py`, then
 
-- **bot by bot**: `perbot.py`, `hlist.py` (every window of one fast bot), `cut.py` (by price, side, coin, hour), `cross.py`, `hedge.py`, `volhours.py` (who wins when the others lose), `twice.py`.
+- **bot by bot**: `perbot.py`, `hlist.py` (every window of one fast bot), `cut.py` (by price, side, coin, hour), `cross.py`, `hedge.py`, `volhours.py` (who wins when the others lose), `twice.py`, `sales.py` (what a share was worth after an early sale).
 - **h bots**: `hcut.py`, `hdeep.py`, `later.py`, `later2.py`, `h_cells.py`, `h_size.py`, `h_size2.py`.
 - **g bots**: `gdeep.py`, `gedge.py`, `glater.py`, `g_past.py`, `g_feat.py`, `g_f6.py`, `g_when.py`, `g_size.py`.
 - **v bots**: `cells.py`, `cells2.py`, `past_cells.py`, `v8w_when.py`, `hedge_past.py`, `v12past*.py`; rules tried with `../1225-judge/realbot25.py` and `sets-*.json`.
