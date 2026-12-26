@@ -534,7 +534,10 @@ side and five minutes). Scripts: `analysis-data`, `analysis/1226-everytrade`. A 
 - **Gaps under 4c are not real**, in no kind of market.
 - **From 4 to 5c on they are real in one place only: the side that is ahead (50c or more) in the 1-hour windows (+4.3c after 15 minutes, t 3.6) and in the 4-hour windows (+4.4c, t 3.2; +9.0c at the end).**
 - At noon and at the strikes of every full hour the side that is ahead gets nothing: that half of v35 and v35b is why they lose.
-- **Selling at our fair price** gives away what the good buys earn, for the sixth day in a row (v17, v31, v15, v6, v9).
+- **Selling at our fair price costs a little, about 1.5c a share** once the coin's own move is taken out (5,496 early sales, `sales.py`: worth +1.2c more after 15 minutes, t 1.8, +1.5c after 30, t 2.1; shares under
+  50c +3.1c, t 4.7). In plain dollars it goes both ways, because it is a bet on the coin turning back: 22 to 26 December −$9,395, +4,598, −4,599, +2,418, +558, together −$6,905 for 26 bots (results known for 86 % of
+  the positions). It cost v28, v30, v31 and v32 $900 to $1,300 each and saved v9 and v15b about $1,000 each. For the side that is ahead in the 1-hour and 4-hour windows holding is clearly better (v36 on the books +394, +482, sold
+  +162, +125), for the long shots it is the same.
 - **v8w lives from its long shots.** Its rule on the books: strikes bought at 5 to 30c +$1,226 (5 seconds late +$967), everything dearer nothing. Most of it came on 22 December, when Bitcoin ran. Bigger gaps
   don't help it (6c +485, +2; 8c +14, −94). On the trades of the past month the long shots at 15 to 30c made +28 % of the money (t 1.3): likely, not proven.
 - **v12b can lose everything in one noon.** Its four noons so far: +469, +103, −260, +514. On 50 past noons its worst one costs $378 to $1,444. v16b has the same idea with smaller orders and sells sooner: +57 to +67 a day, worst noon
@@ -545,7 +548,7 @@ What comes of it (real bot code on the books of 22 to 26 December, at once | 5 s
 | rule | result | |
 | --- | --- | --- |
 | **v36**: only the side that is ahead in 1-hour and 4-hour windows, from 5c on, held | +394, +482 | with `grow` +380, +571 |
-| **v8l**: v8w's shares at 5 to 30c, held | +1,288, +1,037 | no losing day |
+| **v8l**: v8w's shares at 5 to 30c, held | +1,288, +1,037 | by day +1,083, +79, −15, +15, +126 |
 | **v37**: both on one balance, $160 at most on one end | +1,491, +1,361 | by day +1,222, +166, +12, +47, +44; its cash never fell under $890 |
 
 The two halves of v37 don't lose at the same time: the side that is ahead wins in calm hours, the long shots when a coin runs.
