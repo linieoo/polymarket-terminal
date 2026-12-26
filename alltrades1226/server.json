@@ -1,0 +1,850 @@
+{
+ "uptime": " 13:49:37 up 5 days,  1:57,  3 users,  load average: 4.97, 4.05, 2.95\n",
+ "free -m": "               total        used        free      shared  buff/cache   available\nMem:            3915        1851        1585           1         752        2063\nSwap:            511         511           0\n",
+ "df -h /": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/vda2       197G   49G  139G  26% /\n",
+ "cat /proc/pressure/cpu /proc/pressure/io /proc/pressure/memory": "some avg10=34.20 avg60=49.28 avg300=50.73 total=272429282393\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\nsome avg10=2.73 avg60=0.81 avg300=0.34 total=1982601768\nfull avg10=1.45 avg60=0.29 avg300=0.05 total=424485093\nsome avg10=0.10 avg60=1.13 avg300=0.73 total=140367911\nfull avg10=0.06 avg60=0.54 avg300=0.30 total=77267455\n",
+ "systemctl list-units 'polysim*' --no-pager --no-legend": "  polysim-chatgpt-btc.service loaded active running ChatGPT BTC paper shadows and private scoreboard\n  polysim-dash-tunnel.service loaded active running Cloudflare quick tunnel to the polysim dashboard (login required)\n  polysim-dashboard.service   loaded active running polysim live paper P&L dashboard (<ip>:8787, shared only through the login tunnel)\n  polysim-far.service         loaded active running Paper bots for coin markets days before their end (polysim-slow, second process)\n  polysim-lagwatch.service    loaded active running /root/lagwatch.sh\n  polysim-paper.service       loaded active running Live paper trading of the strategy bots (polysim-paper)\n  polysim-prices.service      loaded active running BTC reference price recorder (polysim-record-prices: Coinbase, Binance, Gamma, Gravia/Chainlink)\n  polysim-record.service      loaded active running Polymarket market feed recorder (polysim-record)\n  polysim-rewards.service     loaded active running Paper bots for liquidity rewards in small markets (polysim-rewards)\n  polysim-side.service        loaded active running Data for Elon Musk post-count and temperature markets (polysim-side collect)\n  polysim-slow.service        loaded active running Paper bots for slow Bitcoin/Ether markets, above and between (polysim-slow)\n  polysim-tweets.service      loaded active running Paper bots for the post-count markets of Elon Musk and Donald Trump (polysim-tweets)\n  polysim-wallets.service     loaded active running Every trade in the open BTC Up/Down windows from the Data API (polysim-wallets live)\n  polysim-pack.timer          loaded active waiting Hourly packing of finished market hours\n  polysim-prune.timer         loaded active waiting Hourly prune of copied recordings\n  polysim-wx-daily.timer      loaded active waiting Weather collection slots and retries for unfinished batches\n  polysim-wx-depth.timer      loaded active waiting Check for cities reaching 15:00 local time\n  polysim-wx-queue.timer      loaded active waiting Check weather queue sample windows\n",
+ "ps -eo ni,pcpu,pmem,rss,etime,args --sort=-pcpu | head -25": " NI %CPU %MEM   RSS     ELAPSED COMMAND\n 19  100  0.1  4488       00:00 ps -eo ni,pcpu,pmem,rss,etime,args --sort=-pcpu\n 10 43.8  6.0 243244 3-14:23:55 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-paper --price-relay <ip>:47100 --out data/paper --param a1fav.whole_cents=1 --bot polysim.strategy.bots:SpotMoveTaker=f4g --param f4g.series=5m --param f4g.from_s_5m=240 --param f4g.to_s_5m=285 --param f4g.min_move_bp=3 --param f4g.need_leader=1 --param f4g.min_ask=0.60 --param f4g.max_ask=0.90 --param f4g.ref=k --param f4g.max_src_age_ms=2000 --param f4g.max_book_age_ms=3000 --param f4g.usd=20 --param f4g.features_ms=0 --isolated --bot polysim.strategy.bots:TwapTaker=a1 --bot polysim.strategy.bots:TwapTaker=a1fav --param a1fav.min_price=0.5 --param a1fav.max_price=0.8 --bot polysim.strategy.bots:SpotMoveTaker=f1s --param f1s.series=5m --param f1s.min_move_bp=10 --bot polysim.strategy.bots:SpotMoveTaker=f1sx --param f1sx.series=5m --param f1sx.min_move_bp=10 --param f1sx.ref=k --param f1sx.min_ask=0.35 --param f1sx.max_ask=0.72 --param f1sx.max_src_age_ms=2000 --param f1sx.max_book_age_ms=3000 --bot polysim.strategy.bots:SpotMoveTaker=f3 --param f3.from_s_15m=300 --param f3.to_s_15m=600 --param f3.min_move_bp=10 --param f3.max_move_bp=50 --param f3.hold_ms=60000 --param f3.max_spread=0.02 --param f3.min_ask=0.3 --param f3.max_ask=0.65 --bot polysim.strategy.bots:SpotMoveTaker=f3x --param f3x.from_s_15m=300 --param f3x.to_s_15m=600 --param f3x.min_move_bp=10 --param f3x.max_move_bp=50 --param f3x.hold_ms=60000 --param f3x.max_spread=0.02 --param f3x.min_ask=0.3 --param f3x.max_ask=0.65 --param f3x.max_src_age_ms=2000 --param f3x.max_book_age_ms=3000 --bot polysim.strategy.bots:SpotMoveTaker=f3k --param f3k.from_s_15m=300 --param f3k.to_s_15m=600 --param f3k.min_move_bp=10 --param f3k.max_move_bp=50 --param f3k.hold_ms=60000 --param f3k.max_spread=0.02 --param f3k.min_ask=0.3 --param f3k.max_ask=0.65 --param f3k.max_src_age_ms=2000 --param f3k.max_book_age_ms=3000 --param f3k.ref=k --bot polysim.strategy.bots:SpotMoveTaker=f3s --param f3s.series=5m --param f3s.from_s_5m=120 --param f3s.to_s_5m=220 --param f3s.min_move_bp=8 --param f3s.max_move_bp=40 --param f3s.hold_ms=30000 --param f3s.max_spread=0.02 --param f3s.min_ask=0.35 --param f3s.max_ask=0.65 --param f3s.max_src_age_ms=2000 --param f3s.max_book_age_ms=3000 --bot polysim.strategy.bots:SpotMoveTaker=f4 --param f4.series=5m --param f4.from_s_5m=285 --param f4.to_s_5m=295 --param f4.min_move_bp=2 --param f4.need_leader=1 --param f4.min_ask=0.5 --param f4.max_ask=0.95 --bot polysim.strategy.bots:SpotMoveTaker=f4e --param f4e.series=5m --param f4e.from_s_5m=240 --param f4e.to_s_5m=280 --param f4e.min_move_bp=5 --param f4e.need_leader=1 --param f4e.min_ask=0.60 --param f4e.max_ask=0.90 --param f4e.ref=k --param f4e.max_src_age_ms=2000 --param f4e.max_book_age_ms=3000 --param f4e.usd=20 --bot polysim.strategy.bots:TwapTaker=s1 --param s1.only_last_s=150 --param s1.min_price=0.80 --param s1.max_price=0.95 --param s1.edge_min=0.03 --param s1.need_exact_k=1 --param s1.size_mode=flat --param s1.max_order_usd=20 --param s1.max_window_usd=20 --bot polysim.strategy.bots:LockTaker=l1 --bot polysim.strategy.bots:ChainArb=c3r --param c3r.rv=0 --param c3r.band_w=0 --bot polysim.strategy.bots:ChainArb=c3b --param c3b.rv=0 --param c3b.band_w=1 --param c3b.lock_edge_min=0.02 --param c3b.max_pair_loss=0.04 --bot polysim.strategy.bots:ChainArb=c3h --param c3h.rv=0 --param c3h.band_w=0.6 --param c3h.lock_edge_min=0.01 --param c3h.max_pair_loss=0.03 --param a1fav.features_ms=0 --param f1s.features_ms=0 --param f1sx.features_ms=0 --param f3.features_ms=0 --param f3x.features_ms=0 --param f3k.features_ms=0 --param f3s.features_ms=0 --param f4.features_ms=0 --param f4e.features_ms=0 --param s1.features_ms=0 --param l1.features_ms=0 --param c3b.features_ms=0 --param c3h.features_ms=0 --bot polysim.strategy.bots:LockTaker=g1 --param g1.skip_us_open=1 --param g1.sigma_floor=4e-5 --param g1.exit_for_ms=3000 --param g1.vol_model=2 --param g1.spot_lead=1 --param g1.twap_err0=1 --param g1.z_min=2 --param g1.exit_z=-0.5 --param g1.eval_ms=100 --bot polysim.strategy.bots:LockTaker=g2 --param g2.skip_us_open=1 --param g2.sigma_floor=4e-5 --param g2.exit_for_ms=3000 --param g2.vol_model=2 --param g2.spot_lead=1 --param g2.twap_err0=1 --param g2.z_min=2 --param g2.exit_z=-0.5 --param g2.eval_ms=100 --param g2.min_secs_left=10 --param g2.max_secs_left=240 --param g2.features_ms=0 --bot polysim.strategy.bots:LockTaker=g6 --param g6.skip_us_open=1 --param g6.sigma_floor=4e-5 --param g6.vol_model=2 --param g6.spot_lead=1 --param g6.twap_err0=1 --param g6.usd=50 --param g6.z_min=1.5 --param g6.z_min_95=1.75 --param g6.z_min_98=2 --param g6.min_ask=0.80 --param g6.max_ask=0.99 --param g6.min_secs_left=10 --param g6.max_secs_left=240 --param g6.exit_z=-0.5 --param g6.exit_for_ms=3000 --param g6.eval_ms=100 --param g6.features_ms=0 --bot polysim.strategy.bots:LockTaker=g7 --param g7.skip_us_open=1 --param g7.sigma_floor=4e-5 --param g7.vol_model=2 --param g7.spot_lead=1 --param g7.twap_err0=1 --param g7.usd=50 --param g7.z_min=1.5 --param g7.z_min_95=1.75 --param g7.z_min_98=2 --param g7.min_ask=0.80 --param g7.max_ask=0.98 --param g7.min_secs_left=10 --param g7.max_secs_left=240 --param g7.exit_z=-0.5 --param g7.exit_for_ms=3000 --param g7.eval_ms=100 --param g7.features_ms=0 --param g7.z_for_ms=3000 --bot polysim.strategy.bots:LockTaker=g8 --param g8.vol_model=2 --param g8.spot_lead=1 --param g8.twap_err0=1 --param g8.sigma_floor=4e-5 --param g8.usd=50 --param g8.z_min=1.5 --param g8.z_min_95=1.75 --param g8.z_min_98=2 --param g8.min_ask=0.80 --param g8.max_ask=0.98 --param g8.min_secs_left=10 --param g8.max_secs_left=240 --param g8.exit_z=-0.5 --param g8.exit_for_ms=3000 --param g8.skip_us_open=1 --param g8.eval_ms=100 --param g8.features_ms=0 --bot polysim.strategy.bots:LockTaker=g8b --param g8b.vol_model=2 --param g8b.spot_lead=1 --param g8b.twap_err0=1 --param g8b.sigma_floor=4e-5 --param g8b.usd=250 --param g8b.z_min=1.5 --param g8b.z_min_95=1.75 --param g8b.z_min_98=2 --param g8b.min_ask=0.80 --param g8b.max_ask=0.98 --param g8b.min_secs_left=10 --param g8b.max_secs_left=240 --param g8b.exit_z=-0.5 --param g8b.exit_for_ms=3000 --param g8b.skip_us_open=1 --param g8b.eval_ms=100 --param g8b.features_ms=0 --bot polysim.strategy.bots:LockTaker=g9 --param g9.vol_model=2 --param g9.spot_lead=1 --param g9.twap_err0=1 --param g9.sigma_floor=4e-5 --param g9.usd=50 --param g9.z_min=1.5 --param g9.z_min_95=1.75 --param g9.z_min_98=2 --param g9.min_ask=0.80 --param g9.max_ask=0.98 --param g9.min_secs_left=10 --param g9.max_secs_left=240 --param g9.exit_z=-0.5 --param g9.exit_for_ms=3000 --param g9.skip_us_open=1 --param g9.eval_ms=100 --param g9.features_ms=0 --param g9.exit_bid=0.5 --series 5m,15m,1h,4h --bot polysim.strategy.bots:LockTaker=h1 --param h1.series=1h,4h --param h1.z_min=1.5 --param h1.z_min_95=1.75 --param h1.z_min_98=2 --param h1.min_secs_left=10 --param h1.max_secs_left=240 --param h1.min_ask=0.8 --param h1.max_ask=0.98 --param h1.usd=50 --param h1.vol_model=2 --param h1.spot_lead=1 --param h1.twap_err0=1 --param h1.sigma_floor=4e-5 --param h1.skip_us_open=1 --param h1.exit_z=-0.5 --param h1.exit_for_ms=3000 --param h1.z_for_ms=3000 --param h1.max_book_age_ms=20000 --param h1.features_ms=10000 --param h1.hold_log_ms=60000 --bot polysim.strategy.bots:LockTaker=h2 --param h2.series=1h,4h --param h2.z_min=0.5 --param h2.value_edge=0.01 --param h2.min_secs_left=10 --param h2.max_secs_left=240 --param h2.min_ask=0.5 --param h2.max_ask=0.98 --param h2.usd=50 --param h2.vol_model=2 --param h2.spot_lead=1 --param h2.twap_err0=1 --param h2.sigma_floor=4e-5 --param h2.skip_us_open=1 --param h2.max_book_age_ms=20000 --param h2.features_ms=0 --param h2.hold_log_ms=60000 --bot polysim.strategy.bots:LockTaker=h2b --param h2b.series=1h,4h --param h2b.z_min=0.5 --param h2b.value_edge=0.01 --param h2b.min_secs_left=10 --param h2b.max_secs_left=240 --param h2b.min_ask=0.5 --param h2b.max_ask=0.98 --param h2b.usd=250 --param h2b.vol_model=2 --param h2b.spot_lead=1 --param h2b.twap_err0=1 --param h2b.sigma_floor=4e-5 --param h2b.skip_us_open=1 --param h2b.max_book_age_ms=20000 --param h2b.features_ms=0 --param h2b.hold_log_ms=60000 --bot polysim.strategy.bots:LockTaker=h3 --param h3.series=1h --param h3.slow_fair=1 --param h3.value_edge=0.02 --param h3.z_min=0 --param h3.min_ask=0.5 --param h3.max_ask=0.98 --param h3.min_secs_left=420 --param h3.max_secs_left=3000 --param h3.usd=50 --param h3.vol_model=2 --param h3.spot_lead=1 --param h3.twap_err0=1 --param h3.sigma_floor=4e-5 --param h3.max_book_age_ms=20000 --param h3.hold_log_ms=60000 --param h3.features_ms=0 --bot polysim.strategy.bots:LockTaker=h3b --param h3b.series=1h --param h3b.slow_fair=1 --param h3b.value_edge=0.02 --param h3b.z_min=0 --param h3b.min_ask=0.5 --param h3b.max_ask=0.98 --param h3b.min_secs_left=420 --param h3b.max_secs_left=3000 --param h3b.usd=250 --param h3b.vol_model=2 --param h3b.spot_lead=1 --param h3b.twap_err0=1 --param h3b.sigma_floor=4e-5 --param h3b.max_book_age_ms=20000 --param h3b.hold_log_ms=60000 --param h3b.features_ms=0 --bot polysim.strategy.bots:LockTaker=h4 --param h4.series=1h --param h4.slow_fair=1 --param h4.value_edge=0.03 --param h4.z_min=0 --param h4.min_ask=0.5 --param h4.max_ask=0.98 --param h4.min_secs_left=420 --param h4.max_secs_left=3000 --param h4.usd=50 --param h4.vol_model=2 --param h4.spot_lead=1 --param h4.twap_err0=1 --param h4.sigma_floor=4e-5 --param h4.max_book_age_ms=20000 --param h4.hold_log_ms=60000 --param h4.features_ms=0 --bot polysim.strategy.bots:LockTaker=g10 --param g10.vol_model=2 --param g10.spot_lead=1 --param g10.twap_err0=1 --param g10.sigma_floor=4e-5 --param g10.usd=50 --param g10.z_min=1.5 --param g10.z_min_95=1.75 --param g10.z_min_98=2 --param g10.min_ask=0.80 --param g10.max_ask=0.98 --param g10.min_secs_left=10 --param g10.max_secs_left=240 --param g10.exit_z=-0.5 --param g10.exit_for_ms=3000 --param g10.skip_us_open=1 --param g10.eval_ms=100 --param g10.features_ms=0 --param g10.value_edge=0.015 --bot polysim.strategy.bots:LockTaker=h5 --param h5.series=1h --param h5.slow_fair=1 --param h5.value_edge=0.03 --param h5.z_min=0 --param h5.min_ask=0.5 --param h5.max_ask=0.98 --param h5.min_secs_left=240 --param h5.max_secs_left=3000 --param h5.usd=20 --param h5.vol_model=2 --param h5.spot_lead=1 --param h5.twap_err0=1 --param h5.sigma_floor=4e-5 --param h5.max_book_age_ms=20000 --param h5.hold_log_ms=60000 --param h5.features_ms=0 --param h5.max_buys=5 --param h5.rebuy_ms=300000 --bot polysim.strategy.bots:LockTaker=h6 --param h6.series=1h --param h6.slow_fair=1 --param h6.value_edge=0.05 --param h6.z_min=0 --param h6.min_ask=0.5 --param h6.max_ask=0.98 --param h6.min_secs_left=240 --param h6.max_secs_left=3000 --param h6.usd=40 --param h6.vol_model=2 --param h6.spot_lead=1 --param h6.twap_err0=1 --param h6.sigma_floor=4e-5 --param h6.max_book_age_ms=20000 --param h6.hold_log_ms=60000 --param h6.features_ms=0 --param h6.max_buys=5 --param h6.rebuy_ms=300000 --bot polysim.strategy.bots:LockTaker=h7 --param h7.series=1h --param h7.slow_fair=1 --param h7.value_edge=0.03 --param h7.z_min=0 --param h7.min_ask=0.5 --param h7.max_ask=0.98 --param h7.min_secs_left=240 --param h7.max_secs_left=3000 --param h7.usd=20 --param h7.vol_model=2 --param h7.spot_lead=1 --param h7.twap_err0=1 --param h7.sigma_floor=4e-5 --param h7.max_book_age_ms=20000 --param h7.hold_log_ms=60000 --param h7.features_ms=0 --param h7.max_buys=5 --param h7.rebuy_ms=300000 --param h7.sell_edge=0 --bot polysim.strategy.bots:LockTaker=h8 --param h8.series=1h --param h8.slow_fair=1 --param h8.value_edge=0.05 --param h8.z_min=0 --param h8.min_ask=0.3 --param h8.max_ask=0.9 --param h8.min_secs_left=240 --param h8.max_secs_left=3000 --param h8.usd=20 --param h8.vol_model=2 --param h8.spot_lead=1 --param h8.twap_err0=1 --param h8.sigma_floor=4e-5 --param h8.max_book_age_ms=20000 --param h8.hold_log_ms=60000 --param h8.features_ms=0 --param h8.max_buys=5 --param h8.rebuy_ms=300000 --param h8.sell_edge=0 --param h8.both_sides=1 --bot polysim.strategy.bots:LockTaker=g8f --param g8f.vol_model=2 --param g8f.spot_lead=1 --param g8f.twap_err0=1 --param g8f.sigma_floor=4e-5 --param g8f.usd=50 --param g8f.z_min=1.5 --param g8f.z_min_95=1.75 --param g8f.z_min_98=2 --param g8f.min_ask=0.80 --param g8f.max_ask=0.98 --param g8f.min_secs_left=10 --param g8f.max_secs_left=240 --param g8f.exit_z=-0.5 --param g8f.exit_for_ms=3000 --param g8f.skip_us_open=1 --param g8f.eval_ms=100 --param g8f.features_ms=0 --param g8f.max_book_age_ms=500\n -5 22.7  1.1 47668  4-10:54:32 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-record --out data/raw --series 5m,15m,1h,4h\n 19 19.3  0.6 24820       04:25 /root/polysim-venv/bin/python /root/study/1226-everytrade/cutall.py /root/study/1226-everytrade/out\n 10 17.5  3.7 150972   17:48:52 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-slow --out data/paper-slow --delay 0.3 --bot v1 --bot v2 --param v2.exit_edge=0 --bot v3 --param v3.min_hours=48 --param v3.edge_min=0.04 --bot v4 --param v4.coins=btc,eth,sol,xrp --param v4.min_hours=0.25 --param v4.max_hours=2 --param v4.max_price=0.98 --param v4.max_exposure=40 --bot v4b --param v4b.coins=btc,eth,sol,xrp --param v4b.min_hours=0.25 --param v4b.max_hours=2 --param v4b.max_price=0.98 --param v4b.max_exposure=200 --param v4b.usd=200 --param v4b.max_end_usd=600 --param v4b.sweep=1 --bot v4c --param v4c.coins=btc,eth,sol,xrp --param v4c.min_hours=0.25 --param v4c.max_hours=2 --param v4c.max_price=0.98 --param v4c.max_exposure=40 --param v4c.exit_edge=0 --bot v5 --param v5.coins=btc,eth,sol,xrp --param v5.min_hours=0.25 --param v5.max_hours=3 --param v5.min_price=0.3 --param v5.max_price=0.95 --param v5.edge_min=0.04 --param v5.max_exposure=60 --param v5.max_buys=5 --param v5.max_end_usd=200 --param v5.exit_edge=0 --bot v5h --param v5h.coins=btc,eth,sol,xrp --param v5h.min_hours=0.25 --param v5h.max_hours=3 --param v5h.min_price=0.3 --param v5h.max_price=0.95 --param v5h.edge_min=0.04 --param v5h.max_exposure=60 --param v5h.max_buys=5 --param v5h.max_end_usd=200 --bot v6 --param v6.coins=eth,sol,xrp --param v6.kinds=1h --param v6.min_hours=0.067 --param v6.max_hours=0.83 --param v6.min_price=0.3 --param v6.max_price=0.9 --param v6.edge_min=0.04 --param v6.max_exposure=300 --param v6.max_buys=5 --param v6.rebuy_min=5 --param v6.max_end_usd=100 --param v6.exit_edge=0 --bot v7 --param v7.coins=btc --param v7.kinds=4h --param v7.min_hours=0.13 --param v7.max_hours=3 --param v7.min_price=0.3 --param v7.max_price=0.9 --param v7.edge_min=0.04 --param v7.max_exposure=300 --param v7.max_buys=5 --param v7.rebuy_min=5 --param v7.max_end_usd=100 --param v7.exit_edge=0 --bot v5s --param v5s.coins=btc,eth,sol,xrp --param v5s.min_hours=0.25 --param v5s.max_hours=3 --param v5s.min_price=0.3 --param v5s.max_price=0.95 --param v5s.edge_min=0.04 --param v5s.usd_top=60 --param v5s.max_exposure=150 --param v5s.max_buys=5 --param v5s.max_end_usd=500 --param v5s.exit_edge=0 --bot v8 --param v8.coins=btc,eth --param v8.kinds=strikes --param v8.min_hours=0.067 --param v8.max_hours=1.9 --param v8.min_price=0.3 --param v8.max_price=0.95 --param v8.edge_min=0.03 --param v8.usd=20 --param v8.usd_top=60 --param v8.sweep=1 --param v8.max_exposure=400 --param v8.max_buys=5 --param v8.rebuy_min=5 --param v8.max_end_usd=300 --param v8.exit_edge=0 --bot v8w --param v8w.coins=btc,eth --param v8w.kinds=strikes --param v8w.min_hours=0.067 --param v8w.max_hours=1.9 --param v8w.min_price=0.05 --param v8w.max_price=0.95 --param v8w.edge_min=0.04 --param v8w.usd=20 --param v8w.usd_top=40 --param v8w.sweep=1 --param v8w.max_exposure=400 --param v8w.max_buys=5 --param v8w.rebuy_min=5 --param v8w.max_end_usd=300 --param v8w.exit_edge=0 --bot v9 --param v9.coins=btc,eth,sol,xrp --param v9.kinds=noon,strikes,1h,4h --param v9.by_kind=1h:0.067:0.83,4h:0.13:3,strikes:0.067:1.9:btc+eth --param v9.min_hours=0.25 --param v9.max_hours=3 --param v9.min_price=0.3 --param v9.max_price=0.95 --param v9.edge_min=0.04 --param v9.usd=20 --param v9.usd_top=60 --param v9.sweep=1 --param v9.max_exposure=400 --param v9.max_buys=5 --param v9.rebuy_min=5 --param v9.max_end_usd=300 --param v9.exit_edge=0 --bot v9s --param v9s.coins=btc,eth,sol,xrp --param v9s.kinds=noon,strikes,1h,4h --param v9s.by_kind=1h:0.067:0.83,4h:0.13:3,strikes:0.067:1.9:btc+eth --param v9s.min_hours=0.25 --param v9s.max_hours=3 --param v9s.min_price=0.3 --param v9s.max_price=0.95 --param v9s.edge_min=0.04 --param v9s.usd=20 --param v9s.usd_top=60 --param v9s.sweep=1 --param v9s.max_exposure=400 --param v9s.max_buys=5 --param v9s.rebuy_min=5 --param v9s.max_end_usd=300 --param v9s.exit_edge=0 --param v9s.wait_s=1 --bot v12 --param v12.coins=btc,eth,sol,xrp --param v12.min_hours=0.17 --param v12.max_hours=12 --param v12.rest_buy=0.05 --param v12.max_buys=10 --param v12.rebuy_min=1 --param v12.max_exposure=100 --param v12.max_end_usd=600 --param v12.edge_min=1 --param v12.rest_sell=0.02 --bot v12b --param v12b.coins=btc,eth,sol,xrp --param v12b.min_hours=0.17 --param v12b.max_hours=12 --param v12b.rest_buy=0.05 --param v12b.usd=50 --param v12b.max_buys=10 --param v12b.rebuy_min=1 --param v12b.max_exposure=250 --param v12b.max_end_usd=1000 --param v12b.edge_min=1 --param v12b.rest_sell=0.02 --bot v13 --param v13.coins=btc,eth,sol,xrp --param v13.min_hours=0.25 --param v13.max_hours=12 --param v13.min_price=0.2 --param v13.max_price=0.95 --param v13.edge_min=0.04 --param v13.max_exposure=100 --param v13.max_buys=5 --param v13.max_end_usd=400 --param v13.exit_edge=0.02 --param v13.rest_sell=0.02 --bot v14 --param v14.coins=btc,eth,sol,xrp --param v14.min_hours=0.25 --param v14.max_hours=12 --param v14.min_price=0.2 --param v14.max_price=0.95 --param v14.edge_min=0.04 --param v14.max_buys=5 --param v14.rebuy_min=5 --param v14.rest_buy=0.05 --param v14.exit_edge=0.02 --param v14.rest_sell=0.02 --param v14.max_exposure=80 --param v14.max_end_usd=900 --bot v15 --param v15.coins=btc,eth,sol,xrp --param v15.kinds=noon,strikes,1h,4h --param v15.by_kind=1h:0.067:0.83,4h:0.13:3,strikes:0.067:1.9:btc+eth --param v15.min_hours=0.25 --param v15.max_hours=12 --param v15.min_price=0.3 --param v15.max_price=0.95 --param v15.edge_min=0.04 --param v15.sweep=1 --param v15.max_buys=5 --param v15.rebuy_min=5 --param v15.exit_edge=0 --param v15.rest_buy=0.05 --param v15.rest_sell=0.02 --param v15.rest_kinds=noon --param v15.usd=20 --param v15.usd_top=60 --param v15.max_exposure=400 --param v15.max_end_usd=500 --param v15.side_usd=60 --bot v15b --param v15b.coins=btc,eth,sol,xrp --param v15b.kinds=noon,strikes,1h,4h --param v15b.by_kind=1h:0.067:0.83,4h:0.13:3,strikes:0.067:1.9:btc+eth --param v15b.min_hours=0.25 --param v15b.max_hours=12 --param v15b.min_price=0.3 --param v15b.max_price=0.95 --param v15b.edge_min=0.04 --param v15b.sweep=1 --param v15b.max_buys=5 --param v15b.rebuy_min=5 --param v15b.exit_edge=0 --param v15b.rest_buy=0.05 --param v15b.rest_sell=0.02 --param v15b.rest_kinds=noon --param v15b.usd=50 --param v15b.usd_top=150 --param v15b.max_exposure=1000 --param v15b.max_end_usd=1000 --param v15b.side_usd=150 --bot v16 --param v16.coins=btc,eth,sol,xrp --param v16.min_hours=0.25 --param v16.max_hours=12 --param v16.min_price=0.2 --param v16.max_price=0.95 --param v16.edge_min=0.04 --param v16.usd=20 --param v16.side_usd=20 --param v16.max_buys=10 --param v16.rebuy_min=5 --param v16.rest_buy=0.05 --param v16.rest_sell=0.02 --param v16.exit_edge=0 --param v16.max_exposure=80 --param v16.max_end_usd=900 --bot v16b --param v16b.coins=btc,eth,sol,xrp --param v16b.min_hours=0.25 --param v16b.max_hours=12 --param v16b.min_price=0.2 --param v16b.max_price=0.95 --param v16b.edge_min=0.04 --param v16b.usd=50 --param v16b.side_usd=50 --param v16b.max_buys=10 --param v16b.rebuy_min=5 --param v16b.rest_buy=0.05 --param v16b.rest_sell=0.02 --param v16b.exit_edge=0 --param v16b.max_exposure=200 --param v16b.max_end_usd=1000 --bot v16c --param v16c.coins=btc,eth,sol,xrp --param v16c.min_hours=0.25 --param v16c.max_hours=12 --param v16c.min_price=0.2 --param v16c.max_price=0.95 --param v16c.edge_min=0.04 --param v16c.usd=100 --param v16c.side_usd=100 --param v16c.max_buys=10 --param v16c.rebuy_min=5 --param v16c.rest_buy=0.05 --param v16c.rest_sell=0.02 --param v16c.exit_edge=0 --param v16c.max_exposure=400 --param v16c.max_end_usd=1000 --bot v17 --param v17.coins=btc,eth,sol,xrp --param v17.kinds=noon,strikes,1h,4h --param v17.by_kind=1h:0.067:0.83,4h:0.13:3,strikes:0.067:1.9:btc+eth --param v17.min_hours=0.25 --param v17.max_hours=12 --param v17.min_price=0.15 --param v17.max_price=0.95 --param v17.edge_min=0.04 --param v17.usd=20 --param v17.side_usd=20 --param v17.sweep=1 --param v17.max_buys=10 --param v17.rebuy_min=5 --param v17.rest_buy=0.05 --param v17.rest_sell=0.02 --param v17.rest_kinds=noon --param v17.exit_edge=-0.01 --param v17.max_exposure=200 --param v17.max_end_usd=500 --bot v17b --param v17b.coins=btc,eth,sol,xrp --param v17b.kinds=noon,strikes,1h,4h --param v17b.by_kind=1h:0.067:0.83,4h:0.13:3,strikes:0.067:1.9:btc+eth --param v17b.min_hours=0.25 --param v17b.max_hours=12 --param v17b.min_price=0.15 --param v17b.max_price=0.95 --param v17b.edge_min=0.04 --param v17b.usd=50 --param v17b.side_usd=50 --param v17b.sweep=1 --param v17b.max_buys=10 --param v17b.rebuy_min=5 --param v17b.rest_buy=0.05 --param v17b.rest_sell=0.02 --param v17b.rest_kinds=noon --param v17b.exit_edge=-0.01 --param v17b.max_exposure=500 --param v17b.max_end_usd=1000 --bot v28 --param v28.coins=btc,eth,sol,xrp --param v28.kinds=noon,strikes,1h,4h --param v28.by_kind=1h:0.067:0.83,4h:0.13:3,strikes:0.067:1.9:btc+eth --param v28.min_hours=0.25 --param v28.max_hours=12 --param v28.min_price=0.15 --param v28.max_price=0.95 --param v28.edge_min=0.02 --param v28.usd=20 --param v28.side_usd=20 --param v28.sweep=1 --param v28.max_buys=10 --param v28.rebuy_min=5 --param v28.rest_buy=0.05 --param v28.rest_sell=0.02 --param v28.rest_kinds=noon --param v28.exit_edge=0 --param v28.max_exposure=200 --param v28.max_end_usd=500 --bot v30 --param v30.coins=btc,eth,sol,xrp --param v30.kinds=noon,strikes,1h,4h --param v30.by_kind=1h:0.067:0.83,4h:0.13:3,strikes:0.067:1.9:btc+eth --param v30.min_hours=0.25 --param v30.max_hours=12 --param v30.min_price=0.15 --param v30.max_price=0.95 --param v30.edge_min=0.02 --param v30.usd=20 --param v30.side_usd=20 --param v30.sweep=1 --param v30.max_buys=0 --param v30.rebuy_min=5 --param v30.rest_buy=0.05 --param v30.rest_sell=0.02 --param v30.rest_kinds=noon --param v30.exit_edge=0 --param v30.max_exposure=200 --param v30.max_end_usd=500 --param v30.spread_max=0.02 --bot v31 --param v31.coins=btc,eth,sol,xrp --param v31.kinds=noon,strikes,1h,4h --param v31.by_kind=1h:0.067:0.83,4h:0.13:3,strikes:0.067:1.9:btc+eth --param v31.min_hours=0.25 --param v31.max_hours=12 --param v31.min_price=0.15 --param v31.max_price=0.95 --param v31.edge_min=0.03 --param v31.usd=20 --param v31.side_usd=20 --param v31.sweep=1 --param v31.max_buys=10 --param v31.rebuy_min=5 --param v31.rest_buy=0.05 --param v31.rest_sell=0.02 --param v31.rest_kinds=noon --param v31.exit_edge=-0.01 --param v31.max_exposure=200 --param v31.max_end_usd=500 --param v31.usual=0.5 --bot v34 --param v34.coins=btc,eth,sol --param v34.kinds=noon,strikes,4h --param v34.by_kind=4h:0.13:3:btc:0.5,strikes:0.067:1.9:btc+eth:0.05 --param v34.min_hours=0.25 --param v34.max_hours=3 --param v34.min_price=0.5 --param v34.max_price=0.95 --param v34.edge_min=0.04 --param v34.usd=20 --param v34.side_usd=20 --param v34.sweep=1 --param v34.max_buys=10 --param v34.rebuy_min=5 --param v34.max_exposure=400 --param v34.max_end_usd=500 --bot v34b --param v34b.coins=btc,eth,sol --param v34b.kinds=noon,strikes,4h --param v34b.by_kind=4h:0.13:3:btc:0.5,strikes:0.067:1.9:btc+eth:0.05 --param v34b.min_hours=0.25 --param v34b.max_hours=3 --param v34b.min_price=0.5 --param v34b.max_price=0.95 --param v34b.edge_min=0.04 --param v34b.usd=50 --param v34b.side_usd=50 --param v34b.sweep=1 --param v34b.max_buys=10 --param v34b.rebuy_min=5 --param v34b.max_exposure=1000 --param v34b.max_end_usd=700 --bot v9h --param v9h.coins=btc,eth,sol,xrp --param v9h.kinds=noon,strikes,1h,4h --param v9h.by_kind=1h:0.067:0.83,4h:0.13:3,strikes:0.067:1.9:btc+eth --param v9h.min_hours=0.25 --param v9h.max_hours=3 --param v9h.min_price=0.3 --param v9h.max_price=0.95 --param v9h.edge_min=0.04 --param v9h.usd=20 --param v9h.usd_top=60 --param v9h.sweep=1 --param v9h.max_exposure=400 --param v9h.max_buys=0 --param v9h.rebuy_min=5 --param v9h.max_end_usd=300 --bot v35 --param v35.coins=btc,eth,sol,xrp --param v35.kinds=noon,strikes,1h,4h --param v35.by_kind=1h:0.067:0.83,4h:0.13:3,strikes:0.067:1.9:btc+eth --param v35.min_hours=0.25 --param v35.max_hours=3 --param v35.min_price=0.5 --param v35.max_price=0.95 --param v35.edge_min=0.04 --param v35.usd=20 --param v35.side_usd=20 --param v35.sweep=1 --param v35.max_buys=10 --param v35.rebuy_min=5 --param v35.max_exposure=400 --param v35.max_end_usd=500 --param v35.all_end_usd=160 --bot v35b --param v35b.coins=btc,eth,sol,xrp --param v35b.kinds=noon,strikes,1h,4h --param v35b.by_kind=1h:0.067:0.83,4h:0.13:3,strikes:0.067:1.9:btc+eth --param v35b.min_hours=0.25 --param v35b.max_hours=3 --param v35b.min_price=0.5 --param v35b.max_price=0.95 --param v35b.edge_min=0.04 --param v35b.usd=50 --param v35b.side_usd=50 --param v35b.sweep=1 --param v35b.max_buys=10 --param v35b.rebuy_min=5 --param v35b.max_exposure=1000 --param v35b.max_end_usd=700 --param v35b.all_end_usd=255\n 12 14.1  4.9 198004 3-14:33:38 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-slow --out data/paper-far --every 60 --look 0.5 --delay 0.3 --bot v23 --param v23.coins=btc,eth --param v23.kinds=noon,hit --param v23.by_kind=hit:0.1:2000 --param v23.min_hours=3 --param v23.max_hours=72 --param v23.min_price=0.1 --param v23.max_price=0.95 --param v23.edge_min=0.02 --param v23.usual=1 --param v23.usual_s=3600 --param v23.watch=1 --param v23.usd=20 --param v23.side_usd=20 --param v23.sweep=1 --param v23.max_buys=9999 --param v23.rebuy_min=1 --param v23.exit_edge=-0.01 --param v23.max_exposure=200 --param v23.max_end_usd=500 --bot v23b --param v23b.coins=btc,eth --param v23b.kinds=noon,hit --param v23b.by_kind=hit:0.1:2000 --param v23b.min_hours=3 --param v23b.max_hours=72 --param v23b.min_price=0.1 --param v23b.max_price=0.95 --param v23b.edge_min=0.02 --param v23b.usual=1 --param v23b.usual_s=3600 --param v23b.watch=1 --param v23b.usd=50 --param v23b.side_usd=50 --param v23b.sweep=1 --param v23b.max_buys=9999 --param v23b.rebuy_min=1 --param v23b.exit_edge=-0.01 --param v23b.max_exposure=500 --param v23b.max_end_usd=1000 --bot v24 --param v24.coins=btc,eth --param v24.kinds=noon,hit --param v24.by_kind=hit:0.1:2000 --param v24.min_hours=3 --param v24.max_hours=72 --param v24.min_price=0.1 --param v24.max_price=0.95 --param v24.edge_min=0.04 --param v24.usual=1 --param v24.usual_s=3600 --param v24.watch=1 --param v24.usd=20 --param v24.side_usd=20 --param v24.sweep=1 --param v24.max_buys=9999 --param v24.rebuy_min=1 --param v24.exit_edge=-0.01 --param v24.max_exposure=200 --param v24.max_end_usd=500 --bot v26 --param v26.coins=btc,eth --param v26.kinds=noon,hit --param v26.by_kind=hit:0.1:2000 --param v26.min_hours=3 --param v26.max_hours=72 --param v26.min_price=0.1 --param v26.max_price=0.95 --param v26.edge_min=0.02 --param v26.usual=1 --param v26.usual_s=3600 --param v26.watch=1 --param v26.usd=20 --param v26.side_usd=20 --param v26.sweep=1 --param v26.max_buys=9999 --param v26.rebuy_min=1 --param v26.exit_edge=0.01 --param v26.max_exposure=200 --param v26.max_end_usd=500 --bot v27 --param v27.coins=btc,eth --param v27.kinds=noon,hit --param v27.by_kind=hit:0.1:2000 --param v27.min_hours=3 --param v27.max_hours=72 --param v27.min_price=0.1 --param v27.max_price=0.95 --param v27.edge_min=0.02 --param v27.usual=1 --param v27.usual_s=14400 --param v27.watch=1 --param v27.usd=20 --param v27.side_usd=20 --param v27.sweep=1 --param v27.max_buys=9999 --param v27.rebuy_min=1 --param v27.exit_edge=-0.01 --param v27.max_exposure=200 --param v27.max_end_usd=500 --param v27.usual_curve=1\n 12  6.6  5.6 226592   18:01:19 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-rewards --out data/paper-rewards --bot r1 --param r1.usd=25 --param r1.back=0.4 --param r1.markets=36 --param r1.sell_min=0 --param r1.reserve=300 --bot r2 --param r2.usd=50 --param r2.back=0.2 --param r2.markets=18 --param r2.sell_min=0 --param r2.reserve=300 --bot r3 --param r3.usd=50 --param r3.back=0.4 --param r3.markets=18 --param r3.sell_min=0 --param r3.reserve=300 --bot r4 --param r4.usd=50 --param r4.back=0.7 --param r4.markets=18 --param r4.sell_min=0 --param r4.reserve=300 --bot r5 --param r5.usd=50 --param r5.back=0.4 --param r5.markets=18 --param r5.end_h=336 --param r5.volume_max=5000 --param r5.sell_min=0 --param r5.reserve=300 --bot r6 --param r6.usd=25 --param r6.back=0.2 --param r6.markets=36 --param r6.volume_max=500 --param r6.sell_min=0 --param r6.reserve=300 --bot r7 --param r7.usd=25 --param r7.back=0.2 --param r7.markets=36 --param r7.sell_min=0 --param r7.most=1 --bot r8 --param r8.usd=25 --param r8.back=0.2 --param r8.markets=36 --param r8.mid_min=0.03 --param r8.mid_max=0.15 --param r8.sell_min=0 --param r8.reserve=300 --bot r9 --param r9.usd=25 --param r9.back=0.2 --param r9.markets=36 --param r9.cover=50 --param r9.sell_min=0 --param r9.reserve=300 --bot r10 --param r10.usd=100 --param r10.back=0.4 --param r10.pay_min=2 --param r10.markets=0 --param r10.v_min=0.055 --param r10.most=1 --param r10.out=0.1 --param r10.sell_min=0 --param r10.reserve=1e9 --bot r11 --param r11.usd=25 --param r11.back=0.3 --param r11.pay_min=1 --param r11.markets=150 --param r11.v_min=0.055 --param r11.most=1 --param r11.out=0.1 --param r11.sell_min=0 --param r11.reserve=300 --bot r12 --param r12.usd=500 --param r12.back=0.4 --param r12.pay_min=4 --param r12.end_h=336 --param r12.markets=0 --param r12.v_min=0.055 --param r12.most=1 --param r12.out=0.1 --param r12.sell_min=0 --param r12.reserve=1e9 --bot r13 --param r13.usd=25 --param r13.back=0.4 --param r13.markets=36 --param r13.look_s=15 --param r13.sell_min=0 --param r13.reserve=300 --bot r14 --param r14.usd=50 --param r14.back=0.2 --param r14.markets=18 --param r14.look_s=15 --param r14.sell_min=0 --param r14.reserve=300 --bot r15 --param r15.usd=25 --param r15.back=0.3 --param r15.pay_min=1 --param r15.markets=150 --param r15.v_min=0.055 --param r15.most=1 --param r15.out=0.1 --param r15.sell_min=0 --param r15.reserve=300 --param r15.look_s=15 --bot r16 --param r16.usd=50 --param r16.back=0.2 --param r16.markets=75 --param r16.mid_max=0.3 --param r16.look_s=15 --param r16.sell_min=0 --param r16.reserve=300 --bot r17 --param r17.usd=25 --param r17.back=0.3 --param r17.pay_min=1 --param r17.markets=150 --param r17.v_min=0.055 --param r17.most=1 --param r17.out=0.1 --param r17.sell_min=0 --param r17.reserve=300 --param r17.mid_max=0.3 --param r17.look_s=15 --bot r18 --param r18.usd=25 --param r18.back=0.2 --param r18.pay_min=5 --param r18.markets=40 --param r18.most=1 --param r18.out=0.1 --param r18.sell_min=0 --param r18.reserve=300 --param r18.look_s=15 --bot r19 --param r19.usd=25 --param r19.back=0.4 --param r19.markets=36 --param r19.look_s=15 --param r19.volume_max=2000 --param r19.sell_min=0 --param r19.reserve=300 --bot r20 --param r20.bankroll=300 --param r20.usd=25 --param r20.back=0.5 --param r20.markets=24 --param r20.look_s=15 --param r20.volume_max=2000 --param r20.sell_min=0 --param r20.reserve=100\n 15  3.5  0.7 28888  5-01:47:01 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-wallets live --out /root/polymarket-terminal/data/wallets/live --every 3\n 15  3.2  3.6 144492 5-01:47:01 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-side collect --out data/side\n 15  2.8  5.2 209812      17:04 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-dashboard --paper-dir data/paper --port 8787 --since 20261217-161250 --steady data/paper-slow --steady data/paper-far --steady data/paper-rewards --steady data/paper-tweets\n 19  2.7  3.2 132132   23:41:34 /root/polysim-venv/bin/python /root/rewardtape.py /root/rewardtape15 --hours 48 --every 15 --list-min 10 --bots 130\n  0  1.0  0.6 25064  4-10:54:28 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-record-prices --out data/prices --relay <ip>:47100\n 19  0.8  0.4 17508  4-18:19:08 /usr/bin/python3 -B -u /opt/polysim-chatgpt-btc/service.py\n  0  0.8  0.2 10768  5-01:57:02 /usr/lib/systemd/systemd-resolved\n  -  0.4  0.9 38568  4-13:52:37 /root/polysim-venv/bin/python /root/research/slowbooks.py /root/slowbooks\n 12  0.3  1.1 47756  2-14:08:28 /root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-tweets --out data/paper-tweets --bot t1 --bot t2 --param t2.weight=0.5 --param t2.edge_min=0.02 --bot t3 --param t3.exit_edge=0.05 --bot t4 --param t4.sides=yes --param t4.edge_min=0.01 --param t4.edge_part=0.25 --bot t5 --param t5.usd=10 --param t5.max_buys=4 --bot t6 --param t6.who=trump --bot t7 --param t7.who=trump --param t7.exit_edge=0.05 --bot t8 --param t8.who=trump --param t8.weight=0.5 --param t8.edge_min=0.02 --bot t9 --param t9.edge_min=0.01 --param t9.edge_part=0.25 --param t9.exit_edge=0.05 --bot t10 --param t10.who=trump --param t10.edge_min=0.01 --param t10.edge_part=0.25 --param t10.exit_edge=0.05 --bot t11 --param t11.edge_min=0.01 --param t11.edge_part=0.25 --param t11.exit_edge=0.05 --param t11.usd=10 --param t11.max_buys=4\n 10  0.1  0.8 32484  5-01:47:01 /usr/local/bin/cloudflared tunnel --no-autoupdate --metrics <ip>:0 --url http://<ip>:8787\n  0  0.1  1.2 50636  4-15:59:09 /usr/bin/python3 /usr/bin/fail2ban-server -xf start\n  0  0.0  0.0     0  5-01:57:10 [rcu_preempt]\n  0  0.0  0.0     0  5-01:57:10 [ksoftirqd/0]\n  0  0.0  0.3 12580  5-01:57:10 /sbin/init\n  0  0.0  0.0     0       17:04 [kworker/1:2-events]\n  0  0.0  0.0     0       21:08 [kworker/0:2-events]\n -1  0.0  1.5 63444  5-01:57:06 /usr/lib/systemd/systemd-journald\n",
+ "systemctl show 'polysim*' -p Id -p NRestarts -p ActiveEnterTimestamp -p MemoryCurrent -p CPUUsageNSec -p Result --no-pager": "Result=success\nNRestarts=0\nMemoryCurrent=267337728\nCPUUsageNSec=136338845906000\nId=polysim-paper.service\nActiveEnterTimestamp=Tue 2026-12-22 23:25:42 CET\n\nResult=success\nId=polysim-prune.timer\nActiveEnterTimestamp=Mon 2026-12-21 12:02:36 CET\n\nResult=success\nNRestarts=0\nMemoryCurrent=209936384\nCPUUsageNSec=28714347000\nId=polysim-dashboard.service\nActiveEnterTimestamp=Sat 2026-12-26 13:32:32 CET\n\nResult=success\nNRestarts=0\nMemoryCurrent=17293312\nCPUUsageNSec=4196925774000\nId=polysim-prices.service\nActiveEnterTimestamp=Tue 2026-12-22 02:55:08 CET\n\nResult=success\nId=polysim-wx-daily.timer\nActiveEnterTimestamp=Mon 2026-12-21 12:28:36 CET\n\nResult=success\nId=polysim-wx-queue.timer\nActiveEnterTimestamp=Mon 2026-12-21 13:12:23 CET\n\nResult=success\nNRestarts=0\nMemoryCurrent=47095808\nCPUUsageNSec=87423119645000\nId=polysim-record.service\nActiveEnterTimestamp=Tue 2026-12-22 02:55:05 CET\n\nResult=success\nNRestarts=0\nMemoryCurrent=144891904\nCPUUsageNSec=11229547141000\nId=polysim-slow.service\nActiveEnterTimestamp=Fri 2026-12-25 20:00:45 CET\n\nResult=success\nNRestarts=0\nMemoryCurrent=5890048\nCPUUsageNSec=1782681666000\nId=polysim-lagwatch.service\nActiveEnterTimestamp=Mon 2026-12-21 12:02:36 CET\n\nResult=success\nNRestarts=0\nMemoryCurrent=10653696\nCPUUsageNSec=3560205157000\nId=polysim-chatgpt-btc.service\nActiveEnterTimestamp=Mon 2026-12-21 19:30:29 CET\n\nResult=success\nId=polysim-pack.timer\nActiveEnterTimestamp=Mon 2026-12-21 23:28:27 CET\n\nResult=success\nNRestarts=0\nMemoryCurrent=140849152\nCPUUsageNSec=14305187715000\nId=polysim-side.service\nActiveEnterTimestamp=Mon 2026-12-21 12:02:36 CET\n\nResult=success\nId=polysim-wx-depth.timer\nActiveEnterTimestamp=Mon 2026-12-21 12:56:18 CET\n\nResult=success\nNRestarts=0\nMemoryCurrent=20348928\nCPUUsageNSec=15617665508000\nId=polysim-wallets.service\nActiveEnterTimestamp=Mon 2026-12-21 12:02:36 CET\n\nResult=success\nNRestarts=0\nMemoryCurrent=197062656\nCPUUsageNSec=44025196330000\nId=polysim-far.service\nActiveEnterTimestamp=Tue 2026-12-22 23:15:59 CET\n\nResult=success\nNRestarts=0\nMemoryCurrent=241270784\nCPUUsageNSec=4339007682000\nId=polysim-rewards.service\nActiveEnterTimestamp=Fri 2026-12-25 19:48:18 CET\n\nResult=success\nNRestarts=0\nMemoryCurrent=39149568\nCPUUsageNSec=879925878000\nId=polysim-tweets.service\nActiveEnterTimestamp=Wed 2026-12-23 23:41:09 CET\n\nResult=success\nNRestarts=0\nMemoryCurrent=35545088\nCPUUsageNSec=581498604000\nId=polysim-dash-tunnel.service\nActiveEnterTimestamp=Mon 2026-12-21 12:02:36 CET\n",
+ "ls -la data data/paper | head -80": "data:\ntotal 70472\ndrwxr-xr-x 16 root root     4096 Dec 25 19:48 .\ndrwxr-xr-x  8 root root     4096 Dec 26 13:32 ..\ndrwxr-xr-x  3 root root     4096 Dec 17 16:58 extract\n-rw-r--r--  1 root root     2706 Dec 22 11:18 far.env\n-rw-r--r--  1 root root     2192 Dec 22 11:18 far.env.bak-20261222-1018\n-rw-r--r--  1 root root   226391 Dec 26 13:42 far.log\n-rw-r--r--  1 root root    17888 Dec 18 03:53 lagwatch.log\ndrwxr-xr-x  2 root root     4096 Dec 15 04:24 leadlag\ndrwxr-xr-x  2 root root     4096 Dec 15 05:07 marketcal\n-rw-r--r--  1 root root    41589 Dec 26 13:21 pack.log\ndrwxr-xr-x 55 root root     4096 Dec 25 19:31 paper\n-rw-r--r--  1 root root    12412 Dec 22 23:25 paper.env\n-rw-r--r--  1 root root    12151 Dec 22 03:59 paper.env.bak-1222-164327\n-rw-r--r--  1 root root    12527 Dec 22 17:43 paper.env.bak-1222-222521\n-rw-r--r--  1 root root     2673 Dec 17 22:51 paper.env.bak-12bots\n-rw-r--r--  1 root root     1694 Dec 17 17:07 paper.env.bak-13bots\n-rw-r--r--  1 root root     2785 Dec 17 23:32 paper.env.bak-14bots\n-rw-r--r--  1 root root     3343 Dec 18 17:41 paper.env.bak-15bots\n-rw-r--r--  1 root root     4125 Dec 18 17:56 paper.env.bak-18bots\n-rw-r--r--  1 root root     4513 Dec 18 23:05 paper.env.bak-24bots\n-rw-r--r--  1 root root     4513 Dec 19 08:48 paper.env.bak-24bots-0742\n-rw-r--r--  1 root root     4819 Dec 19 08:37 paper.env.bak-26bots\n-rw-r--r--  1 root root     4778 Dec 19 09:10 paper.env.bak-26bots-fv\n-rw-r--r--  1 root root     5202 Dec 19 16:42 paper.env.bak-28bots\n-rw-r--r--  1 root root     5336 Dec 20 10:06 paper.env.bak-29bots\n-rw-r--r--  1 root root     8517 Dec 22 03:08 paper.env.bak-29bots-0210\n-rw-r--r--  1 root root     5182 Dec 20 10:13 paper.env.bak-29bots-0907\n-rw-r--r--  1 root root     5377 Dec 21 10:34 paper.env.bak-29bots-0935\n-rw-r--r--  1 root root     6425 Dec 21 21:33 paper.env.bak-29bots-2035\n-rw-r--r--  1 root root     5692 Dec 21 21:17 paper.env.bak-29bots-2050\n-rw-r--r--  1 root root     6399 Dec 21 22:12 paper.env.bak-29bots-2115\n-rw-r--r--  1 root root     6310 Dec 21 22:54 paper.env.bak-29bots-g6\n-rw-r--r--  1 root root     6966 Dec 21 23:20 paper.env.bak-29bots-g8\n-rw-r--r--  1 root root     7444 Dec 22 02:51 paper.env.bak-30bots-0200\n-rw-r--r--  1 root root     5452 Dec 20 16:40 paper.env.bak-30bots-1540\n-rw-r--r--  1 root root     6735 Dec 21 23:11 paper.env.bak-30bots-g7\n-rw-r--r--  1 root root     6081 Dec 21 11:40 paper.env.bak-31bots-1221-reboot\n-rw-r--r--  1 root root     6081 Dec 21 19:31 paper.env.bak-31bots-1831\n-rw-r--r--  1 root root     6652 Dec 21 22:45 paper.env.bak-31bots-g4\n-rw-r--r--  1 root root     9852 Dec 22 03:49 paper.env.bak-32bots-0250\n-rw-r--r--  1 root root    11329 Dec 22 03:59 paper.env.bak-35bots-0300\n-rw-r--r--  1 root root      288 Dec 15 00:31 paper.env.bak-4800894\n-rw-r--r--  1 root root      308 Dec 15 00:52 paper.env.bak-7bots\n-rw-r--r--  1 root root      308 Dec 15 01:42 paper.env.bak-7bots-2\n-rw-r--r--  1 root root      349 Dec 15 05:12 paper.env.bak-8bots\n-rw-r--r--  1 root root      353 Dec 15 05:42 paper.env.bak-8bots-d1\n-rw-r--r--  1 root root      394 Dec 15 05:37 paper.env.bak-9bots\n-rw-r--r--  1 root root      788 Dec 15 15:27 paper.env.bak-a1v9\n-rw-r--r--  1 root root      620 Dec 15 14:07 paper.env.bak-e-bots\n-rw-r--r--  1 root root     4150 Dec 18 17:56 paper.env.bak-lock\n-rw-r--r--  1 root root     2779 Dec 18 09:12 paper.env.bak-p1\n-rw-r--r--  1 root root     2823 Dec 18 02:28 paper.env.bak-p1w\n-rw-r--r--  1 root root      374 Dec 15 10:27 paper.env.bak-pre-e\ndrwxr-xr-x  2 root root     4096 Dec 26 01:00 paper-far\n-rw-r--r--  1 root root 59276811 Dec 26 13:49 paper.log\ndrwxr-xr-x  2 root root     4096 Dec 23 21:00 paper-rewards\ndrwxr-xr-x  2 root root     4096 Dec 22 19:12 paper-rewards-first\ndrwxr-xr-x  2 root root     4096 Dec 26 01:00 paper-slow\ndrwxr-xr-x  2 root root     4096 Dec 23 22:02 paper-tweets\ndrwxr-xr-x  2 root root    20480 Dec 26 13:00 prices\n-rw-r--r--  1 root root  1802261 Dec 26 13:49 prices.log\ndrwxr-xr-x  2 root root    20480 Dec 26 13:21 raw\n-rw-r--r--  1 root root  7893632 Dec 26 13:48 recorder.log\n-rw-r--r--  1 root root     2163 Dec 17 17:46 replay.env\n-rw-r--r--  1 root root      441 Dec 15 00:31 replay.env.bak\n-rw-r--r--  1 root root      830 Dec 17 17:07 replay.env.bak-v11\n-rw-r--r--  1 root root      455 Dec 15 02:17 replay.env.bak-v7\n-rw-r--r--  1 root root      536 Dec 15 14:07 replay.env.bak-v8\ndrwxr-xr-x  7 root root     4096 Dec 18 00:21 replays\n-rw-r--r--  1 root root     2166 Dec 21 10:42 replays.log\n-rw-r--r--  1 root root     3544 Dec 25 14:28 rewards.env\n-rw-r--r--  1 root root   373868 Dec 26 13:47 rewards.log\ndrwxr-xr-x  3 root root     4096 Dec 26 01:08 side\n-rw-r--r--  1 root root      530 Dec 17 22:46 side-backfill.log\n-rw-r--r--  1 root root   183599 Dec 26 13:48 side.log\n-rw-r--r--  1 root root    12830 Dec 25 19:48 slow.env\n-rw-r--r--  1 root root      307 Dec 22 03:16 slow.env.bak-0215\n-rw-r--r--  1 root root      603 Dec 22 03:59 slow.env.bak-0300\n",
+ "nstat -az TcpRetransSegs TcpOutSegs TcpExtTCPTimeouts UdpRcvbufErrors": "#kernel\nTcpOutSegs                      513266976          0.0\nTcpRetransSegs                  479775             0.0\nUdpRcvbufErrors                 0                  0.0\nTcpExtTCPTimeouts               7273               0.0\n",
+ "chronyc tracking || timedatectl": "Reference ID    : D4120312 (ntp1.m-online.net)\nStratum         : 3\nRef time (UTC)  : Sat Dec 26 12:36:35 2026\nSystem time     : 0.000147732 seconds slow of NTP time\nLast offset     : -0.000080353 seconds\nRMS offset      : 0.000114452 seconds\nFrequency       : 14.062 ppm fast\nResidual freq   : -0.001 ppm\nSkew            : 0.019 ppm\nRoot delay      : 0.007802498 seconds\nRoot dispersion : 0.001449669 seconds\nUpdate interval : 1024.5 seconds\nLeap status     : Normal\n",
+ "curl gamma-api.polymarket.com": [
+  [
+   [
+    "200",
+    "0.006075",
+    "0.007222",
+    "0.055515",
+    "0.061832",
+    "0.061995"
+   ],
+   {
+    "server": "istio-envoy",
+    "age": "119"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.002676",
+    "0.004200",
+    "0.059578",
+    "0.066580",
+    "0.067001"
+   ],
+   {
+    "server": "istio-envoy",
+    "age": "120"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.002643",
+    "0.003772",
+    "0.057433",
+    "0.063985",
+    "0.064157"
+   ],
+   {
+    "server": "istio-envoy",
+    "age": "121"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.003770",
+    "0.006947",
+    "0.056054",
+    "0.060997",
+    "0.061129"
+   ],
+   {
+    "server": "istio-envoy",
+    "age": "122"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.001653",
+    "0.002742",
+    "0.045227",
+    "0.050365",
+    "0.051173"
+   ],
+   {
+    "server": "istio-envoy",
+    "age": "123"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.001777",
+    "0.002953",
+    "0.041361",
+    "0.047818",
+    "0.047944"
+   ],
+   {
+    "server": "istio-envoy",
+    "age": "123"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.002120",
+    "0.003379",
+    "0.042546",
+    "0.048295",
+    "0.048437"
+   ],
+   {
+    "server": "istio-envoy",
+    "age": "124"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.001850",
+    "0.002970",
+    "0.032440",
+    "0.037839",
+    "0.037951"
+   ],
+   {
+    "server": "istio-envoy",
+    "age": "125"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.003547",
+    "0.004904",
+    "0.074122",
+    "0.078577",
+    "0.078856"
+   ],
+   {
+    "server": "istio-envoy",
+    "age": "126"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.006667",
+    "0.009307",
+    "0.101593",
+    "0.108380",
+    "0.109074"
+   ],
+   {
+    "server": "istio-envoy",
+    "age": "126"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.002106",
+    "0.003270",
+    "0.035131",
+    "0.038981",
+    "0.039767"
+   ],
+   {
+    "server": "istio-envoy",
+    "age": "127"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.003212",
+    "0.004337",
+    "0.054403",
+    "0.060776",
+    "0.060909"
+   ],
+   {
+    "server": "istio-envoy",
+    "age": "128"
+   }
+  ]
+ ],
+ "curl clob.polymarket.com": [
+  [
+   [
+    "200",
+    "0.001265",
+    "0.002856",
+    "0.035200",
+    "0.069255",
+    "0.069656"
+   ],
+   {
+    "cf-cache-status": "DYNAMIC",
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.001359",
+    "0.002752",
+    "0.044361",
+    "0.072328",
+    "0.072672"
+   ],
+   {
+    "cf-cache-status": "DYNAMIC",
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.004337",
+    "0.006569",
+    "0.077119",
+    "0.187616",
+    "0.187780"
+   ],
+   {
+    "cf-cache-status": "DYNAMIC",
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.001597",
+    "0.002775",
+    "0.058729",
+    "0.090990",
+    "0.091139"
+   ],
+   {
+    "cf-cache-status": "DYNAMIC",
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.001729",
+    "0.003647",
+    "0.068537",
+    "0.104010",
+    "0.104165"
+   ],
+   {
+    "cf-cache-status": "DYNAMIC",
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.001837",
+    "0.003119",
+    "0.078983",
+    "0.109182",
+    "0.109741"
+   ],
+   {
+    "cf-cache-status": "DYNAMIC",
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.006200",
+    "0.007703",
+    "0.120634",
+    "0.151016",
+    "0.151346"
+   ],
+   {
+    "cf-cache-status": "DYNAMIC",
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.001367",
+    "0.002599",
+    "0.046378",
+    "0.076005",
+    "0.076163"
+   ],
+   {
+    "cf-cache-status": "DYNAMIC",
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.003954",
+    "0.005215",
+    "0.062264",
+    "0.094423",
+    "0.094631"
+   ],
+   {
+    "cf-cache-status": "DYNAMIC",
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.001100",
+    "0.002570",
+    "0.038559",
+    "0.069637",
+    "0.071465"
+   ],
+   {
+    "cf-cache-status": "DYNAMIC",
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.001265",
+    "0.002521",
+    "0.051199",
+    "0.084589",
+    "0.084704"
+   ],
+   {
+    "cf-cache-status": "DYNAMIC",
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.001865",
+    "0.003180",
+    "0.044848",
+    "0.073975",
+    "0.074397"
+   ],
+   {
+    "cf-cache-status": "DYNAMIC",
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ]
+ ],
+ "curl data-api.polymarket.com": [
+  [
+   [
+    "410",
+    "0.001973",
+    "0.003134",
+    "0.054841",
+    "0.061748",
+    "0.061890"
+   ],
+   {
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "410",
+    "0.001854",
+    "0.003229",
+    "0.049439",
+    "0.054089",
+    "0.054246"
+   ],
+   {
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "410",
+    "0.005347",
+    "0.010400",
+    "0.083561",
+    "0.089182",
+    "0.089337"
+   ],
+   {
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "410",
+    "0.002332",
+    "0.003889",
+    "0.073158",
+    "0.080183",
+    "0.080394"
+   ],
+   {
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "410",
+    "0.002422",
+    "0.003812",
+    "0.091289",
+    "0.097208",
+    "0.097428"
+   ],
+   {
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "410",
+    "0.001668",
+    "0.002876",
+    "0.057960",
+    "0.064632",
+    "0.064781"
+   ],
+   {
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "410",
+    "0.002985",
+    "0.004563",
+    "0.146309",
+    "0.152109",
+    "0.152227"
+   ],
+   {
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "410",
+    "0.001394",
+    "0.002550",
+    "0.037184",
+    "0.043465",
+    "0.043566"
+   ],
+   {
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "410",
+    "0.003970",
+    "0.005778",
+    "0.059739",
+    "0.065874",
+    "0.066867"
+   ],
+   {
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "410",
+    "0.001860",
+    "0.003036",
+    "0.039037",
+    "0.045551",
+    "0.045789"
+   ],
+   {
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "410",
+    "0.003580",
+    "0.004758",
+    "0.041421",
+    "0.045764",
+    "0.045930"
+   ],
+   {
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ],
+  [
+   [
+    "410",
+    "0.002666",
+    "0.004596",
+    "0.059602",
+    "0.065427",
+    "0.065842"
+   ],
+   {
+    "server": "cloudflare",
+    "cf-ray": "FRA"
+   }
+  ]
+ ],
+ "curl api.binance.com": [
+  [
+   [
+    "200",
+    "0.005273",
+    "0.006636",
+    "0.047227",
+    "0.277916",
+    "0.278047"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.004598",
+    "0.005734",
+    "0.045034",
+    "0.275010",
+    "0.275326"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.004161",
+    "0.005672",
+    "0.116937",
+    "0.350536",
+    "0.351289"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.002644",
+    "0.003785",
+    "0.047532",
+    "0.277467",
+    "0.277615"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.002846",
+    "0.003972",
+    "0.039520",
+    "0.268645",
+    "0.268793"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.003047",
+    "0.004164",
+    "0.047084",
+    "0.277814",
+    "0.277951"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.004659",
+    "0.005812",
+    "0.061974",
+    "0.294763",
+    "0.295114"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.003312",
+    "0.004511",
+    "0.043913",
+    "0.272962",
+    "0.273174"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.004226",
+    "0.005459",
+    "0.056984",
+    "0.289342",
+    "0.289871"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.006584",
+    "0.007821",
+    "0.052348",
+    "0.283759",
+    "0.283958"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.003870",
+    "0.005181",
+    "0.040002",
+    "0.271041",
+    "0.271326"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.006398",
+    "0.007555",
+    "0.061404",
+    "0.292942",
+    "0.294189"
+   ],
+   {
+    "server": "nginx"
+   }
+  ]
+ ],
+ "curl data-api.binance.vision": [
+  [
+   [
+    "200",
+    "0.002828",
+    "0.287137",
+    "0.863551",
+    "1.139447",
+    "1.140358"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.003405",
+    "0.228541",
+    "0.687501",
+    "0.914660",
+    "0.914832"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.004640",
+    "0.230337",
+    "0.689245",
+    "0.916215",
+    "0.916347"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.003266",
+    "0.231528",
+    "0.693646",
+    "0.922194",
+    "0.922373"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.003808",
+    "0.228840",
+    "0.687249",
+    "0.914814",
+    "0.914965"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.006064",
+    "0.231477",
+    "0.692247",
+    "0.919002",
+    "0.919150"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.004502",
+    "0.272885",
+    "0.827067",
+    "1.094781",
+    "1.095519"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.004985",
+    "0.249933",
+    "0.776623",
+    "1.036316",
+    "1.036468"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.009154",
+    "0.233893",
+    "0.696305",
+    "0.923617",
+    "0.923781"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.002647",
+    "0.227782",
+    "0.685001",
+    "0.911637",
+    "0.911777"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.005943",
+    "0.230822",
+    "0.692849",
+    "0.936563",
+    "0.936722"
+   ],
+   {
+    "server": "nginx"
+   }
+  ],
+  [
+   [
+    "200",
+    "0.004713",
+    "0.229066",
+    "0.691261",
+    "0.919620",
+    "0.919870"
+   ],
+   {
+    "server": "nginx"
+   }
+  ]
+ ]
+}
