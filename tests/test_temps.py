@@ -113,6 +113,31 @@ def test_runs_are_read_once_and_kept(tmp_path):
     assert again.curve("icon", "EGLC", DAY0 + 48 * HOUR)[0] == DAY0
 
 
+def test_a_new_run_that_is_still_the_old_one_is_not_taken(tmp_path):
+    """Google's model is asked for without naming the run: for some minutes after the news its servers still hand out the run before."""
+    x, clock = MODELS["google"], [DAY0 + 12 * HOUR]
+    news, base = [DAY0], [10.0]
+
+    def get(url):
+        if "meta.json" in url:
+            return {"last_run_initialisation_time": news[0], "last_run_availability_time": news[0] + 9.6 * HOUR}
+        first = DAY0 - 24 * 3600
+        return [{"hourly": {"time": [iso(first + k * 3600) for k in range(120)], "temperature_2m": [base[0] + k % 24 / 10 for k in range(120)]}} for _ in STATIONS]
+
+    w = Weather(tmp_path, ["google"], get)
+    w.update(clock[0], Reports(lambda url: []))
+    assert list(w.runs["google"]) == [DAY0]
+    news[0] += 6 * 3600
+    ready = news[0] + 9.6 * HOUR + 660
+    w.update(ready - 60, Reports(lambda url: []))  # too early to ask
+    assert list(w.runs["google"]) == [DAY0] and w.ask_at["google"] == ready
+    w.update(ready + 1, Reports(lambda url: []))  # still the old numbers
+    assert list(w.runs["google"]) == [DAY0]
+    base[0] = 11.0
+    w.update(w.ask_at["google"] + 1, Reports(lambda url: []))
+    assert sorted(w.runs["google"]) == [DAY0, news[0]] and x.host == "ensemble-api"
+
+
 def test_a_model_that_is_always_two_degrees_low_is_corrected(tmp_path):
     w = World(DAY0 + 6.6 * HOUR)
     w.true = lambda t: 12.0

@@ -305,6 +305,11 @@ class Weather:
                 del self.runs[m][start]
         return self.runs[m].get(start)
 
+    def same(self, m: str, old: int, new: int, temps: dict[str, list[float | None]]) -> bool:
+        """Whether two runs say the same for all hours they share: then it is one run under two names."""
+        before, k = self.run(m, old) or {}, (new - old) // 3600
+        return bool(before) and all(temps.get(s, [])[12:60] == v[12 + k:60 + k] for s, v in before.items())
+
     def keep(self, m: str, start: int, temps: dict[str, list[float | None]]) -> None:
         self.runs[m][start] = temps
         self.path(m, start).write_bytes(gzip.compress(json.dumps(temps, separators=(",", ":")).encode()))
@@ -315,10 +320,17 @@ class Weather:
             if now < self.ask_at[m]:
                 continue
             try:
-                start = int(self.get(f"{METEO.format('ensemble-api' if x.host == 'ensemble-api' else 'api')}/data/{x.news}/static/meta.json")["last_run_initialisation_time"])
+                news = self.get(f"{METEO.format('ensemble-api' if x.host == 'ensemble-api' else 'api')}/data/{x.news}/static/meta.json")
+                start = int(news["last_run_initialisation_time"])
                 start -= start % int(x.every * HOUR)
+                if x.host != "single-runs-api" and start not in self.runs[m] and now < (ready := news["last_run_availability_time"] + 660):
+                    self.ask_at[m] = ready  # its servers need some ten minutes until all of them have the new run
+                    continue
                 if start not in self.runs[m]:
-                    self.keep(m, start, self.ask(m, start))
+                    temps = self.ask(m, start)
+                    if x.host != "single-runs-api" and self.runs[m] and self.same(m, max(self.runs[m]), start, temps):
+                        raise ValueError(f"run {start} is still the one before")
+                    self.keep(m, start, temps)
                     self.read_at[m], self.version = now, self.version + 1
                     log.info("%s: run of %s read %.2f h after its start", m, datetime.fromtimestamp(start, timezone.utc).strftime("%d %b %H UTC"), (now - start) / HOUR)
                 self.tries[m] = 0
