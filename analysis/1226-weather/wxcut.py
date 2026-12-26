@@ -4,7 +4,7 @@ books    best bid and offer of every range since 17 December, about every two mi
 prices   the backfill's price series since 1 October, only changes
 obs      airport reports (Mesonet archive and the live ones)
 fc       forecasts (archive with leads of 0 to 3 days, and the live ones of every hour)"""
-import csv, gzip, io, json, re, sys, time
+import csv, gzip, io, json, re, sys, time, zlib
 from pathlib import Path
 import zstandard
 try: import orjson; loads = orjson.loads
@@ -18,7 +18,7 @@ def lines(p):
             for l in fh:
                 try: yield loads(l)
                 except ValueError: continue
-    except (EOFError, OSError) as e: say(p.name, "ends early:", e)  # the file of today is still being written
+    except (EOFError, OSError, zlib.error) as e: say(p.name, "ends early:", e)  # the file of today is still being written
 J = lambda x: json.loads(x) if isinstance(x, str) else (x or [])
 wx = lambda s: s.startswith(("highest-temperature-in-", "lowest-temperature-in-"))
 def events():
