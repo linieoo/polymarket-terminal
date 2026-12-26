@@ -432,3 +432,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 
 - linie took flat lines for bots that don't trade. Every card says now how long ago the bot's last trade was (`last_fill` in `/data`), and a running bot with less left than its usual order, open shares included, carries "out of money" on its card and in the leaderboard (a1 $6, a1fav $7, h2b $245 with orders of $250).
 - Only `polysim-dashboard` restarts.
+
+## 2026-12-26 12:31 UTC · claude · dashboard: a secret link instead of the login
+
+- linie wants the dashboard without a login and chose a secret link: with `POLYSIM_DASH_KEY` set (in /root/.polysim-dash.env, never in the repo, logs or args) the page opens at /<key>/ right away, while the short address still asks for the login.
+  Between 12:30 UTC and this change the short address was open to everybody.
+- Only `polysim-dashboard` restarts.

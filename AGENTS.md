@@ -70,7 +70,8 @@ later go live unchanged.
 6. **The VPS is small and busy** (2 vCPU, 4 GB RAM, load usually ~2). See the
    budget in section 5. Never let your jobs make the BTC paper bots lag.
 7. **The dashboard stays bound to 127.0.0.1.** It's shared with linie's friend
-   only through the password-protected Cloudflare tunnel (`polysim-dash-tunnel`).
+   only through the Cloudflare tunnel (`polysim-dash-tunnel`), by the login or by linie's secret
+   link (`POLYSIM_DASH_KEY` in the same file: whoever has the link gets in, so treat it like a password).
    Don't open ports.
 8. **No sysctl or kernel changes** on the VPS.
 9. **Be honest about results.** It's paper and small samples, so report

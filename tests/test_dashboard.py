@@ -149,6 +149,33 @@ def test_clip_keeps_the_range_and_the_value_at_its_left_edge():
     assert clip(pts, None, None) is pts
 
 
+def test_a_secret_link_opens_the_page_without_a_login(tmp_path):
+    import http.client, threading
+    from http.server import ThreadingHTTPServer
+    from polysim.dashboard import Follower, make_handler
+
+    def get(srv, path):
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1])
+        c.request("GET", path)
+        r = c.getresponse()
+        return r.status, r.getheader("Location"), r.read()
+
+    paper = Follower(tmp_path, None, "2000")
+    for key in ("k3y-abc", ""):
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(paper, "friend", "s3cret", key))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            opened = 200 if key else 401
+            assert get(srv, "/k3y-abc")[:2] == ((302, "/k3y-abc/") if key else (401, None))
+            for path in ("/k3y-abc/", "/k3y-abc/data", "/k3y-abc/data?last=3600000", "/k3y-abc/trades?bot=a1", "/k3y-abc/health"):
+                assert get(srv, path)[0] == opened, path
+            assert not key or b"<html" in get(srv, "/k3y-abc/")[2] and b'"bots"' in get(srv, "/k3y-abc/data")[2]
+            for path in ("/", "/data", "//", "//data", "/k3y-ab/", "/k3y-abcd/data", "/K3Y-ABC/", "/?k3y-abc/", "/x/k3y-abc/", "/trades?bot=k3y-abc/"):
+                assert get(srv, path)[0] == 401, path  # the short address still wants the login
+        finally:
+            srv.shutdown()
+
+
 def test_dashboard_asks_for_a_login_when_one_is_set(tmp_path):
     import base64, threading, urllib.request, urllib.error
     import pytest

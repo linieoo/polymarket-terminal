@@ -1,5 +1,5 @@
 [Unit]
-Description=polysim live paper P&L dashboard (127.0.0.1:8787, shared only through the login tunnel)
+Description=polysim live paper P&L dashboard (127.0.0.1:8787, shared only through the tunnel, by login or secret link)
 After=network.target
 
 [Service]

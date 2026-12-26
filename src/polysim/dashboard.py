@@ -1157,21 +1157,31 @@ class HealthLog:
         return b"[" + b",".join([*out, dumps({"type": "bots", "cpu": share})]) + b"]"
 
 
-def make_handler(follower: Follower, user: str = "", password: str = ""):
-    """Every route asks for HTTP Basic auth when user and password are set (for sharing via a tunnel)."""
+def make_handler(follower: Follower, user: str = "", password: str = "", key: str = ""):
+    """Every route asks for HTTP Basic auth when user and password are set (for sharing via a tunnel). With a ``key``
+    the same page also opens without a login at /<key>/: a link that only those who were given it know."""
     want = ("Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()).encode() if user and password else None
     health = HealthLog(follower.paper_dir, follower.since)
 
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
-            if want and not hmac.compare_digest((self.headers.get("Authorization") or "").encode(), want):
+            url, more = urlparse(self.path), {}
+            _, first, *rest = url.path.split("/", 2)
+            known = bool(key) and hmac.compare_digest(first.encode(), key.encode())
+            if known and not rest:  # the page asks for its data next to itself: /<key>/data
+                self.send_response(302)
+                self.send_header("Location", f"/{key}/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            path = "/" + rest[0] if known else url.path
+            if want and not known and not hmac.compare_digest((self.headers.get("Authorization") or "").encode(), want):
                 self.send_response(401)
                 self.send_header("WWW-Authenticate", 'Basic realm="polysim", charset="UTF-8"')
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
-            url, more = urlparse(self.path), {}
-            if url.path == "/data":
+            if path == "/data":
                 q = parse_qs(url.query)
                 try:
                     if "last" in q:  # so many ms up to now, in steps, so that several open pages share an answer
@@ -1185,7 +1195,7 @@ def make_handler(follower: Follower, user: str = "", password: str = ""):
                     frm = to = None
                 body = follower.data_json(frm, to)
                 ctype, more = "application/json", {"X-Silent": json.dumps(follower.silent())}  # not in the body, which is kept while nothing new comes
-            elif url.path == "/health":
+            elif path == "/health":
                 q = parse_qs(url.query)
                 now = int(time.time() * 1000)
                 try:
@@ -1194,7 +1204,7 @@ def make_handler(follower: Follower, user: str = "", password: str = ""):
                     frm, to = now - 6 * 3600_000, now
                 body = health.json(frm, to)
                 ctype = "application/json"
-            elif url.path == "/trades":
+            elif path == "/trades":
                 q = parse_qs(url.query)
                 try:
                     limit = max(1, min(5000, int((q.get("limit") or ["500"])[0])))
@@ -1207,6 +1217,8 @@ def make_handler(follower: Follower, user: str = "", password: str = ""):
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
+            self.send_header("Referrer-Policy", "no-referrer")  # the address may hold the key
+            self.send_header("X-Robots-Tag", "noindex")
             for name, value in more.items():
                 self.send_header(name, value)
             self.end_headers()
@@ -1230,7 +1242,7 @@ def main(argv: list[str] | None = None) -> None:
     from .official import fetch_results
     f = Follower(Path(args.paper_dir), args.run, args.since, fetch_results, [Path(p) for p in args.steady])
     f.start()
-    auth = os.environ.get("POLYSIM_DASH_USER", ""), os.environ.get("POLYSIM_DASH_PASS", "")
+    auth = [os.environ.get(f"POLYSIM_DASH_{x}", "") for x in ("USER", "PASS", "KEY")]
     ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(f, *auth)).serve_forever()
 
 
