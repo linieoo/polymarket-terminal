@@ -551,7 +551,8 @@ What comes of it (real bot code on the books of 22 to 26 December, at once | 5 s
 | **v8l**: v8w's shares at 5 to 30c, held | +1,288, +1,037 | by day +1,083, +79, −15, +15, +126 |
 | **v37**: both on one balance, $160 at most on one end | +1,491, +1,361 | by day +1,222, +166, +12, +47, +44; its cash never fell under $890 |
 
-The two halves of v37 don't lose at the same time: the side that is ahead wins in calm hours, the long shots when a coin runs.
+The two halves of v37 win at different times: the side that is ahead in calm hours, the long shots when a coin runs. By the hour there is next to no link between them (h3b against v8w 0.0 in these five days, -0.02 to
++0.10 on the trades of the past month), so on one balance they swing less: half h3b, half v8w would have cut h3b's deepest fall from $962 to $547, on the past month by about half.
 
 New settings: `by_kind` can name other prices and another `edge_min` for a kind of market (`kind:from:to:coins:lowest:highest:edge`), and `grow=1` lets all the dollar settings move with the balance, so a bot bets a fixed share of
 what it has and never runs dry.

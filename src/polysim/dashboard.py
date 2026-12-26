@@ -257,7 +257,7 @@ DESC = {
     "v35b": "v35 with $50 an order, at most $255 on everything that ends in the same hour.",
     "v36": "v35 without what lost it money: only the 1-hour and 4-hour windows of four coins (at the strikes and at noon a gap of 4c turned out to be worth nothing), only the side that is ahead, from 5c under our "
            "fair price on, held to the end. $40 a buy, at most two in a market and $160 on everything that ends together; all of it moves with its balance.",
-    "v37": "Two ideas on one balance that do not lose at the same time: v36's side that is ahead in the 1-hour and 4-hour windows, and v8l's long shots at the full-hour strikes. $20 to $40 a buy, at most $160 on "
+    "v37": "Two ideas on one balance that win at different times: v36's side that is ahead in the 1-hour and 4-hour windows, and v8l's long shots at the full-hour strikes. $20 to $40 a buy, at most $160 on "
            "everything that ends together, moving with its balance. On the recorded books of 22 to 26 December it was up on each of the five days, but four fifths of the profit came on the 22nd.",
     "r1": "Lives on rewards: Polymarket pays people whose orders wait near the middle of a book. r1 keeps a $25 bid and offer in up to 36 small, quiet markets where few others do (politics, films, "
           "technology and so on, no weather) and looks once a minute. The profit is the reward less what the takers' trades cost it. Needs no speed. Since the evening of 22 December none of the r bots "
