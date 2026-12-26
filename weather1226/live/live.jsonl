@@ -1,0 +1,4 @@
+{"model": "jma_gsm", "run": 1798286400, "news": 1798320865, "seen": 1798320946, "archive": 1798320946, "hours": 84}
+{"model": "ncep_nbm_conus", "run": 1798318800, "news": 1798322215, "seen": 1798322926, "archive": 1798322926, "hours": 83}
+{"model": "meteofrance_arpege_world025", "run": 1798308000, "news": 1798325589, "seen": 1798326225, "archive": 1798326226, "hours": 84}
+{"model": "icon_seamless", "run": 1798308000, "news": 1798325485, "seen": 1798326705, "archive": 1798326706, "hours": 84}

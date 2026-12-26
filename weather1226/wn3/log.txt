@@ -1,0 +1,11 @@
+26 21:10:52 past stations with data 48 of 48
+26 21:10:52 google_weathernext3_ensemble_mean-2026122606 stations with data 48 of 48
+26 21:10:52    run 2026-12-26 06:00:00+00:00 there at 2026-12-26 15:38:52+00:00
+26 21:10:53 ecmwf_ifs025_ensemble_mean-2026122606 stations with data 48 of 48
+26 21:10:53    run 2026-12-26 06:00:00+00:00 there at 2026-12-26 14:49:21+00:00
+26 21:10:54 ecmwf_ifs-2026122612 stations with data 48 of 48
+26 21:10:54    run 2026-12-26 12:00:00+00:00 there at 2026-12-26 18:33:09+00:00
+26 21:50:00 google_weathernext3_ensemble_mean-2026122612 stations with data 48 of 48
+26 21:50:00    run 2026-12-26 12:00:00+00:00 there at 2026-12-26 21:45:30+00:00
+26 23:10:00 ecmwf_ifs025_ensemble_mean-2026122612 stations with data 48 of 48
+26 23:10:00    run 2026-12-26 12:00:00+00:00 there at 2026-12-26 23:06:00+00:00
