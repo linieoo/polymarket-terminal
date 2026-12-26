@@ -15,4 +15,7 @@ Data: branch audit-data, folders `elon1223/`, `elon-history/`, `elon-tape/`, `tr
 - `real2.py` assumed sales against real sellers · `fine2.py` a look every five minutes with sales: why the bots wait before a sale too
 
 - `tweetlook.py TELEMETRY` the live bots on one page: money, every buy and sale against the rules, does the market come to our price? · `tweetresult.py TELEMETRY` for every market that is over: what it ended at, our chance and the market's for that range in the hours before, what each bot made by the direction of its bets · `holidays.py` posts on holidays against the usual pace
+- after the first results (26 Dec): `centre.py` what the rules earn when a market ends in its favourite range (Musk: 38% of the markets, t1 -$25, t9 -$18 each; next to it +$24/+$27; further off +$66) and how
+  often a start of three days was as bad (t1 4%, t9 0 of 364) · `twopaces.py` the rules with the market's own pace, read from its prices: same profit rate on all three sets, so the pace is not where the edge comes from · `livepaces.py`
+  the same on the bots' own records of real offers, and with the prices the past tests assume (they agree with what the bots really did)
 - `firstday.py ROWS.pkl` (rows from `rules.py make`) the bots started afresh on each past day: what their buys are worth after 18.5 hours and at the end
