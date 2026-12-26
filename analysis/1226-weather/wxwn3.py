@@ -27,7 +27,7 @@ while True:
     for m, (host, q) in FOLLOW.items():
         try:
             x = get(f"{host}/data/{m}/static/meta.json", timeout=20); run, there = x["last_run_initialisation_time"], x["last_run_availability_time"]
-            if have.get(m) == run or time.time() - there < 90: continue
+            if have.get(m) == run or time.time() - there < 660: continue          # some ten minutes pass until all its servers hand out the new run
             url = f"{host}/v1/ensemble" if host == ENS else f"{host}/v1/forecast"
             if save(f"{m}-{datetime.fromtimestamp(run, timezone.utc):%Y%m%d%H}", get(url, {**WHERE, "hourly": q, "models": m, "forecast_days": 4})): have[m] = run; say("   run", datetime.fromtimestamp(run, timezone.utc), "there at", datetime.fromtimestamp(there, timezone.utc))
         except Exception as e: say(m, repr(e)[:160])
