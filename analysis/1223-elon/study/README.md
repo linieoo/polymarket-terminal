@@ -14,5 +14,5 @@ Data: branch audit-data, folders `elon1223/`, `elon-history/`, `elon-tape/`, `tr
 - `../others.py` reads six more accounts (audit-data `others/`; put each into its own `<handle>-history/` folder), `six.py make` (WHO=handle) and `six.py show` the third test · `allthree.py`, `allthree2.py x` every rule on all three sets, dearer spreads, single settings
 - `real2.py` assumed sales against real sellers · `fine2.py` a look every five minutes with sales: why the bots wait before a sale too
 
-- `tweetlook.py TELEMETRY` the live bots on one page: money, every buy and sale against the rules, does the market come to our price? · `holidays.py` posts on holidays against the usual pace
+- `tweetlook.py TELEMETRY` the live bots on one page: money, every buy and sale against the rules, does the market come to our price? · `tweetresult.py TELEMETRY` for every market that is over: what it ended at, our chance and the market's for that range in the hours before, what each bot made by the direction of its bets · `holidays.py` posts on holidays against the usual pace
 - `firstday.py ROWS.pkl` (rows from `rules.py make`) the bots started afresh on each past day: what their buys are worth after 18.5 hours and at the end
