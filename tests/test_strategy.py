@@ -1658,3 +1658,37 @@ def test_measured_chance_that_a_leader_loses():
     for left in (5, 30, 60, 120, 240, 900):
         chances = [leader_wrong(z, left) for z in (0.3, 0.5, 1, 1.5, 2, 3, 5, 9)]
         assert chances == sorted(chances, reverse=True) and 0 < chances[-1] and chances[0] < 0.5
+
+
+def test_a_bot_looks_at_each_market_once_however_long_the_run(monkeypatch):
+    """Every bot walked over all markets since the start each time a window opened: after four days a pause of a
+    second for the whole program (26 Dec 2026)."""
+    from polysim.strategy import base
+
+    looked = []
+    real = base.window_from_market
+    monkeypatch.setattr(base, "window_from_market", lambda m: looked.append(m["slug"]) or real(m))
+    now = [1_798_000_200]
+
+    class Ctx:
+        markets, windows = {}, {}
+        now_ms = staticmethod(lambda: now[0] * 1000)
+        log = staticmethod(lambda *a, **k: None)
+
+    def add(start):
+        slug = f"btc-updown-5m-{start}"
+        Ctx.markets[f"c{start}"] = {"slug": slug, "tokens": [f"u{start}", f"d{start}"], "outcomes": ["Up", "Down"]}
+        return slug
+
+    bot = TwapTaker(series="5m", features_ms=0)
+    first = [add(now[0] - 300 * k) for k in range(3)]
+    bot._refresh(Ctx)
+    assert looked == first and set(bot.windows) == set(first)
+    for k in range(1, 40):  # over three hours: old windows leave, each new one is looked at once
+        now[0] += 300
+        add(now[0])
+        bot._refresh(Ctx)
+        assert f"btc-updown-5m-{now[0]}" in bot.windows and f"u{now[0]}" in bot.by_asset
+    assert len(looked) == len(set(looked)) == 42
+    assert all(w.end_s >= now[0] - 3600 for w in bot.windows.values()) and 12 <= len(bot.windows) <= 14
+    assert bot._active_assets == {f"{side}{now[0] - 300 * k}" for side in "ud" for k in (0, 1)}

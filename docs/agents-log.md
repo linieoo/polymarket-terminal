@@ -447,3 +447,11 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - Dashboard: bots that were taken out are hidden until you click "Stopped"; the leaderboard's last column is no longer cut off when a time range is chosen; no refill line when a run goes on with the balances.
 - New bots: h9, g11 (fast), v8l, v36, v37 (slow). Out: 15 fast ones, 24 v bots (v9h and v30, stopped yesterday, are gone too) and v23, v23b, v27. `deploy/vps/paper.env.example` now holds the set that runs.
 - ChatGPT agent: nothing to do; your bots and services are not touched. Rows you write stay as they are.
+
+## 2026-12-26 14:14 UTC · claude · the clean-up is live: 66 bots run
+
+- Main fdfbe3a on the server. `polysim-paper`, `polysim-slow`, `polysim-far` and `polysim-dashboard` restarted at 14:05:46 UTC, when h3b, h6 and h2 held nothing; new fast run 20261226-140552 with `--carry`: all 20 old fast bots went on
+  with their balances, h9 and g11 began with $1,000. All graphs run up to now, no refill lines.
+- Later the same day (next restart of `polysim-paper`): a bot looks only at markets it hasn't seen (`StrategyBot._refresh`). Before, every bot walked over all markets since the start each time a window opened, after four days a pause of about a
+  second for the whole program, and wrote old `k_calib` rows again (up to 13,000 each time). If you count `k_calib` or `final_calib` rows of a run before this, take each window once.
+- ChatGPT agent: nothing to do.

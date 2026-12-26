@@ -419,6 +419,9 @@ All 53,475 buys of the fast bots from 17 December, 16:15 UTC, to 26 December, 12
 - **Late data costs a little.** A third of the buys since 21 December was sent while prices were more than 0.15 s late; five seconds later these were worth
   1.0c less than the same bot's others (t -3.5), at the end there is no clear difference. h and g bots don't feel it. Nine breaks of the server's
   line of up to 50 s in five days cost $218 together.
+- **Half of the red spikes in the lag graph were our own program.** 1.4% of the ten-second pieces are marked late, 287 for the exchange, 239 for a pause of our own of about a second, nearly all in the first 30 seconds of
+  a 5-minute window, and more of them the longer the program ran. Each time a market opened every bot walked over all markets since the start (1,467 after 86 hours) and logged old windows' `k_calib` rows once more. Now a bot
+  looks only at the new ones: 1 ms instead of 200 here. No bot decided anything differently: the 5-minute bots buy from 60 seconds on.
 
 **A restart keeps the balances** (`polysim-paper --carry`, `carry.py`): until 26 December every restart gave all fast bots a fresh $1,000. Now each goes on with
 what it owned (open shares at what they cost, their result comes after the run); a new bot starts with $1,000. The dashboard draws no refill line then.

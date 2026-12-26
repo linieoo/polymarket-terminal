@@ -35,6 +35,7 @@ import os
 import subprocess
 from collections import deque
 from dataclasses import dataclass, field, replace
+from itertools import islice
 from pathlib import Path
 
 from ..api import RequestRejectedError, UserInputError
@@ -265,9 +266,13 @@ class StrategyBot:
         return False
 
     def _refresh(self, ctx) -> None:
-        if len(ctx.markets) != self._nmarkets:
-            self._nmarkets = len(ctx.markets)
-            for mid, m in ctx.markets.items():
+        n = len(ctx.markets)
+        if n != self._nmarkets:
+            # Markets are only ever added: look at the new ones alone. Every bot walked over all markets since the
+            # start each time a window opened, after four days a pause of a second for the whole program (26 Dec 2026).
+            seen = self._nmarkets if 0 < self._nmarkets < n else 0
+            self._nmarkets = n
+            for mid, m in islice(ctx.markets.items(), seen, None):
                 if m.get("slug") in self.windows:
                     continue
                 w = window_from_market({**m, "market_id": mid})
