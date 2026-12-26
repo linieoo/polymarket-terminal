@@ -1,0 +1,4 @@
+from base import *
+E=events(); meta=pd.read_pickle("meta.pkl").set_index("ev").reindex(range(len(E))); q2=np.load("quotes.npz"); QB,QA,H=q2["QB"],q2["QA"],list(q2["H"]); w=meta.w.values.astype(float); d=meta.date.values
+for h in (-24,-12,-6,0):
+    b,a=QB[:,:,H.index(h)],QA[:,:,H.index(h)]; m=(np.nan_to_num(b)+np.where(np.isfinite(a),a,1))/2; s=m.sum(1); ok=np.where((meta.kind=="high").values&np.isfinite(w)&(s<1.25)&(s>.85))[0]; q=m[ok]/m[ok].sum(1,keepdims=True); f=q.argmax(1); W=w[ok].astype(int); r=np.arange(len(ok)); D=pd.DataFrame(dict(d=d[ok],e=(W==f)-q[r,f],lp=np.log(np.clip(q[r,W],1e-3,1)),mid=(W==f)-m[ok][r,f],p=q[r,f],u=meta.unit.values[ok])); print(h,"n",len(D),"all %+.1fc, against the plain middle %+.1fc, score %.2f |"%(100*D.e.mean(),100*D.mid.mean(),D.lp.mean())," ".join(f"{i:%d}:{100*x.e.mean():+.0f}(n{len(x)}, {x.lp.mean():.2f})" for i,x in D.groupby("d")),"| C %+.1f F %+.1f"%(100*D.e[D.u=="C"].mean(),100*D.e[D.u=="F"].mean()))

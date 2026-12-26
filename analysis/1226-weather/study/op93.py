@@ -1,0 +1,4 @@
+from base import *
+w0=sys.argv[1]; T=pd.read_pickle("trades.pkl"); T["wallet"]=T.wallet.astype(str); x=T[T.wallet.str.startswith(w0)|T.wallet.str.contains(w0)].sort_values("ts"); print(x.columns.tolist()); print(len(x),x.wallet.unique()[:3]); x["usd"]=x.c*x["size"]; x["pnl"]=(x.won-x.c)*x["size"]; x["hb"]=np.floor(x.h/2)*2
+f=lambda g:pd.Series(dict(n=len(g),usd=g.usd.sum(),paid=g.usd.sum()/g["size"].sum(),won=(g.won*g["size"]).sum()/g["size"].sum(),pnl=g.pnl.sum(),pct=100*g.pnl.sum()/g.usd.sum()))
+print(x.groupby(["kind","bet"]).apply(f,include_groups=False).round(2)); print(x.groupby("hb").apply(f,include_groups=False).round(2).to_string()); print(x.groupby("city").apply(f,include_groups=False).round(2).sort_values("usd").tail(25).to_string()); print(x.groupby(pd.cut(x.c,[0,.05,.1,.2,.35,.5,.65,.8,.9,1])).apply(f,include_groups=False).round(2).to_string()); print(x.assign(m=(x.ts//60)%60).groupby("m").size().sort_values().tail(10).to_dict())
