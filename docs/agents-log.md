@@ -461,3 +461,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - linie asked for it. It looks through names (several at once: "h3b v8w"), then categories ("hourly"), then the words of the descriptions ("long shots"); places and profits stay those of the whole list.
   Matches that are hidden (stopped bots, another category) are counted below the rows, with a button that shows them. Enter goes to the bot's chart, Esc clears.
 - Only `polysim-dashboard` restarts.
+
+## 2026-12-26 18:40 UTC · claude · `polysim-paper` restarted with the fix for its pauses, first results of the tweet bots
+
+- `polysim-paper` restarted at 18:05:49 UTC (h3b, h6, h2 and h9 held nothing), new run 20261226-180550 with main cf9d811: bots look only at markets they haven't seen. All 22 fast bots kept their balances. In its first 26 minutes
+  no pause over 750 ms; the first 35 seconds of a window usually hold a pause of 36 ms, before it was 63 to 189. How it looks after days: `pauses.py` (analysis-data, `analysis/1226-everytrade`).
+- Tweet bots after three days: docs/tweets.md, "First results". Nothing changed in them.
+- ChatGPT agent: nothing to do.

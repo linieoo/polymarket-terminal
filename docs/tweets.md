@@ -82,6 +82,20 @@ knows of a post that the counter has not shown yet: even orders that our own pri
   together made about $1,000 a day that way, and five wallets more than half of it.
 - A direct counter would be the X API ($0.005 a post read), which needs a developer account of linie's. Not worth it so far.
 
+## First results (26 December 2026)
+
+Three markets are over: Musk 18-25 December ended at 380-399, Musk 24-26 December at about 100 posts (90-114), Trump 18-25 December at 80-99. After three days the
+Musk bots are down $40 (t2) to about $270 (t11) of their $1,000, open bets at the middle of the book; the Trump bots are up $4 to $64.
+
+- **Where it went.** Nearly all bets say that the count ends further from the market's favourite range than the market thinks. Both Musk markets ended in that range, Trump's
+  next to it. In 13 months of Musk's markets the favourite of 36 hours before the end came in 38% of the time (its price said 43%); there t1 lost $25 a market and t9 $18, one
+  range next to it they made $24 and $27, further off $66.
+- **How bad is it?** Of the past three-day starts 4% were as bad for t1, and none of 364 for t9 (in percent of the money). The two results are one roll of the dice each, but this is
+  no longer a normal start.
+- **Not the prices.** The same days at the prices that the past tests assume give the same loss (-$150 against -$151 for t1, -$220 against -$207 for t9).
+- **Not the pace either.** Musk posted 49 a day, we expected 53, the market about 49. With the market's own pace (read from its prices) t1 would have lost $114 instead of $151, and on
+  all three past sets that pace gives the same profit rate as ours, so no new bot for it. What the bots live from is the spread of outcomes, not the middle.
+
 ## How to judge the bots
 
 One week says little: t1's weeks scatter by about $210 around +$137. Two things are quicker than the profit: `marks` rows in
