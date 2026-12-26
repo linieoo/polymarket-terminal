@@ -94,8 +94,7 @@ def _():
     json.dump(info, open(OUT / "server.json", "w"), indent=1)
 @part("minutes")
 def _():
-    import numpy as np
-    a, b = ms("2026-12-16 00:00"), int(time.time() * 1000) // 60000 * 60000
+    a, b = ms("2026-12-01 00:00"), int(time.time() * 1000) // 60000 * 60000
     for coin in ("BTC", "ETH", "SOL", "XRP"):
         t, rows = a, []
         while t < b:
@@ -103,8 +102,9 @@ def _():
                 try: k = json.load(urllib.request.urlopen(f"https://{host}/api/v3/klines?symbol={coin}USDT&interval=1m&startTime={t}&limit=1000", timeout=20)); break
                 except OSError as e: say("  ", host, e); k = None
             if not k: break
-            rows += [[x[0] / 1000, *map(float, x[1:6])] for x in k]; t = k[-1][0] + 60000; time.sleep(.15)
-        np.save(OUT / f"min-{coin}.npy", np.array(rows)); say("  ", coin, len(rows), "minutes")
+            rows += [[x[0] // 1000, *map(float, x[1:6])] for x in k]; t = k[-1][0] + 60000; time.sleep(.15)
+        with gzip.open(OUT / f"min-{coin}.csv.gz", "wt") as out: out.writelines(",".join(f"{v:g}" if i else str(v) for i, v in enumerate(x)) + "\n" for x in rows)
+        say("  ", coin, len(rows), "minutes")
 @part("page")
 def _():
     f = HERE / "check_numbers.py"
