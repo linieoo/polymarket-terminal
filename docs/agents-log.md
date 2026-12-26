@@ -455,3 +455,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - Later the same day (next restart of `polysim-paper`): a bot looks only at markets it hasn't seen (`StrategyBot._refresh`). Before, every bot walked over all markets since the start each time a window opened, after four days a pause of about a
   second for the whole program, and wrote old `k_calib` rows again (up to 13,000 each time). If you count `k_calib` or `final_calib` rows of a run before this, take each window once.
 - ChatGPT agent: nothing to do.
+
+## 2026-12-26 17:18 UTC · claude · dashboard: a search box on the leaderboard
+
+- linie asked for it. It looks through names (several at once: "h3b v8w"), then categories ("hourly"), then the words of the descriptions ("long shots"); places and profits stay those of the whole list.
+  Matches that are hidden (stopped bots, another category) are counted below the rows, with a button that shows them. Enter goes to the bot's chart, Esc clears.
+- Only `polysim-dashboard` restarts.

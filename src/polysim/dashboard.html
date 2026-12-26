@@ -27,7 +27,10 @@ button:hover{border-color:#3a4256;color:#fff}button:focus-visible,tr:focus-visib
 @media(max-width:1180px){#top{grid-template-columns:minmax(0,1fr)}}
 #bigbox{position:relative;margin-top:8px}#big,#over{width:100%;height:400px;display:block}#over{position:absolute;inset:0;pointer-events:none}#big{cursor:grab;transition:opacity .12s}#big.dim{opacity:.32}
 .hint{font-size:11px;color:var(--mute);margin-top:4px;display:flex;gap:10px}
-#board{padding-right:6px}#rows{height:416px;overflow:auto;margin-top:8px}#top.wide #rows{height:auto;max-height:70vh}
+#board{padding-right:6px}#board h2{flex-wrap:nowrap}#boardt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#wide{white-space:nowrap}
+#q{width:132px;min-width:80px;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font:inherit;font-size:12px;font-weight:400;color-scheme:dark}#q::placeholder{color:var(--mute)}
+#q:hover{border-color:#3a4256}#q:focus,#q.on{border-color:var(--acc);outline:0}@media(max-width:480px){#board h2{flex-wrap:wrap}#boardt{order:1;flex:1 0 100%}#q{flex:1;font-size:16px;padding:1px 8px}}#more{padding:10px 8px}#more:empty{display:none}#more button{margin-left:8px}
+#rows{height:416px;overflow:auto;margin-top:8px}#top.wide #rows{height:auto;max-height:70vh}
 table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}td,th{padding:0 7px;height:30px;text-align:right;white-space:nowrap;border-bottom:1px solid #1b202b}
 th{color:var(--mute);font-weight:500;font-size:12px;cursor:pointer;user-select:none;position:sticky;top:0;background:var(--card);z-index:2}th:hover,th.on{color:var(--txt)}
 #t td:nth-child(2),#t th:nth-child(2),.tr td.l,.tr th.l{text-align:left}#t tbody tr{cursor:pointer}#t tbody tr:hover,#t tbody tr.hot{background:var(--raise)}
@@ -70,8 +73,8 @@ th{color:var(--mute);font-weight:500;font-size:12px;cursor:pointer;user-select:n
 <section class="card"><h2><span id="bigt"></span><span class="sp"></span><span class="seg" id="lines"></span></h2>
 <div id="bigbox"><canvas id="big"></canvas><canvas id="over"></canvas></div>
 <div class="hint"><span id="vspan"></span><span class="sp"></span><span>scroll: stretch the time axis · drag: move · shift+drag: zoom in · double-click: back</span></div></section>
-<section class="card" id="board"><h2>Leaderboard <small id="boardt"></small><span class="sp"></span><button id="wide"></button></h2>
-<div id="rows"><table id="t"><thead></thead><tbody></tbody></table></div></section>
+<section class="card" id="board"><h2>Leaderboard <small id="boardt"></small><input id="q" type="search" placeholder="search bots" aria-label="search bots" autocomplete="off" spellcheck="false" title="A name or several (h3b v8w), a category (hourly) or words from the descriptions (long shots). Enter: to its chart, Esc: all bots again."><button id="wide"></button></h2>
+<div id="rows"><table id="t"><thead></thead><tbody></tbody></table><div id="more" class="meta"></div></div></section>
 </div>
 <section class="card" id="server"><h2 data-fold="server"></h2><div id="serverbox"><canvas id="hc"></canvas><div id="hspikes" class="meta" style="margin-top:6px"></div><div id="hbots" class="meta" style="margin-top:4px"></div>
 <div class="meta" style="margin-top:4px">Every 10 s: how long prices waited in our process before the bots saw them, how late Polymarket's prices reached us, and the longest freeze of the process. Bots don't order while our delay is over 1 s.</div></div></section>
@@ -107,7 +110,7 @@ const OPT={};for(const [k,d] of [["smooth",1],["stopped",0],["rebase",1],["samea
 let D=null,ALL=[],BOTS=[];                                   // the last answer, the bots in it, and those of the picked categories
 let ONLY=new Set(kept("cats",[])),LINES=kept("lines","top"),PICK=new Set(kept("pick",[])); // picked categories (none: all), the big chart's lines, bots picked by hand
 let SPAN=+kept("span",0),VIEW=null;                          // a span button (0: all), or the stretch the big chart was zoomed to
-let WIDE=!!kept("wideboard",0),sortK="chg",sortD=-1,openTr=new Set(),HOT=null;
+let WIDE=!!kept("wideboard",0),sortK="chg",sortD=-1,openTr=new Set(),HOT=null,Q=""; // Q: what the leaderboard's search box says
 const SHUT=new Set(kept("shut",[]).filter(k=>/^g:/.test(k))),OPEN=new Set(kept("open",[])),arrow=open=>`<span class="ar">${open?"▾":"▸"}</span>`;
 const now=()=>D&&D.updated?D.updated*1000:Date.now();
 const ago=ms=>{const m=Math.max(0,now()-ms)/6e4;return m<1.5?"just now":m<90?Math.round(m)+" min ago":m<2880?Math.round(m/60)+" hours ago":Math.round(m/1440)+" days ago"};
@@ -124,11 +127,11 @@ const worth=(b,t)=>!b.line.length||t<b.line[0][0]?null:b.looks?between(b.line,t)
 // every bot's whole profit as a line (b.line: open shares included where the bot says what they are worth), what it made in the time shown (b.chg), and its rank
 function build(){const run=new Set(D.running),vr=viewRange();
   ALL=D.bots.filter(b=>OPT.stopped||run.has(b.bot));
-  ALL.forEach(b=>{b.run=run.has(b.bot);b.cat=b.market in CATS?b.market:"other";b.looks=!!D.total[b.bot];b.line=D.total[b.bot]||D.series[b.bot]||[];
+  ALL.forEach(b=>{b.run=run.has(b.bot);b.cat=kind(b);b.looks=!!D.total[b.bot];b.line=D.total[b.bot]||D.series[b.bot]||[];
     b.chg=vr?+((worth(b,vr[1])??0)-(worth(b,vr[0])??0)).toFixed(2):b.total});
   if(ONLY.size&&!ALL.some(b=>ONLY.has(b.cat)))ONLY.clear();
   BOTS=ALL.filter(b=>!ONLY.size||ONLY.has(b.cat));best(BOTS).forEach((b,i)=>b.rank=i+1)}
-const best=bs=>[...bs].sort((a,b)=>b.chg-a.chg||(b.line.length>0)-(a.line.length>0)||natural(a.bot,b.bot)),groups=bs=>Object.keys(CATS).map(c=>[c,bs.filter(b=>b.cat==c)]).filter(([,own])=>own.length);
+const kind=b=>b.market in CATS?b.market:"other",best=bs=>[...bs].sort((a,b)=>b.chg-a.chg||(b.line.length>0)-(a.line.length>0)||natural(a.bot,b.bot)),groups=bs=>Object.keys(CATS).map(c=>[c,bs.filter(b=>b.cat==c)]).filter(([,own])=>own.length);
 function does(b){const out=[b.desc||b.strategy||""],met=new Set([b.bot]);for(let d=out[0];;){const m=d.replace(/^Stopped on.*?Its rule: /,"").match(/^(?:The [a-z ]+ of )?([a-z]+\d+[a-z0-9]*)[ ,']/),x=m&&!met.has(m[1])&&D.bots.find(y=>y.bot==m[1]);if(!x||!x.desc)return out;met.add(x.bot);out.push(x.bot+": "+(d=x.desc))}}
 const total=(bs,k)=>bs.reduce((a,b)=>a+(b[k]||0),0);
 const badge=b=>`<span class="rk ${b.rank<4&&b.chg>0?"g"+b.rank:""}">${b.rank}</span>`;
@@ -292,11 +295,21 @@ const COLS=[["rank","#","Rank by profit in the time shown",b=>`<td>${badge(b)}</
   ["max_drawdown","deepest fall","From a peak of the realized profit",plain("max_drawdown",v=>money(v)),1],["open_n","open","Open positions",plain("open_n",v=>v),1],["balance","cash left","What is left of the bot's deposit",b=>`<td class="${b.balance!=null&&b.balance<50?"neg":""}">${money(b.balance,0)}</td>`,1],
   ["rebate_base","rebate base","The fee that takers paid on our resting orders. A rebate tier would pay a share of it, at our volume 0%.",plain("rebate_base",v=>money(v)),1]];
 let MOST=1;
+// the bots that the search box asks for. Names go first, and several are fine ("h3b v8w"); else a category by its beginning ("hour"); else every word must be in the bot's description
+function found(bs){const w=Q.toLowerCase().split(/[\s,]+/).filter(Boolean),all=w.join(" "),low=b=>b.bot.toLowerCase();if(!w.length)return bs;
+  if(w.every(x=>D.bots.some(b=>low(b).includes(x))))return bs.filter(b=>w.some(x=>low(b).includes(x)));
+  if(D.bots.some(b=>kind(b).startsWith(all)))return bs.filter(b=>kind(b).startsWith(all));
+  return bs.filter(b=>{const s=[b.bot,kind(b),CATS[kind(b)],b.desc,b.strategy].join(" ").toLowerCase();return w.every(x=>s.includes(x))})}
 function board(){const t=$("t"),body=t.tBodies[0],r=ranged();if(!r&&sortK=="total")sortK="chg";put($("wide"),WIDE?"fewer numbers":"all numbers");t.className=r&&!WIDE?"ranged":"";  // one more column than without a time range
-  put($("boardt"),`${r?spanLong():"profit since the start"} · click a bot to see its chart`);
+  const rows=found(best(BOTS)),ask=esc(Q.trim());$("q").classList.toggle("on",!!ask);
+  put($("boardt"),`${ask?`${rows.length} of ${BOTS.length} bots`:r?spanLong():"profit since the start"} · click a bot to see its chart`);
+  // what the search would find among the bots that are not on the page now
+  const away=ask?found(D.bots).filter(b=>!BOTS.includes(b)):[],gone=away.some(b=>!ALL.includes(b)),other=away.some(b=>ONLY.size&&!ONLY.has(kind(b)));
+  put($("more"),!ask||rows.length&&!away.length?"":(rows.length?"":`Nothing here matches “${ask}”. `)+
+    (away.length?`${away.length}${rows.length?" more":""} found among ${[gone&&"the stopped bots",other&&"the other categories"].filter(Boolean).join(" and ")}<button data-gone="${+gone}" data-other="${+other}">show</button>`:""));
   const cols=COLS.filter(([k,,,,w])=>(WIDE||!w)&&!(k=="total"&&!r)&&!(k=="fills"&&r&&!WIDE));MOST=Math.max(1,...BOTS.map(b=>Math.abs(b.chg)));
   put(t.tHead,"<tr>"+cols.map(([k,l,d])=>`<th data-k="${k}" class="${sortK==k?"on":""}" title="${esc(d)}">${k=="chg"?(r?spanShort():"total"):l}${sortK==k&&k!="rank"?(sortD>0?" ▲":" ▼"):""}</th>`).join("")+"</tr>");
-  const rows=best(BOTS);if(sortK!="chg"||sortD>0)rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];return (typeof x=="string"?natural(x,y):(x??-1e18)-(y??-1e18))*sortD});
+  if(sortK!="chg"||sortD>0)rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];return (typeof x=="string"?natural(x,y):(x??-1e18)-(y??-1e18))*sortD});
   while(body.rows.length>rows.length)body.deleteRow(-1);
   rows.forEach((b,i)=>{const tr=body.rows[i]||body.insertRow();tr.dataset.b=b.bot;tr.tabIndex=0;put(tr,cols.map(c=>c[3](b)).join(""))})}
 // to a bot's chart, whatever is folded away or picked
@@ -385,6 +398,10 @@ act("spans","click","button",x=>{SPAN=+x.span;VIEW=null;ORDER=null;$("rows").scr
 act("cats","click","button",(x,_,e)=>{if(x.gone){OPT.stopped=!OPT.stopped;keep("stopped",+OPT.stopped);document.querySelector('[data-o="stopped"]').checked=OPT.stopped;return again()}
   if(!x.c)ONLY.clear();else if(e.shiftKey||e.metaKey||e.ctrlKey)ONLY.has(x.c)?ONLY.delete(x.c):ONLY.add(x.c);else ONLY=new Set(ONLY.size==1&&ONLY.has(x.c)?[]:[x.c]);keep("cats",[...ONLY]);again()});
 act("lines","click","button",x=>{LINES=x.l;keep("lines",LINES);big();board()});
+$("q").oninput=()=>{Q=$("q").value;$("rows").scrollTop=0;if(D)board()};
+$("q").onkeydown=e=>{if(e.key=="Escape"){$("q").value="";$("q").oninput();$("q").blur()}
+  else if(e.key=="Enter"&&Q.trim()){const own=[...$("t").tBodies[0].rows].map(r=>r.dataset.b),b=own.find(x=>x.toLowerCase()==Q.trim().toLowerCase())||own[0];if(b)jump(b)}};
+act("more","click","button",x=>{if(+x.gone){OPT.stopped=true;keep("stopped",1);document.querySelector('[data-o="stopped"]').checked=true}if(+x.other){ONLY.clear();keep("cats",[])}again()});
 act("t","click","th",x=>{sortD=sortK==x.k?-sortD:x.k=="bot"||x.k=="rank"?1:-1;sortK=x.k;board()});
 act("t","click",".ln",(x,_,e)=>{e.stopPropagation();if(LINES!="pick")PICK=new Set(drawn().map(b=>b.bot));PICK.has(x.ln)?PICK.delete(x.ln):PICK.add(x.ln);LINES=PICK.size?"pick":"top";keep("lines",LINES);keep("pick",[...PICK]);big();board()});
 act("t","click","tbody tr",(x,_,e)=>{if(!e.target.closest(".ln"))jump(x.b)});
