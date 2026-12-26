@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from polysim.slow import Book, Market, SlowBot, SlowPaper, dearest, dollars, parse_hit, parse_market, short_window
+from polysim.slow import Book, Market, Position, SlowBot, SlowPaper, dearest, dollars, parse_hit, parse_market, short_window
 from polysim.slowfair import SlowFair, half_hour
 
 NOW = 1797872400.0  # 21 Dec 2026 17:00 UTC, noon in New York
@@ -329,6 +329,18 @@ def test_coins_that_move_together_are_one_bet(tmp_path):
     assert count() == {"v1": 3, "v5": 2}  # and it knows after a restart
 
 
+def test_a_bots_bets_move_with_its_balance(tmp_path):
+    b = SlowBot.make("v5", usd=20, usd_top=60, edge_min=0.04, side_usd=40, max_end_usd=100, all_end_usd=160, max_exposure=80, grow=1)
+    still = SlowBot.make("v1", usd=20, usd_top=60, edge_min=0.04, side_usd=40, max_end_usd=100, all_end_usd=160, max_exposure=80)
+    m = Market("m", "c", "e", "btc", 1.0, math.inf, END, "Y", "N", 0.01)
+    assert [b.stake(0.04), b.stake(0.2), b.side_room("Y"), b.end_room(m, {}), b.sized("max_exposure")] == [20, 60, 40, 100, 80]
+    b.cash = still.cash = 250.0  # what it lost shrinks its bets, so it never runs dry
+    assert [b.stake(0.04), b.stake(0.2), b.side_room("Y"), b.end_room(m, {}), b.sized("max_exposure")] == [5, 15, 10, 25, 20]
+    assert [still.stake(0.04), still.stake(0.2), still.side_room("Y"), still.end_room(m, {})] == [20, 60, 40, 100]
+    b.held["Y"] = Position(m, True, 3000.0, 1750.0)  # open shares count at their cost
+    assert b.stake(0.04) == 40 and b.end_room(m, {("eth", END): 300.0}) == 20  # of $320 on all coins that end together
+
+
 def test_a_bot_may_buy_again_after_a_while_also_after_a_restart(tmp_path):
     net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $44,000 on December 24?")]}])
     net.book("a-Y", 0.78, 0.80)
@@ -477,7 +489,8 @@ def test_one_bot_with_other_hours_and_coins_per_kind_of_market():
 def test_a_bot_can_buy_only_the_side_that_leads_in_some_kinds_of_market(tmp_path):
     kw = dict(coins="btc", kinds="noon,strikes", min_hours=0.25, max_hours=3, min_price=0.5, max_price=0.95, edge_min=0.04, max_exposure=400)
     b = SlowBot.make("v34", by_kind="strikes:0.07:1.9:btc:0.05", **kw)
-    assert [b.lowest(k) for k in ("noon", "strikes")] == [0.5, 0.05] and SlowBot.make("x", by_kind="strikes:0.07:1.9:btc", **kw).lowest("strikes") == 0.5
+    assert [b.prices(k) for k in ("noon", "strikes")] == [(0.5, 0.95, 0.04), (0.05, 0.95, 0.04)]
+    assert SlowBot.make("x", by_kind="strikes:0.07:1.9:btc", **kw).prices("strikes") == (0.5, 0.95, 0.04)
     sp = service(tmp_path, Net([]), b)
     sp.spots["btc"].update(NOW)
     m = Market("a", "0xa", "e", "btc", 47000.0, math.inf, NOW + 3600, "Y", "N", 0.01, kind="strikes")
@@ -486,6 +499,24 @@ def test_a_bot_can_buy_only_the_side_that_leads_in_some_kinds_of_market(tmp_path
     assert buys("strikes", 0.25, books) == [(True, 0.15)] and buys("noon", 0.25, books) == []  # a long shot: only where they are wanted
     dear = {"Y": Book([(0.79, 500.0)], [(0.8, 500.0)]), "N": Book([(0.2, 500.0)], [(0.21, 500.0)])}
     assert buys("strikes", 0.87, dear) == buys("noon", 0.87, dear) == [(True, 0.8)]  # the side that leads: in both
+
+
+def test_a_bot_can_ask_for_other_prices_and_gaps_in_each_kind_of_market(tmp_path):
+    b = SlowBot.make("v37", coins="btc", kinds="1h,strikes", min_hours=0.067, max_hours=4, min_price=0.5, max_price=0.95, edge_min=0.05,
+                     usd=20, usd_top=40, max_buys=5, sweep=1, max_exposure=400, max_end_usd=500,
+                     by_kind="1h:0.067:0.83,strikes:0.067:1.9:btc:0.05:0.3:0.04")
+    sp = service(tmp_path, Net([]), b)
+    sp.spots["btc"].update(NOW)
+    m = Market("a", "0xa", "e", "btc", 47000.0, math.inf, NOW + 2400, "Y", "N", 0.0, kind="strikes")
+
+    def buys(kind, fair, ask):
+        books = {"Y": Book([(ask - 0.01, 500.0)], [(ask, 500.0)]), "N": Book([(0.01, 500.0)], [(0.99, 500.0)])}
+        return [(o["ask"], round(o["limit"], 2), round(o["usd"], 2)) for o in b.wants(NOW, {"a": replace(m, kind=kind)}, books, sp.spots, {"a": fair}, {})]
+
+    assert buys("strikes", 0.25, 0.2) == [(0.2, 0.21, 25.0)]  # a long shot 5c under our price where 4c are enough: a quarter more
+    assert buys("strikes", 0.23, 0.2) == [] and buys("strikes", 0.40, 0.31) == [] and buys("strikes", 0.8, 0.7) == []
+    assert buys("strikes", 0.34, 0.25) == [(0.25, 0.3, 40.0)]  # never more than its highest price
+    assert buys("1h", 0.76, 0.7) == [(0.7, 0.71, 24.0)] and buys("1h", 0.745, 0.7) == [] and buys("1h", 0.25, 0.2) == []
 
 
 def test_four_hour_windows_follow_new_yorks_clock():

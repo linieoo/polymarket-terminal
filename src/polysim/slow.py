@@ -345,7 +345,7 @@ class SlowBot:
     cash: float = 0.0
     held: dict[str, Position] = field(default_factory=dict)  # token -> position
     traded: dict[str, tuple[int, float]] = field(default_factory=dict)  # market -> (buys so far, time of the last one)
-    limits: dict[str, tuple[float, float, list[str], float]] = field(default_factory=dict)  # kind -> hours left, coins, lowest price (by_kind)
+    limits: dict[str, tuple[float, float, list[str], float, float, float]] = field(default_factory=dict)  # kind -> hours left, coins, prices, edge (by_kind)
 
     defaults = {
         "bankroll": 1000.0,
@@ -362,8 +362,8 @@ class SlowBot:
         "max_price": 0.95,
         "min_hours": 24.0,  # time left
         "max_hours": 168.0,
-        # other hours for some kinds of market, and if wanted other coins and another lowest price (0.5: only the side that leads):
-        # "1h:0.07:0.83:btc+eth,4h:0.13:3:btc:0.5,strikes:0.07:1.9"
+        # other hours for some kinds of market, and if wanted other coins, another lowest price (0.5: only the side that leads),
+        # highest price and edge_min: "1h:0.07:0.83:btc+eth,4h:0.13:3:btc:0.5,strikes:0.07:1.9:btc+eth:0.05:0.3:0.04"
         "by_kind": "",
         "usd": 20.0,  # per buy
         "usd_top": 0.0,  # above usd: the stake grows with the edge, usd at edge_min up to this much
@@ -373,6 +373,7 @@ class SlowBot:
         "max_end_usd": 160.0,  # into one coin's markets of one day
         "all_end_usd": 0.0,  # into the markets of all coins that end together: coins that move together are one bet (0: no limit)
         "max_exposure": 2.0,  # dollars per 1 % move of a coin, over all open positions
+        "grow": 0.0,  # 1: all these dollars move with its balance (they are meant for the bankroll), so it bets a fixed share and never runs dry
         "wait_s": 0.0,  # an offer must have been GAP_EDGE too cheap for this long: not just our price being late
         "sweep": 0.0,  # 1: buy through the book for as long as edge_min holds; 0: only at the best ask it saw
         "exit_edge": -1.0,  # sell when the bid, less the fee, is this much over the fair price (-1: hold to the end)
@@ -395,8 +396,8 @@ class SlowBot:
         bot = cls(bot_id, p, cash=p["bankroll"])
         for x in filter(None, p["by_kind"].split(",")):
             kind, lo, hi, *more = x.split(":")
-            bot.limits[kind] = (float(lo), float(hi), more[0].split("+") if more else p["coins"].split(","),
-                                float(more[1]) if len(more) > 1 else p["min_price"])
+            prices = [float(v) for v in more[1:]] + [p["min_price"], p["max_price"], p["edge_min"]][len(more[1:]):]
+            bot.limits[kind] = (float(lo), float(hi), more[0].split("+") if more else p["coins"].split(","), *prices)
             if not set(bot.coins(kind)) <= set(p["coins"].split(",")):
                 raise ValueError(f"{bot_id}: by_kind names a coin that is not in coins")
         return bot
@@ -408,9 +409,9 @@ class SlowBot:
     def coins(self, kind: str) -> list[str]:
         return self.limits[kind][2] if kind in self.limits else self.p["coins"].split(",")
 
-    def lowest(self, kind: str) -> float:
-        """The lowest price it buys at."""
-        return self.limits[kind][3] if kind in self.limits else self.p["min_price"]
+    def prices(self, kind: str) -> tuple[float, float, float]:
+        """The lowest and the highest price it buys at, and by how much that has to be under the fair price."""
+        return self.limits[kind][3:] if kind in self.limits else (self.p["min_price"], self.p["max_price"], self.p["edge_min"])
 
     def follows(self, m: Market, now: float) -> bool:
         """Whether this bot needs the market's prices now."""
@@ -419,10 +420,16 @@ class SlowBot:
     def trades(self, m: Market) -> bool:
         return m.kind in self.p["kinds"].split(",") and m.coin in self.coins(m.kind)
 
-    def stake(self, edge: float) -> float:
-        """Dollars for a buy with this edge."""
-        usd, top = self.p["usd"], self.p["usd_top"]
-        return min(usd * max(edge / self.p["edge_min"], 1.0), top) if top > usd else usd
+    def sized(self, name: str) -> float:
+        """A setting in dollars; with ``grow`` in step with the balance (cash and what the open shares cost)."""
+        if not self.p["grow"]:
+            return self.p[name]
+        return self.p[name] * max(self.cash + sum(x.cost for x in self.held.values()), 0.0) / self.p["bankroll"]
+
+    def stake(self, edge: float, least: float | None = None) -> float:
+        """Dollars for a buy with this edge (``least``: the smallest it buys with, edge_min unless by_kind says otherwise)."""
+        usd, top = self.sized("usd"), self.sized("usd_top")
+        return min(usd * max(edge / (least or self.p["edge_min"]), 1.0), top) if top > usd else usd
 
     @property
     def looks_back(self) -> tuple[float, bool]:
@@ -438,7 +445,8 @@ class SlowBot:
 
     def side_room(self, token: str) -> float:
         """Dollars that may still be put into this side of a market."""
-        return (self.p["side_usd"] or self.p["usd"] * self.p["max_buys"]) - (self.held[token].cost if token in self.held else 0.0)
+        most = self.sized("side_usd") or self.sized("usd") * self.p["max_buys"]
+        return most - (self.held[token].cost if token in self.held else 0.0)
 
     def exposure(self, coin: str, now: float, spots: dict[str, Spot]) -> float:
         return sum((1 if x.yes else -1) * x.shares * spots[coin].exposure(x.market, now)
@@ -454,8 +462,8 @@ class SlowBot:
 
     def end_room(self, m: Market, spent: dict[tuple[str, float], float]) -> float:
         """How many more dollars may go into the markets that end with this one, by what ``by_end`` says is in them."""
-        room = self.p["max_end_usd"] - spent.get((m.coin, m.end), 0.0)
-        return min(room, self.p["all_end_usd"] - sum(v for (_, end), v in spent.items() if end == m.end)) if self.p["all_end_usd"] else room
+        room, most = self.sized("max_end_usd") - spent.get((m.coin, m.end), 0.0), self.sized("all_end_usd")
+        return min(room, most - sum(v for (_, end), v in spent.items() if end == m.end)) if most else room
 
     @property
     def rests(self) -> bool:
@@ -485,9 +493,9 @@ class SlowBot:
                         price = min(price, cents(asks[0][0] - 0.01))  # it must rest, not take
                     if not REST_PRICES[0] <= price <= REST_PRICES[1]:
                         continue
-                    usd = min(p["usd"], self.side_room(tok), self.end_room(m, spent), self.cash)
+                    usd = min(self.sized("usd"), self.side_room(tok), self.end_room(m, spent), self.cash)
                     after = net[m.coin] + move(m) * (1 if yes else -1) * usd / price
-                    if abs(after) <= p["max_exposure"] or abs(after) < abs(net[m.coin]):
+                    if abs(after) <= self.sized("max_exposure") or abs(after) < abs(net[m.coin]):
                         out.setdefault(m.slug, {})[yes, True] = (price, usd / price)
         if p["rest_sell"] > -1:
             for tok, x in self.held.items():
@@ -518,7 +526,8 @@ class SlowBot:
                 continue
             if n >= p["max_buys"] or now - last < p["rebuy_min"] * 60:
                 continue
-            need = max(p["edge_min"], p["busy_edge"] if (trades or {}).get(m.slug, math.inf) > BUSY_TRADES else 0.0)
+            lowest, highest, least = self.prices(m.kind)
+            need = max(least, p["busy_edge"] if (trades or {}).get(m.slug, math.inf) > BUSY_TRADES else 0.0)
             for yes in (True, False):
                 asks = side_levels(books.get(m.yes if yes else m.no), "asks")
                 if not asks:
@@ -528,19 +537,19 @@ class SlowBot:
                 edge = f - ask - fee_of(ask, m.fee_rate)
                 if now - since.get((m.slug, yes), now) < p["wait_s"]:
                     continue
-                if edge >= need and self.lowest(m.kind) <= ask <= p["max_price"]:
+                if edge >= need and lowest <= ask <= highest:
                     bids = side_levels(books.get(m.yes if yes else m.no), "bids") if p["spread_max"] else []
                     if p["spread_max"] and (not bids or ask - bids[0][0] > p["spread_max"] + 1e-9):
                         continue
                     if p["coin_min"] > -1 and ((d := coin(m)) is None or (d if yes else -d) < p["coin_min"]):
                         continue
-                    limit = max(ask, dearest(f, need, m.fee_rate, p["max_price"])) if p["sweep"] else ask
-                    found.append({"market": m, "yes": yes, "ask": ask, "limit": limit, "fair": f, "edge": edge, "left_h": left})
+                    limit = max(ask, dearest(f, need, m.fee_rate, highest)) if p["sweep"] else ask
+                    found.append({"market": m, "yes": yes, "ask": ask, "limit": limit, "fair": f, "edge": edge, "least": least, "left_h": left})
         found.sort(key=lambda o: -o["edge"])
         out, cash, by_end = [], self.cash, self.by_end()
         net = {c: self.exposure(c, now, spots) for c in coins}
         for o in found:
-            m, usd = o["market"], self.stake(o["edge"])
+            m, usd = o["market"], self.stake(o["edge"], o["least"])
             if self.p["side_usd"]:
                 usd = min(usd, self.side_room(m.yes if o["yes"] else m.no))
                 if usd < MIN_SHARES * o["ask"]:
@@ -549,7 +558,7 @@ class SlowBot:
                 continue
             d = spots[m.coin].exposure(m, now) * (1 if o["yes"] else -1) * usd / o["ask"]
             after = net[m.coin] + d
-            if abs(after) > p["max_exposure"] and abs(after) >= abs(net[m.coin]):
+            if abs(after) > self.sized("max_exposure") and abs(after) >= abs(net[m.coin]):
                 continue
             net[m.coin], cash = after, cash - usd
             by_end[m.coin, m.end] = by_end.get((m.coin, m.end), 0.0) + usd

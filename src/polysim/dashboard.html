@@ -21,7 +21,7 @@ button:hover{border-color:#3a4256;color:#fff}button:focus-visible,tr:focus-visib
 #sum{display:flex;align-items:center;gap:8px 22px;flex-wrap:wrap;margin-bottom:10px}#sum .l{font-size:12px;color:var(--mute)}#sum .v{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
 #sum .first .v{font-size:26px;line-height:1.2}#sum .s{font-size:11px;color:var(--mute)}#sum .eq{font-size:20px;color:var(--mute);margin:0 -8px}#sum .cut{border-left:1px solid var(--line);padding-left:22px}
 #cats{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}#cats button{display:flex;flex-direction:column;align-items:flex-start;padding:5px 12px;border-radius:8px;background:var(--card);line-height:1.35}
-#cats button.on{background:#222c45;border-color:#46639f;color:#fff}#cats b{font-weight:600;font-variant-numeric:tabular-nums}
+#cats button.on{background:#222c45;border-color:#46639f;color:#fff}#cats .gone{margin-left:auto;border-style:dashed;color:var(--mute)}#cats .gone b{opacity:.75}#cats b{font-weight:600;font-variant-numeric:tabular-nums}
 /* the big chart and the leaderboard */
 #top{display:grid;grid-template-columns:minmax(0,1fr) 590px;gap:10px;margin-bottom:10px}#top.wide{grid-template-columns:minmax(0,1fr)}
 @media(max-width:1180px){#top{grid-template-columns:minmax(0,1fr)}}
@@ -36,7 +36,7 @@ th{color:var(--mute);font-weight:500;font-size:12px;cursor:pointer;user-select:n
 .rk.g1{background:#e8c04a;color:#231b00}.rk.g2{background:#b9c2cf;color:#15191f}.rk.g3{background:#c98a54;color:#231303}
 .ln{display:inline-block;width:11px;height:11px;border-radius:50%;border:1.5px solid #4a5368;margin:0 7px 0 0;padding:0;vertical-align:-1px;position:relative}.ln::after{content:"";position:absolute;inset:-9px -7px}
 .ln:hover{border-color:#fff}.nm{font-weight:600}.off{color:var(--mute)}.stop{font-size:10px;color:#d29922;border:1px solid #d2992255;border-radius:4px;padding:0 5px;margin-left:6px;font-weight:400}
-.bar{position:relative;min-width:150px}.bar i{position:absolute;left:10px;top:10px;height:9px;border-radius:0 3px 3px 0;opacity:.75}.bar b{font-weight:650}
+#t{--bar:58px}.bar{position:relative;min-width:150px}#t.ranged{--bar:24px}#t.ranged .bar{min-width:104px}#t.ranged td,#t.ranged th{padding:0 5px}.bar i{position:absolute;left:10px;top:10px;height:9px;border-radius:0 3px 3px 0;opacity:.75}.bar b{font-weight:650}
 /* server, one line until it is opened */
 #server{padding:7px 14px;margin-bottom:14px}#server h2{font-weight:400;font-size:12px;cursor:pointer;color:var(--mute)}#hc{width:100%;height:150px;display:block;margin-top:8px}.meta{color:var(--mute);font-size:12px}
 .ar{display:inline-block;width:12px;color:var(--mute)}
@@ -103,7 +103,7 @@ const CATS={"5 min":"Up or Down in windows of 5 minutes","15 min":"Up or Down in
   "rewards":"orders that rest in the book and earn Polymarket's liquidity rewards, all kinds of markets","other":"no settings on record"};
 const SPANS=[["15m",9e5,"15 min","last 15 minutes"],["1h",36e5,"1 hour","last hour"],["6h",216e5,"6 hours","last 6 hours"],["12h",432e5,"12 hours","last 12 hours"],["1d",864e5,"24 hours","last 24 hours"],
   ["3d",2592e5,"3 days","last 3 days"],["7d",6048e5,"7 days","last 7 days"],["30d",2592e6,"30 days","last 30 days"],["All",0,"","since the start"]];
-const OPT={};for(const [k,d] of [["smooth",1],["stopped",1],["rebase",1],["sameaxis",0],["perwindow",0]])OPT[k]=!!kept(k,d);
+const OPT={};for(const [k,d] of [["smooth",1],["stopped",0],["rebase",1],["sameaxis",0],["perwindow",0]])OPT[k]=!!kept(k,d);
 let D=null,ALL=[],BOTS=[];                                   // the last answer, the bots in it, and those of the picked categories
 let ONLY=new Set(kept("cats",[])),LINES=kept("lines","top"),PICK=new Set(kept("pick",[])); // picked categories (none: all), the big chart's lines, bots picked by hand
 let SPAN=+kept("span",0),VIEW=null;                          // a span button (0: all), or the stretch the big chart was zoomed to
@@ -137,12 +137,15 @@ const badge=b=>`<span class="rk ${b.rank<4&&b.chg>0?"g"+b.rank:""}">${b.rank}</s
 const REAL="Trades that are finished, sold or ended, with fees and rewards.",UNREAL="What the open positions have gained or lost so far, at the last prices the bot saw (at most ten minutes old). The fast bots' open trades last a few minutes and count once they finish.";
 function sums(){const S=k=>total(BOTS,k),up=BOTS.filter(b=>b.chg>0).length,down=BOTS.filter(b=>b.chg<0).length,all=S("total"),real=S("pnl");
   const cell=(l,v,s,c="",t="")=>`<div class="${c}" title="${t}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
-  put($("sum"),cell("Total profit",`<span class="${cls(all)}">${sgn(all)}</span>`,`${BOTS.length} bots since their start`,"first")+'<div class="eq">=</div>'+
+  put($("sum"),cell("Total profit",`<span class="${cls(all)}">${sgn(all)}</span>`,`${BOTS.length} ${OPT.stopped?"":"running "}bots since their start`,"first")+'<div class="eq">=</div>'+
     cell("Realized",`<span class="${cls(real)}">${sgn(real)}</span>`,"finished trades","",REAL)+'<div class="eq">+</div>'+cell("Unrealized",`<span class="${cls(all-real)}">${sgn(all-real)}</span>`,"open positions","",UNREAL)+
     (ranged()?cell(VIEW?"In this time":"L"+spanLong().slice(1),`<span class="${cls(S("chg"))}">${sgn(S("chg"))}</span>`,`${up} bots up, ${down} down`,"cut"):cell("Bots in profit",`${up}<small> of ${BOTS.length}</small>`,`${down} down`,"cut"))+
     '<span class="sp"></span>'+cell("Rewards earned",money(S("rewards"),0),"part of realized")+cell("Fees paid",money(S("fees"),0),"part of realized")+cell("Trades",S("fills").toLocaleString("en-US"),`${S("maker").toLocaleString("en-US")} maker, ${S("taker").toLocaleString("en-US")} taker`))}
 function cats(){const tab=(c,own,t)=>`<button data-c="${c}" class="${(c?ONLY.has(c):!ONLY.size)?"on":""}" title="${esc(t)}"><span>${c||"All bots"} <small>${own.length}</small></span><b class="${cls(total(own,"chg"))}">${sgn(total(own,"chg"),0)}</b></button>`;
-  put($("cats"),tab("",ALL,"every category")+groups(ALL).map(([c,own])=>tab(c,own,CATS[c]+" (with Shift or Cmd: add to the others)")).join(""))}
+  // the bots that were stopped keep their history: one click brings them back everywhere, and what they made is said even while they are away
+  const gone=D.bots.filter(b=>!D.running.includes(b.bot)),sum=total(gone,"total");
+  put($("cats"),tab("",ALL,"every category")+groups(ALL).map(([c,own])=>tab(c,own,CATS[c]+" (with Shift or Cmd: add to the others)")).join("")+
+    (gone.length?`<button data-gone="1" class="gone ${OPT.stopped?"on":""}" title="${OPT.stopped?"Their charts and numbers are on the page and count in every sum. Click to put them away.":"Bots that were taken out. Their history is kept, but not shown and in no sum on this page. Click to show them."}"><span>Stopped <small>${gone.length} · ${OPT.stopped?"shown, click to hide":"hidden, click to show"}</small></span><b class="${cls(sum)}">${sgn(sum,0)}</b></button>`:""))}
 
 // ---- drawing
 function setup(c){const r=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight,w=Math.round(W*r),h=Math.round(H*r),g=c.getContext("2d");
@@ -279,7 +282,7 @@ const plain=(k,f)=>b=>`<td>${b[k]==null?"–":f(b[k])}</td>`,signed=(k,d=2)=>b=>
 // [what it sorts by, its name, what it means, how it looks, only with "all numbers"]
 const COLS=[["rank","#","Rank by profit in the time shown",b=>`<td>${badge(b)}</td>`],
   ["bot","bot","",b=>`<td><button class="ln" data-ln="${esc(b.bot)}" title="its line in the big chart: on or off" style="${hue(b.bot)?`background:${hue(b.bot)};border-color:${hue(b.bot)}`:""}"></button><span class="nm ${b.run?"":"off"}" data-b="${esc(b.bot)}">${esc(b.bot)}</span>${dry(b)&&!WIDE?dry(b):(ONLY.size==1?"":` <small>${b.cat}</small>`)+(b.run||!WIDE?dry(b):'<span class="stop">stopped</span>')}</td>`],
-  ["chg","","Profit in the time shown, open positions included",b=>`<td class="bar"><i class="${cls(b.chg)}" style="width:${(58*Math.abs(b.chg)/MOST).toFixed(1)}px;background:currentColor"></i><b class="${cls(b.chg)}">${sgn(b.chg)}</b></td>`],
+  ["chg","","Profit in the time shown, open positions included",b=>`<td class="bar"><i class="${cls(b.chg)}" style="width:calc(var(--bar)*${(Math.abs(b.chg)/MOST).toFixed(3)});background:currentColor"></i><b class="${cls(b.chg)}">${sgn(b.chg)}</b></td>`],
   ["total","total","Whole profit since the bot's start: realized and unrealized",signed("total")],["pnl","realized",REAL,signed("pnl")],["unrealized","unrealized",UNREAL,signed("unrealized")],
   ["fills","trades","",plain("fills",v=>v.toLocaleString("en-US"))],
   ["win_rate","won","Windows or finished positions with a profit",plain("win_rate",v=>(v*100).toFixed(0)+"%"),1],["roi","ROI","Total profit against all the money spent on shares",b=>`<td class="${cls(b.roi)}">${b.roi==null?"–":(b.roi*100).toFixed(1)+"%"}</td>`,1],
@@ -289,7 +292,7 @@ const COLS=[["rank","#","Rank by profit in the time shown",b=>`<td>${badge(b)}</
   ["max_drawdown","deepest fall","From a peak of the realized profit",plain("max_drawdown",v=>money(v)),1],["open_n","open","Open positions",plain("open_n",v=>v),1],["balance","cash left","What is left of the bot's deposit",b=>`<td class="${b.balance!=null&&b.balance<50?"neg":""}">${money(b.balance,0)}</td>`,1],
   ["rebate_base","rebate base","The fee that takers paid on our resting orders. A rebate tier would pay a share of it, at our volume 0%.",plain("rebate_base",v=>money(v)),1]];
 let MOST=1;
-function board(){const t=$("t"),body=t.tBodies[0],r=ranged();if(!r&&sortK=="total")sortK="chg";put($("wide"),WIDE?"fewer numbers":"all numbers");
+function board(){const t=$("t"),body=t.tBodies[0],r=ranged();if(!r&&sortK=="total")sortK="chg";put($("wide"),WIDE?"fewer numbers":"all numbers");t.className=r&&!WIDE?"ranged":"";  // one more column than without a time range
   put($("boardt"),`${r?spanLong():"profit since the start"} · click a bot to see its chart`);
   const cols=COLS.filter(([k,,,,w])=>(WIDE||!w)&&!(k=="total"&&!r)&&!(k=="fills"&&r&&!WIDE));MOST=Math.max(1,...BOTS.map(b=>Math.abs(b.chg)));
   put(t.tHead,"<tr>"+cols.map(([k,l,d])=>`<th data-k="${k}" class="${sortK==k?"on":""}" title="${esc(d)}">${k=="chg"?(r?spanShort():"total"):l}${sortK==k&&k!="rank"?(sortD>0?" ▲":" ▼"):""}</th>`).join("")+"</tr>");
@@ -379,7 +382,8 @@ async function load(){const n=++ASK,url="data"+(VIEW?`?from=${Math.floor(VIEW[0]
 function fetchSoon(ms=300){clearTimeout(fetchT);fetchT=setTimeout(load,ms)}
 const act=(id,type,css,f)=>$(id).addEventListener(type,e=>{const x=e.target.closest(css);if(x&&D)f(x.dataset,x,e)}),again=()=>{ORDER=null;$("rows").scrollTop=0;render()};
 act("spans","click","button",x=>{SPAN=+x.span;VIEW=null;ORDER=null;$("rows").scrollTop=0;keep("span",SPAN);spanBar();fetchSoon(0)});
-act("cats","click","button",(x,_,e)=>{if(!x.c)ONLY.clear();else if(e.shiftKey||e.metaKey||e.ctrlKey)ONLY.has(x.c)?ONLY.delete(x.c):ONLY.add(x.c);else ONLY=new Set(ONLY.size==1&&ONLY.has(x.c)?[]:[x.c]);keep("cats",[...ONLY]);again()});
+act("cats","click","button",(x,_,e)=>{if(x.gone){OPT.stopped=!OPT.stopped;keep("stopped",+OPT.stopped);document.querySelector('[data-o="stopped"]').checked=OPT.stopped;return again()}
+  if(!x.c)ONLY.clear();else if(e.shiftKey||e.metaKey||e.ctrlKey)ONLY.has(x.c)?ONLY.delete(x.c):ONLY.add(x.c);else ONLY=new Set(ONLY.size==1&&ONLY.has(x.c)?[]:[x.c]);keep("cats",[...ONLY]);again()});
 act("lines","click","button",x=>{LINES=x.l;keep("lines",LINES);big();board()});
 act("t","click","th",x=>{sortD=sortK==x.k?-sortD:x.k=="bot"||x.k=="rank"?1:-1;sortK=x.k;board()});
 act("t","click",".ln",(x,_,e)=>{e.stopPropagation();if(LINES!="pick")PICK=new Set(drawn().map(b=>b.bot));PICK.has(x.ln)?PICK.delete(x.ln):PICK.add(x.ln);LINES=PICK.size?"pick":"top";keep("lines",LINES);keep("pick",[...PICK]);big();board()});

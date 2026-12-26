@@ -153,6 +153,7 @@ class BotContext:
     think_ms: int = 0  # added to every send: the bot's own compute time
     view: FeedView | None = None  # None: the venue's shared view
     client: Any = None
+    deposit: float | None = None  # what the bot starts with, where the venue is on paper
 
     def __post_init__(self) -> None:
         if self.view is None:

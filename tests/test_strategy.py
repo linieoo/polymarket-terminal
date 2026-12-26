@@ -1545,6 +1545,54 @@ def test_lock_taker_buys_hourly_favourites_against_the_minute_history(monkeypatc
     assert act(0.75) == "no_minute_history" and len(sent) == 1
 
 
+def test_lock_taker_bets_by_the_bargain_and_what_it_owns(monkeypatch):
+    from types import SimpleNamespace
+
+    from polysim import minutes
+    from polysim.runner import LocalBook
+    from polysim.strategy import LockTaker
+    from polysim.strategy.base import Window
+    from polysim.strategy.fair import Fair
+    monkeypatch.setattr(minutes.MinuteFeed, "of", classmethod(lambda cls, coin: SimpleNamespace(fair=SimpleNamespace(
+        chance=lambda *a: (0.8, 0.80)))))
+    h = W5 // 3600 * 3600
+    now = (h + 1800) * 1000
+    b = LockTaker(series="1h", slow_fair=1, z_min=0, value_edge=0.05, min_ask=0.5, max_ask=0.98, min_secs_left=240,
+                  max_secs_left=3000, usd=250, bet_kelly=0.25, hold_log_ms=0)
+    b.model = SimpleNamespace(ref=SimpleNamespace(primary="chainlink", last={"chainlink": (now, 100.2)},
+                                                  lead_price=lambda t: (100.2, "x")))
+    window = lambda k: Window(slug=f"btc-updown-1h-{h + k}", series="1h", start_s=h, end_s=h + 3600, market_id="0x01", up="U", down="D")
+    w, before = window(0), window(1)
+    b.windows, up, logs, sent, asked = {"w": w, "before": before}, LocalBook(), [], [], []
+    up.bids, up.asks = {690_000: 500e6}, {700_000: 500e6}
+
+    async def buy_now(ctx, w, tok, usd, limit, did):
+        sent.append(usd)
+
+    async def get_balance_allowance(asset_type):
+        asked.append(asset_type)
+        return SimpleNamespace(balance=1_000_000_000)
+
+    b.buy_now = buy_now
+    ctx = SimpleNamespace(bot_id="h9", now_ms=lambda: now, log=lambda t, **f: logs.append((t, f)), book=lambda tok: up,
+                          client=SimpleNamespace(get_balance_allowance=get_balance_allowance))
+    act = lambda: asyncio.run(b.act(ctx, w, Fair(p_up=0.5, mean=100.2, sd=9.0, k=100.0, secs_left=1800), "official"))
+    act()  # worth 80c for 70c and .21c fee: 9.79c on the 30c it can win, a quarter of that part of $1,000
+    assert sent == [81.58] and asked == ["COLLATERAL"]
+    b.cash, before.spent_usd = 300.0, 200.0  # what is still in a window counts as its own
+    act()
+    assert sent[-1] == 40.79 and len(asked) == 1
+    before.ended = True
+    act()
+    assert sent[-1] == 24.47
+    b.cash = 1e6
+    act()
+    assert sent[-1] == 250.0  # the most
+    b.cash = 40.0
+    act()  # $3.26 is less than the exchange's five shares
+    assert len(sent) == 4 and logs[-1][1]["reason"] == "below_min_size"
+
+
 def test_lock_taker_buys_either_side_when_it_is_cheap(monkeypatch):
     from types import SimpleNamespace
 

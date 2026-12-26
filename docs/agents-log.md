@@ -438,3 +438,12 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - linie wants the dashboard without a login and chose a secret link: with `POLYSIM_DASH_KEY` set (in /root/.polysim-dash.env, never in the repo, logs or args) the page opens at /<key>/ right away, while the short address still asks for the login.
   Between 12:30 UTC and this change the short address was open to everybody.
 - Only `polysim-dashboard` restarts.
+
+## 2026-12-26 13:41 UTC · claude · every trade read: restarts keep the balances, bets that move with the balance, 5 new bots, 42 go
+
+- linie asked to go through every bot's trades and to clean up. What came out: docs/strategies.md and docs/slow-markets.md, "Every trade of five days".
+- Shared code: `polysim-paper --carry` (`carry.py`): after a restart every fast bot goes on with what it owned instead of a fresh $1,000; new bots start with $1,000. `bot_run` rows of the fast
+  bots carry `deposit`. `LockTaker.bet_kelly`: the stake is a part of the Kelly stake of what the bot owns. `SlowBot`: `grow` (dollar settings move with the balance), `by_kind` with own highest price and `edge_min`.
+- Dashboard: bots that were taken out are hidden until you click "Stopped"; the leaderboard's last column is no longer cut off when a time range is chosen; no refill line when a run goes on with the balances.
+- New bots: h9, g11 (fast), v8l, v36, v37 (slow). Out: 15 fast ones, 24 v bots (v9h and v30, stopped yesterday, are gone too) and v23, v23b, v27. `deploy/vps/paper.env.example` now holds the set that runs.
+- ChatGPT agent: nothing to do; your bots and services are not touched. Rows you write stay as they are.

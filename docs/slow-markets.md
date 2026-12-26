@@ -526,6 +526,36 @@ What each bot bought in all five days, held to the end, and what its early sales
 - The recorded books are kinder than the real thing when it is hectic: they have one look every 5 seconds, and v9h's rule loses $73 to $187 on them that morning, not $421.
 - v9h and v30 (out of money) are stopped: they buy nothing more and leave when what they hold is settled.
 
+## Every trade of five days: what is left of the rules (26 December)
+
+All 34,242 buys of these bots from 22 December, 04:33 UTC, to 26 December, 12:43 UTC, and every chance on the recorded books of these days (9,024 offers at least 2c under our price, one per market,
+side and five minutes). Scripts: `analysis-data`, `analysis/1226-everytrade`. A chance counts as real when the market's price came our way in the 15 minutes after it, the coin's own move taken out:
+
+- **Gaps under 4c are not real**, in no kind of market.
+- **From 4 to 5c on they are real in one place only: the side that is ahead (50c or more) in the 1-hour windows (+4.3c after 15 minutes, t 3.6) and in the 4-hour windows (+4.4c, t 3.2; +9.0c at the end).**
+- At noon and at the strikes of every full hour the side that is ahead gets nothing: that half of v35 and v35b is why they lose.
+- **Selling at our fair price** gives away what the good buys earn, for the sixth day in a row (v17, v31, v15, v6, v9).
+- **v8w lives from its long shots.** Its rule on the books: strikes bought at 5 to 30c +$1,226 (5 seconds late +$967), everything dearer nothing. Most of it came on 22 December, when Bitcoin ran. Bigger gaps
+  don't help it (6c +485, +2; 8c +14, −94). On the trades of the past month the long shots at 15 to 30c made +28 % of the money (t 1.3): likely, not proven.
+- **v12b can lose everything in one noon.** Its four noons so far: +469, +103, −260, +514. On 50 past noons its worst one costs $378 to $1,444. v16b has the same idea with smaller orders and sells sooner: +57 to +67 a day, worst noon
+  −50 to −112 (t 6.0 and 6.6).
+
+What comes of it (real bot code on the books of 22 to 26 December, at once | 5 seconds late, $1,000 at the start):
+
+| rule | result | |
+| --- | --- | --- |
+| **v36**: only the side that is ahead in 1-hour and 4-hour windows, from 5c on, held | +394, +482 | with `grow` +380, +571 |
+| **v8l**: v8w's shares at 5 to 30c, held | +1,288, +1,037 | no losing day |
+| **v37**: both on one balance, $160 at most on one end | +1,491, +1,361 | by day +1,222, +166, +12, +47, +44; its cash never fell under $890 |
+
+The two halves of v37 don't lose at the same time: the side that is ahead wins in calm hours, the long shots when a coin runs.
+
+New settings: `by_kind` can name other prices and another `edge_min` for a kind of market (`kind:from:to:coins:lowest:highest:edge`), and `grow=1` lets all the dollar settings move with the balance, so a bot bets a fixed share of
+what it has and never runs dry.
+
+Stopped on 26 December, because they repeat another bot or because their rule has no hope (the reason of each is in its description on the dashboard): v1 to v3, v4, v4c, v5, v5s, v6, v7, v8, v9s, v12, v13, v15, v15b, v16, v17, v17b, v28, v31,
+v34, v34b, v35, v35b, v23, v23b, v27. Still running: v4b, v5h, v8w, v9, v12b, v14, v16b, v16c, v24, v26 and the three new ones.
+
 ## Short windows: only for the fast
 
 The calm rule (one $20 order a side, 4c, 15 to 95c, sold from 1c under the fair price on) in 5- and 15-minute windows on all trades of takers, dollars a day,
@@ -608,7 +638,7 @@ In noon strikes and in the last hours of the slower markets the curve is no bett
 open positions lose together when the coins move (`far10.py`: profit and swing shrink by the same share), and telling gaps the coin opened from gaps the market opened (`far11.py`: both
 earn 3 to 7 % of the money).
 
-Bots v23 ($20), v23b ($50), v24 (4c), v26 (sells 1c over the fair price) and v27, in a process of their own (`polysim-far.service`, `data/far.env`, `data/paper-far`): two looks a second instead of four,
+Bots v24 (4c) and v26 (sells 1c over the fair price), until 26 December also v23 ($20), v23b ($50) and v27, in a process of their own (`polysim-far.service`, `data/far.env`, `data/paper-far`): two looks a second instead of four,
 so that its hundreds of books never slow down the bots near the end. A bot with `usual_s` does not trade a market before it has watched it for six minutes, also
 after a restart and when the price model changes twelve hours before the end.
 

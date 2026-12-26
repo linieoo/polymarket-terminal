@@ -35,6 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from .carry import start_of
 from .fastjson import dumps, loads
 from .health import SPIKE_FEED_P90_MS, SPIKE_OWN_P90_MS, SPIKE_STALL_MS
 from .marks import AFTER_S, BEFORE, add, gained, nothing
@@ -116,6 +117,9 @@ DESC = {
           "of the stake instead of nearly all of it; now and then a right one is sold too.",
     "g10": "g8 that also compares the price with how often such a lead held (25,000 windows): it buys only when the share "
            "costs 1.5c or more less than that.",
+    "g11": "g8 that buys only when the share costs 3c or more less than such a lead has been worth (25,000 windows). More than half of g8's buys have no such margin and earn nothing. "
+           "On three separate stretches since 1 November these made +2.7%, +6.6% and +4.0% each. About 50 buys a day, and the bet moves with its balance and with the margin: 15% of what "
+           "Kelly's formula allows, around $100 at first, $250 at most.",
     "a1g": "a1fav on the corrected price model: a test of whether any mid-window edge is left once the model is right.",
     "h1": "g8 on hourly and 4-hour windows: buys the leader in the last four minutes once the result is all but decided, up "
           "to 98c, $50. These windows pay a fifth of the fee and fewer bots trade them.",
@@ -130,6 +134,9 @@ DESC = {
     "h5": "h4 that buys again: up to five $20 buys in an hourly window, 5 minutes apart, 4-50 minutes before the end, on "
           "whichever side is 3c or more under our fair price then. Held to the end.",
     "h6": "h5 that is pickier: 5c or more under our fair price, $40 a buy.",
+    "h9": "h3b made stricter, after reading all 91 of its windows and three months of other people's trades: it buys once an hour, 4 to 50 minutes before the end, and only when the favourite costs 5c or "
+          "more less than our fair price. h3b's own buys lost $707 where that gap was under 4c and made $1,885 where it was more. The bet moves with its balance and with the gap: a quarter of what "
+          "Kelly's formula allows, $250 at most, so a bad day cannot empty it.",
     "h7": "h5 that sells again as soon as the market pays our fair price, after about ten minutes on average. Earns about as "
           "much as h5 in the tests, with half the swings.",
     "h8": "h7 on both sides: buys whichever side costs 5c or more less than our fair price, also the one that is behind (at "
@@ -154,6 +161,8 @@ DESC = {
           "30-95c when it costs 3c or more less than our fair price ($20, up to $60 on bigger gaps), and sells at the fair "
           "price. In ten days of real takers' prices: 265 buys, +9% each.",
     "v8w": "v8 that also buys long shots from 5c up, when they cost 4c less than our fair price.",
+    "v8l": "Only v8w's long shots: shares at 5 to 30c in the strikes at every full hour that cost 4c or more less than our fair price, held to the end. On the recorded books of 22 to 26 December they made all of "
+           "v8w's profit and its dearer shares nothing. It loses a little in most hours and wins big when the coin suddenly runs, which is when most other bots lose.",
     "v9": "All in one, with one balance: v5's, v6's, v7's and v8's markets (strikes at noon and at every full hour, hourly and "
           "4-hour windows of four coins). Either side, 4c or more under our fair price, $20 to $60, sold at the fair "
           "price. In the test from September to December every week was up.",
@@ -246,6 +255,10 @@ DESC = {
            "At most $160 on everything that ends in the same hour (since the afternoon of 25 December): the four coins move together, so that is one bet. "
            "On a month of past trades +$63 a day if it is first at every offer, about zero in the hardest test.",
     "v35b": "v35 with $50 an order, at most $255 on everything that ends in the same hour.",
+    "v36": "v35 without what lost it money: only the 1-hour and 4-hour windows of four coins (at the strikes and at noon a gap of 4c turned out to be worth nothing), only the side that is ahead, from 5c under our "
+           "fair price on, held to the end. $40 a buy, at most two in a market and $160 on everything that ends together; all of it moves with its balance.",
+    "v37": "Two ideas on one balance that do not lose at the same time: v36's side that is ahead in the 1-hour and 4-hour windows, and v8l's long shots at the full-hour strikes. $20 to $40 a buy, at most $160 on "
+           "everything that ends together, moving with its balance. On the recorded books of 22 to 26 December it was up on each of the five days, but four fifths of the profit came on the 22nd.",
     "r1": "Lives on rewards: Polymarket pays people whose orders wait near the middle of a book. r1 keeps a $25 bid and offer in up to 36 small, quiet markets where few others do (politics, films, "
           "technology and so on, no weather) and looks once a minute. The profit is the reward less what the takers' trades cost it. Needs no speed. Since the evening of 22 December none of the r bots "
           "goes into a market on its first day (the price is still being found, that made most of the first losses), into markets on what somebody will say, into the last four days of a market (since 25 December also: of the day its question asks about), or where the price has moved more than 12 cents since yesterday. Since 23 December they sell their oldest shares when cash falls under $300, so that they never run out of money for orders.",
@@ -305,6 +318,32 @@ for _day, _bots, _why in (
     (25, "v9h", "it counted every coin by itself, but the four coins move together, so an hour was one bet of up to $417. Two hours in a row went against it, and after five hours $420 of its $1,000 were gone. "
                  "v35 keeps the half of its rule that earns: only the side that is ahead."),
     (25, "v30", "out of money. Selling at our fair price cost it $1,425 in three and a half days: with every share held to the end it would be up about $500."),
+    (26, "a1", "out of money, and 6,312 trades have said it all: each of its buys was worth 1.6c a share less within five seconds."),
+    (26, "s1", "1,671 trades have said it all: its buys were worth 1c a share less within five seconds."),
+    (26, "h1", "28 windows in four days, about zero: too few to learn anything from."),
+    (26, "h2b", "out of money ($245 left, its orders cost $250). h2 goes on with the same rule."),
+    (26, "h3", "h3b is the same bot with bigger bets: they shared 89 of 91 windows."),
+    (26, "h4 h5 h7 h8", "reading every trade of the hourly bots showed that gaps under 5c are worth nothing, and that selling early gives the rest away. h6 and h9 go on from 5c, held to the end."),
+    (26, "g2", "it bought in the same windows as g1, and in 123 more that made $28 together. Most of its profit is one lucky window on 22 December."),
+    (26, "g6", "it bought in the same windows as g8, and in 175 more at 98-99c that made $41 together."),
+    (26, "g8f", "in the 411 windows it shared with g8 it made $85 and g8 $83: waiting while prices are late changes nothing."),
+    (26, "g9", "in the 569 windows it shared with g8 it made $139 and g8 $142: the stop changes nothing."),
+    (26, "c3r", "no such pair for under a dollar since 21 December."),
+    (26, "c3h", "26 pairs since 21 December lost $82. c3b goes on with the same idea."),
+    (26, "v1 v2 v3", "a few trades in five days, about zero. v24 and v26 go on with markets days before their end, with a better price."),
+    (26, "v4 v4c", "v4b buys the same shares with more money and holds them, which made more."),
+    (26, "v5 v5s", "v5h bought the same shares and held them, which made more than twice as much."),
+    (26, "v6", "its buys were good (worth 1.8c more after five minutes) but it sold them too early. v36 holds them."),
+    (26, "v7", "either side of Bitcoin's 4-hour windows: 28 markets, -$100. v36 buys only the side that is ahead there."),
+    (26, "v8", "its buys at 30-95c were worth 2.4c a share less after five minutes. What earns in these markets are the long shots: v8w and v8l go on."),
+    (26, "v9s", "in the 608 positions it shared with v9 it made $147 and v9 $351: waiting a second only costs."),
+    (26, "v12", "the same orders as v12b with $20 instead of $50."),
+    (26, "v13", "v14 does the same and keeps orders resting besides, and made more with the same shares."),
+    (26, "v15 v15b", "it was v14 and v9 with one balance, and both go on by themselves."),
+    (26, "v16", "v16b and v16c are the same bot with bigger orders."),
+    (26, "v17 v17b v28 v31", "selling at our fair price ate everything its buys had earned, and more."),
+    (26, "v34 v34b v35 v35b", "at the strikes and at noon a gap of 4c turned out to be worth nothing: the price does not come our way afterwards. v36 is what is left, from 5c on."),
+    (26, "v23 v23b v27", "v26 is the same rule but holds out for 1c more when it sells, and made $236 where v23 lost $50."),
     (25, "r10 r12", "it only sells what it still holds. People who know more take the large orders, and in three days that cost more than the rewards brought."),
 ):
     for _b in _bots.split():
@@ -404,7 +443,8 @@ class Tracker:
         self._last_market: dict[tuple[str, str], int] = {}
         self.known: set[str] = set()  # every bot of the run, also before its first fill
         self.runs: dict[str, dict] = {}  # bot -> its bot_run row (strategy, params)
-        self.bankroll: dict[str, float] = {}  # bot -> deposit of its newest run
+        self.bankroll: dict[str, float] = {}  # bot -> what it started its newest run with
+        self.carries: set[str] = set()  # bots whose row says that itself, as all do since 26 Dec 2026 (carry.start_of)
         self.full_series: dict[str, list] = {}  # the last snapshot's unthinned chart series, for ranges
         self.full_trades: dict[str, list] = {}
         self.run_pnl: dict[str, float] | None = None  # bot -> settled P&L of its newest run (None: all windows)
@@ -432,7 +472,10 @@ class Tracker:
             self.known.add(r["bot_id"])
             self.runs[r["bot_id"]] = {"strategy": r.get("strategy", ""), "params": r.get("params") or {},
                                       "start": r.get("start")}
-            self.bankroll[r["bot_id"]] = float((r.get("params") or {}).get("bankroll") or 0)
+            if (r.get("params") or {}).get("bankroll") or r.get("deposit") is not None:
+                self.bankroll[r["bot_id"]] = start_of(r)
+            if r.get("deposit") is not None:
+                self.carries.add(r["bot_id"])
         elif t == "fill":
             bot, asset = r["bot_id"], r["asset"]
             notional = r["price_u"] * r["size_u"] / 1e12
@@ -651,7 +694,7 @@ class Tracker:
                "open_cost": round(open_cost, 2), "open_worth": worth,
                "open_n": len(open_), "open_ends": sorted({end for a in open_ if (end := self.about.get(a, ("", "", None))[2])}),
                "slow": b in self.slow,
-               "balance": round(bank + run_pnl - open_cost, 2) if bank else None, "order": order_usd(self.runs.get(b)),
+               "balance": None if bank is None else round(bank + run_pnl - open_cost, 2), "order": order_usd(self.runs.get(b)),
                "strategy": (self.runs.get(b) or {}).get("strategy", ""),
                "desc": describe(b, self.runs.get(b))}
         trades, _ = self._tell(b, "trades", pend, lambda r: r[0], trade)
@@ -727,46 +770,53 @@ def merged(trackers: list[Tracker], steady: list[Tracker] = []) -> Tracker:
 
 
 def order_usd(run: dict | None) -> float:
-    """The dollars of a bot's usual order: with less than that left it does not trade any more."""
+    """The dollars of a bot's usual order: with less than that left it does not trade any more. A bot whose orders
+    move with its balance (``grow``) goes on until those are too small for the exchange (5 shares)."""
     p = (run or {}).get("params") or {}
-    return float(p.get("usd") or p.get("max_order_usd") or 25.0)
+    usd = float(p.get("usd") or p.get("max_order_usd") or 25.0)
+    return 2.5 * p["bankroll"] / usd if p.get("grow") and p.get("bankroll") else usd
 
 
 def refills(runs: list[tuple[int | None, "Tracker"]], found: dict | None = None) -> tuple[list[dict], list[dict]]:
-    """From full (unthinned) settled windows, per bot: a refill at a run's start where the run before
-    used up at least $100 of its deposit, and the stretches where a run's balance was under one order of the bot.
+    """From full (unthinned) settled windows, per bot: a refill at a run's start where it got at least $100 more than
+    the run before had left it, and the stretches where a run's balance was under one order of the bot.
     ``runs`` is [(start ms, tracker)] in run order. ``found`` keeps every run's part from one call to the next."""
     out, broke = [], []
     found = {} if found is None else found
     for i, (start, t) in enumerate(runs):
-        nxt = runs[i + 1][0] if i + 1 < len(runs) else None
+        nxt, after = runs[i + 1] if i + 1 < len(runs) else (None, None)
         t.flush_single()
-        if (hit := found.get(i)) is None or hit[0] != (start, nxt, t.n):
-            hit = found[i] = ((start, nxt, t.n), *_run_refills(t, nxt))
+        key = (start, nxt, t.n, len(after.bankroll) if after else 0)
+        if (hit := found.get(i)) is None or hit[0] != key:
+            hit = found[i] = (key, *_run_refills(t, start, nxt, after))
         out += hit[1]
         broke += hit[2]
     return out, broke
 
 
-def _run_refills(t: Tracker, nxt: int | None) -> tuple[list[dict], list[dict]]:
+def _run_refills(t: Tracker, start: int | None, nxt: int | None, after: Tracker | None) -> tuple[list[dict], list[dict]]:
     out, broke = [], []
     open_cost: dict[str, float] = defaultdict(float)
     for (b, _), v in t.cost.items():
         if v > 0:
             open_cost[b] += v
     for bot in t.known | set(t.windows):
-        bank = t.bankroll.get(bot) or 1000.0
-        cum = 0.0
-        for ts, x in sorted(t.windows.get(bot, [])):
+        bank, usd, ws = t.bankroll.get(bot, 1000.0), order_usd(t.runs.get(bot)), sorted(t.windows.get(bot, []))
+        cum, dry = 0.0, start if bank < usd else None
+        for ts, x in ws:
             cum += x
-            if bank + cum < order_usd(t.runs.get(bot)):
-                broke.append({"bot": bot, "from": ts, "to": nxt})
-                break
-        if nxt is not None:
-            before = max(bank + cum - open_cost[bot], 0.0)  # open positions are dropped at a restart
-            if bank - before >= 100:
-                out.append({"bot": bot, "ts": nxt, "added": round(bank - before, 2),
-                            "balance_before": round(before, 2)})
+            if dry is None and bank + cum < usd:
+                dry = ts
+        if dry is not None:
+            broke.append({"bot": bot, "from": dry, "to": nxt})
+        if after is None or nxt is None or bot not in after.bankroll:  # nothing follows, or the bot was taken out
+            continue
+        if bot in after.carries:  # shares it held at the stop went over at what they cost, whatever became of them (carry)
+            before = max(bank + sum(x for ts, x in ws if ts < nxt), 0.0)
+        else:
+            before = max(bank + cum - open_cost[bot], 0.0)  # until 26 Dec 2026 they were dropped, and every bot got its deposit again
+        if after.bankroll[bot] - before >= 100:
+            out.append({"bot": bot, "ts": nxt, "added": round(after.bankroll[bot] - before, 2), "balance_before": round(before, 2)})
     return out, broke
 
 

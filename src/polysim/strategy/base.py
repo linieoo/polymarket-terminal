@@ -228,7 +228,7 @@ class StrategyBot:
     async def on_start(self, ctx) -> None:
         self.run_id = f"{ctx.bot_id}-{ctx.now_ms()}"
         ctx.log("bot_run", run_id=self.run_id, strategy=self.strategy, params=self.p, params_hash=self.params_hash(),
-                code_version=code_version(), mode=getattr(ctx.venue.ex, "mode", "live"))
+                code_version=code_version(), mode=getattr(ctx.venue.ex, "mode", "live"), deposit=getattr(ctx, "deposit", None))
 
     def on_market_event_sync(self, ctx, ev) -> bool:
         """What an event changes without waiting (runner protocol, see
@@ -514,15 +514,22 @@ class StrategyBot:
         return did
 
     # ------------------------------------------------------------- orders
-    async def _can_pay(self, ctx, w: Window, usd: float, did: str) -> bool:
-        """False (and a ``no_balance`` hold) when the order would only be rejected for balance:
-        20 Dec 03-09 UTC the a1 bots, out of their bankroll, sent 12,000 orders the venue refused."""
+    async def _cash(self, ctx) -> float | None:
+        """What it has to spend, orders that rest not taken off; asked for once, then kept up with its own trades.
+        None: the venue did not say."""
         if self.cash is None:
             try:
                 bal = await ctx.client.get_balance_allowance(asset_type="COLLATERAL")
                 self.cash = bal.balance / 1e6
             except Exception:
-                return True
+                pass
+        return self.cash
+
+    async def _can_pay(self, ctx, w: Window, usd: float, did: str) -> bool:
+        """False (and a ``no_balance`` hold) when the order would only be rejected for balance:
+        20 Dec 03-09 UTC the a1 bots, out of their bankroll, sent 12,000 orders the venue refused."""
+        if await self._cash(ctx) is None:
+            return True
         reserved = sum((o["size"] - o["matched"]) * o["price"] for o in self.orders.values())
         if usd > self.cash - reserved + 1e-9:
             if "no_balance" not in w.holds:  # once per window

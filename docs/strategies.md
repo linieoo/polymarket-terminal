@@ -397,6 +397,32 @@ price from the last full second next to a book of this moment makes +20c out
 of nothing, and before the switch everything paid (+10 to +22c), because the
 market followed Bitcoin only after 1.3 to 2 seconds.
 
+## Every trade of five days (26 December)
+
+All 53,475 buys of the fast bots from 17 December, 16:15 UTC, to 26 December, 12:43 UTC, bot by bot; the h and g bots run since
+21 December, 20:22 UTC (analysis-data `analysis/1226-everytrade`).
+
+- **h3b (+$1,178) buys the right side, but too often for too small a gap, and with too much money.** Its buys under 4c of gap
+  lost $707, the others made $1,885. Three minutes after a buy the price had moved -2.9c where the gap was under 3c and +5.2c (t 3.4)
+  where it was 5c or more. On real takers' trades since September the side that is ahead at 5c or more earned +7.1%, +6.7% and +5.8%
+  of the money in Bitcoin and +4.1% in Ether. Most of the profit came from "Up" while Bitcoin rose from 45,473 to 49,260. $250 of $1,000
+  a buy is three to four times too much: of random two-week stretches of its rule 69 to 77% fall under $250.
+- **h9** is h3b from 5c on, one buy an hour, a quarter of the Kelly stake: two weeks end at $1,944 to $2,325 in the middle
+  and at $928 to $975 in one case of twenty, none runs dry.
+- **More than half of the g bots' buys have no margin** (chance of such a lead less price and fee). With 3c or more of it g8's rule earned +2.7% a
+  buy on past takers' trades (1,077 buys, t 4.4), +6.6% on our books of 17 to 21 December (50, t 2.9) and +4.0% on those of 21 to 26
+  December a second late (231, t 2.4). g8b lost $835 on shares at 97 and 98c. **g11** is g8 with that margin and 15% of the Kelly stake.
+- **Bets that move with the balance** (`bet_kelly` of `LockTaker`): the stake is this part of the full Kelly stake of all the bot
+  owns, `usd` at most. It never runs dry.
+- **Near copies.** In the same windows g8f made what g8 made (+85, +83), g9 too (+139, +142); g6 is g8 plus 175 windows for $41, g2 is g1 plus 123
+  windows for $28, h3 is h3b with $50. They stopped, with a1, s1, h1, h2b, h4, h5, h7, h8, c3r and c3h.
+- **Late data costs a little.** A third of the buys since 21 December was sent while prices were more than 0.15 s late; five seconds later these were worth
+  1.0c less than the same bot's others (t -3.5), at the end there is no clear difference. h and g bots don't feel it. Nine breaks of the server's
+  line of up to 50 s in five days cost $218 together.
+
+**A restart keeps the balances** (`polysim-paper --carry`, `carry.py`): until 26 December every restart gave all fast bots a fresh $1,000. Now each goes on with
+what it owned (open shares at what they cost, their result comes after the run); a new bot starts with $1,000. The dashboard draws no refill line then.
+
 ## Known limits
 
 - Our reference is a proxy: the basis and TWAP error say how good it is.

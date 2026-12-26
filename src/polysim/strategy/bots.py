@@ -362,7 +362,17 @@ class LockTaker(StrategyBot):
     4.6 % otherwise; at z >= 2 3.9 % and 1.8 %.
     ``sigma_floor`` 4e-5 (about 3 bp a minute) belongs to it as well: in the
     calmest fifth of those days z >= 2 was wrong twice as often as usual,
-    with the floor it was not. 14-21 Dec was never that calm."""
+    with the floor it was not. 14-21 Dec was never that calm.
+
+    ``bet_kelly`` > 0: a buy costs this part of its full Kelly stake (chance to
+    win, price, fee) of all the bot owns, at most ``usd``, instead of ``usd``
+    every time: more where the bargain is better, less after losses, so it never
+    runs dry. The g rule with ``value_edge`` 0.03 on three separate stretches
+    (44 days of real takers' prices from 1 Nov, our books of 17-21 and 21-26
+    Dec 2026): +2.7, +6.6 and +4.0 % a buy (t 4.4, 2.9, 2.4), and at 0.15 two
+    weeks of random days ended at $2,400-5,500, one in twenty below
+    $1,300-4,300, with a deepest fall of 9-29 %; $250 a buy without the edge
+    (g8b) fell by 30-42 % and was broke in 8 of 100."""
 
     strategy = "L1-lock-taker"
     defaults = {**StrategyBot.defaults,
@@ -372,6 +382,7 @@ class LockTaker(StrategyBot):
                 "min_ask": 0.90,
                 "max_ask": 0.99,
                 "usd": 50.0,
+                "bet_kelly": 0.0,
                 "robust_sigma": 0,
                 "need_nowcast": 1,
                 "max_spot_age_ms": 3000,
@@ -489,8 +500,20 @@ class LockTaker(StrategyBot):
         limit = self._dearest(low, w, f.secs_left, win)
         if ask > limit:
             return self.hold(ctx, w, "too_dear_for_z", ask=ask, limit=limit, **info)
-        did = self.decide(ctx, w, "buy", "locked", ask=ask, usd=p["usd"], limit=limit, **info)
-        await self.buy_now(ctx, w, tok, p["usd"], limit, did)
+        usd = await self._stake(ctx, w, 1.0 - leader_wrong(low, f.secs_left) if win is None else win, ask)
+        if usd < MIN_SHARES * ask:
+            return self.hold(ctx, w, "below_min_size", ask=ask, usd=usd, **info)
+        did = self.decide(ctx, w, "buy", "locked", ask=ask, usd=usd, limit=limit, **info)
+        await self.buy_now(ctx, w, tok, usd, limit, did)
+
+    async def _stake(self, ctx, w: Window, win: float, ask: float) -> float:
+        """The dollars of a buy at ``ask`` with this chance to win (``bet_kelly``)."""
+        p = self.p
+        if p["bet_kelly"] <= 0:
+            return p["usd"]
+        owns = (await self._cash(ctx) or 0.0) + sum(x.spent_usd for x in self.windows.values() if not x.ended)
+        part = p["bet_kelly"] * kelly_fraction(win, ask, taker_fee(ask, float(rules_of(w.slug).fee.rate)))
+        return min(p["usd"], math.floor(100 * part * owns) / 100)
 
     def _spot_age(self, now: int) -> int | None:
         prim = self.model.ref.last.get(self.model.ref.primary)
@@ -512,9 +535,12 @@ class LockTaker(StrategyBot):
         if best is None:
             return self.hold(ctx, w, "too_dear" if seen else "no_ask", **{**info, "win": win}, **seen)
         _, outcome, ask, limit, worth = best
-        did = self.decide(ctx, w, "buy", "cheap", ask=ask, usd=p["usd"], limit=limit, leader=leader,
+        usd = await self._stake(ctx, w, worth, ask)
+        if usd < MIN_SHARES * ask:
+            return self.hold(ctx, w, "below_min_size", ask=ask, usd=usd, **{**info, "outcome": outcome, "win": worth})
+        did = self.decide(ctx, w, "buy", "cheap", ask=ask, usd=usd, limit=limit, leader=leader,
                           **{**info, "outcome": outcome, "win": worth})
-        await self.buy_now(ctx, w, w.token(outcome), p["usd"], limit, did)
+        await self.buy_now(ctx, w, w.token(outcome), usd, limit, did)
 
     async def _sell_dear(self, ctx, w: Window, f: Fair, k_src: str, now: int) -> bool:
         """Sell a side we hold once the market pays ``sell_edge`` more for it than it is worth."""

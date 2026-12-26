@@ -120,6 +120,24 @@ def test_balance_left_is_the_newest_runs_deposit_plus_its_settled_pnl():
     assert row["pnl"] == -950.0 and row["balance"] == 950.0
 
 
+def test_a_run_that_goes_on_with_the_balances_is_no_refill():
+    from polysim.dashboard import Tracker, refills
+    deposits = {"a": (1000.0, 640.0), "b": (1000.0, 1000.0), "c": (6.0, 6.0), "gone": (1000.0, None)}
+    old, new = Tracker(), Tracker()
+    for bot, (was, now) in deposits.items():
+        old.row({"type": "bot_run", "bot_id": bot, "params": {"bankroll": 1000.0}, "deposit": was})
+        if now is not None:
+            new.row({"type": "bot_run", "bot_id": bot, "params": {"bankroll": 1000.0}, "deposit": now})
+    old.windows["a"] += [(1100, -360.0), (2100, -250.0)]  # the second ended after the stop: it went over at what it had cost
+    old.windows["b"].append((1100, -300.0))  # this one did get its deposit again
+    old.windows["gone"].append((1100, -900.0))
+    new.windows["a"].append((2200, 60.0))
+    out, broke = refills([(1000, old), (2000, new)])
+    assert out == [{"bot": "b", "ts": 2000, "added": 300.0, "balance_before": 700.0}]
+    assert sorted((r["bot"], r["from"], r["to"]) for r in broke) == [("c", 1000, 2000), ("c", 2000, None)]  # $6 from the start on
+    assert {r["bot"]: r["balance"] for r in new.snapshot()["bots"]} == {"a": 700.0, "b": 1000.0, "c": 6.0}
+
+
 def test_refills_and_out_of_balance_stretches_come_from_full_windows():
     from polysim.dashboard import Tracker, refills
     runs = []
