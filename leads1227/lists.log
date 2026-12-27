@@ -1,0 +1,53 @@
+14:19:05 18377 Kalshi series
+14:19:16 5000 Kalshi events 
+14:19:29 10000 Kalshi events 
+14:19:41 15000 Kalshi events 
+14:19:54 20000 Kalshi events 
+14:20:06 25000 Kalshi events 
+14:20:19 30000 Kalshi events 
+14:20:32 35000 Kalshi events 
+14:20:45 40000 Kalshi events 
+14:20:57 45000 Kalshi events 
+14:21:10 50000 Kalshi events 
+14:21:23 55000 Kalshi events 
+14:21:35 60000 Kalshi events 
+14:21:48 65000 Kalshi events 
+14:22:01 70000 Kalshi events 
+14:22:16 75000 Kalshi events 
+14:22:29 80000 Kalshi events 
+14:22:39 85000 Kalshi events 
+14:22:54 90000 Kalshi events 
+14:23:07 95000 Kalshi events 
+14:23:19 100000 Kalshi events 
+14:23:32 105000 Kalshi events 
+14:23:45 110000 Kalshi events 
+14:23:57 115000 Kalshi events 
+14:24:10 120000 Kalshi events 
+14:24:23 125000 Kalshi events 
+14:24:35 130000 Kalshi events 
+14:24:48 135000 Kalshi events 
+14:25:01 140000 Kalshi events 
+14:25:01 140339 Kalshi events in all
+14:26:21 tag sports new events 11379 all 11379
+14:26:26 tag esports new events 4 all 11383
+14:26:35 tag politics new events 1478 all 12861
+14:26:39 tag geopolitics new events 249 all 13110
+14:26:41 tag world new events 28 all 13138
+14:26:45 tag elections new events 16 all 13154
+14:26:47 tag trump new events 19 all 13173
+14:26:51 tag pop-culture new events 521 all 13694
+14:26:52 tag culture new events 0 all 13694
+14:26:54 tag movies new events 0 all 13694
+14:26:56 tag music new events 0 all 13694
+14:26:59 tag tech new events 539 all 14233
+14:27:03 tag ai new events 65 all 14298
+14:27:04 tag business new events 45 all 14343
+14:27:08 tag finance new events 352 all 14695
+14:27:10 tag economy new events 146 all 14841
+14:27:11 tag economic-policy new events 0 all 14841
+14:27:12 tag science new events 30 all 14871
+14:27:13 tag space new events 7 all 14878
+14:27:15 tag health new events 0 all 14878
+14:27:16 tag mentions new events 0 all 14878
+14:27:22 tag weather new events 84 all 14962
+14:27:22 DONE {'poly-events.jsonl.gz': 15462078, 'kalshi-series.json.gz': 487986, 'kalshi-events.jsonl.gz': 3377762}
