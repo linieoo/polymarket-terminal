@@ -1,5 +1,6 @@
 """The same question on Kalshi and Polymarket, minute by minute: Kalshi's bid and ask, Polymarket's price and real trades.  Public data, read only, no account.
 pairmin.py PAIRS.json.gz OUTDIR [MINUTES]    goes on where it stopped; two threads, one for each exchange, both stop after MINUTES (default 25)
+a pair may bring its Kalshi markets along ("m") and the length of a candle in minutes ("per", 1 when missing); events in Kalshi's archive are read market by market
 OUTDIR/kalshi.jsonl.gz: {"k","m":[[ticker, name, result, strike type, floor, cap, volume, open, close]],"t0","q":[[minutes after t0, market, bid c, ask c, last price c, contracts], ...]} (changes and traded minutes only)
 OUTDIR/poly.jsonl.gz: {"slug","p":[{"c": condition, "h":[[seconds, price of the first outcome]], "tr":[[seconds, price of the first outcome, shares, 1 = taker went for the first outcome, wallet]], "cut": more trades existed}]}"""
 import sys, json, gzip, time, threading, urllib.request, urllib.error, urllib.parse
@@ -33,23 +34,32 @@ def kalshi():
     with gzip.open(p, "at") as f:
         for x in X:
             if x["k"] in had or time.time() > STOP: continue
-            r = S.get("/events/" + x["k"], with_nested_markets="true"); e = r.get("event") or {}; M = e.get("markets") or r.get("markets") or []
-            if not M: bad += 1; say("no markets", x["k"], str(r)[:120]) if bad < 8 else None; continue
-            T = [m["ticker"] for m in M]; C = [{} for _ in T]; a, b = x["a"], x["b"]; step = max(60 * (4800 // len(T)), 3600); s = a
+            if x.get("m"): m9 = x["m"]
+            else:
+                r = S.get("/events/" + x["k"], with_nested_markets="true"); e = r.get("event") or {}; M = e.get("markets") or r.get("markets") or []
+                if not M: bad += 1; say("no markets", x["k"], str(r)[:120]) if bad < 8 else None; continue
+                m9 = [[m["ticker"], m.get("yes_sub_title"), m.get("result"), m.get("strike_type"), m.get("floor_strike"), m.get("cap_strike"), float(m.get("volume_fp") or 0), m.get("open_time"), m.get("close_time")] for m in M]
+            T = [m[0] for m in m9]; C = [{} for _ in T]; a, b, per = x["a"], x["b"], x.get("per", 1); step = max(60 * per * (4800 // len(T)), 3600); s = a
             while s < b:
-                r = S.get(f"/series/{x['ks']}/events/{x['k']}/candlesticks", start_ts=s, end_ts=min(s + step, b), period_interval=1)
-                if "error" in r and bad < 8: bad += 1; say("candles", x["k"], str(r)[:200])
+                r = S.get(f"/series/{x['ks']}/events/{x['k']}/candlesticks", start_ts=s, end_ts=min(s + step, b), period_interval=per)
+                if s == a and not any(r.get("market_candlesticks") or []) and not any(S.get(f"/series/{x['ks']}/events/{x['k']}/candlesticks", start_ts=max(a, b - step), end_ts=b, period_interval=per).get("market_candlesticks") or []): break      # nothing at either end: it's in the archive
                 for t, L in zip(r.get("market_tickers") or [], r.get("market_candlesticks") or []):
                     if t in T:
                         for c in L or []: C[T.index(t)][c["end_period_ts"]] = c
                 end = min(s + step, b); adj = r.get("adjusted_end_ts"); s = int(adj) if adj and s < int(adj) < end else end
+            if not any(C):
+                for j, t in enumerate(T):
+                    for s in range(a, b, 60 * per * 4800):
+                        r = S.get(f"/historical/markets/{t}/candlesticks", start_ts=s, end_ts=min(s + 60 * per * 4800, b), period_interval=per)
+                        for c in r.get("candlesticks") or []: C[j][c["end_period_ts"]] = c
+                if not any(C): bad += 1; say("no candles", x["k"], str(r)[:200]) if bad < 8 else None
             q = []
             for j, c in enumerate(C):
                 was = None
                 for ts, k in sorted(c.items()):
                     y = (cents(k.get("yes_bid")), cents(k.get("yes_ask"))); v = float(k.get("volume_fp") or k.get("volume") or 0)
                     if y != was or v: q.append([(ts - a) // 60, j, y[0], y[1], cents(k.get("price")), round(v, 1)]); was = y
-            q.sort(); f.write(json.dumps({"k": x["k"], "m": [[m["ticker"], m.get("yes_sub_title"), m.get("result"), m.get("strike_type"), m.get("floor_strike"), m.get("cap_strike"), float(m.get("volume_fp") or 0), m.get("open_time"), m.get("close_time")] for m in M], "t0": a, "q": q}, separators=(",", ":")) + "\n"); n += 1
+            q.sort(); f.write(json.dumps({"k": x["k"], "m": m9, "t0": a, "q": q}, separators=(",", ":")) + "\n"); n += 1; had.add(x["k"])
             if n % 100 == 0: say("Kalshi", n, "events", S.n, "requests"); f.flush()
     say("DONE Kalshi", n, "events", S.n, "requests", bad, "bad")
 def poly():
@@ -59,7 +69,7 @@ def poly():
             if x["slug"] in had or time.time() > STOP: continue
             R = []
             for m in x["p"]:
-                yes = str(m["t"][0]); r = S.get("/prices-history", token_id=yes, start=x["a"], end=x["b"], bucket_seconds=60); h = [[int(z["timestamp"]), round(float(z["price"]), 4)] for z in r.get("data") or []][:-1]; tr, cur, cut = [], None, False
+                yes = str(m["t"][0]); r = {} if x["b"] < time.time() - 8 * 86400 else S.get("/prices-history", token_id=yes, start=x["a"], end=x["b"], bucket_seconds=60); h = [[int(z["timestamp"]), round(float(z["price"]), 4)] for z in r.get("data") or []][:-1]; tr, cur, cut = [], None, False
                 if "error" in r and bad < 8: bad += 1; say("prices", x["slug"], str(r)[:200])
                 for page in range(6):
                     r = S.get("/trades", condition=m["c"], limit=1000, **({"cursor": cur} if cur else {})); rows = r.get("data") or []
