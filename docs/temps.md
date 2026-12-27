@@ -88,6 +88,8 @@ bots' folder. All 2,165 runs since 28 September were fetched for the tests (audi
 - **Only the news counts.** Next to a weight of 1.0 for the market's price the newest run gets 0.34 and the mean of the runs three to eight hours older −0.17: what they said is in the price by now. A mean of the last four runs is the more exact forecast
   (by 1 to 2 %) and the worse one to trade on. That is also why **the free copy on Open-Meteo is worthless** (four runs a day, 9.7 hours after their start): it adds nothing between 12 hours before the day and 7 in the morning, and the rule below loses with it.
 - Prices follow a new run slowly: a tenth of its change within two hours. No race.
+- **Google's own uncertainty is in the prices now.** Its 10th and 90th percentile tell well how far off it will be, and with them the price above gained another 3.6 thousandths until 13 December (24 hours before the day to 1 in the afternoon, t 4.9; +7.2 the day before, t 5.8).
+  Since 14 December, when the runs began to come in time, that is gone (+0.3, t −0.2), while what the news itself adds has stayed the same (+7.2 before, +7.4 since). In money: more bets, no better ones (No from 6c +4.2 % instead of +5.7 %, recorded offers +5.9 % instead of +8.9 %). Not built in; the percentiles are kept for later tests.
 
 **The rule** (`google=1`): buy when the offer is 6c or more under the price made of those three parts; **No from 24 hours before the day until 1 in the afternoon, Yes only from midnight on** and for 50c at most; hold to the end. Per day, at $20 a bet:
 
