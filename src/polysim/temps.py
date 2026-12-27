@@ -248,6 +248,8 @@ MODELS = {
     "wn3": Model("", "", 1, 7.2, "files"),  # the same from Google's own storage (weathernext.py): every hour, and sooner
 }
 GOOGLE = "wn3", "google"
+OLDER = range(3, 9)  # hours before the newest run: what Google said then is in the prices by now
+FRESH_H = 10.0  # Google's runs are here 6 to 8.5 hours after their start; bots that live from their news wait when the newest one is older
 REACH = 84  # hours of a run that are kept
 KEEP_H = 54.0  # a run is forgotten this long after its start
 LEARN = range(12, 24)  # a model's errors are taken from these hours of its 00 and 12 UTC runs
@@ -401,18 +403,31 @@ class Weather:
 
     def last_news(self, models: list[str]) -> float:
         """When a fresh run of one of them was read."""
-        return max(self.read_at.get(m, 0.0) for m in models)
+        return max(self.read_at.get(k, 0.0) for m in models for k in (GOOGLE if m == "google" else (m,)))
+
+    def corrected(self, m: str, start: int, station: str) -> list[float | None]:
+        """Degrees C at every hour from the start of a run on, less the model's usual error at that hour of the day."""
+        table = self.off[m].get(station)
+        fix = [a / (w + SHY) for a, w in table] if table else [0.0] * 24
+        return [None if v is None else v + fix[(start // 3600 + k) % 24] for k, v in enumerate((self.run(m, start) or {}).get(station) or [])]
 
     def curve(self, m: str, station: str, end: float) -> tuple[int, list[float | None]] | None:
         """(start, corrected degrees C at every hour from it on) of the model's newest run that reaches ``end``."""
         for start in sorted(self.runs[m], reverse=True):
             temps, last = (self.run(m, start) or {}).get(station) or [], math.ceil((end - start) / HOUR) - 1
-            if not 0 <= last < len(temps) or temps[last] is None:
-                continue
-            table = self.off[m].get(station)
-            fix = [a / (w + SHY) for a, w in table] if table else [0.0] * 24
-            return start, [None if v is None else v + fix[(start // 3600 + k) % 24] for k, v in enumerate(temps)]
+            if 0 <= last < len(temps) and temps[last] is not None:
+                return start, self.corrected(m, start, station)
         return None
+
+    def before(self, m: str, station: str, start: int, temps: list[float | None]) -> list[float | None]:
+        """What the runs ``OLDER`` hours before the one of ``start`` said on average for each of its hours: that is no news any
+        more. Hours that none of them reaches stay as the run itself has them (``temps``)."""
+        old = [(k, self.corrected(m, start - k * 3600, station)) for k in OLDER if start - k * 3600 in self.runs[m]]
+        out = []
+        for i, v in enumerate(temps):
+            x = [t[i + k] for k, t in old if i + k < len(t) and t[i + k] is not None]
+            out.append(v if v is None or not x else sum(x) / len(x))
+        return out
 
 
 # -------------------------------------------------------------- fair prices
@@ -445,31 +460,97 @@ class View:
         return [(1.0 if b.hi is None else under(b.hi + 0.5)) - (0.0 if b.lo is None else under(b.lo - 0.5)) for b in ranges]
 
 
+class Habits:
+    """How far an airport's highest and lowest temperature usually end from what Google's forecast says, and how much they
+    scatter around it: learned from the days that are over, for every six hours to go separately."""
+
+    BLOCK_H, FIRST_H, LAST_H, HALF_D, SHY_SD = 6, -36, 23, 12.0, 8.0
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        x = json.loads(path.read_text()) if path.exists() else {}
+        self.sums: dict[str, list[list[float]]] = x.get("sums", {})  # "EGLC high" -> block of hours -> [errors, weight, squares of errors by sd]
+        self.said: dict[str, list[list[float]]] = x.get("said", {})  # "EGLC high 1798329600" (start of the day) -> [time, mean, sd] at every hour
+        self.noted = x.get("noted", 0.0)
+
+    def block(self, h: float) -> int:
+        return int(min(max(h, self.FIRST_H), self.LAST_H) - self.FIRST_H) // self.BLOCK_H
+
+    def fix(self, r: Range, h: float) -> tuple[float, float]:
+        """What to add to the mean, and by how much to widen the sd."""
+        table = self.sums.get(f"{r.station} {'high' if r.high else 'low'}")
+        s, w, v = table[self.block(h)] if table else (0.0, 0.0, 0.0)
+        return s / (w + SHY), math.sqrt((v + self.SHY_SD) / (w + self.SHY_SD))
+
+    def update(self, now: float, reports: Reports, view) -> None:
+        """Once an hour: note what the forecast says of every airport's days, and learn from the days that are over."""
+        if now < self.noted + HOUR:
+            return
+        self.noted = now // HOUR * HOUR
+        for station, (_, zone, _, _) in STATIONS.items():
+            today = datetime.fromtimestamp(now, ZoneInfo(zone)).date()
+            for start, end in (local_day(zone, today + timedelta(days=i)) for i in range(3)):
+                if self.FIRST_H <= (now - start) / HOUR < self.LAST_H:
+                    for high in (True, False):
+                        if v := view(Range("", "", "", "", None, None, "C", high, "", station, start, end, "", "", 0.0), now):
+                            self.said.setdefault(f"{station} {'high' if high else 'low'} {start:.0f}", []).append([round(now), round(v.mean, 3), round(v.sd, 3)])
+        for key in list(self.said):
+            station, kind, start = key.split()
+            start, end = local_day(STATIONS[station][1], datetime.fromtimestamp(float(start) + DAY / 2, ZoneInfo(STATIONS[station][1])).date())
+            if now < end + HOUR:
+                continue
+            seen, errors = reports.of(station, start, end), {}
+            for t, mean, sd in self.said.pop(key):
+                rest = [v / 10 for u, v in seen if u > t - 480]
+                if len(seen) >= 16 and rest:
+                    e = (max if kind == "high" else min)(rest) - mean
+                    errors.setdefault(self.block((t - start) / HOUR), []).append((min(max(e, -6.0), 6.0), min((e / sd) ** 2, 16.0)))
+            if errors:
+                table = self.sums.setdefault(f"{station} {kind}", [[0.0, 0.0, 0.0] for _ in range(self.block(self.LAST_H) + 1)])
+                for i, cell in enumerate(table):
+                    x = errors.get(i, [])
+                    cell[:] = [round(c * 0.5 ** (1 / self.HALF_D) + new, 4) for c, new in zip(cell, (sum(e for e, _ in x) / len(x), 1.0, sum(z for _, z in x) / len(x)) if x else (0.0,) * 3)]
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"noted": self.noted, "sums": self.sums, "said": self.said}, separators=(",", ":")))
+        tmp.replace(self.path)
+
+
 class Outlook:
     """From the corrected forecasts and the day's reports to a View. Every number in it (temps.json) was fitted on the
     forecasts and reports of October to December 2026, none of them on prices, except ``pool``: how much our chances count
-    next to the market's own. Google's old runs can't be had, so for a forecast with it that is a guess ("google high")."""
+    next to the market's own. "google" holds the numbers for Google's forecast alone; those for a mix with a part of it
+    ("google high") are a guess from before we had its old runs."""
 
     def __init__(self, weather: Weather, reports: Reports, numbers: dict | None = None) -> None:
         self.weather, self.reports = weather, reports
         self.n = json.loads(Path(__file__).with_name("temps.json").read_text()) if numbers is None else numbers
+        self.habits = Habits(weather.folder / "habits.json") if weather else None
         self.curves: dict = {}
         self.version = -1
 
-    def curve(self, m: str, station: str, end: float):
+    def curve(self, m: str, station: str, end: float, older: bool = False):
         if self.version != self.weather.version:
             self.curves, self.version = {}, self.weather.version
-        key = m, station, end
+        key = m, station, end, older
         if key not in self.curves:  # Google's newest run comes from its own storage, or from Open-Meteo if that is behind
-            found = [x for k in (GOOGLE if m == "google" else (m,)) if k in self.weather.models and (x := self.weather.curve(k, station, end))]
-            self.curves[key] = max(found, key=lambda x: x[0], default=None)
+            found = [(k, *x) for k in (GOOGLE if m == "google" else (m,)) if k in self.weather.models and (x := self.weather.curve(k, station, end))]
+            k, start, temps = max(found, key=lambda x: x[1], default=(m, 0, None))
+            self.curves[key] = temps and (start, self.weather.before(k, station, start, temps) if older else temps)
         return self.curves[key]
 
-    def view(self, r: Range, now: float, google: float = 0.0) -> View | None:
-        """``google``: the share of Google's model in the forecast, the rest is the tested mix of the others."""
-        h = (now - r.start) / HOUR
+    def update(self, now: float) -> None:
+        self.habits.update(now, self.reports, lambda r, t: self.view(r, t, 1.0, plain=True))
+
+    def view(self, r: Range, now: float, google: float = 0.0, older: bool = False, plain: bool = False) -> View | None:
+        """``google``: the share of Google's model in the forecast, the rest is the tested mix of the others. Google alone (1)
+        has numbers of its own, and says nothing while its hourly runs don't come. ``older``: what its runs before the newest one
+        said. ``plain``: without the airport's habits."""
+        h, alone = (now - r.start) / HOUR, google == 1
+        if alone and now - max(self.weather.runs.get("wn3") or (0,)) > FRESH_H * HOUR:
+            return None
         weights = self.n["weights"]["us" if r.station.startswith("K") else "world"][bisect_right((-24, -12, 0), h)]
-        weights = {m: w * (1 - google) for m, w in weights.items() if m in self.weather.models} | ({"google": google} if google else {})
+        weights = {} if alone else {m: w * (1 - google) for m, w in weights.items() if m in self.weather.models}
+        weights |= {"wn3" if alone else "google": google} if google else {}
         known = self.reports.of(r.station, r.start, min(r.end, now))
         seen = (max if r.high else min)((v for _, v in known), default=None)
         last = self.reports.last(r.station, now)
@@ -477,7 +558,7 @@ class Outlook:
         hours = [t for t in range(math.ceil(r.start / HOUR) * 3600, math.ceil(r.end), 3600) if t > now - 480]
         mix, error, share, single = [0.0] * len(hours), [0.0, 0.0], [0.0] * (len(hours) + 1), {}
         for m, w in weights.items():
-            if not (got := self.curve(m, r.station, r.end)):
+            if not (got := self.curve(m, r.station, r.end, older)):
                 continue
             start, temps = got
             at = [temps[(t - start) // 3600] if t >= start else None for t in hours]
@@ -496,7 +577,8 @@ class Outlook:
                 share[-1] += w
         if not hours or min(share[:-1]) < 0.3:
             return None
-        base, more, life, base3, more3 = self.n["echo"]
+        n = self.n["google"] if alone else self.n
+        base, more, life, base3, more3 = n["echo"]
         now_off, mean_off = (e / share[-1] if share[-1] > 0.3 else 0.0 for e in error)
         fix = [0.0] * len(hours)
         if last:
@@ -508,8 +590,12 @@ class Outlook:
         tops = [top(v + f for v, f in zip(at, fix) if v is not None) for m, at in single.items() if m != "nbm" and any(v is not None for v in at)]
         middle = sum(tops) / len(tops)
         spread = math.sqrt(sum((x - middle) ** 2 for x in tops) / len(tops))
-        shift, sd0, sd1 = (self.table(self.n["rest"]["high" if r.high else "low"][k], h + 36) for k in ("shift", "sd", "spread"))
-        return View(mean + shift, max(sd0 + sd1 * spread, 0.12), seen)
+        rest = n["rest"]["high" if r.high else "low"]
+        mean, sd = mean + self.table(rest["shift"], h + 36), self.table(rest["sd"], h + 36) + (0 if alone else spread * self.table(rest["spread"], h + 36))
+        if alone and not plain:
+            more, wider = self.habits.fix(r, h)
+            mean, sd = mean + more, sd * wider
+        return View(mean, max(sd, 0.12), seen)
 
     @staticmethod
     def table(values: list[float], x: float) -> float:
@@ -523,9 +609,24 @@ class Outlook:
         a, b = next((a, b) for upto, a, b in self.n["pool"][("google " if google else "") + ("high" if high else "low")] if h < upto)
         ours_share = min(a / (a + b) * trust, 1.0)
         a, b = (a + b) * ours_share, (a + b) * (1 - ours_share)
-        total = sum(middles)
-        x = [0.0 if f <= 0 else math.exp(a * math.log(max(f, 1e-5)) + b * math.log(max(m / total, 1e-4))) for f, m in zip(ours, middles)]
-        return [v / sum(x) for v in x]
+        return multiplied((ours, a, 1e-5), (middles, b, 1e-4))
+
+    def news(self, ours: list[float], older: list[float], middles: list[float], high: bool, h: float, trust: float = 1.0) -> list[float]:
+        """The same for Google's forecast alone. What its runs of three to eight hours earlier said is in the prices by now, so
+        that part is taken off again: the news counts twice as much as the rest."""
+        a, b, c = next(x for upto, *x in self.n["google"]["pool"]["high" if high else "low"] if h < upto)
+        return multiplied((ours, a * trust, 1e-4), (middles, b, 1e-4), (older, c * trust, 1e-4))
+
+
+def multiplied(*parts: tuple[list[float], float, float]) -> list[float]:
+    """Several opinions on an event's ranges (chances, weight, smallest chance that counts) in one. What the first one rules
+    out stays ruled out."""
+    logs = [0.0] * len(parts[0][0])
+    for chances, weight, least in parts:
+        total = sum(chances)
+        logs = [x + weight * math.log(max(p / total, least)) for x, p in zip(logs, chances)]
+    x = [0.0 if p <= 0 else math.exp(v) for v, p in zip(logs, parts[0][0])]
+    return [v / sum(x) for v in x]
 
 
 # --------------------------------------------------------------------- bots
@@ -562,7 +663,7 @@ class TempBot:
         "to_h": 0.0,  # ... to this one
         "pause_h": "",  # ... but not in these hours, e.g. 5-9
         "trust": 1.0,  # weight of our own chances next to the market's price, as a multiple of the tested one (0: the market's alone)
-        "google": 0.0,  # share of Google's model in our forecast
+        "google": 0.0,  # share of Google's model in our forecast; 1: Google's alone, priced with what the tests on its old runs found
         "edge_min": 0.05,  # fair price less ask and fee, per share
         "edge_part": 0.0,  # ... and at least this part of what a share costs
         "cost_min": 0.02,  # prices it buys at
@@ -685,6 +786,8 @@ class TempPaper(Desk):
             self.reports.update(now)
             self.next_reports = now + REPORTS_S
         self.weather.update(now, self.reports)
+        if not self.follow:
+            self.outlook.update(now)
         views_due, values_due = now >= self.next_views, now >= self.next_values
         if self.follow:
             self.kalshi.learn(now, self.extreme)
@@ -708,21 +811,24 @@ class TempPaper(Desk):
             for b in self.bots.values():
                 g = b.p["google"]
                 if g not in views:
-                    views[g] = v = self.followed(r, now) if self.follow else self.outlook.view(r, now, g)
-                    views[g] = v and (v, v.chances(ranges))
+                    v = self.followed(r, now) if self.follow else self.outlook.view(r, now, g)
+                    old = v and g == 1 and self.outlook.view(r, now, g, older=True)
+                    views[g] = v and (v.chances(ranges), old and old.chances(ranges))
                 if not views[g] or sum(middles) <= 0:
                     continue
                 if self.follow and (wide > b.p["wide"] + 1e-9 or b.p["lasting"] != 1 and usual is None):
                     continue
                 if self.follow:
-                    fair = between(views[g][1], tops, min(b.p["trust"] / 2, 1.0), usual and [x * (1 - b.p["lasting"]) for x in usual])
+                    fair = between(views[g][0], tops, min(b.p["trust"] / 2, 1.0), usual and [x * (1 - b.p["lasting"]) for x in usual])
+                elif g == 1:
+                    fair = self.outlook.news(*views[g], middles, r.high, h, b.p["trust"])
                 else:
-                    fair = self.outlook.pooled(views[g][1], middles, r.high, h, b.p["trust"], g > 0)
+                    fair = self.outlook.pooled(views[g][0], middles, r.high, h, b.p["trust"], g > 0)
                 if b.looks_at(r, now) and (not b.p["news_h"] or now - self.weather.last_news(b.p["news"].split(",")) <= b.p["news_h"] * HOUR):
                     buys[b.bot_id] += b.wants(now, ranges, fair, books, sure)
                 todo += [(b, o) for o in b.exits(now, ranges, fair, books, sure)]
-            if slug in noted:  # for later tests: what Kalshi says, or the tested mix and Google's model alone, and the market
-                said = [self.followed(r, now)] if self.follow else [self.outlook.view(r, now, g) for g in (0.0, 1.0)]
+            if slug in noted:  # for later tests: what Kalshi says, or the tested mix, Google's newest run and those before it, and the market
+                said = [self.followed(r, now)] if self.follow else [self.outlook.view(r, now), *(self.outlook.view(r, now, 1.0, older) for older in (False, True))]
                 rows.append([slug, round(h, 2), [v and [round(v.mean, 2), round(v.sd, 2), v.seen] for v in said], tops])
         self.trade(todo + [(b, o) for b in self.bots.values() for o in affordable(buys[b.bot_id], b.cash)], books)
         if views_due:

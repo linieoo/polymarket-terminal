@@ -312,11 +312,21 @@ DESC = {
     "k8": "k2 in New York, Chicago and Dallas, where Kalshi reads another thermometer than Polymarket. Good on the older days, zero in the last nine: here to see which is true.",
     "k9": "k1 during the day only, from 9 in the morning to 5 in the afternoon, when the thermometer decides. Last nine days: +$821, 56% come in, a win brings $24, a loss costs $19.",
     "k10": "k1 and k2 mixed: Kalshi's fresh moves count most, old gaps a little. Last nine days: +$854, 51% come in.",
-    "w1": "The lowest temperature of tomorrow in 48 cities, after ten weather models with Google's new one counting most. Buys Yes or No that is 8c under its price, for $20, held to the end. Does what one of the best real "
-          "wallets does (+17% in nine weeks, most likely with the same model). An open test: old forecasts of Google's model can't be had, and with the other models alone this loses.",
-    "w2": "Moonshots after Google's weather model: Yes on the day's highest temperature between 8 and noon at the place, for 35c at most, $10 each. The real wallet that does this made +24%. An open test like w1.",
-    "w3": "No on the day's highest temperature between 8 and noon at the place, after Google's weather model. The real wallet that does this made +10 to 12%. An open test like w1.",
-    "w4": "Buys tomorrow's highest temperature only in the two hours after a new run of Google's model, four times a day. An open test like w1.",
+    "w1": "Has stopped buying, holds what it has. Its rule (tomorrow's lowest temperature, 8c under the price of a mix of ten weather models) was a guess; on the past forecasts of Google's model, which we can read since 27 December, it lost.",
+    "w2": "Has stopped buying, holds what it has. Moonshots on the day's highest temperature between 8 and noon at the place, after a mix of ten weather models: a guess, and on Google's past forecasts it didn't pay. w8 is the tested version.",
+    "w3": "Has stopped buying, holds what it has. No on the day's highest temperature between 8 and noon at the place, after a mix of ten weather models: a guess, and on Google's past forecasts it didn't pay. w5 is the tested version.",
+    "w4": "Has stopped buying, holds what it has. It bought tomorrow's highest temperature after every new run of Google's model; on the past forecasts that lost.",
+    "w5": "The calm half of our best weather rule. Google computes a new weather forecast every hour; what is new in the latest one is not in the prices yet. Buys No on the day's highest temperature in 48 cities, from the day before until 1 in the "
+          "afternoon, when it is 6c too cheap by that, for $20, held to the end. In 53 past days +6% on the money, on the offers of 17 to 26 December +$238: 73% come in, a win brings $10, a loss costs $20.",
+    "w6": "The other half of w5's rule: Yes on the day's highest temperature, from midnight until 1 in the afternoon at the place, 6c too cheap, for 50c at most, $20 each. Only every third comes in, but a win brings $44 and a loss costs $20. "
+          "In 53 past days +15% on the money, on the offers of 17 to 26 December +$368.",
+    "w7": "w5 for the clear cases only: from 8c on, with $50. On the offers of 17 to 26 December +$328: 81% come in, a win brings $23, a loss costs $46.",
+    "w8": "Moonshots after Google's newest forecast: Yes on the day's highest temperature for 35c at most when it costs at least a quarter less than it is worth, $10 each, from midnight until 1 in the afternoon. "
+          "Three of four are lost, a hit brings $38. On the offers of 17 to 26 December +$178.",
+    "w9": "No on the lowest temperature of the day after tomorrow, bought in the afternoon and evening, when Google's newest forecast makes it 5c too cheap. $20 each, 88% come in, a win brings $5, a loss costs $20. Few bets in thin books.",
+    "w10": "Yes on the day's lowest temperature between 8 in the morning and 1 in the afternoon, after Google's newest forecast, from 5c on, $20 each. Two of three come in, a win brings $11, a loss costs $13.",
+    "w11": "The calmer w6: it sells as soon as somebody pays 2c more than the fair price, so two of three bets end in profit. On the offers of 17 to 26 December +$425: a win brings $32, a loss costs $14.",
+    "w12": "w5 right after the news: it buys only in the half hour after a new forecast from Google has come in, from 5c on. On the offers of 17 to 26 December +$458: 76% come in, a win brings $10, a loss costs $20.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

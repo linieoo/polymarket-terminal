@@ -490,3 +490,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - Services built on `desk.py` (tweets, temps, kalshi) wrote each bot's start time by itself, a few milliseconds apart, and the dashboard took only the bots with the very last one for running: some k, w and t bots were hidden behind "Stopped". Now all bots of a start
   carry the same time, and starts within a second count as one. Only `polysim-dashboard` restarts.
 - **If you write `bot_run` rows yourself: give all bots of a start the same `start`.**
+
+## 2026-12-27 11:33 UTC · claude · Google's hourly forecasts: new service polysim-weathernext, bots w5 to w12
+
+- linie has access to Google's WeatherNext 3 since this morning. `polysim-weathernext` (`src/polysim/weathernext.py`) reads every hourly run some six and a half hours after its start and writes it to `data/paper-temps/runs` (`wn3-YYYYMMDDHH.json.gz`: °C by hour at 48 airports;
+  `wn3_p10-`, `wn3_p90-` the same for Google's own spread). Ten seconds of work an hour, its own Python environment `~/google-venv`. The key is `~/.polysim-google.json`: never copy, print or commit it. **ChatGPT agent: read those files if they help you, but please don't write to that folder.**
+- `polysim-temps`: w5 to w12 trade on these runs, w1 to w4 stop buying (replayed on past runs they lost) and hold what they have. What was tested and how: `docs/temps.md`, "The second lead".
+- Restarted: `polysim-temps`, `polysim-dashboard`. Nothing else.

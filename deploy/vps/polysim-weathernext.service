@@ -8,7 +8,7 @@ User=__USER__
 WorkingDirectory=__REPO__
 Environment=PYTHONPATH=__REPO__/src
 # a venv of its own (zarr, obstore, numpy), and the key of the account that Google has let in, readable for this user only
-ExecStart=__HOME__/google-venv/bin/python -m polysim.weathernext --out data/paper-temps/runs --key __HOME__/.polysim-google.json --threads 8
+ExecStart=__HOME__/google-venv/bin/python -m polysim.weathernext --out data/paper-temps/runs --key __HOME__/.polysim-google.json --stats mean,p10,p90 --threads 24
 Restart=on-failure
 RestartSec=300
 # ten seconds of work an hour

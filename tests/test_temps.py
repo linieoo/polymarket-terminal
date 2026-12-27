@@ -17,7 +17,9 @@ SOURCE = "https://aviationweather.gov/api/data/metar?ids=EGLC&format=raw&date=20
 NAMES = ["5°C or below"] + [f"{n}°C" for n in range(6, 15)] + ["15°C or higher"]
 NUMBERS = {"weights": {k: [{"ifs": 0.5, "icon": 0.5}] * 4 for k in ("world", "us")}, "echo": [0.0, 1.0, 3.0, 0.0, 0.0],
            "rest": {k: {"shift": [0.0] * 59, "sd": [1.0] * 59, "spread": [0.0] * 59} for k in ("high", "low")},
-           "pool": {k: [[99, 1.0, 0.0]] for k in ("high", "low", "google high", "google low")}}
+           "pool": {k: [[99, 1.0, 0.0]] for k in ("high", "low", "google high", "google low")},
+           "google": {"echo": [0.0, 1.0, 3.0, 0.0, 0.0], "rest": {k: {"shift": [0.0] * 59, "sd": [1.0] * 59} for k in ("high", "low")},
+                      "pool": {k: [[99, 0.4, 1.0, -0.2]] for k in ("high", "low")}}}
 
 
 def event(names=NAMES, slug="highest-temperature-in-london-on-december-27-2026", source=SOURCE):
@@ -140,28 +142,31 @@ def test_a_new_run_that_is_still_the_old_one_is_not_taken(tmp_path):
     assert sorted(w.runs["google"]) == [DAY0, news[0]] and x.host == "ensemble-api"
 
 
-def test_google_s_newest_run_comes_from_its_own_storage_or_from_open_meteo(tmp_path):
-    def put(m, start, temp, hours=84):
-        (tmp_path / f"{m}-{datetime.fromtimestamp(start, timezone.utc):%Y%m%d%H}.json.gz").write_bytes(gzip.compress(json.dumps({"EGLC": [None] + [temp] * (hours - 1)}).encode()))
+def put(folder, m, start, temp, hours=84):
+    """A run as another program would put it into the folder: the same temperature at every hour."""
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{m}-{datetime.fromtimestamp(start, timezone.utc):%Y%m%d%H}.json.gz").write_bytes(gzip.compress(json.dumps({"EGLC": [None] + [temp] * (hours - 1)}).encode()))
 
+
+def test_google_s_newest_run_comes_from_its_own_storage_or_from_open_meteo(tmp_path):
     w, asked = World(DAY0 + 7.2 * HOUR), []
 
     def get(url, body=None):
         asked.append(url)
         raise OSError("down")
 
-    put("google", DAY0 - 6 * 3600, 5.0)
+    put(tmp_path, "google", DAY0 - 6 * 3600, 5.0)
     f = Weather(tmp_path, ["google", "wn3"], get)
     look = Outlook(f, Reports(w.get), NUMBERS)
     assert look.curve("google", "EGLC", DAY0 + 24 * HOUR)[:1] == (DAY0 - 6 * 3600,)
-    put("wn3", DAY0, 7.0)
-    put("wn3", DAY0 - 5 * 3600, 6.0, 49)
+    put(tmp_path, "wn3", DAY0, 7.0)
+    put(tmp_path, "wn3", DAY0 - 5 * 3600, 6.0, 49)
     (tmp_path / "wn3_p10-2026122700.json.gz").write_bytes(b"")  # the percentiles are there for later tests
     f.update(w.now, look.reports)
     assert sorted(f.runs["wn3"]) == [DAY0 - 5 * 3600, DAY0] and f.last_news(["wn3"]) == w.now
     start, temps_ = look.curve("google", "EGLC", DAY0 + 48 * HOUR)
     assert start == DAY0 and temps_[5] == 7.0 and asked == [u for u in asked if "open-meteo" in u]
-    put("wn3", DAY0 + 3600, 8.0, 49)
+    put(tmp_path, "wn3", DAY0 + 3600, 8.0, 49)
     w.now += HOUR
     f.update(w.now, look.reports)
     assert look.curve("google", "EGLC", DAY0 + 24 * HOUR)[0] == DAY0 + 3600
@@ -259,6 +264,63 @@ def test_our_chances_and_the_market_s_are_multiplied():
     assert p == pytest.approx([0.75, 0.25, 0.0]) and o.pooled([0.9, 0.1], [0.5, 0.5], True, 5) == [0.5, 0.5]
     assert o.pooled([0.9, 0.1], [0.5, 0.5], True, -5, trust=2) == pytest.approx([0.9, 0.1])
     assert o.pooled([0.9, 0.1], [0.5, 0.5], True, 5, google=True) == pytest.approx([0.9, 0.1])
+
+
+def test_what_google_s_runs_before_the_newest_one_said(tmp_path):
+    for back, temp in ((0, 9.0), (1, 8.0), (3, 7.0), (6, 5.0), (9, 1.0)):
+        put(tmp_path, "wn3", DAY0 - back * 3600, temp, 84 if back % 6 == 0 else 49)
+    f = Weather(tmp_path, ["wn3"], lambda url: [])
+    look = Outlook(f, Reports(World(DAY0).get), NUMBERS)
+    start, older = look.curve("google", "EGLC", DAY0 + 48 * HOUR, older=True)
+    assert start == DAY0 and look.curve("google", "EGLC", DAY0 + 48 * HOUR)[1][5] == 9.0
+    assert older[5] == 6.0 and older[50] == 5.0 and older[80] == 9.0  # the runs 3 and 6 hours before, only the main one, none
+
+
+def test_only_google_s_news_counts_in_full():
+    o = Outlook(None, None, NUMBERS)
+    same = o.news([0.5, 0.5, 0.0], [0.5, 0.5, 0.0], [0.6, 0.3, 0.1], True, -5)
+    assert same == pytest.approx([2 / 3, 1 / 3, 0.0])  # no opinion of its own: the market's price, less what the reports rule out
+    said_before, news = (o.news([0.8, 0.2], older, [0.5, 0.5], True, -5)[0] for older in ([0.8, 0.2], [0.5, 0.5]))
+    assert said_before == pytest.approx(4 ** 0.2 / (1 + 4 ** 0.2)) and news == pytest.approx(4 ** 0.4 / (1 + 4 ** 0.4))
+    assert o.news([0.8, 0.2], [0.5, 0.5], [0.5, 0.5], True, -5, trust=0) == pytest.approx([0.5, 0.5])
+
+
+def test_an_airport_s_habits_are_learned_from_the_days_that_are_over(tmp_path):
+    w = World(DAY0 - 12 * HOUR)
+    w.true = lambda t: 12.0  # always two degrees over what Google says
+    reports, f = Reports(w.get), Weather(tmp_path, ["wn3"], w.get)
+    f.learned["wn3"] = utc(2027, 2, 1)  # leave the model's own error alone
+    o, r = Outlook(f, reports, NUMBERS | {"google": NUMBERS["google"] | {"echo": [0.0, 0.0, 3.0, 0.0, 0.0]}}), read_event(event())[0]
+    for _ in range(8 * 24):
+        w.now += HOUR
+        run = int(w.now) - 7 * 3600
+        put(tmp_path, "wn3", run, 10.0, 84 if run % 21600 == 0 else 49)
+        reports.update(w.now)
+        f.update(w.now, reports)
+        o.update(w.now)
+    later = Range("", "", "", "", None, None, "C", True, "london", "EGLC", DAY0 + 8 * 86400, DAY0 + 9 * 86400, "", "", 0.0)
+    v, plain = o.view(later, w.now, 1.0), o.view(later, w.now, 1.0, plain=True)
+    assert plain.mean == 10.0 and plain.sd == 1.0 and 10.9 < v.mean < 11.3 and v.sd > 1.2  # seven days of it against SHY days without
+    s = o.habits.sums["EGLC high"]
+    assert len(s) == 10 and s[0][0] / s[0][1] == pytest.approx(2.0, abs=0.01) and "KLGA high" not in o.habits.sums
+    assert Outlook(f, reports, NUMBERS).habits.sums == o.habits.sums and r.high  # kept through a restart
+
+
+def test_a_bot_that_follows_google_alone(tmp_path):
+    w = World(DAY0 - 12 * HOUR)
+    for back in (0, 3, 6):
+        put(tmp_path / "runs", "wn3", DAY0 - (18 + back) * 3600, 13.0 if back == 0 else 10.0)
+    w.yes[8] = 0.10  # Google's news: 13 degrees, not 10
+    bot = TempBot.make("w5", google=1, sides="no", edge_min=0.05)
+    p = paper(w, tmp_path, bot)
+    p.look()
+    assert [r["slug"] for r in rows(tmp_path, "fill")] == ["m5", "m4"] and "n5" in bot.held
+    said = json.loads(gzip.open(next(tmp_path.glob("views-*.jsonl.gz")), "rt").readline())["views"][0][2]
+    assert said[1][0] == 13.0 and said[2][0] == 10.0
+    r = p.events["highest-temperature-in-london-on-december-27-2026"][0]
+    put(tmp_path / "runs", "google", DAY0 - 12 * 3600, 13.0)  # Open-Meteo's copy is no replacement
+    p.weather.runs["google"][DAY0 - 12 * 3600] = None
+    assert p.outlook.view(r, DAY0 - 8.1 * HOUR, 1.0) and not p.outlook.view(r, DAY0 - 7.9 * HOUR, 1.0) and p.outlook.view(r, DAY0 - 7.9 * HOUR, 0.6)
 
 
 def test_the_price_of_a_range_in_a_wide_book():

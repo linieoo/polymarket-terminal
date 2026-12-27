@@ -4,8 +4,9 @@
 multiple strategies and look where it leads us"). Two services run it: `polysim-kalshi` with the bots `k…`, which follow Kalshi's prices, and `polysim-temps` with the bots `w…`,
 which follow weather models. The other agent's weather services (`polysim-wx-*`, `src/polysim/weather/`) are separate and untouched.
 
-**In short:** on Polymarket alone nothing simple earns money in the temperature markets, and public weather models are worse than its prices. One lead held up: for US cities the prices of Kalshi, a far larger
-exchange, run 10 to 60 minutes ahead of Polymarket's. Ten bots follow them (since 27 December, on paper). Four more test Google's new weather model, which the best real wallets most likely use.
+**In short:** on Polymarket alone nothing simple earns money in the temperature markets, and public weather models are worse than its prices. Two leads held up. For US cities the prices of Kalshi, a far larger
+exchange, run 10 to 60 minutes ahead of Polymarket's: ten bots follow them (since 27 December, on paper). And the newest hourly run of Google's WeatherNext 3, read straight from Google's storage, knows a little that the prices don't:
+eight bots trade on that for all cities (since 27 December, on paper).
 
 ## The markets
 
@@ -74,10 +75,61 @@ What the bots' own code did with the recorded offers of 17 to 26 December (sizes
 They are ten looks at one idea, not ten ideas: a good or bad week will show in most of them at once. **How to judge them:** after two weeks (about 10 January) the level and the fresh rule have some 300 bets each. Expect a third of the result of the
 nine days, +2 to +4c a share. Under zero after 300 bets, or a bid five minutes after the buy that is below the price paid on average, means the lead is gone (`why.edge` and the views in `data/paper-kalshi` tell).
 
-### The bots `w1` to `w4` (`deploy/vps/temps.env.example`)
+## The second lead: Google's newest forecast
 
-An open test of Google's WeatherNext 3 (next section): old runs of it can't be had for free, so nothing could be tested beforehand, and without it our forecast loses. w1 bets on tomorrow's lows, w2 on Yes and w3 on No for highs between 8 and noon at the place (the three
-things the best operator does), w4 buys tomorrow's highs in the two hours after a new run. The runs we can read for free come four times a day, 9.7 hours after their start; Google itself hands out hourly runs after 7.2 hours. That needs an approved Google account (WeatherNext Data Request Form).
+Google starts its weather model WeatherNext 3 every hour and puts the result into its own storage some six and a half hours later (measured since 14 December: 6.2 to 6.7 hours, the main runs of 0, 6, 12 and 18 UTC 6.7 to 7.4 hours). Only accounts
+that Google has let in can read it; linie applied on 27 December and got in the same day. `polysim-weathernext` (`src/polysim/weathernext.py`, service of the same name, a Python environment of its own) writes every run at our airports into the
+bots' folder. All 2,165 runs since 28 September were fetched for the tests (audit-data `weather1226/wn3`, scripts `g*.py` in analysis-data `analysis/1226-weather/study`). Every number below uses a run only from the minute it was in the storage.
+
+- **The best forecast we have.** Mean error of the highs on the same days as in the table further down, Google alone / nine models / the market's price: 24 hours before the day 0.84 / 0.97 / 0.76 °C, midnight 0.75 / 0.87 / 0.65, 6 in the morning
+  0.68 / 0.79 / 0.60. Mixing the nine models in adds nothing. Still, the market alone is more exact than Google alone.
+- **But it is the first forecast that adds something to the price.** Both chances together foresee the results better than the price by 31 (36 to 24 hours before the day, t 7.9), 12 (24 to 12 hours, t 3.6), 6, 1, 3, 7 (4 to 7 in the morning, t 2.8), 6, 7
+  and 13 (11 to 13 hours, t 4.9) thousandths of the log score, and by as much since 14 December. The nine models: 0.
+- **Only the news counts.** Next to a weight of 1.0 for the market's price the newest run gets 0.34 and the mean of the runs three to eight hours older −0.17: what they said is in the price by now. A mean of the last four runs is the more exact forecast
+  (by 1 to 2 %) and the worse one to trade on. That is also why **the free copy on Open-Meteo is worthless** (four runs a day, 9.7 hours after their start): it adds nothing between 12 hours before the day and 7 in the morning, and the rule below loses with it.
+- Prices follow a new run slowly: a tenth of its change within two hours. No race.
+
+**The rule** (`google=1`): buy when the offer is 6c or more under the price made of those three parts; **No from 24 hours before the day until 1 in the afternoon, Yes only from midnight on** and for 50c at most; hold to the end. Per day, at $20 a bet:
+
+| | 25 October to 16 December: price history plus half the usual spread | 17 to 26 December: recorded offers |
+|---|---|---|
+| No | 20 bets, +5.7 % of the money, +$22 (t 3.1) | 21 bets, +8.9 %, +$38 |
+| Yes | 8 bets, +14.8 %, +$24 (t 1.7) | 11 bets, +12.4 %, +$28 |
+| both | 26 bets, +10.6 %, **+$56 (t 4.2, up on 39 of 53 days, deepest fall $201)** | 31 bets, +13.4 %, +$82 (t 1.5, 5 of 9 days) |
+| both, from 5c / from 8c | +7.9 % / +11.1 % | +2.0 % / +22 % |
+| both, with the free copy instead | +6.7 % on a quarter of the bets | −17.5 % |
+
+- **It holds up:** seven of nine weeks up with No and with Yes, all parts of the world up but northern Europe (zero); the same with fixed weights (+12 %, t 4.2), when the spread is 2c or 4c wider than usual (+7.4 %, +5.8 %), and when it buys an hour later (+7.3 %). On real trades
+  (the first one that was cheap enough) No earns +2.8c a share from 5c on (5,173 bets, t 5.3), since 17 December +2.3c (969 bets, t 2.6).
+- **What speaks against it:** until 14 December nobody could have done this, because the hourly runs of the weeks before were put into the storage later. Only the last two weeks show what is left when others read them at the same moment, and nine recorded days
+  prove nothing by themselves (3 to 4c edges even lost there).
+- Yes on the day before earns nothing. Below 5c the spread eats it all. Selling as soon as somebody pays 2c more than the fair price halves what No earns, but not what Yes earns, with much smaller swings (`w11`).
+- **Lows** have spreads of 20 to 40c. Two corners are up in all four tests (both kinds of offers, old and new real trades): No from 36 to 24 hours before the day (+4 to +8c a share, three to six bets a day) and Yes between 8 and 13 h (+1 to +7c). From the day before until midnight Yes loses 10c on recorded offers (t −2.4).
+- Resting orders lose even when this forecast prices them: up to 50 % in the lows, up to 25 % in the highs. Only before the day and 7 to 10c under the price they come out around zero. Whoever trades with them knows more.
+
+### The bots `w1` to `w12` (`deploy/vps/temps.env.example`)
+
+What the bots' own code did with the recorded offers of 17 to 26 December and Google's runs as they came in (150 shares at the best offer, 40 in the lows; numbers fitted on the days before):
+
+| bot | rule | bets | came in | a win / a loss | result |
+|---|---|---|---|---|---|
+| w5 | highs, No, from 24 hours before until 13 h, from 6c, $20 | 128 | 73 % | $10 / $20 | +$238 (+10 %) |
+| w6 | highs, Yes, midnight to 13 h, from 6c, up to 50c, $20 | 147 | 36 % | $44 / $20 | +$368 (+13 %) |
+| w7 | w5 from 8c on, $50 | 37 | 81 % | $23 / $46 | +$328 (+21 %) |
+| w8 | moonshots: highs, Yes up to 35c that costs a quarter less than it is worth, $10 | 117 | 24 % | $38 / $10 | +$178 (+17 %) |
+| w9 | lows, No, 36 to 24 hours before the day, from 5c | 47 | 88 % | $5 / $20 | +$65 (+8 %) |
+| w10 | lows, Yes, 8 to 13 h, from 5c | 78 | 64 % | $11 / $13 | +$146 (+12 %) |
+| w11 | w6, sold as soon as somebody pays 2c more than the fair price | 150 | 68 % | $32 / $14 | +$425 (+15 %) |
+| w12 | w5 from 5c on, but only in the half hour after a new run has come in | 199 | 76 % | $10 / $20 | +$458 (+13 %) |
+
+w11 and w12 are the best of eight variants tried on these same days, so their numbers flatter most. The other six were up too: w5 sold early +5 %, w6 only after new runs +9 %, up to three buys a range +13 % (No) and +14 % (Yes), from 4c on +5 % and +9 %.
+
+w1 to w4 are older: rules written before we had Google's old runs, with a mix of all models. With the hourly runs the same offers brought w1 −13 % (−$310), w2 −2 % (−$16), w3 −2 % (−$63) and w4 −11 % (−$358). So they stopped buying on 27 December
+(`from_h=99`) and only hold what they have.
+
+w5 to w12 need the hourly runs. If the newest one is more than ten hours old (usual: 6 to 8.5), they wait: Open-Meteo's copy is no replacement.
+
+**How to judge them:** look on 10 January. Expect a third to a half of the nine days' result: +3 to +6 % of the money for w5 and w6 together, some 80 bets a day for all eight. Under zero after 300 bets of w5 and w6 means that the others have closed the gap.
 
 ## Who wins there
 
@@ -93,9 +145,8 @@ About 50 wallets win week after week. They come in three kinds:
    the morning, local time (+24 %, a **moonshotter**: at 1 to 5c 14 % came in, at 5 to 10c 13 %, at 10 to 20c 22 %), `a3f0b63cc3` only No on highs in the same hours (+10 to 12 %), `6cd2a3a016` only
    lows, the day before (+17.5 %; No at 74c on average, Yes at 37c). About $15,000 in nine weeks on $130,000 of buys.
 
-- **They most likely follow Google's WeatherNext 3** (published in September 2026). Put next to six weather models, its forecast is the one that explains on which side of the
-  market they buy (t 2.4 to 3.2 for four of these wallets with the true temperature held fixed; the No buyer sides with it in 68 % of his buys and with the truth in 50 %). Google hands out hourly runs 7 h 10 min after their start,
-  that is at ten past every hour. That fits an operator who starts at a quarter past.
+- **What they know is not simply Google's newest forecast**, as we thought before we had its old runs. `93dd5294fb` earns +21 % on what Google calls cheap too and +28 % on the rest (since 14 December +4 and +32 %), `6cd2a3a016` +14 and +23 %;
+  only the No buyer does better with Google on his side (+9 and +5 %). They buy 30 to 60 minutes after a run is in the storage, so they may well read it, next to something better.
 - The offers they take had been standing: 58 to 72 % of them ten minutes earlier, 41 to 51 % an hour earlier. No speed is needed, a better price is.
 - Copying them doesn't pay: the next offer after the lows' winner is 11c dearer.
 
