@@ -1,0 +1,133 @@
+00:38:28 710 weather series, 131 daily temperature: KXHIGHAUS KXHIGHCEBBR KXHIGHCEDDB KXHIGHCEGLL KXHIGHCEHAM KXHIGHCHI KXHIGHCLSGG KXHIGHCLTFM KXHIGHCMMMX KXHIGHCRJTT KXHIGHCRKSI KXHIGHCSBGR KXHIGHCVHHH KXHIGHDEN KXHIGHHOU KXHIGHLAX KXHIGHMIA KXHIGHNY KXHIGHNYD KXHIGHOU KXHIGHPHIL KXHIGHTATL KXHIGHTBOS KXHIGHTCYYZ KXHIGHTDAL KXHIGHTDC KXHIGHTEBBR KXHIGHTEDDB KXHIGHTEDDF KXHIGHTEGLL KXHIGHTEHAM KXHIGHTEMPDEN KXHIGHTEWR KXHIGHTHOU KXHIGHTKSAN KXHIGHTLFPG KXHIGHTLSGG KXHIGHTLTFM KXHIGHTLV KXHIGHTMEM KXHIGHTMIN KXHIGHTMMMX KXHIGHTNOLA KXHIGHTOKC KXHIGHTOMDB KXHIGHTORL KXHIGHTPHX KXHIGHTRJTT KXHIGHTRKSI KXHIGHTSAN KXHIGHTSATX KXHIGHTSBGR KXHIGHTSDF KXHIGHTSEA KXHIGHTSFO KXHIGHTTTN KXHIGHTVABB KXHIGHTVHHH KXHIGHTWSSS KXHIGHTYSSY KXHIGHTZBAA KXHIGHTZSPD KXHIGHUS KXLOWAUS KXLOWCEBBR KXLOWCEDDB KXLOWCEGLL KXLOWCEHAM KXLOWCHI KXLOWCLSGG KXLOWCLTFM KXLOWCMMMX KXLOWCRJTT KXLOWCRKSI KXLOWCSBGR KXLOWCVHHH KXLOWDEN KXLOWLAX KXLOWMIA KXLOWNY KXLOWNYC KXLOWPHIL KXLOWTATL KXLOWTAUS KXLOWTBOS KXLOWTCHI KXLOWTCYYZ KXLOWTDAL KXLOWTDC KXLOWTDEN KXLOWTEBBR KXLOWTEDDB KXLOWTEDDF KXLOWTEGLL KXLOWTEHAM KXLOWTEWR KXLOWTHOU KXLOWTKSAN KXLOWTLAX KXLOWTLFPG KXLOWTLSGG KXLOWTLSSG KXLOWTLTFM KXLOWTLV KXLOWTMEM KXLOWTMIA KXLOWTMIN KXLOWTMMMX KXLOWTNOLA KXLOWTNYC KXLOWTOKC KXLOWTOMDB KXLOWTORL KXLOWTPERIOD KXLOWTPHIL KXLOWTPHX KXLOWTRJTT KXLOWTRKSI KXLOWTSAN KXLOWTSATX KXLOWTSBGR KXLOWTSDF KXLOWTSEA KXLOWTSFO KXLOWTTTN KXLOWTVABB KXLOWTVHHH KXLOWTWSSS KXLOWTYSSY KXLOWTZBAA KXLOWTZSPD
+00:38:28 KXLOWAUS 0 events, 0 since 2026-10-20 | without prices 0 | Lowest temperature in Austin
+00:38:31 KXLOWCEBBR 11 events, 11 since 2026-10-20 | without prices 0 | Brussels daily low temperature (°C)
+00:38:34 KXLOWCEDDB 11 events, 11 since 2026-10-20 | without prices 0 | Berlin daily low temperature (°C)
+00:38:39 KXLOWCEGLL 11 events, 11 since 2026-10-20 | without prices 0 | London daily low temperature (°C)
+00:38:43 KXLOWCEHAM 11 events, 11 since 2026-10-20 | without prices 0 | Amsterdam daily low temperature (°C)
+00:38:43 KXLOWCHI 0 events, 0 since 2026-10-20 | without prices 0 | Lowest temperature in Chicago
+00:38:48 KXLOWCLSGG 11 events, 11 since 2026-10-20 | without prices 0 | Geneva daily low temperature (°C)
+00:38:51 KXLOWCLTFM 11 events, 11 since 2026-10-20 | without prices 0 | Istanbul daily low temperature (°C)
+00:38:51 KXLOWCMMMX 0 events, 0 since 2026-10-20 | without prices 0 | Mexico City daily low temperature (°C)
+00:38:57 KXLOWCRJTT 11 events, 11 since 2026-10-20 | without prices 0 | Tokyo daily low temperature (°C)
+00:39:00 KXLOWCRKSI 11 events, 11 since 2026-10-20 | without prices 0 | Seoul daily low temperature (°C)
+00:39:03 KXLOWCSBGR 11 events, 11 since 2026-10-20 | without prices 0 | São Paulo daily low temperature (°C)
+00:39:06 KXLOWCVHHH 11 events, 11 since 2026-10-20 | without prices 0 | Hong Kong daily low temperature (°C)
+00:39:09 KXLOWDEN 0 events, 0 since 2026-10-20 | without prices 0 | Lowest temperature in Denver
+00:39:09 KXLOWLAX 0 events, 0 since 2026-10-20 | without prices 0 | Lowest temperature in Los Angeles
+00:39:10 KXLOWMIA 0 events, 0 since 2026-10-20 | without prices 0 | Lowest temperature in Miami
+00:39:12 KXLOWNY 0 events, 0 since 2026-10-20 | without prices 0 | Lowest Temperature in NYC
+00:39:13 KXLOWNYC 0 events, 0 since 2026-10-20 | without prices 0 | Lowest temperature in New York
+00:39:13 KXLOWPHIL 0 events, 0 since 2026-10-20 | without prices 0 | Lowest temperature in Philadelphia
+00:39:55 KXLOWTATL 269 events, 69 since 2026-10-20 | without prices 0 | Low Temperature Atlanta
+00:40:36 KXLOWTAUS 380 events, 69 since 2026-10-20 | without prices 0 | Lowest temperature in Austin
+00:41:17 KXLOWTBOS 270 events, 69 since 2026-10-20 | without prices 0 | Low Temperature Boston
+00:41:59 KXLOWTCHI 380 events, 69 since 2026-10-20 | without prices 0 | Lowest Temperature Chicago
+00:41:59 KXLOWTCYYZ 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Toronto
+00:42:41 KXLOWTDAL 269 events, 69 since 2026-10-20 | without prices 0 | Lowest temperature Dallas
+00:43:23 KXLOWTDC 269 events, 69 since 2026-10-20 | without prices 0 | Lowest Temperature DC 
+00:44:04 KXLOWTDEN 380 events, 69 since 2026-10-20 | without prices 0 | Lowest temperature in Denver
+00:44:05 KXLOWTEBBR 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Brussels
+00:44:07 KXLOWTEDDB 0 events, 0 since 2026-10-20 | without prices 0 | Daily Low Temp Berlin 
+00:44:08 KXLOWTEDDF 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Frankfurt
+00:44:08 KXLOWTEGLL 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp London
+00:44:08 KXLOWTEHAM 0 events, 0 since 2026-10-20 | without prices 0 | Amsterdam Daily Low Temperature
+00:44:51 KXLOWTEWR 124 events, 69 since 2026-10-20 | without prices 0 | Newark, NJ (EWR) Daily Low Temp
+00:45:31 KXLOWTHOU 269 events, 69 since 2026-10-20 | without prices 0 | Low Temperature Houston
+00:45:32 KXLOWTKSAN 0 events, 0 since 2026-10-20 | without prices 0 | Low Temperature San Diego
+00:46:14 KXLOWTLAX 380 events, 69 since 2026-10-20 | without prices 0 | Lowest Temperature in LA
+00:46:15 KXLOWTLFPG 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Paris 
+00:46:15 KXLOWTLSGG 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temperature Geneva
+00:46:18 KXLOWTLSSG 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Geneva
+00:46:18 KXLOWTLTFM 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Istanbul
+00:46:59 KXLOWTLV 269 events, 69 since 2026-10-20 | without prices 0 | Las Vegas Daily Low Temperature
+00:47:01 KXLOWTMEM 0 events, 0 since 2026-10-20 | without prices 0 | Lowest temperature in Memphis
+00:47:42 KXLOWTMIA 380 events, 69 since 2026-10-20 | without prices 0 | Lowest temperature in Miami
+00:48:25 KXLOWTMIN 269 events, 69 since 2026-10-20 | without prices 0 | Low temperature Minneapolis
+00:48:25 KXLOWTMMMX 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Mexico City
+00:49:06 KXLOWTNOLA 269 events, 69 since 2026-10-20 | without prices 0 | NOLA Low Temperature
+00:49:47 KXLOWTNYC 380 events, 69 since 2026-10-20 | without prices 0 | Lowest temperature in NYC
+00:50:28 KXLOWTOKC 269 events, 69 since 2026-10-20 | without prices 0 | Low Temperature Oklahoma City
+00:50:30 KXLOWTOMDB 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Dubai
+00:50:34 KXLOWTORL 12 events, 12 since 2026-10-20 | without prices 0 | Lowest temperature in Orlando
+00:50:34 KXLOWTPERIOD 5 events, 0 since 2026-10-20 | without prices 0 | Lowest temperature over a period
+00:51:16 KXLOWTPHIL 380 events, 69 since 2026-10-20 | without prices 0 | Lowest temperature in Philadelphia
+00:51:57 KXLOWTPHX 269 events, 69 since 2026-10-20 | without prices 0 | Low Temperature Phoenix
+00:51:59 KXLOWTRJTT 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Tokyo
+00:52:00 KXLOWTRKSI 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Seoul
+00:52:40 KXLOWTSAN 131 events, 69 since 2026-10-20 | without prices 0 | Low Temperature San Diego
+00:53:23 KXLOWTSATX 269 events, 69 since 2026-10-20 | without prices 0 | Lowest Temperature SATX
+00:53:24 KXLOWTSBGR 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Sao Paulo 
+00:54:03 KXLOWTSDF 122 events, 69 since 2026-10-20 | without prices 0 | Lowest Temperature SDF
+00:54:45 KXLOWTSEA 269 events, 69 since 2026-10-20 | without prices 0 | Low Temperature Seattle
+00:55:27 KXLOWTSFO 269 events, 69 since 2026-10-20 | without prices 0 | Lowest Temperature San Francisco
+00:56:07 KXLOWTTTN 124 events, 69 since 2026-10-20 | without prices 0 | Trenton Daily low temp 
+00:56:07 KXLOWTVABB 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Mumbai
+00:56:10 KXLOWTVHHH 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Hong Kong
+00:56:10 KXLOWTWSSS 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Singapore
+00:56:11 KXLOWTYSSY 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Sydney
+00:56:11 KXLOWTZBAA 0 events, 0 since 2026-10-20 | without prices 0 | Beijing Daily Low Temperature
+00:56:14 KXLOWTZSPD 0 events, 0 since 2026-10-20 | without prices 0 | Daily low temp Shanghai
+00:56:57 KXHIGHAUS 1323 events, 69 since 2026-10-20 | without prices 0 | Highest temperature in Austin
+00:57:00 KXHIGHCEBBR 11 events, 11 since 2026-10-20 | without prices 0 | Brussels daily high temperature (°C)
+00:57:05 KXHIGHCEDDB 11 events, 11 since 2026-10-20 | without prices 0 | Berlin daily high temperature (°C)
+00:57:08 KXHIGHCEGLL 11 events, 11 since 2026-10-20 | without prices 0 | London daily high temperature (°C)
+00:57:11 KXHIGHCEHAM 11 events, 11 since 2026-10-20 | without prices 0 | Amsterdam daily high temperature (°C)
+00:57:57 KXHIGHCHI 1954 events, 69 since 2026-10-20 | without prices 0 | Highest temperature in Chicago
+00:58:02 KXHIGHCLSGG 11 events, 11 since 2026-10-20 | without prices 0 | Geneva daily high temperature (°C)
+00:58:05 KXHIGHCLTFM 11 events, 11 since 2026-10-20 | without prices 0 | Istanbul daily high temperature (°C)
+00:58:06 KXHIGHCMMMX 0 events, 0 since 2026-10-20 | without prices 0 | Mexico City daily high temperature (°C)
+00:58:11 KXHIGHCRJTT 11 events, 11 since 2026-10-20 | without prices 0 | Tokyo daily high temperature (°C)
+00:58:14 KXHIGHCRKSI 11 events, 11 since 2026-10-20 | without prices 0 | Seoul daily high temperature (°C)
+00:58:17 KXHIGHCSBGR 11 events, 11 since 2026-10-20 | without prices 0 | São Paulo daily high temperature (°C)
+00:58:22 KXHIGHCVHHH 11 events, 11 since 2026-10-20 | without prices 0 | Hong Kong daily high temperature (°C)
+00:59:04 KXHIGHDEN 768 events, 69 since 2026-10-20 | without prices 0 | Highest temperature in Denver
+00:59:05 KXHIGHHOU 70 events, 0 since 2026-10-20 | without prices 0 | Highest temperature in Houston
+00:59:49 KXHIGHLAX 722 events, 69 since 2026-10-20 | without prices 0 | Highest temperature in Los Angeles
+01:00:32 KXHIGHMIA 1326 events, 69 since 2026-10-20 | without prices 0 | Highest temperature in Miami
+01:01:19 KXHIGHNY 1966 events, 69 since 2026-10-20 | without prices 0 | Highest temperature in NYC
+01:01:19 KXHIGHNYD 0 events, 0 since 2026-10-20 | without prices 0 | Hourly Directional NYC Temperature
+01:01:20 KXHIGHOU 0 events, 0 since 2026-10-20 | without prices 0 | Highest temperature in Houston
+01:02:02 KXHIGHPHIL 768 events, 69 since 2026-10-20 | without prices 0 | Highest temperature in Philadelphia
+01:02:45 KXHIGHTATL 327 events, 69 since 2026-10-20 | without prices 0 | Atlanta Max Temperature
+01:03:26 KXHIGHTBOS 326 events, 69 since 2026-10-20 | without prices 0 | Boston Maximum Daily Temperature
+01:03:27 KXHIGHTCYYZ 0 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Toronto
+01:04:07 KXHIGHTDAL 320 events, 69 since 2026-10-20 | without prices 0 | Dallas Maximum Temperature
+01:04:50 KXHIGHTDC 345 events, 69 since 2026-10-20 | without prices 0 | Washington DC Daily Max Temp
+01:04:50 KXHIGHTEBBR 0 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Brussels
+01:04:51 KXHIGHTEDDB 0 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Berlin
+01:04:51 KXHIGHTEDDF 0 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Frankfurt
+01:04:54 KXHIGHTEGLL 1 events, 0 since 2026-10-20 | without prices 0 | Daily high temp London 
+01:04:54 KXHIGHTEHAM 1 events, 0 since 2026-10-20 | without prices 0 | Amsterdam Daily High Temperature
+01:04:54 KXHIGHTEMPDEN 0 events, 0 since 2026-10-20 | without prices 0 | High temperature denver
+01:05:36 KXHIGHTEWR 124 events, 69 since 2026-10-20 | without prices 0 | Newark, NJ (EWR) Daily Max Temp
+01:06:17 KXHIGHTHOU 320 events, 69 since 2026-10-20 | without prices 0 | Daily High Temperature Houston
+01:06:17 KXHIGHTKSAN 0 events, 0 since 2026-10-20 | without prices 0 | Daily High Temperature San Diego
+01:06:18 KXHIGHTLFPG 1 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Paris
+01:06:20 KXHIGHTLSGG 0 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Geneva
+01:06:21 KXHIGHTLTFM 0 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Istanbul
+01:07:03 KXHIGHTLV 348 events, 69 since 2026-10-20 | without prices 0 | Las Vegas Max Daily Temperature
+01:07:03 KXHIGHTMEM 0 events, 0 since 2026-10-20 | without prices 0 | Highest temperature in Memphis
+01:07:44 KXHIGHTMIN 327 events, 69 since 2026-10-20 | without prices 0 | Minneapolis Daily High Temperature
+01:07:45 KXHIGHTMMMX 0 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Mexico City
+01:08:26 KXHIGHTNOLA 348 events, 69 since 2026-10-20 | without prices 0 | New Orleans Max temp Daily
+01:09:09 KXHIGHTOKC 320 events, 69 since 2026-10-20 | without prices 0 | Oklahoma City Maximum High Temperature
+01:09:10 KXHIGHTOMDB 0 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Dubai
+01:09:13 KXHIGHTORL 12 events, 12 since 2026-10-20 | without prices 0 | Highest temperature in Orlando
+01:09:54 KXHIGHTPHX 327 events, 69 since 2026-10-20 | without prices 0 | Phoenix High Temperature Daily
+01:09:54 KXHIGHTRJTT 0 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Tokyo
+01:09:57 KXHIGHTRKSI 0 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Seoul
+01:10:37 KXHIGHTSAN 131 events, 69 since 2026-10-20 | without prices 0 | High Temperature San Diego
+01:11:18 KXHIGHTSATX 320 events, 69 since 2026-10-20 | without prices 0 | San Antonio Daily Maximum Temperature
+01:11:20 KXHIGHTSBGR 0 events, 0 since 2026-10-20 | without prices 0 | Daly high temp Sao Paulo
+01:12:00 KXHIGHTSDF 122 events, 69 since 2026-10-20 | without prices 0 | HIGHEST Temperature Louisville
+01:12:42 KXHIGHTSEA 348 events, 69 since 2026-10-20 | without prices 0 | Seattle Maximum Temperature Daily
+01:13:24 KXHIGHTSFO 348 events, 69 since 2026-10-20 | without prices 0 | San Francisco High Temperature Daily
+01:14:03 KXHIGHTTTN 124 events, 69 since 2026-10-20 | without prices 0 | Trenton, NJ Daily Max Temp
+01:14:05 KXHIGHTVABB 0 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Mumbai
+01:14:06 KXHIGHTVHHH 1 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Hong Kong
+01:14:06 KXHIGHTWSSS 0 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Singapore
+01:14:07 KXHIGHTYSSY 0 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Sydney
+01:14:09 KXHIGHTZBAA 0 events, 0 since 2026-10-20 | without prices 0 | Beijing Daily High Temperature
+01:14:10 KXHIGHTZSPD 1 events, 0 since 2026-10-20 | without prices 0 | Daily high temp Shanghai
+01:14:10 KXHIGHUS 30 events, 0 since 2026-10-20 | without prices 0 | High temp in United States
+01:14:10 done
