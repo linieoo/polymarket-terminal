@@ -56,3 +56,13 @@ What came out: `docs/temps.md` on main, "The second lead", bots w5 to w12. All 2
 - `gexport.py OUT`: the numbers of the bots ("google" in temps.json, `errors_wn3.json`, `habits.json`). `replayg.py FIRST LAST STEP ARGS NUMBERS OUT`: the bots' real code with the runs as they came in, `greplay.py OUT`: what it earned. `gcheck.py`: the bots see what the study saw. `w5.env`, `w5b.env`: the variants tried.
 - `deploy1227b.sh` with `start/errors_wn3.json`, `start/habits.json`: what was done on the server.
 - **Both leads together** (bots k11, k12): `kalgoo.py same|other`, `kalgoo2.py` (weights, the fresh rule, hours, weeks), `replaykg.py OUT kg.env` (the bots' real code; results with `repk.py OUT/paper-kalshi`), `deploy1227c.sh`. `gpic.py g3_a.pkl`: the rule's dollars by day, for the chart in linie's doc.
+
+## Airport thermometers (27 December, not used by any bot)
+
+What came out: `docs/temps.md` on main, "Airport thermometers". Readings on audit-data, `weather1227/therm` (`kalshi-minutes.csv.gz`, `past.csv.gz`, `probe.csv`), fetched on the server by `wxtherm.py` (`kalshi OUT [FIRST] [LAST]`, `past OUT`, `probe OUT MINUTES`; the probe takes FMI's empty minutes for readings).
+
+- What an early report is worth: `NEWDAY=2026-11-12 DELAY=-600 gviewe.py wn3.npz OUT alone 5` (the views when every report is known 600 seconds before its time; 480 = as everybody has them), `gearly.py`, `gearly2.py` (recorded offers), `gtapeq.py` (the price of older days from the trades), `gearlyold.py`, `oldby.py` (older days, by airport).
+- Real readings: `therm.py` (when each could be known), `nextrep.py` (how well the next report can be foretold; lines are as good as trees), `gviewt2.py OUT 60` (every likely report played through the view; `gviewt.py` = first version without Google's curve), `gearlyt.py`, `thlook.py` (recorded offers), `thold.py pt2 pt3` (older days next to the public view and to exact early reports).
+- Others: `whoknows.py`, `whoknows2.py` (wallets that hit the next report), `react.py` (when prices learn of a report, by airport), `samehours.py`.
+- A trap: the price series of older days stops at noon UTC, so US afternoons have none. `gtapeq.market` takes the last real trades instead; without that the first test on older days had lost nine of ten US markets.
+- To repeat it on new days: fetch the recorded offers and `wxtherm.py kalshi`, then `gviewe.py` (480 and -600), `gviewt2.py`, `gearlyt.py`.

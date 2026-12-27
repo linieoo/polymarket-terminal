@@ -1,0 +1,9 @@
+from base import *
+X=pd.read_pickle("whoknows.pkl"); X["date"]=pd.to_datetime(X.ts,unit="s").dt.date; X["hit"]=np.where(X.bet==0,X.dead,X.new).astype(int); b=X.hit.mean(); w=X.groupby("wallet").agg(n=("hit","size"),hits=("hit","sum")); w["z"]=(w.hits-w.n*b)/np.sqrt(w.n*b*(1-b)); w["rate"]=w.hits/w.n; good=w[(w.n>=25)&(w.rate>=.3)&(w.z>=8)].index; Y=X[X.wallet.isin(good)]; d=X.date.nunique()
+print(len(good),"wallets that hit far more often than chance:",len(Y),"trades, $%.0f in, $%+.0f in %d days ($%.0f a day)"%(Y.usd.sum(),Y.pnl.sum(),d,Y.pnl.sum()/d),"hits %.2f"%Y.hit.mean(),"return %+.1f %%"%(100*Y.pnl.sum()/Y.usd.sum()))
+city=pd.read_pickle("meta.pkl"); city=city[city.st.notna()].drop_duplicates("st").set_index("st").city
+g=Y.groupby("st").agg(n=("hit","size"),rate=("hit","mean"),wallets=("wallet","nunique"),usd=("usd","sum"),pnl=("pnl","sum"),wait=("wait","median")); g["all"]=X.groupby("st").size(); g["share"]=g.n/g["all"]; g["city"]=city.reindex(g.index); g["base"]=X.groupby("st").hit.mean(); g=g.sort_values("n",ascending=False)
+print(" | ".join(f"{r.city} {i}: {r.n} trades, hit {r.rate:.2f} (all {r.base:.2f}), {r.wallets} wallets, ${r.pnl:+.0f}, {r.wait/60:.0f} min before" for i,r in g.head(50).iterrows()))
+print("minutes before the report:",{str(k):(len(q),round(q.hit.mean(),2),f"${q.pnl.sum():+.0f}",f"{100*q.pnl.sum()/q.usd.sum():+.0f}%") for k,q in Y.groupby(pd.cut(Y.wait/60,[2,4,6,8,10,13,16,20,25]),observed=True)})
+print("since 1 Dec, a day:",{x:round(float(Y[Y.date>=dt.date(2026,12,1)][x].sum()/26),1) for x in ("usd","pnl")},"| by week",{str(k):f"${q.pnl.sum():+.0f}" for k,q in Y.groupby(pd.cut(pd.to_datetime(Y.date),pd.date_range("2026-09-28","2026-12-28",freq="14D")),observed=True)})
+H=Y[Y.hit==1]; M=Y[Y.hit==0]; print("their hits: paid %.2f, $%+.0f; their misses: paid %.2f, $%+.0f"%(H.c.mean(),H.pnl.sum(),M.c.mean(),M.pnl.sum())); print("bet size $: median %.0f, mean %.0f"%(Y.usd.median(),Y.usd.mean()))

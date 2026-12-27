@@ -31,7 +31,7 @@ class Model:
         u=(ot[None]-self.t[ii][:,None])/3600.; f=np.clip(np.floor(u).astype(int),0,82); g=u-f; c=self.T[ii,si]; r=np.arange(len(taus))[:,None]; e=np.where(sees&(u>=0)&(u<83)&(i>=0)[:,None],ov[None]-(c[r,f]*(1-g)+c[r,f+1]*g)-self.B[ii,si][r,((ot[None]-T00)//3600)%24],np.nan)
         fin=np.isfinite(e); cnt=fin.sum(1); z=np.where(fin,e,0); lastj=e.shape[1]-1-np.argmax(fin[:,::-1],1); p=np.stack([np.where(cnt>0,e[np.arange(len(taus)),lastj],np.nan),np.where(cnt>0,z.sum(1)/np.maximum(cnt,1),np.nan)],1); return x,p.astype("float32"),i
 import os
-DELAY=int(os.environ.get('DELAY','480')); NEW=dt.date(2026,12,17)
+DELAY=int(os.environ.get('DELAY','480')); NEW=dt.date.fromisoformat(os.environ.get('NEWDAY','2026-12-17'))
 def one_day(models,si,d,taus,delay=DELAY):
     s=st[si]; ot,ov=G[s]; a,b=local_day(s,d); io=(ot>=a)&(ot<b); tt,vv=ot[io],ov[io]
     if len(tt)<16: return None
