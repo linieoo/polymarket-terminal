@@ -18,6 +18,6 @@ Result: polymarket-terminal `docs/twins.md`. Data: audit-data `leads1227/` (`lis
 | `botrules.py` | the settings of the bots q1 to q7 on the past's real trades | here |
 | `maker1.py` | resting orders around Kalshi's price (idea, not built) | here |
 | `testhist.py`, `testhist2.py` | made-up answers to test `twinhist.py` | here |
-| `twinlook.py`, `twinfirst.py`, `deploy1227d.sh` | one look without bots, how the q bots are doing, how they were started | server, in ~/polymarket-terminal |
+| `twinlook.py`, `twinfirst.py`, `twinviews.py`, `deploy1227d.sh` | one look without bots, how the q bots are doing, how long cheap offers stay and what the buys were worth later, how it all was started | server, in ~/polymarket-terminal |
 
 "Here" = the scripts expect `hist/` and `min1/` in the working directory.

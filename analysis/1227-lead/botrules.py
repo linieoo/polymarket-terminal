@@ -1,6 +1,6 @@
 """the bots' own settings on the real trades of the past (what a taker got, we would have got; Kalshi's price a minute old)"""
 import pandas as pd,numpy as np
-A=pd.read_pickle("all.pkl"); A=A[A.won.notna()&(A.ts<A.close)&(A.k!="KXRT-BYA")&A.g.isin(["rain","gas","ships","shippeak","rotten"])].copy(); A["day"]=pd.to_datetime(A.ts,unit="s").dt.floor("D")
+A=pd.read_pickle("near.pkl"); A=A[A.near<1.5]; A=A[A.won.notna()&(A.ts<A.close)&(A.k!="KXRT-BYA")&A.g.isin(["rain","gas","ships","shippeak","rotten"])].copy(); A["day"]=pd.to_datetime(A.ts,unit="s").dt.floor("D")
 DOUBT=dict(rain=.01,gas=.01); fee=A.fee; N=(A.close.max()-A.ts.min())/86400
 def run(kinds,edge=.04,usd=20.,shares=200.,event=200.,last=0.,sure=0,bank=1000.):
     x=A[A.g.isin(kinds)&(A.high-A.low<=.1)&(A.c>=.02)&(A.c<=.97)&(A.ts<A.end-300)]; f=(x.fs if sure else x.f)*(1-x.g.map(DOUBT).fillna(0)); x=x.assign(edge=f-x.c-x.fee); x=x[x.edge>=edge].sort_values("ts")
