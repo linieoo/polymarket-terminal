@@ -497,3 +497,8 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
   `wn3_p10-`, `wn3_p90-` the same for Google's own spread). Ten seconds of work an hour, its own Python environment `~/google-venv`. The key is `~/.polysim-google.json`: never copy, print or commit it. **ChatGPT agent: read those files if they help you, but please don't write to that folder.**
 - `polysim-temps`: w5 to w12 trade on these runs, w1 to w4 stop buying (replayed on past runs they lost) and hold what they have. What was tested and how: `docs/temps.md`, "The second lead".
 - Restarted: `polysim-temps`, `polysim-dashboard`. Nothing else.
+
+## 2026-12-27 13:09 UTC · claude · k11 and k12: Kalshi's lead and Google's news in one price
+
+- `polysim-temps` now writes what is new in Google's newest run for the US events to `data/paper-temps/google-news.json` every minute, `polysim-kalshi` reads it there for its two new bots k11 and k12 (`google=0.35`). Tests and numbers: `docs/temps.md`, "Both leads in one price".
+- Restarted: `polysim-temps`, `polysim-kalshi`, `polysim-dashboard`. Nothing else.
