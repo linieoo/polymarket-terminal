@@ -1,0 +1,18 @@
+00:18:25 2026-09-01 2026-12-26 costs 8.4 calls an airport: at most one every 7 s
+00:26:01 icon_seamless LTFM 2026-09-01 URLError(TimeoutError('_ssl.c:984: The handshake operation timed out'))
+00:36:09 icon_seamless 2026-09-01 48 airports in 1064 s
+00:41:41 ecmwf_ifs 2026-09-01 48 airports in 331 s
+00:47:09 ecmwf_aifs025_single 2026-09-01 48 airports in 328 s
+00:47:09 2025-10-01 2025-12-31 costs 6.6 calls an airport: at most one every 5 s
+00:57:46 icon_seamless 2025-10-01 48 airports in 637 s
+01:03:36 ecmwf_ifs 2025-10-01 48 airports in 350 s
+01:07:55 ecmwf_aifs025_single 2025-10-01 48 airports in 259 s
+01:07:55 2026-01-01 2026-03-31 costs 6.4 calls an airport: at most one every 5 s
+01:17:24 icon_seamless 2026-01-01 48 airports in 568 s
+01:21:44 ecmwf_ifs 2026-01-01 48 airports in 261 s
+01:25:57 ecmwf_aifs025_single 2026-01-01 48 airports in 253 s
+01:25:57 2026-04-01 2026-08-31 costs 10.9 calls an airport: at most one every 9 s
+01:44:38 icon_seamless 2026-04-01 48 airports in 1121 s
+01:51:47 ecmwf_ifs 2026-04-01 48 airports in 429 s
+01:58:56 ecmwf_aifs025_single 2026-04-01 48 airports in 429 s
+01:58:56 done
