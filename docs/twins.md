@@ -25,7 +25,7 @@ Everything both exchanges trade was listed on 27 December and the same questions
 
 Kalshi's price a minute old is the chance. A share of Yes or No is bought when it costs 4c less than that, fee included, and held to the end. For numbers (gas, scores, ships) Kalshi asks "above 3.355?", "above 3.360?" …; the chance of
 one of Polymarket's ranges is the difference of two such prices. Often the two are one step apart ("80+" here, "above 80" there: exactly 80 is the difference); then the chance is read off a normal curve through the thresholds beside it.
-That reading fits what happened better than taking the neighbour's price as it is (films: log score 0.478 against 0.509), the dollars are the same. What lies further from Kalshi's thresholds is left alone: 20 such bets lost.
+That reading fits what happened better than taking the neighbour's price as it is (films: log score 0.478 against 0.509), the dollars are the same. What lies further from Kalshi's thresholds is left alone: 24 such bets lost $84.
 Only while Kalshi's own bids and offers leave no more than 10c of room.
 
 The bots' own settings on the past's real trades (somebody took each of these offers; at most $20 on one side of one market and never more than was traded; account of $1,000):
