@@ -116,11 +116,11 @@ def fetch_runs(store: Store, out: Path, since: float, until: float, stats=STATS)
     """Read every complete run of that time that we don't have. The number of runs read."""
     n = 0
     for start, reach in sorted(store.runs(since, until).items()):
-        if path(out, "mean", start).exists():
+        if not (missing := [s for s in stats if not path(out, s, start).exists()]):
             continue
         for wait in (2, 10, None):
             try:
-                keep(out, start, store.read(start, reach, stats))
+                keep(out, start, store.read(start, reach, missing))
                 n += 1
                 break
             except Exception as e:  # noqa: BLE001 (every library underneath has its own errors)

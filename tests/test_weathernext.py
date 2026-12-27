@@ -105,7 +105,10 @@ def test_a_half_written_run_is_refused_and_tried_again_later(place, tmp_path, mo
     publish(START, 360, hours=20)
     assert wn.fetch_runs(store, tmp_path, START, START + 3600) == 0 and not list(tmp_path.glob("wn3*"))
     publish(START, 360)
-    assert wn.fetch_runs(store, tmp_path, START, START + 3600) == 1
+    assert wn.fetch_runs(store, tmp_path, START, START + 3600, ["mean"]) == 1
+    assert [f.name for f in tmp_path.glob("wn3*")] == ["wn3-2026122700.json.gz"]
+    assert wn.fetch_runs(store, tmp_path, START, START + 3600) == 1  # what is still missing: the percentiles
+    assert len(list(tmp_path.glob("wn3*"))) == 4 and wn.fetch_runs(store, tmp_path, START, START + 3600) == 0
 
 
 def test_an_error_opens_the_store_anew(place, tmp_path):
