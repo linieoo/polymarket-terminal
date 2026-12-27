@@ -663,7 +663,8 @@ class TempBot:
         "to_h": 0.0,  # ... to this one
         "pause_h": "",  # ... but not in these hours, e.g. 5-9
         "trust": 1.0,  # weight of our own chances next to the market's price, as a multiple of the tested one (0: the market's alone)
-        "google": 0.0,  # share of Google's model in our forecast; 1: Google's alone, priced with what the tests on its old runs found
+        "google": 0.0,  # share of Google's model in our forecast; 1: Google's alone, priced with what the tests on its old runs found;
+        # with kalshi=1: how much the news in Google's newest run counts on top of Kalshi's price (0.35 did best)
         "edge_min": 0.05,  # fair price less ask and fee, per share
         "edge_part": 0.0,  # ... and at least this part of what a share costs
         "cost_min": 0.02,  # prices it buys at
@@ -734,7 +735,7 @@ class TempBot:
 
 
 # ------------------------------------------------------------------ service
-DISCOVER_S, REPORTS_S, SETTLE_S, VALUES_S, VIEWS_S, KALSHI_S = 1800.0, 60.0, 600.0, 600.0, 1800.0, 60.0
+DISCOVER_S, REPORTS_S, SETTLE_S, VALUES_S, VIEWS_S, KALSHI_S, NEWS_S = 1800.0, 60.0, 600.0, 600.0, 1800.0, 60.0, 300.0
 
 
 class TempPaper(Desk):
@@ -752,6 +753,8 @@ class TempPaper(Desk):
         self.reports, self.kalshi = Reports(get), Kalshi(out, get, sleep)
         self.weather = Weather(out / "runs", () if self.follow else MODELS, get)
         self.outlook, self.usual = Outlook(self.weather, self.reports, numbers), Usual()
+        # what is new in Google's newest run: the service with the forecasts writes it down, the one that follows Kalshi reads it there
+        self.news_file = out.with_name("paper-temps") / "google-news.json" if self.follow else out / "google-news.json"
         self.events: dict[str, list[Range]] = {}
         self.next_discover = self.next_reports = self.next_settle = self.next_values = self.next_views = 0.0
         super().__init__(out, bots, delay_s, get, results, clock, sleep)
@@ -777,6 +780,14 @@ class TempPaper(Desk):
         known = self.reports.of(r.station, r.start, min(r.end, now))
         return x and View(*x, (max if r.high else min)((v for _, v in known), default=None))
 
+    def google_news(self, now: float) -> dict[str, list[float]]:
+        """Event -> what is new in Google's newest run for each of its ranges. Empty when nobody has written it for five minutes."""
+        try:
+            x = json.loads(self.news_file.read_text())
+        except (OSError, ValueError):
+            return {}
+        return x["news"] if now - x["ts"] < NEWS_S else {}
+
     def look(self) -> None:
         """One round: reports, forecasts, books, every bot's decisions, fills."""
         now = self.clock()
@@ -799,6 +810,7 @@ class TempPaper(Desk):
             self.kalshi.update(now, {(SERIES[r.station, r.high], place_day(r)) for r in (v[0] for v in live.values()) if (r.station, r.high) in SERIES})
         now = self.clock()
         buys, todo, rows = {b: [] for b in self.bots}, [], []
+        news = self.google_news(now) if self.follow and any(b.p["google"] for b in self.bots.values()) else {}
         for slug, ranges in live.items():
             r, h = ranges[0], (now - ranges[0].start) / HOUR
             tops = [[next(iter(side_levels(books.get(x.yes), side)), (None, 0.0))[0] for side in ("bids", "asks")] for x in ranges]
@@ -809,17 +821,22 @@ class TempPaper(Desk):
                 usual = self.usual.gap(slug, now, v.chances(ranges), tops)
                 wide = self.kalshi.width(r.station, r.high, place_day(r))
             for b in self.bots.values():
-                g = b.p["google"]
+                g = 0.0 if self.follow else b.p["google"]
                 if g not in views:
                     v = self.followed(r, now) if self.follow else self.outlook.view(r, now, g)
                     old = v and g == 1 and self.outlook.view(r, now, g, older=True)
                     views[g] = v and (v.chances(ranges), old and old.chances(ranges))
+                    if old and (r.station, r.high) in SERIES:
+                        news[slug] = [round(math.log(limited(x) / limited(y)), 3) for x, y in zip(*views[g])]
                 if not views[g] or sum(middles) <= 0:
                     continue
                 if self.follow and (wide > b.p["wide"] + 1e-9 or b.p["lasting"] != 1 and usual is None):
                     continue
+                if self.follow and b.p["google"] and slug not in news:
+                    continue
                 if self.follow:
-                    fair = between(views[g][0], tops, min(b.p["trust"] / 2, 1.0), usual and [x * (1 - b.p["lasting"]) for x in usual])
+                    fair = between(views[g][0], tops, min(b.p["trust"] / 2, 1.0), usual and [x * (1 - b.p["lasting"]) for x in usual],
+                                   b.p["google"] and [x * b.p["google"] for x in news[slug]])
                 elif g == 1:
                     fair = self.outlook.news(*views[g], middles, r.high, h, b.p["trust"])
                 else:
@@ -831,6 +848,10 @@ class TempPaper(Desk):
                 said = [self.followed(r, now)] if self.follow else [self.outlook.view(r, now), *(self.outlook.view(r, now, 1.0, older) for older in (False, True))]
                 rows.append([slug, round(h, 2), [v and [round(v.mean, 2), round(v.sd, 2), v.seen] for v in said], tops])
         self.trade(todo + [(b, o) for b in self.bots.values() for o in affordable(buys[b.bot_id], b.cash)], books)
+        if news and not self.follow:
+            tmp = self.news_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"ts": round(now), "news": news}, separators=(",", ":")))
+            tmp.replace(self.news_file)
         if views_due:
             self.next_views = now + (KALSHI_S if self.follow else VIEWS_S)
             with gzip.open(self.out / f"views-{datetime.fromtimestamp(now, timezone.utc):%Y%m%d}.jsonl.gz", "at") as f:
@@ -854,19 +875,23 @@ def place_day(r: Range) -> date:
     return datetime.fromtimestamp(r.start + DAY / 2, timezone.utc).date()
 
 
+def limited(p: float) -> float:
+    return min(max(p, 0.004), 0.996)
+
+
 def odds(p: float) -> float:
     """The logarithm of the odds."""
-    p = min(max(p, 0.004), 0.996)
+    p = limited(p)
     return math.log(p / (1 - p))
 
 
-def between(ours: list[float], tops: list[list[float | None]], share: float, off: list[float] | None = None) -> list[float]:
+def between(ours: list[float], tops: list[list[float | None]], share: float, off: list[float] | None = None, more: list[float] | None = None) -> list[float]:
     """Chances between ours and the middle of Polymarket's own bid and offer, on the scale of the odds: ``share`` of the way to
-    ours. ``off``: how much of each gap is left out, because it has always been there."""
+    ours. ``off``: how much of each gap is left out, because it has always been there. ``more``: what somebody else's news adds."""
     out = []
     for i, (f, (bid, ask)) in enumerate(zip(ours, tops)):
         m = odds(((bid or 0.0) + (1.0 if ask is None else ask)) / 2)
-        out.append(1 / (1 + math.exp(-m - share * (odds(f) - m - (off[i] if off else 0.0)))))
+        out.append(1 / (1 + math.exp(-m - share * (odds(f) - m - (off[i] if off else 0.0)) - (more[i] if more else 0.0))))
     return out
 
 

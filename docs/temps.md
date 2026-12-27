@@ -5,7 +5,7 @@ multiple strategies and look where it leads us"). Two services run it: `polysim-
 which follow weather models. The other agent's weather services (`polysim-wx-*`, `src/polysim/weather/`) are separate and untouched.
 
 **In short:** on Polymarket alone nothing simple earns money in the temperature markets, and public weather models are worse than its prices. Two leads held up. For US cities the prices of Kalshi, a far larger
-exchange, run 10 to 60 minutes ahead of Polymarket's: ten bots follow them (since 27 December, on paper). And the newest hourly run of Google's WeatherNext 3, read straight from Google's storage, knows a little that the prices don't:
+exchange, run 10 to 60 minutes ahead of Polymarket's: ten bots follow them (since 27 December, on paper), two more use both leads. And the newest hourly run of Google's WeatherNext 3, read straight from Google's storage, knows a little that the prices don't:
 eight bots trade on that for all cities (since 27 December, on paper).
 
 ## The markets
@@ -132,6 +132,22 @@ w5 to w12 need the hourly runs. If the newest one is more than ten hours old (us
 The first five of these days brought next to nothing (w5 −$3, w6 +$61, w8 −$97), the last five nearly all of it.
 
 **How to judge them:** look on 10 January. Expect a third to a half of the nine days' result: +3 to +6 % of the money for w5 and w6 together, some 80 bets a day for all eight. Under zero after 300 bets of w5 and w6 means that the others have closed the gap.
+
+### Both leads in one price (`k11`, `k12`)
+
+In the eight US cities with one thermometer for both exchanges each lead adds something to the other (log score next to Polymarket's price, thousandths: Kalshi +15 and Google's news +7 before the day, together +21; +6, +18 and +23 between midnight and 8 in
+the morning). `kalgoo.py`: the fair price on the scale of the odds = halfway from Polymarket's middle to Kalshi's, plus 0.35 times the logarithm of (chance after Google's newest run / chance after its runs of three to eight hours before). From 4c on, $20 a bet:
+
+| | 25 October to 16 December (half the usual spread assumed) | 17 to 26 December (recorded offers) |
+|---|---|---|
+| Kalshi alone (k1) | 863 bets, +7 %, +$1,204 (t 1.3) | 179 bets, +42 %, +$1,508 |
+| Google's news alone | 502 bets, +6 %, +$643 (t 1.0) | 85 bets, −7 %, −$126 |
+| both (k11) | 1,369 bets, +11 %, +$2,958 (t 1.8) | 247 bets, +35 %, +$1,734 |
+| Kalshi's fresh moves alone (k2) | 313 bets, +5 %, +$329 (t 0.9) | 130 bets, +57 %, +$1,470 |
+| fresh moves and Google's news (k12) | 919 bets, +15 %, +$2,683 (t 2.2) | 202 bets, +41 %, +$1,640 |
+
+Both together beat Kalshi alone in eight of ten weeks. Google's weight may lie anywhere between 0.2 and 0.5. In New York, Chicago and Dallas nothing helps. The bots' own code on the recorded days: k11 +$1,282 where k1 made +$1,133 on the same days, k12 +$896 where
+k2 made +$735. `polysim-temps` writes the news of the US events to `data/paper-temps/google-news.json` every minute, `polysim-kalshi` reads it there; while it is older than five minutes, k11 and k12 don't buy.
 
 ## Who wins there
 

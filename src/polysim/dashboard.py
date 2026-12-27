@@ -312,6 +312,9 @@ DESC = {
     "k8": "k2 in New York, Chicago and Dallas, where Kalshi reads another thermometer than Polymarket. Good on the older days, zero in the last nine: here to see which is true.",
     "k9": "k1 during the day only, from 9 in the morning to 5 in the afternoon, when the thermometer decides. Last nine days: +$821, 56% come in, a win brings $24, a loss costs $19.",
     "k10": "k1 and k2 mixed: Kalshi's fresh moves count most, old gaps a little. Last nine days: +$854, 51% come in.",
+    "k11": "k1 with Google's news on top: its fair price goes half of the way to Kalshi's and then further with what is new in Google's newest hourly weather forecast. From 4c on, $20 each. In the 53 days before 17 December the two "
+           "together made +$2,958 where Kalshi alone made +$1,204, since then both the same.",
+    "k12": "k2 with Google's news on top: only Kalshi's fresh moves and what is new in Google's newest hourly forecast count. In the 53 days before 17 December +$2,683 where Kalshi alone made +$329, since then both about the same.",
     "w1": "Has stopped buying, holds what it has. Its rule (tomorrow's lowest temperature, 8c under the price of a mix of ten weather models) was a guess; on the past forecasts of Google's model, which we can read since 27 December, it lost.",
     "w2": "Has stopped buying, holds what it has. Moonshots on the day's highest temperature between 8 and noon at the place, after a mix of ten weather models: a guess, and on Google's past forecasts it didn't pay. w8 is the tested version.",
     "w3": "Has stopped buying, holds what it has. No on the day's highest temperature between 8 and noon at the place, after a mix of ten weather models: a guess, and on Google's past forecasts it didn't pay. w5 is the tested version.",

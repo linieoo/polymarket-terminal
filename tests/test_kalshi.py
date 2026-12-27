@@ -118,6 +118,24 @@ def test_a_bot_that_follows_kalshi(tmp_path):
         TempPaper(tmp_path, [bot, TempBot.make("w1")], get=w.get, clock=w.clock, sleep=w.sleep, numbers={})
 
 
+def test_google_s_news_on_top_of_kalshi_s_price(tmp_path):
+    out, w, slug = tmp_path / "paper-kalshi", World(MIDNIGHT - 5 * HOUR), "highest-temperature-in-miami-on-december-27-2026"
+    out.mkdir()
+    (out / "kalshi.json").write_text(json.dumps({"KXHIGHMIA": {f"2026-12-{d}": 0.4 for d in range(10, 20)}}))
+    rules = dict(kalshi=1, kinds="high", from_h=-14, to_h=13, edge_min=0.04, sides="yes")
+    alone, both = TempBot.make("k1", **rules), TempBot.make("k11", **rules, google=0.35)
+    p = TempPaper(out, [alone, both], get=w.get, results=lambda due: {}, clock=w.clock, sleep=w.sleep, numbers={})
+    p.look()
+    assert alone.held and not both.held  # nobody has written Google's news down: it waits
+    (tmp_path / "paper-temps").mkdir()
+    said = {"ts": w.now, "news": {slug: [0.0] * 9 + [3.0, 0.0]}}  # warmer than its older runs: 82 to 83 F
+    p.news_file.write_text(json.dumps(said))
+    p.look()
+    assert {x.bucket.name for x in both.held.values()} == {x.bucket.name for x in alone.held.values()} | {"82°F to 83°F"}
+    w.now += 301
+    assert p.google_news(w.now) == {}
+
+
 def test_no_bets_on_a_wide_book_or_in_the_pause(tmp_path):
     (tmp_path / "kalshi.json").write_text(json.dumps({"KXHIGHMIA": {f"2026-12-{d}": 0.4 for d in range(10, 20)}}))
     w = World(MIDNIGHT + 5.5 * HOUR)
@@ -134,6 +152,7 @@ def test_no_bets_on_a_wide_book_or_in_the_pause(tmp_path):
 
 
 def test_halfway_on_the_odds_scale():
+    assert between([0.5], [[0.5, 0.5]], 0.5, None, [1.0])[0] == pytest.approx(1 / (1 + math.exp(-1)))
     assert between([0.5], [[0.19, 0.21]], 0.0) == pytest.approx([0.2]) and between([0.5], [[0.19, 0.21]], 1.0) == pytest.approx([0.5])
     assert between([0.5], [[0.19, 0.21]], 0.5) == pytest.approx([1 / 3]) and between([0.0], [[None, None]], 0.5)[0] < 0.07
     assert between([0.5], [[0.19, 0.21]], 0.5, [math.log(4)]) == pytest.approx([0.2])  # the gap has always been there

@@ -306,6 +306,19 @@ def test_an_airport_s_habits_are_learned_from_the_days_that_are_over(tmp_path):
     assert Outlook(f, reports, NUMBERS).habits.sums == o.habits.sums and r.high  # kept through a restart
 
 
+def test_google_s_news_is_written_down_for_the_bots_that_follow_kalshi(tmp_path, monkeypatch):
+    w = World(DAY0 - 12 * HOUR)
+    for back in (0, 3, 6):
+        put(tmp_path / "runs", "wn3", DAY0 - (18 + back) * 3600, 13.0 if back == 0 else 10.0)
+    p = paper(w, tmp_path, TempBot.make("w5", google=1, sides="no", edge_min=0.05))
+    p.look()
+    assert not p.news_file.exists()  # not a city that Kalshi has
+    monkeypatch.setitem(temps.SERIES, ("EGLC", True), "KXHIGHLON")
+    p.look()
+    news = p.google_news(w.now)["highest-temperature-in-london-on-december-27-2026"]
+    assert len(news) == 11 and news[8] > 1 and news[5] < -1 and p.google_news(w.now + 301) == {}
+
+
 def test_a_bot_that_follows_google_alone(tmp_path):
     w = World(DAY0 - 12 * HOUR)
     for back in (0, 3, 6):
