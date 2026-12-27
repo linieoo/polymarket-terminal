@@ -382,7 +382,7 @@ def test_a_steady_service_keeps_its_open_positions_next_to_the_newest_run(tmp_pa
             slow: [{"type": "bot_run", "bot_id": "old", "ts": 1, "start": 1, "params": {"bankroll": 1000}},
                    {"type": "bot_run", "bot_id": "v1", "ts": 1, "start": 1, "params": {"bankroll": 1000}},
                    {**fill, "bot_id": "v1", "asset": "X", "ts": 2}, {**fill, "bot_id": "v1", "asset": "Y", "ts": 3},
-                   {"type": "bot_run", "bot_id": "v1", "ts": 4, "start": 4, "params": {"bankroll": 1000}},  # restarted without "old"
+                   {"type": "bot_run", "bot_id": "v1", "ts": 4, "start": 5000, "params": {"bankroll": 1000}},  # restarted without "old"
                    {"type": "settlement", "bot_id": "v1", "market": "m", "asset": "X", "payout": "25", "winner": True, "ts": 5},
                    {"type": "open_value", "bot_id": "v1", "value": 21.0, "cost": 20.04, "cash": 984.92, "ts": 6}]}
     for d, rs in rows.items():
@@ -498,13 +498,15 @@ def test_the_page_gets_one_answer_for_the_last_hours_and_the_open_positions_firs
 def test_what_a_stopped_slow_bot_still_held_is_booked_with_the_official_result():
     t = Tracker(slow=True)
     fill = {"type": "fill", "market": "m", "liquidity": "taker", "fee": "0", "side": "BUY", "price_u": 400_000, "size_u": 10_000_000}
-    for bot, start in (("old", 100), ("new", 100), ("new", 200)):  # "old" is not there any more after the restart
+    # "old" is not there any more after the restart; "newer" started with "new", its row was written a little later
+    for bot, start in (("old", 100), ("new", 100), ("new", 9000), ("newer", 9003)):
         t.row({"type": "bot_run", "bot_id": bot, "start": start, "params": {"bankroll": 1000}})
+    assert t.started() == {"new", "newer"}
     t.row({**fill, "bot_id": "old", "asset": "A", "ts": 1})
     t.row({**fill, "bot_id": "new", "asset": "A", "ts": 1})
     assert t.orphans() == {("old", "A")}
     assert t.settle_late({"A": ["m", True, 50]}) == 1 and not t.orphans()
-    assert {b["bot"]: (b["pnl"], b["open_n"]) for b in t.snapshot()["bots"]} == {"old": (6.0, 0), "new": (0.0, 1)}
+    assert {b["bot"]: (b["pnl"], b["open_n"]) for b in t.snapshot()["bots"]} == {"old": (6.0, 0), "new": (0.0, 1), "newer": (0, 0)}
 
 
 def test_rewards_are_part_of_the_profit_but_not_of_the_trading():

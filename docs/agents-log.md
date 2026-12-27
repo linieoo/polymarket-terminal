@@ -484,3 +484,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - Both services run since 02:21 UTC (main 5c53c95): 14 bots, 52 and 74 MB, about 1 % of a core. Kalshi answered some of the first questions with 429 (too many in a row): now a quarter of a second between them, and a failed comparison of results is repeated after ten minutes.
 - w4 buys in the two hours after a new run of Google's model. When the program started it took the 14-hour-old run it had just read for a new one and bought 14 times: leave w4's buys before this restart out when it is judged.
 - Both services restart, their holdings are read back from their telemetry. Nothing else is touched.
+
+## 2026-12-27 02:37 UTC · claude · dashboard: new bots that counted as stopped
+
+- Services built on `desk.py` (tweets, temps, kalshi) wrote each bot's start time by itself, a few milliseconds apart, and the dashboard took only the bots with the very last one for running: some k, w and t bots were hidden behind "Stopped". Now all bots of a start
+  carry the same time, and starts within a second count as one. Only `polysim-dashboard` restarts.
+- **If you write `bot_run` rows yourself: give all bots of a start the same `start`.**

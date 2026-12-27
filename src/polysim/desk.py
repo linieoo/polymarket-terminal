@@ -57,8 +57,9 @@ class Desk:
         path = out / "telemetry.jsonl"
         self.restore(path)
         self.sink = JsonlSink(path)
+        start = int(clock() * 1000)  # the same for all: the dashboard takes bots with an older start for stopped
         for b in bots:
-            self.write({"type": "bot_run", "bot_id": b.bot_id, "strategy": self.strategy, "params": b.p, "start": int(clock() * 1000)})
+            self.write({"type": "bot_run", "bot_id": b.bot_id, "strategy": self.strategy, "params": b.p, "start": start})
 
     def look(self) -> None:
         raise NotImplementedError

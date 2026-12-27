@@ -578,9 +578,10 @@ class Tracker:
         self.trades[bot].append([ts, pnl, how, round(paid / bought, 4), bought, won, round(got / bought, 4), fills[0][0]])
 
     def started(self) -> set[str]:
-        """The bots of the newest start, for a run that continues through restarts."""
+        """The bots of the newest start, for a run that continues through restarts. Until 27 December 2026 some services noted
+        each bot's start by itself, a few milliseconds apart."""
         new = max((x["start"] or 0 for x in self.runs.values()), default=0)
-        return {b for b, x in self.runs.items() if (x["start"] or 0) == new}
+        return {b for b, x in self.runs.items() if (x["start"] or 0) > new - 1000}
 
     def orphans(self) -> set[tuple[str, str]]:
         """(bot, asset) of the open positions nobody will book any more: of a finished run all of them, in a run that
