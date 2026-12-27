@@ -1,0 +1,8 @@
+"""what real takers bought, with our model's opinion at that moment (runs since 5 Nov): does our disagreement with the price pay?  taketape.py kind"""
+from dayeval import *
+kind=sys.argv[1]; D=load("day.pkl"); D=D[D.kind==kind].reset_index(drop=True); PM=chances(D); key={(e,h):i for i,(e,h) in enumerate(zip(D.ev.values,D.h.values))}
+T=pd.read_pickle("trades.pkl"); T=T[(T.kind==kind)&(T.date>=D.d.min())&(T.c>.03)&(T.c<.95)].copy(); t0=meta.t0.reindex(T.ev).values; T["h"]=(T.ts.values-t0)/3600.; T=T[(T.h>=-36)&(T.h<15)]; T["row"]=[key.get((e,int(np.floor(h))),-1) for e,h in zip(T.ev,T.h)]; T=T[T.row>=0]
+print(T.columns.tolist()); py=PM[T.row.values,T.mk.values]; T["p"]=np.where(T.yes.astype(bool) if "yes" in T else T.side.astype(str)=="Yes",py,1-py); T["e"]=(T.won-T.c-fee(T.c)).astype(float); T["usd"]=np.minimum((T.c*T["size"]).astype(float),50); T["gap"]=T.p-T.c-fee(T.c)
+T["per"]=np.where(T.date<dt.date(2026,12,18),"until 17 Dec","since 18 Dec"); T["hb"]=pd.cut(T.h,[-36,-24,-12,0,6,15],right=False); T["gb"]=pd.cut(T.gap,[-1,-.2,-.1,-.05,0,.05,.1,.2,1])
+w=lambda x:pd.Series(dict(n=len(x),c=np.average(x.c,weights=x.usd),p=np.average(x.p,weights=x.usd),won=np.average(x.won,weights=x.usd),e=100*np.average(x.e,weights=x.usd),roi=100*(x.e/x.c*x.usd).sum()/x.usd.sum(),t=(lambda d:d.mean()/d.std()*len(d)**.5)((x.e/x.c*x.usd).groupby(x.date).sum())))
+print(T.groupby(["per","gb"],observed=True).apply(w).round(2).to_string()); g=T[T.gap>=.05]; print("we agree by 5c+, by hour"); print(g.groupby(["per","hb"],observed=True).apply(w).round(2).to_string()); g=T[(T.gap>=.05)]; print("... Yes / No"); print(g.groupby(["per","yes"],observed=True).apply(w).round(2).to_string())

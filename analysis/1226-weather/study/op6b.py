@@ -1,0 +1,6 @@
+from base import *
+T=pd.read_pickle("trades.pkl"); T["wallet"]=T.wallet.astype(str); T["e"]=(T.won-T.c-.01*T.c*(1-T.c)).astype(float); T["usd"]=(T.c*T["size"]).astype(float); T["wk"]=[(d-dt.date(2026,11,9)).days//7 for d in T.date]
+for w in ("6cd2a3a016","93dd5294fb","a3f0b63cc3"):
+    x=T[T.wallet.str.contains(w)]; print(w); print(x.groupby("wk").apply(lambda g:pd.Series(dict(d0=g.date.min(),n=len(g),usd=g.usd.sum(),pnl=(g.e/g.c*g.usd).sum(),roi=100*(g.e/g.c*g.usd).sum()/g.usd.sum(),e=100*g.e.mean()))).round(1).to_string())
+# all other takers in the lows the day before, by week, and the ten best of them after 9 November
+x=T[(T.kind=="lowe")&(T.c>.03)&(T.c<.97)].copy(); t0=pd.read_pickle("meta.pkl").set_index("ev").t0.reindex(x.ev).values; x["h"]=(x.ts.values-t0)/3600; x=x[(x.h<0)&(x.date>=dt.date(2026,11,9))]; g=x.groupby("wallet").apply(lambda g:pd.Series(dict(n=len(g),days=g.date.nunique(),usd=g.usd.sum(),pnl=(g.e/g.c*g.usd).sum(),e=100*g.e.mean(),t=(lambda d:d.mean()/d.std()*len(d)**.5 if len(d)>5 else 0)((g.e/g.c*g.usd).groupby(g.date).sum())))); print("lows, bought before the day began, since 9 Nov:",len(x),"buys by",len(g),"wallets, money",round(x.usd.sum()),"profit",round((x.e/x.c*x.usd).sum())); print(g[(g.n>=60)].sort_values("pnl",ascending=False).head(14).round(1).to_string())
