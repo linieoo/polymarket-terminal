@@ -1,0 +1,19 @@
+JMA Haneda: 1513 readings, 15 blocks without an answer
+FMI Helsinki-Vantaa, step 1 : 17280
+FMI Helsinki-Vantaa, step 10 : 1728
+  Changi 2026-12-16 429 b'{"code":24,"name":"TOO_MANY_REQUESTS","data":null,"errorMsg":"Rate limit exceeded. Please try again in 10 seconds and sign up for an API key for higher rate limits. View https://guide.data.gov.sg/deve'
+  Changi 2026-12-17 429 b'{"code":24,"name":"TOO_MANY_REQUESTS","data":null,"errorMsg":"Rate limit exceeded. Please try again in 10 seconds and sign up for an API key for higher rate limits. View https://guide.data.gov.sg/deve'
+  Changi 2026-12-18 429 b'{"code":24,"name":"TOO_MANY_REQUESTS","data":null,"errorMsg":"Rate limit exceeded. Please try again in 10 seconds and sign up for an API key for higher rate limits. View https://guide.data.gov.sg/deve'
+  Changi 2026-12-19 429 b'{"code":24,"name":"TOO_MANY_REQUESTS","data":null,"errorMsg":"Rate limit exceeded. Please try again in 10 seconds and sign up for an API key for higher rate limits. View https://guide.data.gov.sg/deve'
+  Changi 2026-12-20 429 b'{"code":24,"name":"TOO_MANY_REQUESTS","data":null,"errorMsg":"Rate limit exceeded. Please try again in 10 seconds and sign up for an API key for higher rate limits. View https://guide.data.gov.sg/deve'
+  Changi 2026-12-21 429 b'{"code":24,"name":"TOO_MANY_REQUESTS","data":null,"errorMsg":"Rate limit exceeded. Please try again in 10 seconds and sign up for an API key for higher rate limits. View https://guide.data.gov.sg/deve'
+  Changi 2026-12-22 429 b'{"code":24,"name":"TOO_MANY_REQUESTS","data":null,"errorMsg":"Rate limit exceeded. Please try again in 10 seconds and sign up for an API key for higher rate limits. View https://guide.data.gov.sg/deve'
+  Changi 2026-12-23 429 b'{"code":24,"name":"TOO_MANY_REQUESTS","data":null,"errorMsg":"Rate limit exceeded. Please try again in 10 seconds and sign up for an API key for higher rate limits. View https://guide.data.gov.sg/deve'
+  Changi 2026-12-24 429 b'{"code":24,"name":"TOO_MANY_REQUESTS","data":null,"errorMsg":"Rate limit exceeded. Please try again in 10 seconds and sign up for an API key for higher rate limits. View https://guide.data.gov.sg/deve'
+  Changi 2026-12-25 429 b'{"code":24,"name":"TOO_MANY_REQUESTS","data":null,"errorMsg":"Rate limit exceeded. Please try again in 10 seconds and sign up for an API key for higher rate limits. View https://guide.data.gov.sg/deve'
+  Changi 2026-12-26 429 b'{"code":24,"name":"TOO_MANY_REQUESTS","data":null,"errorMsg":"Rate limit exceeded. Please try again in 10 seconds and sign up for an API key for higher rate limits. View https://guide.data.gov.sg/deve'
+  Changi 2026-12-27 429 b'{"code":24,"name":"TOO_MANY_REQUESTS","data":null,"errorMsg":"Rate limit exceeded. Please try again in 10 seconds and sign up for an API key for higher rate limits. View https://guide.data.gov.sg/deve'
+data.gov.sg Changi: 874
+DWD Munich airport akt 200 78403 newest 2026-12-26 23:50:00
+DWD Munich airport now 200 78 newest 2026-12-27 12:50:00
+done past 2026-12-27 13:30:40

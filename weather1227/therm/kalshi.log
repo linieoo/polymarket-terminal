@@ -1,0 +1,13 @@
+miami stations KFLL1M KFXE1M KMIA1M KOPF1M KPMP1M | received after, minutes: -
+nyc stations KCDW1M KEWR1M KFRG1M KHPN1M KISP1M KLGA1M KSMQ1M KTEB1M | received after, minutes: -
+chicago stations KARR1M KDPA1M KMDW1M KORD1M KPWK1M | received after, minutes: [4.5, 4.5, 4.5]
+houston stations KCXO1M KDWH1M KHOU1M KIAH1M KSGR1M | received after, minutes: -
+dfw stations KAFW1M KDAL1M KDFW1M KDTO1M KRBD1M | received after, minutes: -
+kansas-city stations KIXD1M KLXT1M KMCI1M KMKC1M KOJC1M | received after, minutes: [3.5, 3.5, 3.5]
+cities with our airports: ['miami', 'nyc', 'chicago', 'houston', 'dfw'] days 2026-10-25 2026-12-27
+miami 64787 readings of our airports, 0 windows without an answer
+nyc 64705 readings of our airports, 0 windows without an answer
+chicago 64750 readings of our airports, 0 windows without an answer
+houston 64516 readings of our airports, 0 windows without an answer
+dfw 64529 readings of our airports, 0 windows without an answer
+done kalshi 2026-12-27 13:38:36
