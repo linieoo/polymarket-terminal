@@ -1,0 +1,39 @@
+15:33:17 rain 129 events on Polymarket [('ugust-10-20260808090000000', 3790)] | Kalshi {'KXRAIN': 151}
+15:33:19 gas 71 events on Polymarket [('s-price-on-october-16-2026', 1729)] | Kalshi {'KXAAAGASD': 150}
+15:33:27 ships 25 events on Polymarket [('hormuz-week-of-november-16', 7911)] | Kalshi {'KXHORMUZWEEKLY': 24, 'KXBABELMANDEBWEEKLY': 23, 'KXSUEZWEEKLY': 23, 'KXPANAMAWEEKLY': 21, 'KXMALACCAWEEKLY': 6}
+15:33:28 shippeak 10 events on Polymarket [('hormuz-week-of-november-16', 14048)] | Kalshi {'KXHORMUZPEAK': 24}
+15:34:06 fear 4 events on Polymarket [('-index-on-november-27-2026', 82928)] | Kalshi {'KXFEAR': 24}
+15:34:07 approval 32 events on Polymarket [('august-7-20260730202018839', 1878)] | Kalshi {'KXTRUMPAPPROVE': 118}
+15:34:17 netflix 168 events on Polymarket [('his-week-20260729173045111', 6531)] | Kalshi {'KXNETFLIXRANKSHOW': 22, 'KXNETFLIXRANKSHOWGLOBAL': 22, 'KXNETFLIXRANKSHOWRUNNERUP': 22, 'KXNETFLIXRANKSHOWGLOBAL2': 22, 'KXNETFLIXRANKMOVIE': 22, 'KXNETFLIXRANKMOVIEGLOBAL': 22, 'KXNETFLIXRANKMOVIERUNNERUP': 22, 'KXNETFLIXRANKMOVIEGLOBAL2': 22}
+15:34:22 billboard 46 events on Polymarket [('august-8-20260724190230287', 36905)] | Kalshi {'KXTOPSONG': 24, 'KXBILLBOARDRUNNERUPSONG': 23, 'KXTOPALBUM': 23}
+15:34:24 ai 21 events on Polymarket [('august-1-20260717010751015', 132087)] | Kalshi {'KXLLM1': 23}
+15:34:27 rotten 63 events on Polymarket [('es-score-20260630144021976', 241441)] | Kalshi {'KXRT': 70}
+15:34:29 wetmonth 12 events on Polymarket [('n-august-20260728160805646', 5337)] | Kalshi {'KXRAINNYCM': 7, 'KXRAINSEAM': 7}
+15:34:29 PAIRS 465 {'rain': 129, 'gas': 71, 'ships': 24, 'shippeak': 5, 'fear': 4, 'approval': 28, 'netflix': 80, 'billboard': 46, 'ai': 19, 'rotten': 47, 'wetmonth': 12} | markets 5061 | no partner {'ships': (1, ['ship-traffic-through-the-malacca-strait-week-of-november-16']), 'shippeak': (5, ['peak-daily-ship-traffic-through-the-bab-el-mandeb-strait-week-of-december-14', 'peak-daily-ship-traffic-through-the-bab-el-mandeb-strait-week-of-december-7', 'peak-daily-ship-traffic-through-the-bab-el-mandeb-strait-week-of-november-30']), 'approval': (4, ['trump-approval-rating-on-august-28', 'trump-approval-rating-on-august-21-1786700461690', 'trump-approval-rating-on-august-14-1786098036072']), 'netflix': (88, ['what-will-be-the-2-global-netflix-movie-this-week-20261006t230000000z', 'what-will-be-the-top-global-netflix-movie-this-week-20261006t230000000z', 'what-will-be-the-top-global-netflix-show-this-week-20261006t230000000z']), 'ai': (2, ['best-ai-model-on-september-7', 'best-ai-model-on-august-1-20260717010751015']), 'rotten': (16, ['dune-vs-doomsday-higher-rotten-tomatoes-score', 'dune-part-three-rotten-tomatoes-score-20261221', 'george-michael-the-faith-tour-rotten-tomatoes-score-20261214'])}
+15:34:29 a raw trade: {"proxy_wallet": "0xfec876dc7be0f3be1f4119f8655501e8be28caee", "side": "BUY", "token_id": "785294756072302814200045083867509543257580090440505624103814023868082814977", "condition_id": "0x01bc760964aca9e64d723c4fda3dc22fea000000000000000000000000000000", "size": 82.386, "price": 0.999, "timestamp": 1798311623, "title": "Will it rain in Los Angeles, CA on December 25?", "slug": "where-will-it-rain-on-december-25-2026-los-angeles-ca", "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/precipitation-in-nyc-in-december-evCK5_m68T0x.jpg", "event_slug": "where-will-it-rain-on-december-25-2026", "outcome": "No", "outcome_index": 1, "name": "", "pseudonym": "", "bio": "", "profile_image":
+15:35:37 no candles KXRAIN-26DEC17 {'error': 404, 'text': '{"error":{"code":"failed_to_get_market_by_ticker:_not_found","message":"failed to get market by ticker: not found"}}'}
+15:38:37 Polymarket 100 events 1371 requests
+15:41:18 Polymarket 200 events 2288 requests
+15:45:07 Polymarket 300 events 3422 requests
+15:47:47 Kalshi 100 events 3031 requests
+15:49:51 Polymarket 400 events 4923 requests
+15:51:41 prices precipitation-in-nyc-in-december-20270307 {'error': 400, 'text': '\x1f�\x08\x00\x00\x00\x00\x00\x00�\r�A\n�0\x0c\x04�"t�%�\x16;��3A�e08v++�P�����2;?d�!�B7�D\x1d�\x00�=;؏�0�ԁ\x14�a�B�s�id6��/��7���S\r\x08��\x14��Bm�*�x���k\x08T���\x11(zKy�\\<�
+15:51:41 prices precipitation-in-nyc-in-december-20270307 {'error': 400, 'text': '\x1f�\x08\x00\x00\x00\x00\x00\x00�\r��\n�0\x0c@\x7f%�ҋ\x07Ņ�~Fb\x13�P�-�\x03\x19�w{|��~�f����9�\x07�\nA�\x048����\\�\x1d��a"\x10�\x1a\x0e\x18�h\x7fR�rN��~Nmޅ���[�v��t@7��&�y\x1
+15:51:42 prices precipitation-in-nyc-in-december-20270307 {'error': 400, 'text': '\x1f�\x08\x00\x00\x00\x00\x00\x00�\r�A\n�0\x10\x00���%\x17\x0f*\x1ak?#\x1bw�@L��Z�ҿ7�af�(�E�\x1a�9�\x02N2;8�jP_��\x0c��`�����^X�\x13�R�M�}I�&TLo\n�كR�\x0eMi�-r˽,,��a����\x07��0
+15:51:42 prices precipitation-in-nyc-in-december-20270307 {'error': 400, 'text': '\x1f�\x08\x00\x00\x00\x00\x00\x00�\r�A\n� \x10\x00����K\x0e�h��3a�\r\x08F�uS\x08�\x7f��af��"M���+�\x1a�\x06�k2p�]���\x02)\x1cm��!��q��\x12�\'�\x0f��6���]�\x10V�(�aw*�\'T��[N#��
+15:51:42 prices precipitation-in-nyc-in-december-20270307 {'error': 400, 'text': '\x1f�\x08\x00\x00\x00\x00\x00\x00�\r�I\n�0\x0c\x00�"t�%�lm��\x04ْ��ح�\x14B����03_\x14ժ�D\u05cc�\x1cX\x05\'�\x1d\x1cg3h/*@\x06G�0��t5\x1c0T����xWy�Ҭ\x0b\x15Ӌ|�6Rn2�)\x05�\x13���
+15:51:43 prices precipitation-in-nyc-in-december-20270307 {'error': 400, 'text': '\x1f�\x08\x00\x00\x00\x00\x00\x00�\r�A\x0e� \x10\x00���\x0b\x17\x0fbk�~�,�&$\x08��61M�^����"�T�\'��$j@+\x18.��q6���\x02�p�\x0ev�HW�\x01C�ܟT>�S܄�\'7�BX�"���)7\x1eP�\x02o)�|%gy�n
+15:51:43 prices precipitation-in-seattle-in-december-20270307 {'error': 400, 'text': '\x1f�\x08\x00\x00\x00\x00\x00\x00�\r��\n� \x10\x00\x7feً�\x1clj\x1e�τ�� \x18m�M!��{=\x0e3�E\x16��O4MIԀV0\\���l\n�E\x05H�\x1dn\x13\x04�\x1a\x0e�k�����&�>�i\x17�*\x17���H��*�yK��
+15:51:43 prices precipitation-in-seattle-in-december-20270307 {'error': 400, 'text': '\x1f�\x08\x00\x00\x00\x00\x00\x00�\r�A\n�0\x10\x00���%\x17\x0fZ��~FVw\x03����� �\x7f7�af~(�E�\x1a�9�\x02N2;8�jPߔ�\x0c��`�����^X�\x13�R�U�sJ�&TL/�R��R�\x0eMi�5r�}�\x17�\x07�mz��
+15:51:50 DONE Polymarket 465 events 5443 requests 8 bad
+15:53:58 Kalshi 200 events 4475 requests
+15:59:03 no candles KXTRUMPAPPROVE-26DEC25 {'error': 404, 'text': '{"error":{"code":"failed_to_get_market_by_ticker:_not_found","message":"failed to get market by ticker: not found"}}'}
+15:59:10 no candles KXTRUMPAPPROVE-26DEC18 {'error': 404, 'text': '{"error":{"code":"failed_to_get_market_by_ticker:_not_found","message":"failed to get market by ticker: not found"}}'}
+15:59:17 no candles KXTRUMPAPPROVE-26DEC11 {'error': 404, 'text': '{"error":{"code":"failed_to_get_market_by_ticker:_not_found","message":"failed to get market by ticker: not found"}}'}
+15:59:24 no candles KXTRUMPAPPROVE-26DEC04 {'error': 404, 'text': '{"error":{"code":"failed_to_get_market_by_ticker:_not_found","message":"failed to get market by ticker: not found"}}'}
+15:59:31 no candles KXTRUMPAPPROVE-26NOV27 {'error': 404, 'text': '{"error":{"code":"failed_to_get_market_by_ticker:_not_found","message":"failed to get market by ticker: not found"}}'}
+15:59:38 no candles KXTRUMPAPPROVE-26NOV20 {'error': 404, 'text': '{"error":{"code":"failed_to_get_market_by_ticker:_not_found","message":"failed to get market by ticker: not found"}}'}
+16:01:04 Kalshi 300 events 6045 requests
+16:06:43 Kalshi 400 events 7370 requests
+16:09:38 DONE Kalshi 454 events 8062 requests 7 bad
+16:09:38 ALL DONE {'poly.jsonl.gz': 4614369, 'kalshi.jsonl.gz': 9679513, 'pairs.json.gz': 764873, 'rules.json.gz': 12565}
