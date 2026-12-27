@@ -3,7 +3,7 @@ import glob, gzip, io, json, sys
 from pathlib import Path
 import numpy as np, pandas as pd, zstandard
 D = Path(sys.argv[1]); un = lambda p: zstandard.ZstdDecompressor().decompress(Path(p).read_bytes(), max_output_size=1 << 31)
-E = [json.loads(x) for x in gzip.open(D / "events.jsonl.gz")]; S = json.loads((D / "state.json").read_text())
+E = [json.loads(x) for x in gzip.open(D / ("events-slim.jsonl.gz" if (D / "events-slim.jsonl.gz").exists() else "events.jsonl.gz"))]; S = json.loads((D / "state.json").read_text())
 G = pd.DataFrame([dict(slug=e["slug"], title=e["title"], tags=" ".join(e["tags"]), game=e["game"], start=e["start"] or min((m[8] for m in e["m"] if m[8]), default=0), end=e["end"], done=e["done"], over=e["over"], v=e["v"], nm=len(e["m"])) for e in E]); G["first"] = G.slug.str.split("-").str[0]
 M = pd.DataFrame([dict(ev=i, mk=j, name=m[0], a=m[2][0], b=m[2][1], pa=m[3][0] if m[3] else np.nan, pb=m[3][1] if m[3] else np.nan, closed=m[4], v=m[5], rate=m[6], kind=m[7], gs=m[8]) for i, e in enumerate(E) for j, m in enumerate(e["m"])])
 tok = {t: (i, j, y) for i, e in enumerate(E) for j, m in enumerate(e["m"]) for y, t in enumerate(m[1])}; f = D / "tokens.txt"; K = (f.read_text() if f.exists() else un(D / "tokens.txt.zst").decode()).split(); K = np.array([tok.get(t, (-1, -1, -1)) for t in K], dtype="int32")
