@@ -230,7 +230,7 @@ class Model:
     news: str  # the folder of the file that tells its newest run
     every: int  # hours between the runs we read
     delay: float  # hours from the start of a run until it can be read, as measured on 26 December 2026
-    host: str = "single-runs-api"  # where its runs are read
+    host: str = "single-runs-api"  # where its runs are read; "files": another program puts them into our folder
     only: str = ""  # the first letter of the only airports it covers
 
 
@@ -245,11 +245,18 @@ MODELS = {
     "jma": Model("jma_gsm", "jma_gsm", 6, 9.5),
     "nbm": Model("ncep_nbm_conus", "ncep_nbm_conus", 3, 0.95, "api", "K"),
     "google": Model("google_weathernext3_ensemble_mean", "google_weathernext3_ensemble_mean", 6, 9.65, "ensemble-api"),
+    "wn3": Model("", "", 1, 7.2, "files"),  # the same from Google's own storage (weathernext.py): every hour, and sooner
 }
+GOOGLE = "wn3", "google"
 REACH = 84  # hours of a run that are kept
 KEEP_H = 54.0  # a run is forgotten this long after its start
 LEARN = range(12, 24)  # a model's errors are taken from these hours of its 00 and 12 UTC runs
 HALF_D, SHY = 15.0, 4.0  # an error's weight halves every HALF_D days, and SHY days without any error are added
+
+
+def started(path: Path) -> int:
+    """When the run in a file (model-YYYYMMDDHH.json.gz) began."""
+    return int(datetime.strptime(path.name.split("-")[1][:10], "%Y%m%d%H").replace(tzinfo=timezone.utc).timestamp())
 
 
 class Weather:
@@ -271,10 +278,8 @@ class Weather:
             self.off |= {m: v for m, v in x["off"].items() if m in self.models}
             self.learned |= {m: v for m, v in x["learned"].items() if m in self.models}
         for path in sorted(folder.glob("*.json.gz")):
-            m, _, start = path.name.removesuffix(".json.gz").rpartition("-")
-            if m in self.models:
-                start = int(datetime.strptime(start, "%Y%m%d%H").replace(tzinfo=timezone.utc).timestamp())
-                self.runs[m][start] = None  # read when it is needed
+            if (m := path.name.partition("-")[0]) in self.models:
+                self.runs[m][started(path)] = None  # read when it is needed
 
     def airports(self, m: str) -> list[str]:
         return sorted(s for s in STATIONS if s.startswith(self.models[m].only))
@@ -320,33 +325,53 @@ class Weather:
         for m, x in self.models.items():
             if now < self.ask_at[m]:
                 continue
-            try:
-                news = self.get(f"{METEO.format('ensemble-api' if x.host == 'ensemble-api' else 'api')}/data/{x.news}/static/meta.json")
-                start = int(news["last_run_initialisation_time"])
-                start -= start % int(x.every * HOUR)
-                if x.host != "single-runs-api" and start not in self.runs[m] and now < (ready := news["last_run_availability_time"] + 660):
-                    self.ask_at[m] = ready  # its servers need some ten minutes until all of them have the new run
-                    continue
-                if start not in self.runs[m]:
-                    temps = self.ask(m, start)
-                    if x.host != "single-runs-api" and self.runs[m] and self.same(m, max(self.runs[m]), start, temps):
-                        raise ValueError(f"run {start} is still the one before")
-                    self.keep(m, start, temps)
-                    self.version += 1
-                    if now - start < (x.delay + 1.5) * HOUR:  # not one that has been out for hours when the program starts
-                        self.read_at[m] = now
-                    log.info("%s: run of %s read %.2f h after its start", m, datetime.fromtimestamp(start, timezone.utc).strftime("%d %b %H UTC"), (now - start) / HOUR)
-                self.tries[m] = 0
-                # the next one is due a while from now; from a quarter of an hour before that on we look every other minute, later less often
-                due = start + (x.every + x.delay) * HOUR - 900
-                self.ask_at[m] = due if now < due else now + (120 if now < due + 2 * HOUR else 900)
-            except (OSError, ValueError, KeyError, TypeError) as e:
-                self.tries[m] += 1
-                self.ask_at[m] = now + min(120 * 2 ** self.tries[m], 3600)
-                log.warning("%s: %s %s", m, type(e).__name__, str(e)[:160])
+            if x.host == "files":
+                self.arrived(m, now)
+            else:
+                self.fetch(m, now)
             for old in [t for t in self.runs[m] if t < now - KEEP_H * HOUR]:
                 del self.runs[m][old]
             self.learn(m, now, reports)
+
+    def arrived(self, m: str, now: float) -> None:
+        """Note the runs that another program has put into the folder."""
+        for path in self.folder.glob(f"{m}-*.json.gz"):
+            start = started(path)
+            if start not in self.runs[m] and start >= now - KEEP_H * HOUR:
+                self.runs[m][start] = None
+                self.version += 1
+                if now - start < (self.models[m].delay + 1.5) * HOUR:
+                    self.read_at[m] = now
+                    log.info("%s: run of %s is here %.2f h after its start", m, datetime.fromtimestamp(start, timezone.utc).strftime("%d %b %H UTC"), (now - start) / HOUR)
+        self.ask_at[m] = now + 60
+
+    def fetch(self, m: str, now: float) -> None:
+        """Ask Open-Meteo for the newest run."""
+        x = self.models[m]
+        try:
+            news = self.get(f"{METEO.format('ensemble-api' if x.host == 'ensemble-api' else 'api')}/data/{x.news}/static/meta.json")
+            start = int(news["last_run_initialisation_time"])
+            start -= start % int(x.every * HOUR)
+            if x.host != "single-runs-api" and start not in self.runs[m] and now < (ready := news["last_run_availability_time"] + 660):
+                self.ask_at[m] = ready  # its servers need some ten minutes until all of them have the new run
+                return
+            if start not in self.runs[m]:
+                temps = self.ask(m, start)
+                if x.host != "single-runs-api" and self.runs[m] and self.same(m, max(self.runs[m]), start, temps):
+                    raise ValueError(f"run {start} is still the one before")
+                self.keep(m, start, temps)
+                self.version += 1
+                if now - start < (x.delay + 1.5) * HOUR:  # not one that has been out for hours when the program starts
+                    self.read_at[m] = now
+                log.info("%s: run of %s read %.2f h after its start", m, datetime.fromtimestamp(start, timezone.utc).strftime("%d %b %H UTC"), (now - start) / HOUR)
+            self.tries[m] = 0
+            # the next one is due a while from now; from a quarter of an hour before that on we look every other minute, later less often
+            due = start + (x.every + x.delay) * HOUR - 900
+            self.ask_at[m] = due if now < due else now + (120 if now < due + 2 * HOUR else 900)
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            self.tries[m] += 1
+            self.ask_at[m] = now + min(120 * 2 ** self.tries[m], 3600)
+            log.warning("%s: %s %s", m, type(e).__name__, str(e)[:160])
 
     def learn(self, m: str, now: float, reports: Reports) -> None:
         """Take in the errors of the 00 and 12 UTC runs whose hours 12 to 23 are over."""
@@ -354,7 +379,7 @@ class Weather:
         start = max(self.learned[m] + half, int(now - KEEP_H * HOUR) // half * half + half)
         while start + 24.5 * HOUR <= now:
             try:
-                run = self.run(m, start) or (self.ask(m, start) if x.host != "ensemble-api" else None)
+                run = self.run(m, start) or (self.ask(m, start) if x.host not in ("ensemble-api", "files") else None)
             except (OSError, ValueError, KeyError, TypeError) as e:
                 log.warning("%s: no errors of the run of %s: %s", m, datetime.fromtimestamp(start, timezone.utc).strftime("%d %b %H UTC"), str(e)[:160])
                 run = None
@@ -435,8 +460,9 @@ class Outlook:
         if self.version != self.weather.version:
             self.curves, self.version = {}, self.weather.version
         key = m, station, end
-        if key not in self.curves:
-            self.curves[key] = self.weather.curve(m, station, end)
+        if key not in self.curves:  # Google's newest run comes from its own storage, or from Open-Meteo if that is behind
+            found = [x for k in (GOOGLE if m == "google" else (m,)) if k in self.weather.models and (x := self.weather.curve(k, station, end))]
+            self.curves[key] = max(found, key=lambda x: x[0], default=None)
         return self.curves[key]
 
     def view(self, r: Range, now: float, google: float = 0.0) -> View | None:

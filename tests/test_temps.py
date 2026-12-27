@@ -1,5 +1,6 @@
 """Paper bots for the temperature markets (temps.py): ranges, reports, forecasts and their errors, fair prices, bots, restarts."""
 
+import gzip
 import json
 import re
 from datetime import datetime, timezone
@@ -137,6 +138,34 @@ def test_a_new_run_that_is_still_the_old_one_is_not_taken(tmp_path):
     base[0] = 11.0
     w.update(w.ask_at["google"] + 1, Reports(lambda url: []))
     assert sorted(w.runs["google"]) == [DAY0, news[0]] and x.host == "ensemble-api"
+
+
+def test_google_s_newest_run_comes_from_its_own_storage_or_from_open_meteo(tmp_path):
+    def put(m, start, temp, hours=84):
+        (tmp_path / f"{m}-{datetime.fromtimestamp(start, timezone.utc):%Y%m%d%H}.json.gz").write_bytes(gzip.compress(json.dumps({"EGLC": [None] + [temp] * (hours - 1)}).encode()))
+
+    w, asked = World(DAY0 + 7.2 * HOUR), []
+
+    def get(url, body=None):
+        asked.append(url)
+        raise OSError("down")
+
+    put("google", DAY0 - 6 * 3600, 5.0)
+    f = Weather(tmp_path, ["google", "wn3"], get)
+    look = Outlook(f, Reports(w.get), NUMBERS)
+    assert look.curve("google", "EGLC", DAY0 + 24 * HOUR)[:1] == (DAY0 - 6 * 3600,)
+    put("wn3", DAY0, 7.0)
+    put("wn3", DAY0 - 5 * 3600, 6.0, 49)
+    (tmp_path / "wn3_p10-2026122700.json.gz").write_bytes(b"")  # the percentiles are there for later tests
+    f.update(w.now, look.reports)
+    assert sorted(f.runs["wn3"]) == [DAY0 - 5 * 3600, DAY0] and f.last_news(["wn3"]) == w.now
+    start, temps_ = look.curve("google", "EGLC", DAY0 + 48 * HOUR)
+    assert start == DAY0 and temps_[5] == 7.0 and asked == [u for u in asked if "open-meteo" in u]
+    put("wn3", DAY0 + 3600, 8.0, 49)
+    w.now += HOUR
+    f.update(w.now, look.reports)
+    assert look.curve("google", "EGLC", DAY0 + 24 * HOUR)[0] == DAY0 + 3600
+    assert look.curve("google", "EGLC", DAY0 + 72 * HOUR)[0] == DAY0  # only the main runs reach that far
 
 
 def test_a_model_that_is_always_two_degrees_low_is_corrected(tmp_path):

@@ -167,7 +167,7 @@ def check(store: Store) -> None:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Google's WeatherNext 3 at the airports of the temperature markets")
     ap.add_argument("--out", default="data/paper-temps/runs", help="folder for the runs")
-    ap.add_argument("--key", default="~/.google-weather.json", help="key file of the account that may read Google's store")
+    ap.add_argument("--key", default="~/.polysim-google.json", help="key file of the account that may read Google's store")
     ap.add_argument("--since", type=datetime.fromisoformat, help="read the runs of past days from this one on, then stop")
     ap.add_argument("--until", type=datetime.fromisoformat, help="... up to and with this day (default: the same day)")
     ap.add_argument("--stats", default=",".join(STATS), help="which of mean, p10, p25, p50, p75, p90")

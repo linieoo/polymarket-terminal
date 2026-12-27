@@ -30,6 +30,11 @@ else
     VIRTUAL_ENV="$VENV" "$HOME/.polysim-uv/bin/uv" pip install -q -e "$REPO"
 fi
 
+# Google's weather forecasts (polysim-weathernext) need larger libraries than the bots, so they get a venv of their own.
+# The service also needs the key of an account that Google has let in, in ~/.polysim-google.json (mode 600).
+[ -x "$HOME/google-venv/bin/python" ] || python3 -m venv "$HOME/google-venv"
+"$HOME/google-venv/bin/pip" install -q "zarr>=3" "obstore>=0.8" "numpy>=2"
+
 mkdir -p "$REPO/data/raw" "$REPO/data/prices"
 [ -e "$REPO/data/paper.env" ] || cp "$REPO/deploy/vps/paper.env.example" "$REPO/data/paper.env"
 [ -e "$REPO/data/replay.env" ] || cp "$REPO/deploy/vps/replay.env.example" "$REPO/data/replay.env"
@@ -40,9 +45,9 @@ mkdir -p "$REPO/data/raw" "$REPO/data/prices"
 [ -e "$REPO/data/temps.env" ] || cp "$REPO/deploy/vps/temps.env.example" "$REPO/data/temps.env"
 [ -e "$REPO/data/kalshi.env" ] || cp "$REPO/deploy/vps/kalshi.env.example" "$REPO/data/kalshi.env"
 for f in polysim-record.service polysim-prices.service polysim-prune.service polysim-prune.timer polysim-paper.service \
-         polysim-replays.service polysim-replays.timer polysim-side.service polysim-slow.service polysim-far.service polysim-rewards.service polysim-tweets.service polysim-temps.service polysim-kalshi.service polysim-dashboard.service polysim-pack.service polysim-pack.timer \
+         polysim-replays.service polysim-replays.timer polysim-side.service polysim-slow.service polysim-far.service polysim-rewards.service polysim-tweets.service polysim-temps.service polysim-kalshi.service polysim-weathernext.service polysim-dashboard.service polysim-pack.service polysim-pack.timer \
          polysim-wallets.service; do
-    sed -e "s|__USER__|$USER_NAME|g" -e "s|__REPO__|$REPO|g" -e "s|__VENV__|$VENV|g" \
+    sed -e "s|__USER__|$USER_NAME|g" -e "s|__REPO__|$REPO|g" -e "s|__VENV__|$VENV|g" -e "s|__HOME__|$HOME|g" \
         "$REPO/deploy/vps/$f" | $SUDO tee "/etc/systemd/system/$f" >/dev/null
 done
 # Package updates must not restart the recorders at random moments (each
