@@ -82,12 +82,12 @@ def test_a_film_is_known_by_its_name():
     assert [(t.kind, t.lo, t.hi, t.other) for t in x] == [("films", 85, None, "KXRT-coyotevsacme"), ("films", 90, None, "KXRT-coyotevsacme")]
     m = lambda above, ticker, film, close: {"event_ticker": ticker, "strike_type": "greater", "floor_strike": above, "yes_bid_dollars": "0.40", "yes_ask_dollars": "0.44",
                                             "close_time": close, "rules_primary": f"If {film} has a Tomatometer score of above {above} on Dec 28, 2026 at 10:00 AM ET, then …"}
-    there = [m(a, "KXRT-COY", "Coyote vs. Acme", "2026-12-28T15:00:00Z") for a in (80, 84, 90)] + [m(80, "KXRT-ZER", "ZERO A.D.: The Birth of Christ", "2026-12-28T15:00:00Z")]
+    there = [m(a, "KXRT-COY", "Coyote vs. Acme", "2026-12-28T15:00:00Z") for a in (80, 84, 85, 90)] + [m(80, "KXRT-ZER", "ZERO A.D.: The Birth of Christ", "2026-12-28T15:00:00Z")]
     assert event_of(there[0]) == x[0].other and event_of(there[-1]) == "KXRT-zeroadthebirthofchrist"
     board = Board(lambda url: {"markets": there}, lambda s: None)
     board.update(NOW, ["KXRT"])
     assert board.chance(x[0], NOW).p == pytest.approx(0.42) and board.chance(x[0], NOW + 400) is None  # its prices are too old then
-    there[:3] = [m(a, "KXRT-COY", "Coyote vs. Acme", "2027-01-04T15:00:00Z") for a in (80, 84, 90)]
+    there[:4] = [m(a, "KXRT-COY", "Coyote vs. Acme", "2027-01-04T15:00:00Z") for a in (80, 84, 85, 90)]
     board.update(NOW + 30, ["KXRT"])
     assert board.chance(x[0], NOW + 30).p == pytest.approx(0.42)  # not asked again so soon
     board.update(NOW + 60, ["KXRT"])
@@ -115,6 +115,7 @@ def test_a_range_out_of_kalshi_s_strikes():
     assert among(w.kalshi("KXAAAGASD"), 3.18, None, 0.0001) is None  # beyond its strikes it says nothing
     empty = [m | {"yes_bid_dollars": "0.0000", "yes_ask_dollars": "1.0000"} if m["floor_strike"] == 3.155 else m for m in w.kalshi("KXAAAGASD")]
     assert among(empty, 3.16, 3.1699, 0.0001).p == pytest.approx(c.p, abs=0.01)  # a strike without orders is no strike
+    assert among(empty, 3.155, 3.1699, 0.0001) is None and among(w.kalshi("KXAAAGASD"), 3.155, 3.1699, 0.0001)  # and what lies between two is not guessed
 
 
 def test_bots_buy_what_is_cheap_against_kalshi(tmp_path):

@@ -509,3 +509,8 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
   `data/twins.env`, data in `data/paper-twins`) trades them on paper from today on. Tests, numbers, doubts: `docs/twins.md`. **ChatGPT agent: rain is weather, too; please leave these markets to the q bots or tell linie if you want them.**
 - `affordable()` moved from `temps.py` to `desk.py` (same code), dashboard category "small questions", `--steady data/paper-twins` in `polysim-dashboard.service`.
 - Restarted: `polysim-dashboard`. Nothing else.
+
+## 2026-12-27 16:32 UTC · claude · polysim-twins is live, first fix
+
+- Running since 16:24 UTC, 27 MB, about 1 % of a core. The first look showed bets on ranges that lie far from Kalshi's own thresholds (1,600 ships between its 1,575 and 1,650): nothing in the tests speaks for those, now a range needs a threshold at most one step away at each end.
+- Only `polysim-twins` restarts for it.

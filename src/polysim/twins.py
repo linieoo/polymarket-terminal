@@ -213,10 +213,11 @@ def over(points: list[tuple[float, float]], x: float) -> float:
 
 def among(markets: list[dict], lo: float | None, hi: float | None, tick: float) -> Chance | None:
     """The chance that a number ends from ``lo`` to ``hi``, from Kalshi's "above" markets where somebody bids or offers.
-    Thresholds lie half a step beside the numbers."""
+    Thresholds lie half a step beside the numbers. Kalshi must have one for each end, at most a step away ("80+" here, "above 80"
+    there): what is only guessed from thresholds further off earned nothing."""
     lines = sorted((float(m["floor_strike"]) + tick / 2, *q) for m in markets if m.get("strike_type") == "greater" and (q := quote(m))[1:] != (0.0, 1.0))
     a, b = None if lo is None else lo - tick / 2, None if hi is None else hi + tick / 2
-    if len(lines) < 3 or a is not None and not lines[0][0] <= a <= lines[-1][0] or b is not None and not lines[0][0] <= b <= lines[-1][0]:
+    if len(lines) < 3 or any(not lines[0][0] <= x <= lines[-1][0] or min(abs(y[0] - x) for y in lines) > 1.5 * tick for x in (a, b) if x is not None):
         return None
 
     def curve(i: int) -> list[tuple[float, float]]:

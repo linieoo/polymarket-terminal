@@ -24,7 +24,9 @@ Everything both exchanges trade was listed on 27 December and the same questions
 ## The rule
 
 Kalshi's price a minute old is the chance. A share of Yes or No is bought when it costs 4c less than that, fee included, and held to the end. For numbers (gas, scores, ships) Kalshi asks "above 3.355?", "above 3.360?" …; the chance of
-one of Polymarket's ranges is the difference of two such prices, and between two thresholds it runs along a normal curve. Only while Kalshi's own bids and offers leave no more than 10c of room.
+one of Polymarket's ranges is the difference of two such prices. Often the two are one step apart ("80+" here, "above 80" there: exactly 80 is the difference); then the chance is read off a normal curve through the thresholds beside it.
+That reading fits what happened better than taking the neighbour's price as it is (films: log score 0.478 against 0.509), the dollars are the same. What lies further from Kalshi's thresholds is left alone: 20 such bets lost.
+Only while Kalshi's own bids and offers leave no more than 10c of room.
 
 The bots' own settings on the past's real trades (somebody took each of these offers; at most $20 on one side of one market and never more than was traded; account of $1,000):
 
@@ -32,13 +34,16 @@ The bots' own settings on the past's real trades (somebody took each of these of
 |---|---|---|---|---|---|---|---|---|---|
 | q1 rain | 128 | 613 | $7,813 | +$2,376 (+30 %) | +$18.6 | 63 % | +$12 / −$9 | 82 / 25, t 5.9 | 18 / 1 |
 | q2 gas | 71 | 153 | $2,234 | +$1,083 (+48 %) | +$15.3 | 78 % | +$12 / −$9 | 47 / 10, t 4.5 | 10 / 1 |
-| q3 films | 151 | 402 | $6,644 | +$3,297 (+50 %) | +$21.8 | 57 % | +$25 / −$14 | 41 / 5, t 6.3 | 21 / 0 |
-| q4 ships, from Tuesday of the week on | 35 | 173 | $2,668 | +$810 (+30 %) | +$23.0 | 58 % | +$17 / −$12 | 22 / 7, t 4.0 | 5 / 0 |
-| q5 all, from 2c, $100 a question | 156 | 1,340 | $18,438 | +$5,137 (+28 %) | +$32.9 | 63 % | +$12 / −$10 | 187 / 71, t 6.9 | 21 / 1 |
-| q6 all, from 4c, $50 | 156 | 1,164 | $28,910 | +$8,183 (+28 %) | +$52.5 | 63 % | +$22 / −$18 | 183 / 56, t 6.8 | 20 / 2 |
-| q7 all, from 2c under Kalshi's own bid | 156 | 1,248 | $16,999 | +$5,404 (+32 %) | +$34.7 | 64 % | +$13 / −$11 | 190 / 59, t 7.7 | 21 / 1 |
+| q3 films | 150 | 395 | $6,571 | +$3,355 (+51 %) | +$22.4 | 58 % | +$25 / −$14 | 41 / 5, t 6.2 | 21 / 0 |
+| q4 ships, from Tuesday of the week on | 35 | 173 | $2,665 | +$809 (+30 %) | +$23.0 | 58 % | +$17 / −$12 | 22 / 7, t 4.0 | 5 / 0 |
+| q5 all, from 2c, $100 a question | 155 | 1,334 | $18,429 | +$5,141 (+28 %) | +$33.2 | 63 % | +$12 / −$11 | 186 / 72, t 6.9 | 21 / 1 |
+| q6 all, from 4c, $50 | 154 | 1,168 | $28,910 | +$8,546 (+30 %) | +$55.5 | 63 % | +$22 / −$18 | 182 / 57, t 6.9 | 21 / 1 |
+| q7 all, from 2c under Kalshi's own bid | 155 | 1,245 | $16,989 | +$5,411 (+32 %) | +$35.0 | 63 % | +$13 / −$11 | 190 / 59, t 7.7 | 21 / 1 |
 
 q8 sells as soon as somebody pays the fair price; past trades can't tell whether that would have worked.
+
+In films the No side earned most (+85 % on its money, t 3.2; Yes +23 %, t 1.5): Polymarket expects better scores than Kalshi, wrongly. The ships' result rests on five weeks only, and five straits in the same week are not five
+independent questions: the weakest of the four.
 
 **These numbers flatter.** Every one of these offers was taken by somebody, and we would have to be there before them:
 
