@@ -53,4 +53,4 @@ What came out: `docs/temps.md` on main, "The second lead", bots w5 to w12. All 2
 - `gom.py` (the free copy is worthless), `gmaker.py` (resting orders lose), `gwho.py` (do the best wallets follow Google?), `greact.py` (how fast prices follow a run), `gfix.py` (corrections by airport), `gkal.py` (Kalshi and Google together in US cities).
 - `gexport.py OUT`: the numbers of the bots ("google" in temps.json, `errors_wn3.json`, `habits.json`). `replayg.py FIRST LAST STEP ARGS NUMBERS OUT`: the bots' real code with the runs as they came in, `greplay.py OUT`: what it earned. `gcheck.py`: the bots see what the study saw. `w5.env`, `w5b.env`: the variants tried.
 - `deploy1227b.sh` with `start/errors_wn3.json`, `start/habits.json`: what was done on the server.
-
+- **Both leads together** (bots k11, k12): `kalgoo.py same|other`, `kalgoo2.py` (weights, the fresh rule, hours, weeks), `replaykg.py OUT kg.env` (the bots' real code; results with `repk.py OUT/paper-kalshi`), `deploy1227c.sh`. `gpic.py g3_a.pkl`: the rule's dollars by day, for the chart in linie's doc.
