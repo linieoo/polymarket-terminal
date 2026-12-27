@@ -1,0 +1,19 @@
+16:46:34 listed 10103 events, 112620 markets, volume $ 554 m; left out {'large': 1447, 'small': 1216, 'tag': 19324} | 1799 requests
+16:46:34 0 done before, 10103 to do
+16:48:35 680 of 10103 events, 477554 trades, 16945 wallets, 2689 requests; now at 2026-10-10 1-free-app-in-the-us-apple-app-store-on-october-16
+16:50:42 1400 of 10103 events, 914684 trades, 32756 wallets, 3607 requests; now at 2026-07-19 who-will-appear-on-stage-in-hall-h-at-sd-comic-con
+16:52:43 2080 of 10103 events, 1314154 trades, 61180 wallets, 4443 requests; now at 2026-03-31 what-will-be-the-top-global-netflix-show-this-week
+16:54:45 2640 of 10103 events, 1901482 trades, 102364 wallets, 5368 requests; now at 2028-01-01 critics-choice-awards-best-editing-winner
+16:56:53 3280 of 10103 events, 2440844 trades, 127381 wallets, 6310 requests; now at 2026-12-01 bbw-quarterly-earnings-gaap-eps-12-04-2026-0pt43
+16:58:59 3960 of 10103 events, 2940296 trades, 132228 wallets, 7203 requests; now at 2026-11-04 sc-04-house-margin-of-victory-2026
+17:01:00 4480 of 10103 events, 3362939 trades, 133816 wallets, 7869 requests; now at 2026-11-04 oh-03-house-election-winner
+17:03:02 5160 of 10103 events, 3805038 trades, 140015 wallets, 8745 requests; now at 2026-10-30 how-high-will-10-year-treasury-yield-go-in-october
+17:05:05 5880 of 10103 events, 4264043 trades, 145642 wallets, 9660 requests; now at 2026-10-02 next-serb-presidency-member-of-bosnia-and-herzegov
+17:07:08 6560 of 10103 events, 4744846 trades, 157912 wallets, 10578 requests; now at 2026-08-30 will-russia-target-kyiv-byptptpt
+17:09:13 7200 of 10103 events, 5194264 trades, 167149 wallets, 11459 requests; now at 2026-07-29 will-hyatt-hotels-h-q2-system-wide-hotels-revpar-b
+17:11:13 7800 of 10103 events, 5675174 trades, 187032 wallets, 12308 requests; now at 2026-06-20 will-micron-q3-nand-revenue-be-above
+17:13:14 8360 of 10103 events, 6116044 trades, 201258 wallets, 13098 requests; now at 2026-05-15 pennsylvania-governor-republican-primary-winner
+17:15:22 8920 of 10103 events, 6575079 trades, 216592 wallets, 13938 requests; now at 2026-04-08 what-will-bernie-sanders-and-zohran-mamdani-say-at
+17:17:23 9400 of 10103 events, 7149519 trades, 250852 wallets, 14796 requests; now at 2026-02-28 will-russia-enter-kurylivka-by-february-28
+17:19:27 10080 of 10103 events, 7682371 trades, 280866 wallets, 15752 requests; now at 2026-01-05 what-will-trump-say-at-the-detroit-economic-club-o
+17:19:36 ALL DONE 7695984 trades, 282140 wallets, 15780 requests, files [('events.jsonl.gz', 11.0), ('trades-00.txt.zst', 23.5), ('trades-01.txt.zst', 24.0), ('trades-02.txt.zst', 14.2), ('wallets.txt', 3.7)]
