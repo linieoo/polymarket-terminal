@@ -20,7 +20,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from .desk import Desk, Holding, Order, read_args
+from .desk import Desk, Holding, Order, affordable, read_args
 from .kalshi import SERIES, Kalshi
 from .official import fetch_results
 from .slow import GAMMA, MIN_SHARES, fee_of, fetch, fetch_books, side_levels
@@ -630,16 +630,6 @@ def multiplied(*parts: tuple[list[float], float, float]) -> list[float]:
 
 
 # --------------------------------------------------------------------- bots
-def affordable(orders: list[Order], usd: float) -> list[Order]:
-    """The orders with the largest edge that ``usd`` pays for."""
-    out = []
-    for o in sorted(orders, key=lambda o: -o.why["edge"]):
-        if o.usd <= usd:
-            out.append(o)
-            usd -= o.usd
-    return out
-
-
 @dataclass
 class TempBot:
     """One set of rules with its own demo balance."""

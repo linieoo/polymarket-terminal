@@ -43,6 +43,16 @@ class Order:
         return self.bucket.yes if self.yes else self.bucket.no
 
 
+def affordable(orders: list[Order], usd: float) -> list[Order]:
+    """The orders with the largest edge that ``usd`` pays for."""
+    out = []
+    for o in sorted(orders, key=lambda o: -o.why["edge"]):
+        if o.usd <= usd:
+            out.append(o)
+            usd -= o.usd
+    return out
+
+
 class Desk:
     """The paper account of all bots of one service. A bot has bot_id, p (its settings), cash, held (token -> Holding) and buys
     (token -> how many so far, time of the last one). What to do when is up to ``look`` of the service."""
@@ -195,4 +205,4 @@ def read_args(argv: list[str] | None, about: str, out: str, make) -> tuple[argpa
     return args, [make(b, **k) for b, k in kw.items()]
 
 
-__all__ = ["Desk", "Holding", "Order", "read_args"]
+__all__ = ["Desk", "Holding", "Order", "affordable", "read_args"]
