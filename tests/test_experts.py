@@ -175,6 +175,21 @@ def test_when_not_to_follow(tmp_path):
     assert Signals(tmp_path / "signals.jsonl", NOW + 5 * DAY).count == 3 and Signals(tmp_path / "signals.jsonl", NOW + 30 * DAY).count == 0  # long over
 
 
+def test_a_lost_side_is_not_bought(tmp_path):
+    book_of(tmp_path, ACE)
+    w = World()
+    b = ExpertBot.make("e1")
+    p = paper(tmp_path, w, b)
+    w.asks["y7Heist"] = [(0.003, 5000), (0.042, 900)]  # offered for next to nothing: whatever stands behind it is no price to look at
+    w.trades = [row(ACE, "y7Heist", 0.18, ts=NOW)]
+    p.look()
+    assert b.held == {} and rows_of(tmp_path, "fill") == []
+    w.asks["y7Heist"] = [(0.042, 900)]
+    w.now += 15
+    p.look()
+    assert b.held["y7Heist"].shares == pytest.approx(200)
+
+
 def test_selling(tmp_path):
     book_of(tmp_path, ACE)
     w, won = World(), {}

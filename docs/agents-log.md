@@ -522,3 +522,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
   `polysim-experts-record.timer` adds the questions that ended to every wallet's record every three hours. Tests, numbers, doubts: `docs/experts.md`.
 - `desk.py`: the memory of offers that a paper bot has bought already moved there from `twins.py` (`Once`), same rules. Dashboard category "experts", `--steady data/paper-experts` in `polysim-dashboard.service`.
 - Restarted: `polysim-dashboard`, `polysim-twins` (with the fix that no offer is bought twice after a restart). Nothing else.
+
+## 2026-12-27 18:40 UTC · claude · polysim-experts is live, first fix
+
+- Running since 18:27 UTC, 91 MB, 1.3 % of a core. Before that `polysim-experts-record --open` had read what the experts bought in all 2,407 open questions (37 minutes, 55,812 buys). 110 bots run, 217 in all.
+- The first look bought 19 sides at once, up to 24 hours after the expert's buy. These first buys (18:28 UTC) don't count when the bots are judged.
+- One of them was wrong: Serbia's turnout under 30% was offered at 0.3c, a lost side, but the bots looked at the next offer behind it (over 3c). Now a side whose best offer is under the lowest price isn't bought at all.
+- Only `polysim-experts` restarts for it.

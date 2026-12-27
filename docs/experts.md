@@ -89,6 +89,8 @@ Before the first start, or after it stood still for more than two hours: `polysi
 
 ## How to judge
 
+The buys of the first look (27 December, 18:28 UTC, 19 sides at once and one of them by mistake) don't count.
+
 They all follow the same wallets, so they win and lose together. After about 300 finished bets of e1 (two weeks): +4 to +8% on the money is what the past suggests; under zero means that others have closed the gap or that the offers are gone by the time we
 see them. `views-*.jsonl.gz` tells which: compare the price an hour and a day after each signal with the offer at the signal.
 

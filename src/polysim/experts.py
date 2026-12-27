@@ -454,6 +454,9 @@ class ExpertBot(Once):
                 continue
             q, yes = signals.where[token]
             best = max(good, key=lambda s: s.price)
+            there = side_levels(books.get(token), "asks")
+            if not there or there[0][0] < p["cost_min"] - 1e-9:
+                continue  # offered for next to nothing: lost by now, whatever stands behind that offer
             offers = [(price, size) for price, size in self.offers(token, books.get(token)) if p["cost_min"] <= price <= min(best.price + p["worse"], p["cost_max"]) + 1e-9]
             if not offers:
                 continue
