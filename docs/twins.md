@@ -54,6 +54,11 @@ independent questions: the weakest of the four.
 
 So half of the table would be a good result. The paper bots see only offers that are there when they look (every ten seconds), buy each of them once, and are filled a second later on a newly fetched book: that is the real test.
 
+## Resting orders: no
+
+Our own bids X cents under what Kalshi's price says a share is worth, both sides, no fee, filled when a real taker's trade went through our price (`maker3.py`, $20 a side): rain loses at every distance (−6 to −22 %, t down to −4.5), films
+make nothing (−4 to +6 %), gas and ships look good in some settings only (gas +12 to +53 %, ships −5 to +28 %, t 1 to 2, the newer half near zero). Who pays far more than Kalshi's price usually knows something Kalshi doesn't show yet.
+
 ## Do both settle alike?
 
 - **Rain:** both read the National Weather Service's daily climate report of the same stations. 26 of 1,588 results differed, 21 of them in Houston and Chicago until the end of October; since November
@@ -75,5 +80,4 @@ Good: +10 to +20 % on the money and the bids a few minutes after the buys not lo
 
 ## Ideas for later
 
-Resting orders just inside Kalshi's price (in gas, takers who overpaid 2c or more left about $30 a day to the makers; mixed in rain) · Polymarket's own feed instead of a look every ten seconds, if the paper bots miss too much ·
-months of more cities · snow on New Year's Eve · before real money: both exchanges' rules on using their data, and whether linie may trade at all.
+Polymarket's own feed instead of a look every ten seconds, if the paper bots miss too much · months of more cities · snow on New Year's Eve · before real money: both exchanges' rules on using their data, and whether linie may trade at all.
