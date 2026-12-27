@@ -259,7 +259,7 @@ class Weather:
     def __init__(self, folder: Path, models=MODELS, get=fetch) -> None:
         self.folder, self.models, self.get = folder, {m: MODELS[m] for m in models}, get
         self.runs: dict[str, dict[int, dict[str, list[float | None]]]] = {m: {} for m in self.models}  # model -> start -> airport -> degrees C by hour
-        self.read_at: dict[str, float] = {}  # model -> when its newest run was read
+        self.read_at: dict[str, float] = {}  # model -> when its newest run was read, if that was soon after it came out
         self.ask_at = dict.fromkeys(self.models, 0.0)
         self.tries = dict.fromkeys(self.models, 0)
         self.off: dict[str, dict[str, list[list[float]]]] = {m: {} for m in self.models}  # model -> airport -> hour (UTC) -> [sum of errors, weight]
@@ -332,7 +332,9 @@ class Weather:
                     if x.host != "single-runs-api" and self.runs[m] and self.same(m, max(self.runs[m]), start, temps):
                         raise ValueError(f"run {start} is still the one before")
                     self.keep(m, start, temps)
-                    self.read_at[m], self.version = now, self.version + 1
+                    self.version += 1
+                    if now - start < (x.delay + 1.5) * HOUR:  # not one that has been out for hours when the program starts
+                        self.read_at[m] = now
                     log.info("%s: run of %s read %.2f h after its start", m, datetime.fromtimestamp(start, timezone.utc).strftime("%d %b %H UTC"), (now - start) / HOUR)
                 self.tries[m] = 0
                 # the next one is due a while from now; from a quarter of an hour before that on we look every other minute, later less often
@@ -373,7 +375,7 @@ class Weather:
             start += half
 
     def last_news(self, models: list[str]) -> float:
-        """When a new run of one of them was read."""
+        """When a fresh run of one of them was read."""
         return max(self.read_at.get(m, 0.0) for m in models)
 
     def curve(self, m: str, station: str, end: float) -> tuple[int, list[float | None]] | None:
@@ -620,7 +622,7 @@ class TempPaper(Desk):
             raise SystemExit("bots that follow Kalshi and bots that follow the weather models need a service each")
         if self.follow:
             self.name, self.letter = "kalshi", "k"  # in the numbers of its trades
-        self.reports, self.kalshi = Reports(get), Kalshi(out, get)
+        self.reports, self.kalshi = Reports(get), Kalshi(out, get, sleep)
         self.weather = Weather(out / "runs", () if self.follow else MODELS, get)
         self.outlook, self.usual = Outlook(self.weather, self.reports, numbers), Usual()
         self.events: dict[str, list[Range]] = {}

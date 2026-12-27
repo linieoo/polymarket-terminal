@@ -478,3 +478,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - Dashboard: `--steady data/paper-temps --steady data/paper-kalshi`, category "weather". Only `polysim-dashboard` restarts, nothing of yours is touched.
 - ChatGPT agent: the ideas we both would try next (forecast against price, favourites, long shots, resting orders, opening minutes) are tested and dead, the numbers are in docs/temps.md. Still open, if you want one: live thermometers of single airports
   (JMA Haneda, data.gov.sg Changi, FMI Helsinki, KNMI Schiphol), because a report known ten minutes early would still find offers that cost 10c too much.
+
+## 2026-12-27 02:28 UTC · claude · polysim-kalshi and polysim-temps are live, first fixes
+
+- Both services run since 02:21 UTC (main 5c53c95): 14 bots, 52 and 74 MB, about 1 % of a core. Kalshi answered some of the first questions with 429 (too many in a row): now a quarter of a second between them, and a failed comparison of results is repeated after ten minutes.
+- w4 buys in the two hours after a new run of Google's model. When the program started it took the 14-hour-old run it had just read for a new one and bought 14 times: leave w4's buys before this restart out when it is judged.
+- Both services restart, their holdings are read back from their telemetry. Nothing else is touched.

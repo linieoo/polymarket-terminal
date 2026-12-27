@@ -80,7 +80,7 @@ def test_the_distribution_behind_its_prices(mean, spread):
 def test_its_answer_is_moved_by_the_usual_difference(tmp_path):
     (tmp_path / "kalshi.json").write_text(json.dumps({"KXHIGHMIA": {f"2026-12-{d}": x for d, x in zip(range(10, 16), (0.0, 0.0, 0.5, 0.5, 1.0, 1.0))}}))
     w = World(MIDNIGHT)
-    k = Kalshi(tmp_path, w.get)
+    k = Kalshi(tmp_path, w.get, w.sleep)
     k.update(w.now, [("KXHIGHMIA", DAY)])
     mean, spread = k.expects("KMIA", True, DAY, w.now)
     assert mean == pytest.approx((80 - 32) / 1.8 - 0.5, abs=0.07) and spread == pytest.approx(math.hypot(1.5 / 1.8, 0.447), abs=0.07)
@@ -95,10 +95,13 @@ def test_its_answer_is_moved_by_the_usual_difference(tmp_path):
 
 def test_the_difference_is_learned_from_days_that_are_over(tmp_path):
     w = World(MIDNIGHT)
-    k = Kalshi(tmp_path, w.get)
+    k = Kalshi(tmp_path, w.get, w.sleep)
     k.learn(w.now, lambda station, high, day: 27.0 if (station, high, day) == ("KMIA", True, date(2026, 12, 26)) else None)
     assert k.differences["KXHIGHMIA"] == {"2026-12-26": pytest.approx((81 - 32) / 1.8 - 27, abs=0.01)} and k.difference("KXHIGHMIA") is None  # one day is not enough
-    assert Kalshi(tmp_path, w.get).differences["KXHIGHMIA"].keys() == {"2026-12-26"}
+    assert Kalshi(tmp_path, w.get, w.sleep).differences["KXHIGHMIA"].keys() == {"2026-12-26"}
+    w.down, w.now = True, w.now + 7300
+    k.learn(w.now, lambda *a: None)
+    assert k.next_learn == w.now - 18 * 0.25 + 600  # no answer: again in ten minutes, and never in one burst
 
 
 def test_a_bot_that_follows_kalshi(tmp_path):

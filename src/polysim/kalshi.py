@@ -11,6 +11,7 @@ import json
 import logging
 import math
 import re
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
@@ -30,6 +31,7 @@ SERIES = {
     ("KLGA", False): "KXLOWTNYC", ("KMIA", False): "KXLOWTMIA", ("KSEA", False): "KXLOWTSEA",
 }
 FIND_S, LEARN_S, STALE_S = 1800.0, 7200.0, 300.0
+PAUSE_S = 0.25  # before every request: some fifteen in a row were too many for it
 
 log = logging.getLogger("polysim.kalshi")
 
@@ -79,8 +81,8 @@ def fit(strikes: list[Strike], weights: list[float]) -> tuple[float, float]:
 class Kalshi:
     """Its prices for the days that Polymarket asks about, and by how much its results differ from the airports' reports."""
 
-    def __init__(self, folder: Path, get=fetch) -> None:
-        self.path, self.get = folder / "kalshi.json", get
+    def __init__(self, folder: Path, get=fetch, sleep=time.sleep) -> None:
+        self.path, self.get, self.sleep = folder / "kalshi.json", get, sleep
         self.strikes: dict[tuple[str, date], list[Strike]] = {}  # series, day -> coldest first
         self.quotes: dict[str, tuple[float, float]] = {}  # ticker -> bid and offer for Yes
         self.asked: dict[tuple[str, date], float] = {}  # when they were read
@@ -90,6 +92,7 @@ class Kalshi:
         self.differences: dict[str, dict[str, float]] = json.loads(self.path.read_text()) if self.path.exists() else {}
 
     def markets(self, **query) -> list[dict]:
+        self.sleep(PAUSE_S)
         return self.get(f"{API}/markets?{urlencode(query)}").get("markets") or []
 
     def note(self, m: dict, now: float) -> None:
@@ -142,6 +145,7 @@ class Kalshi:
                         known[str(d)] = round((float(m["expiration_value"]) - 32) / 1.8 - x, 2)
             except (OSError, ValueError, KeyError, TypeError) as e:
                 log.warning("%s: %s %s", series, type(e).__name__, str(e)[:160])
+                self.next_learn = now + 600
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.differences, separators=(",", ":")))
         tmp.replace(self.path)

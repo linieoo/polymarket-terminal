@@ -104,6 +104,7 @@ def test_runs_are_read_once_and_kept(tmp_path):
     f.update(w.now, reports)
     asked = len(w.asked)
     assert {m: sorted(x) for m, x in f.runs.items()} == {"ifs": [DAY0], "icon": [DAY0]}
+    assert f.last_news(["ifs"]) == w.now and f.last_news(["icon"]) == 0  # that one has been out for more than an hour and a half
     start, temps_ = f.curve("ifs", "EGLC", DAY0 + 48 * HOUR)
     assert start == DAY0 and temps_[5] == 10.0 and f.curve("ifs", "EGLC", DAY0 + 85 * HOUR) is None
     w.now += 60
