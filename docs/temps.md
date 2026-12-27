@@ -40,3 +40,25 @@ About 50 wallets win week after week. They come in three kinds:
 - Lows: the favourite is 7 to 13c too cheap measured at the middle, but the spread is 24 to 40c. On real offers all simple rules (favourite, long shot, warmer or colder side, fading a move) lose about the spread.
 - Whole events were never offered under a dollar for more than seconds (0.01 % of the time).
 - The market's own mean is off by 0.84 °C 36 hours before the day, 0.71 °C at noon before, 0.66 °C at midnight, 0.62 °C at 8 in the morning, 0.52 °C at 11. That is the number to beat.
+
+## Our own forecast against the market
+
+Nine weather models (ECMWF's IFS and AIFS, ICON, UKMO, GFS, ARPEGE, GEM, JMA and for American airports the NBM), read run by run from 5 November to 26 December
+exactly as they could have been read at every hour, each corrected by how far off it usually is at that airport at that hour of the day, mixed with weights from earlier days,
+plus the day's reports so far (`curve.py`, `day.py`; the scored days are 23 November to 26 December). Mean error in °C, ours and the market's own on the same markets:
+
+| | 24 h before the day | 12 h before | midnight | 6 in the morning | 10 in the morning |
+|---|---|---|---|---|---|
+| highs: ours / market | 0.96 / 0.76 | 0.89 / 0.70 | 0.86 / 0.65 | 0.76 / 0.60 | 0.71 / 0.56 |
+| lows: ours / market | 0.88 / 0.89 | 0.94 / 0.86 | 0.79 / 0.85 | | |
+
+- **Highs: the market is 20 to 25 % more exact than nine public models together.** Next to its price our forecast has no weight at all. This is a market of professionals.
+- **Lows: as exact as the market, but no money in it.** Mixing both chances foresees the results clearly better than either (log score 1.53 to 1.47 in the evening before), yet on the real offers of 18 to
+  26 December what looks 3 to 10c too cheap loses 7 to 15c a share: spreads are 20 to 40c, and where an offer looks cheap to us its owner usually knows better.
+- **Learning on which kinds of days the models are wrong** (clouds, wind, moisture, the day's range, the last runs' changes, airport by airport, `mosfit.py`) makes the forecast 6 % (highs) to 11 % (lows) more exact.
+  Next to the market's price it is still worth nothing for the highs, and the lows still lose on real offers.
+- **Fast trades on a new run:** prices start to follow about 5 hours after a run's start and need 3 to 7 hours. The move that is still to come when we can read the run is real, but 0.1 °C at most: nothing left after the spread.
+- The airports' own forecasts (TAF, 18 airports name the day's highest and lowest temperature) are a quarter less exact than our mix and add 1 to 2 %.
+- The shape of the book alone (bids and offers of the eleven ranges, no forecast) foresees nothing that can be bought.
+- Lows bought in the first twelve hours of the market made 6.6c a share in one test and lost 2.7c when the bots' own code replayed the same days every half hour: luck.
+- When a report rules a range out, two thirds of the money that is still bid for it is gone before aviationweather.gov shows the report, 60 to 180 seconds after its time stamp. All racers together make about $300 a day in that gap.

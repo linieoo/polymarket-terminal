@@ -371,6 +371,10 @@ class Weather:
             tmp.replace(self.folder / "errors.json")
             start += half
 
+    def last_news(self, models: list[str]) -> float:
+        """When a new run of one of them was read."""
+        return max(self.read_at.get(m, 0.0) for m in models)
+
     def curve(self, m: str, station: str, end: float) -> tuple[int, list[float | None]] | None:
         """(start, corrected degrees C at every hour from it on) of the model's newest run that reaches ``end``."""
         for start in sorted(self.runs[m], reverse=True):
@@ -416,7 +420,7 @@ class View:
 class Outlook:
     """From the corrected forecasts and the day's reports to a View. Every number in it (temps.json) was fitted on the
     forecasts and reports of October to December 2026, none of them on prices, except ``pool``: how much our chances count
-    next to the market's own."""
+    next to the market's own. Google's old runs can't be had, so for a forecast with it that is a guess ("google high")."""
 
     def __init__(self, weather: Weather, reports: Reports, numbers: dict | None = None) -> None:
         self.weather, self.reports = weather, reports
@@ -484,10 +488,10 @@ class Outlook:
         i = min(int(x), len(values) - 2)
         return values[i] + (values[i + 1] - values[i]) * (x - i)
 
-    def pooled(self, ours: list[float], middles: list[float], high: bool, h: float, trust: float = 1.0) -> list[float]:
+    def pooled(self, ours: list[float], middles: list[float], high: bool, h: float, trust: float = 1.0, google: bool = False) -> list[float]:
         """Our chances and the market's own, multiplied with the weights that would have forecast best at this hour of the
         day. ``trust``: our share of the weight as a multiple of that."""
-        a, b = next((a, b) for upto, a, b in self.n["pool"]["high" if high else "low"] if h < upto)
+        a, b = next((a, b) for upto, a, b in self.n["pool"][("google " if google else "") + ("high" if high else "low")] if h < upto)
         ours_share = min(a / (a + b) * trust, 1.0)
         a, b = (a + b) * ours_share, (a + b) * (1 - ours_share)
         total = sum(middles)
@@ -535,7 +539,8 @@ class TempBot:
         "max_buys": 1.0,  # of one side of one range
         "rebuy_h": 6.0,  # hours between two of them
         "wait_min": 0.0,  # it must have been cheap enough for this long
-        "news_h": 0.0,  # buys only in this many hours after one of the big models' new runs (0: always)
+        "news_h": 0.0,  # buys only in this many hours after one of these models' new runs has been read (0: always)
+        "news": "google,ifs,aifs,icon,gfs",
         "exit_edge": -1.0,  # sell when the bid less the fee is this much over the fair price (-1: hold to the end)
         "exit_h": 0.0,  # sell at the best bid this many hours after the buy (0: hold to the end)
     }
@@ -593,7 +598,6 @@ class TempBot:
 
 # ------------------------------------------------------------------ service
 DISCOVER_S, REPORTS_S, SETTLE_S, VALUES_S, VIEWS_S = 1800.0, 60.0, 600.0, 600.0, 1800.0
-BIG = ("ifs", "aifs", "icon", "gfs", "google")  # the models whose new runs move prices
 
 
 class TempPaper(Desk):
@@ -631,7 +635,6 @@ class TempPaper(Desk):
         live = {k: v for k, v in self.events.items() if now < v[0].end and (views_due or k in held or any(b.looks_at(v[0], now) for b in self.bots.values()))}
         books = fetch_books([t for v in live.values() for r in v for t in (r.yes, r.no)], self.get)
         now = self.clock()
-        fresh = max((self.weather.read_at.get(m, 0.0) for m in BIG), default=0.0)
         buys, todo, rows = {b: [] for b in self.bots}, [], []
         for slug, ranges in live.items():
             r, h = ranges[0], (now - ranges[0].start) / HOUR
@@ -644,10 +647,10 @@ class TempPaper(Desk):
                 if g not in views:
                     views[g] = v = self.outlook.view(r, now, g)
                     views[g] = v and (v, v.chances(ranges))
-                if not views[g] or not 0.5 < sum(middles) < 3:
+                if not views[g] or sum(middles) <= 0:
                     continue
-                fair = self.outlook.pooled(views[g][1], middles, r.high, h, b.p["trust"])
-                if b.looks_at(r, now) and (not b.p["news_h"] or now - fresh <= b.p["news_h"] * HOUR):
+                fair = self.outlook.pooled(views[g][1], middles, r.high, h, b.p["trust"], g > 0)
+                if b.looks_at(r, now) and (not b.p["news_h"] or now - self.weather.last_news(b.p["news"].split(",")) <= b.p["news_h"] * HOUR):
                     buys[b.bot_id] += b.wants(now, ranges, fair, books, sure)
                 todo += [(b, o) for o in b.exits(now, ranges, fair, books, sure)]
             if views_due:  # for later tests: the tested mix, Google's model alone, and the market
@@ -671,9 +674,10 @@ class TempPaper(Desk):
 
 
 def middle(bid: float | None, ask: float | None) -> float:
-    """The market's own price of a range: between bid and ask, but close to the bid when hardly anybody offers it."""
-    bid, ask = bid or 0.0, 1.0 if ask is None else ask
-    return bid + 0.02 if ask - bid > 0.3 else (bid + ask) / 2
+    """The market's own price of a range: a quarter of the way from the bid to the offer. In the wide books of the lows that
+    foresaw the results best of six ways to read a book, next to our own chances; in the narrow ones of the highs all are alike."""
+    bid = bid or 0.0
+    return bid + ((1.0 if ask is None else ask) - bid) / 4
 
 
 def main(argv: list[str] | None = None) -> None:

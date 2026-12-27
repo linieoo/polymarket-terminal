@@ -16,7 +16,7 @@ SOURCE = "https://aviationweather.gov/api/data/metar?ids=EGLC&format=raw&date=20
 NAMES = ["5°C or below"] + [f"{n}°C" for n in range(6, 15)] + ["15°C or higher"]
 NUMBERS = {"weights": {k: [{"ifs": 0.5, "icon": 0.5}] * 4 for k in ("world", "us")}, "echo": [0.0, 1.0, 3.0, 0.0, 0.0],
            "rest": {k: {"shift": [0.0] * 59, "sd": [1.0] * 59, "spread": [0.0] * 59} for k in ("high", "low")},
-           "pool": {k: [[99, 1.0, 0.0]] for k in ("high", "low")}}
+           "pool": {k: [[99, 1.0, 0.0]] for k in ("high", "low", "google high", "google low")}}
 
 
 def event(names=NAMES, slug="highest-temperature-in-london-on-december-27-2026", source=SOURCE):
@@ -224,11 +224,12 @@ def test_limits_of_a_bot():
 
 
 def test_our_chances_and_the_market_s_are_multiplied():
-    o = Outlook(None, None, NUMBERS | {"pool": {"high": [[0, 0.5, 0.5], [99, 0.0, 1.0]], "low": [[99, 1, 1]]}})
+    o = Outlook(None, None, NUMBERS | {"pool": {"high": [[0, 0.5, 0.5], [99, 0.0, 1.0]], "google high": [[99, 1.0, 0.0]]}})
     p = o.pooled([0.9, 0.1, 0.0], [0.5, 0.5, 0.1], True, -5)
     assert p == pytest.approx([0.75, 0.25, 0.0]) and o.pooled([0.9, 0.1], [0.5, 0.5], True, 5) == [0.5, 0.5]
     assert o.pooled([0.9, 0.1], [0.5, 0.5], True, -5, trust=2) == pytest.approx([0.9, 0.1])
+    assert o.pooled([0.9, 0.1], [0.5, 0.5], True, 5, google=True) == pytest.approx([0.9, 0.1])
 
 
-def test_middle_of_a_range_nobody_offers():
-    assert middle(0.04, 0.06) == pytest.approx(0.05) and middle(0.01, None) == pytest.approx(0.03) and middle(None, 0.02) == pytest.approx(0.01)
+def test_the_price_of_a_range_in_a_wide_book():
+    assert middle(0.05, 0.09) == pytest.approx(0.06) and middle(0.2, None) == pytest.approx(0.4) and middle(None, 0.02) == pytest.approx(0.005)
