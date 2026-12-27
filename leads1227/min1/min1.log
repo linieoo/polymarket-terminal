@@ -1,0 +1,24 @@
+15:06:40 a raw trade: {"proxy_wallet": "0x41bbcd438218f64f81fb5b75ab1b601e85cd53d1", "side": "SELL", "token_id": "471077938313790658796580813407846914176842428914517416087752549218354462721", "condition_id": "0x010a9ee3dcca9cc662ea9ff9f7f43b6cc8000000000000000000000000000000", "size": 9.31, "price": 0.999, "timestamp": 1797632434, "title": "Counter-Strike: WBT Academy vs SAW (BO3) - Roman Imperium Cup Playoffs", "slug": "cs2-wbta-saw2-2026-12-18", "icon": "https://polymarket-upload.s3.us-east-2.amazonaws.com/counter-strike-image-16c415c538.png", "event_slug": "cs2-wbta-saw2-2026-12-18", "outcome": "SAW", "outcome_index": 1, "name": "dweebygrouse7369", "pseudonym": "Ancient-Technique-Brink", "bio": "", "profile_im
+15:07:28 Kalshi 100 events 200 requests
+15:07:54 Polymarket 100 events 281 requests
+15:08:19 Kalshi 200 events 400 requests
+15:09:08 Polymarket 200 events 557 requests
+15:11:52 Polymarket 300 events 1432 requests
+15:13:03 Polymarket 400 events 1706 requests
+15:14:21 Polymarket 500 events 1984 requests
+15:14:57 Kalshi 300 events 1963 requests
+15:15:44 Polymarket 600 events 2265 requests
+15:15:47 Kalshi 400 events 2163 requests
+15:16:38 Kalshi 500 events 2363 requests
+15:17:02 Polymarket 700 events 2540 requests
+15:17:29 Kalshi 600 events 2563 requests
+15:18:20 Polymarket 800 events 2820 requests
+15:18:20 Kalshi 700 events 2763 requests
+15:19:13 Kalshi 800 events 2963 requests
+15:19:34 Polymarket 900 events 3106 requests
+15:20:04 Kalshi 900 events 3163 requests
+15:20:51 Polymarket 1000 events 3390 requests
+15:20:58 Kalshi 1000 events 3365 requests
+15:21:13 DONE Polymarket 1035 events 3488 requests 0 bad
+15:21:15 DONE Kalshi 1035 events 3435 requests 0 bad
+15:21:15 ALL DONE {'poly.jsonl.gz': 8419072, 'kalshi.jsonl.gz': 5085953}
