@@ -35,6 +35,8 @@ Server: `wxkal*.py` read its public results and prices (events and candles by th
 - `kalpnl.py KIND w a c half [without] [h0,h1] [new|old] [extra cost] [late steps] [max ksp]`: any rule on the recorded offers (new) or on the price history plus half the usual spread (old). a = weight of fresh moves, c = of the lasting gap.
 - `replaykal.py OUTDIR [step s] [Kalshi late s] < kalshi.env` and `repk.py OUTDIR`: the bots' real code on 17 to 26 December, results by bot, day and side.
 - `kalexit2.py` (selling), `kalmaker.py` (resting orders), `kalstart.py OUT.json` (the differences the bots start with), `mkenv.py` (the ten bots' settings), `mkw.py` (the four model bots').
+- `leadpic.py`: both prices around a jump of Kalshi's, and where the results end; `taperun.py`: the 62 days in dollars by day (the two charts of linie's doc).
+- `deploy1227.sh` (what was done on the server), `kalfirst.py [HOURS] [BUYS]` (how the k and w bots are doing, read only).
 - `start/`: `kalshi.json` for `data/paper-kalshi/` and `errors.json` for `data/paper-temps/runs/` on the first start.
 
 ## Last winter's forecasts
