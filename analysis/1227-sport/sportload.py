@@ -1,0 +1,14 @@
+"""Tables from what sportfetch.py wrote.   sportload.py DIR   -> DIR/T.pkl (buys), DIR/G.pkl (events), DIR/M.pkl (markets)"""
+import glob, gzip, io, json, sys
+from pathlib import Path
+import numpy as np, pandas as pd, zstandard
+D = Path(sys.argv[1]); un = lambda p: zstandard.ZstdDecompressor().decompress(Path(p).read_bytes(), max_output_size=1 << 31)
+E = [json.loads(x) for x in gzip.open(D / "events.jsonl.gz")]; S = json.loads((D / "state.json").read_text())
+G = pd.DataFrame([dict(slug=e["slug"], title=e["title"], tags=" ".join(e["tags"]), game=e["game"], start=e["start"] or min((m[8] for m in e["m"] if m[8]), default=0), end=e["end"], done=e["done"], over=e["over"], v=e["v"], nm=len(e["m"])) for e in E]); G["first"] = G.slug.str.split("-").str[0]
+M = pd.DataFrame([dict(ev=i, mk=j, name=m[0], a=m[2][0], b=m[2][1], pa=m[3][0] if m[3] else np.nan, pb=m[3][1] if m[3] else np.nan, closed=m[4], v=m[5], rate=m[6], kind=m[7], gs=m[8]) for i, e in enumerate(E) for j, m in enumerate(e["m"])])
+tok = {t: (i, j, y) for i, e in enumerate(E) for j, m in enumerate(e["m"]) for y, t in enumerate(m[1])}; f = D / "tokens.txt"; K = (f.read_text() if f.exists() else un(D / "tokens.txt.zst").decode()).split(); K = np.array([tok.get(t, (-1, -1, -1)) for t in K], dtype="int32")
+T = pd.concat([pd.read_csv(io.BytesIO(un(p)), header=None, names=["dt", "ev", "tok", "c", "sh", "w"], dtype={"dt": "int32", "ev": "int32", "tok": "int32", "c": "float32", "sh": "float32", "w": "int32"}) for p in sorted(glob.glob(str(D / "buys-*.txt.zst")))], ignore_index=True)
+T["ts"] = S["prev"] + T.dt[::-1].cumsum()[::-1].shift(-1, fill_value=0).astype("int64"); bad = K[T.tok.to_numpy()]; print("tokens not in our list:", int((bad[:, 0] < 0).sum()), "| event differs:", int((bad[:, 0] != T.ev).sum())); T["mk"], T["side"] = bad[:, 1].astype("int16"), bad[:, 2].astype("int8"); T = T[bad[:, 0] == T.ev].drop(columns=["dt"])
+m = M.set_index(["ev", "mk"]); k = pd.MultiIndex.from_arrays([T.ev, T.mk]); x = m[["pa", "pb", "closed", "rate"]].reindex(k); pay = np.where(T.side == 0, x.pa, x.pb); T["won"] = np.where((x.closed.to_numpy() > 0), pay, np.nan).astype("float32"); T["rate"] = x.rate.to_numpy().astype("float32"); T["done"] = x.closed.to_numpy(); T["start"] = G.start.reindex(T.ev).to_numpy(); T["game"] = G.game.reindex(T.ev).to_numpy().astype("int8"); T["usd"] = T.c * T.sh
+T = T.sort_values("ts", kind="stable").reset_index(drop=True); T.to_pickle(D / "T.pkl"); G.to_pickle(D / "G.pkl"); M.to_pickle(D / "M.pkl")
+g = T[T.game == 1]; print(len(T), "buys,", len(g), "before games,", T.w.nunique(), "wallets,", g.ev.nunique(), "games,", pd.to_datetime(T.ts.min(), unit="s"), "to", pd.to_datetime(T.ts.max(), unit="s"), "| results known", round(g.won.notna().mean(), 3), "| halves", round((g.won.between(.01, .99)).mean(), 4))
