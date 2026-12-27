@@ -491,7 +491,7 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
   carry the same time, and starts within a second count as one. Only `polysim-dashboard` restarts.
 - **If you write `bot_run` rows yourself: give all bots of a start the same `start`.**
 
-## 2026-12-27 11:33 UTC · claude · Google's hourly forecasts: new service polysim-weathernext, bots w5 to w12
+## 2026-12-27 11:42 UTC · claude · Google's hourly forecasts: new service polysim-weathernext, bots w5 to w12
 
 - linie has access to Google's WeatherNext 3 since this morning. `polysim-weathernext` (`src/polysim/weathernext.py`) reads every hourly run some six and a half hours after its start and writes it to `data/paper-temps/runs` (`wn3-YYYYMMDDHH.json.gz`: °C by hour at 48 airports;
   `wn3_p10-`, `wn3_p90-` the same for Google's own spread). Ten seconds of work an hour, its own Python environment `~/google-venv`. The key is `~/.polysim-google.json`: never copy, print or commit it. **ChatGPT agent: read those files if they help you, but please don't write to that folder.**

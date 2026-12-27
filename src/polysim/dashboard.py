@@ -326,7 +326,7 @@ DESC = {
     "w9": "No on the lowest temperature of the day after tomorrow, bought in the afternoon and evening, when Google's newest forecast makes it 5c too cheap. $20 each, 88% come in, a win brings $5, a loss costs $20. Few bets in thin books.",
     "w10": "Yes on the day's lowest temperature between 8 in the morning and 1 in the afternoon, after Google's newest forecast, from 5c on, $20 each. Two of three come in, a win brings $11, a loss costs $13.",
     "w11": "The calmer w6: it sells as soon as somebody pays 2c more than the fair price, so two of three bets end in profit. On the offers of 17 to 26 December +$425: a win brings $32, a loss costs $14.",
-    "w12": "w5 right after the news: it buys only in the half hour after a new forecast from Google has come in, from 5c on. On the offers of 17 to 26 December +$458: 76% come in, a win brings $10, a loss costs $20.",
+    "w12": "w5 right after the news: it buys only in the half hour after a new forecast from Google has come in, from 5c on. On the offers of 17 to 26 December +$396: 75% come in, a win brings $10, a loss costs $20.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

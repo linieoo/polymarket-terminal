@@ -120,7 +120,7 @@ What the bots' own code did with the recorded offers of 17 to 26 December and Go
 | w9 | lows, No, 36 to 24 hours before the day, from 5c | 47 | 88 % | $5 / $20 | +$65 (+8 %) |
 | w10 | lows, Yes, 8 to 13 h, from 5c | 78 | 64 % | $11 / $13 | +$146 (+12 %) |
 | w11 | w6, sold as soon as somebody pays 2c more than the fair price | 150 | 68 % | $32 / $14 | +$425 (+15 %) |
-| w12 | w5 from 5c on, but only in the half hour after a new run has come in | 199 | 76 % | $10 / $20 | +$458 (+13 %) |
+| w12 | w5 from 5c on, but only in the half hour after a new run has come in | 200 | 75 % | $10 / $20 | +$396 (+12 %) |
 
 w11 and w12 are the best of eight variants tried on these same days, so their numbers flatter most. The other six were up too: w5 sold early +5 %, w6 only after new runs +9 %, up to three buys a range +13 % (No) and +14 % (Yes), from 4c on +5 % and +9 %.
 
@@ -128,6 +128,8 @@ w1 to w4 are older: rules written before we had Google's old runs, with a mix of
 (`from_h=99`) and only hold what they have.
 
 w5 to w12 need the hourly runs. If the newest one is more than ten hours old (usual: 6 to 8.5), they wait: Open-Meteo's copy is no replacement.
+
+The first five of these days brought next to nothing (w5 −$3, w6 +$61, w8 −$97), the last five nearly all of it.
 
 **How to judge them:** look on 10 January. Expect a third to a half of the nine days' result: +3 to +6 % of the money for w5 and w6 together, some 80 bets a day for all eight. Under zero after 300 bets of w5 and w6 means that the others have closed the gap.
 
