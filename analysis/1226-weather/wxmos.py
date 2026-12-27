@@ -2,7 +2,7 @@
 (on the server, in ~/polymarket-terminal)
 wxmos.py OUT reports              all reports from Iowa's archive (outside the US it files half of the routine ones as special: tell them apart by their minute): OUT/rep-ICAO.json.gz = [[time, temperature (tenths C), dew point (C), wind from, wind (kt), clouds (0..8)], ...]
 wxmos.py OUT probe                which models and variables the archive of earlier runs has, one airport, ten days
-wxmos.py OUT forecasts MODEL...   OUT/MODEL-ICAO.json.gz = {"t0": first hour, "v": {variable: [every hour]}}; waits so that no more than RATE calls an hour are used; resumes"""
+wxmos.py OUT forecasts MODEL...   OUT/MODEL-ICAO-FIRSTDAY.json.gz = {"t0": first hour, "v": {variable: [every hour]}}; waits so that no more than RATE calls an hour are used; resumes"""
 import csv, gzip, io, json, re, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -11,7 +11,7 @@ A, B = "2025-10-01", "2026-12-26"
 PREV = "https://previous-runs-api.open-meteo.com/v1/forecast"; IEM = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 VARS = [f"{v}_previous_day1" for v in ("temperature_2m", "dew_point_2m", "cloud_cover", "wind_speed_10m", "wind_direction_10m", "pressure_msl", "precipitation", "shortwave_radiation")] + ["temperature_2m_previous_day2", "temperature_2m"]
 def say(*a): print(f"{datetime.now(timezone.utc):%H:%M:%S}", *a, flush=True)
-def get(url, params, timeout=180, raw=False):
+def get(url, params, timeout=240, raw=False):
     r = urllib.request.Request(url + "?" + urllib.parse.urlencode(params, safe=",:", doseq=True), headers={"User-Agent": "polysim-side/1", "Accept-Encoding": "gzip"})
     with urllib.request.urlopen(r, timeout=timeout) as q:
         b = q.read(); b = gzip.decompress(b) if q.headers.get("Content-Encoding") == "gzip" else b
@@ -62,18 +62,24 @@ elif sys.argv[2] == "probe":
             except Exception as e: say(m, a, why(e))
             time.sleep(.5)
 else:
-    days = (datetime.fromisoformat(B) - datetime.fromisoformat(A)).days + 1; cost = days / 14; wait = 3600 * cost / RATE; say("one airport costs", round(cost, 1), "calls: every", round(wait), "s one")
-    for m in sys.argv[3:]:
-        for s in S:
-            p = OUT / f"{m}-{s}.json.gz"
-            if p.exists(): continue
-            for k in range(8):
-                t = time.time()
-                try:
-                    h = fetch(m, s); v = {n: [None if x is None else round(x, 1) for x in h[n]] for n in VARS if any(x is not None for x in h.get(n) or [])}
-                    p.write_bytes(gzip.compress(json.dumps({"t0": h["time"][0], "v": v}, separators=(",", ":")).encode())); say(m, s, {n.replace("_previous_day", "~"): round(sum(x is not None for x in q) / len(q), 2) for n, q in v.items()} if s in list(S)[:2] else "ok"); time.sleep(max(1, wait - (time.time() - t))); break
-                except urllib.error.HTTPError as e:
-                    c = e.code; say(m, s, why(e)); time.sleep(900 if c == 429 else 30)
-                    if c == 400: break
-                except Exception as e: say(m, s, why(e)); time.sleep(30)
+    # short pieces, the winter first: one long request takes minutes and then blocks the next ("too many concurrent requests")
+    few = [f"{v}_previous_day1" for v in ("temperature_2m", "dew_point_2m", "cloud_cover", "wind_speed_10m", "wind_direction_10m")] + VARS[-2:]
+    for a, b in (("2026-09-01", B), ("2025-10-01", "2025-12-31"), ("2026-01-01", "2026-03-31"), ("2026-04-01", "2026-08-31")):
+        cost = ((datetime.fromisoformat(b) - datetime.fromisoformat(a)).days + 1) / 14; wait = 3600 * cost / RATE; say(a, b, "costs", round(cost, 1), "calls an airport: at most one every", round(wait), "s")
+        for m in sys.argv[3:]:
+            t0, n = time.time(), 0
+            for s in S:
+                p = OUT / f"{m}-{s}-{a}.json.gz"
+                if p.exists(): continue
+                for k in range(12):
+                    t = time.time()
+                    try:
+                        h = fetch(m, s, a, b, VARS if m == "icon_seamless" else few); v = {n_: [None if x is None else round(x, 1) for x in q] for n_, q in h.items() if n_ != "time" and any(x is not None for x in q)}
+                        p.write_bytes(gzip.compress(json.dumps({"t0": h["time"][0], "v": v}, separators=(",", ":")).encode())); n += 1; time.sleep(max(.5, wait - (time.time() - t))); break
+                    except urllib.error.HTTPError as e:
+                        x = why(e); say(m, s, a, x)
+                        if e.code == 400: break
+                        time.sleep(3600 - time.time() % 3600 + 5 if "ourly" in x else 7200 if "aily" in x else 65 if "inutely" in x else 25)
+                    except Exception as e: say(m, s, a, why(e)); time.sleep(20)
+            say(m, a, n, "airports in", round(time.time() - t0), "s")
 say("done")
