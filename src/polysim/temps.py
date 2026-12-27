@@ -528,8 +528,11 @@ class TempBot:
         "sides": "yes,no",
         "without": "",  # airports it leaves out, e.g. KLGA,KORD
         "kalshi": 0.0,  # 1: our chances are what Kalshi's prices say (US cities), not a weather forecast
+        "lasting": 1.0,  # ... how much a gap between the two counts that has been there for hours (0: only Kalshi's fresh moves)
+        "wide": 0.2,  # ... and only while the spreads of its six ranges add up to no more than this: before that its prices were worth nothing
         "from_h": -36.0,  # buys from this local hour of the day (0 is midnight at its start) ...
         "to_h": 0.0,  # ... to this one
+        "pause_h": "",  # ... but not in these hours, e.g. 5-9
         "trust": 1.0,  # weight of our own chances next to the market's price, as a multiple of the tested one (0: the market's alone)
         "google": 0.0,  # share of Google's model in our forecast
         "edge_min": 0.05,  # fair price less ask and fee, per share
@@ -560,7 +563,8 @@ class TempBot:
         return self.p["exit_edge"] > -1 or self.p["exit_h"] > 0
 
     def looks_at(self, r: Range, now: float) -> bool:
-        return (("high" if r.high else "low") in self.p["kinds"].split(",") and self.p["from_h"] <= (now - r.start) / HOUR < self.p["to_h"]
+        h, pause = (now - r.start) / HOUR, [float(x) for x in self.p["pause_h"].split("-")] if self.p["pause_h"] else (0.0, 0.0)
+        return (("high" if r.high else "low") in self.p["kinds"].split(",") and self.p["from_h"] <= h < self.p["to_h"] and not pause[0] <= h < pause[1]
                 and r.station not in self.p["without"].split(",") and (not self.p["kalshi"] or (r.station, r.high) in SERIES))
 
     def wants(self, now: float, ranges: list[Range], fair: list[float], books: dict[str, Book], sure: bool = True) -> list[Order]:
@@ -614,9 +618,11 @@ class TempPaper(Desk):
         self.follow = any(b.p["kalshi"] for b in bots)
         if self.follow and not all(b.p["kalshi"] for b in bots):
             raise SystemExit("bots that follow Kalshi and bots that follow the weather models need a service each")
+        if self.follow:
+            self.name, self.letter = "kalshi", "k"  # in the numbers of its trades
         self.reports, self.kalshi = Reports(get), Kalshi(out, get)
         self.weather = Weather(out / "runs", () if self.follow else MODELS, get)
-        self.outlook = Outlook(self.weather, self.reports, numbers)
+        self.outlook, self.usual = Outlook(self.weather, self.reports, numbers), Usual()
         self.events: dict[str, list[Range]] = {}
         self.next_discover = self.next_reports = self.next_settle = self.next_values = self.next_views = 0.0
         super().__init__(out, bots, delay_s, get, results, clock, sleep)
@@ -667,7 +673,10 @@ class TempPaper(Desk):
             tops = [[next(iter(side_levels(books.get(x.yes), side)), (None, 0.0))[0] for side in ("bids", "asks")] for x in ranges]
             middles = [middle(bid, ask) for bid, ask in tops]
             sure = h < 0 or not self.reports.overdue(r.station, now)
-            views = {}
+            views, usual, wide = {}, None, 0.0
+            if self.follow and (v := self.followed(r, now)):
+                usual = self.usual.gap(slug, now, v.chances(ranges), tops)
+                wide = self.kalshi.width(r.station, r.high, place_day(r))
             for b in self.bots.values():
                 g = b.p["google"]
                 if g not in views:
@@ -675,8 +684,10 @@ class TempPaper(Desk):
                     views[g] = v and (v, v.chances(ranges))
                 if not views[g] or sum(middles) <= 0:
                     continue
+                if self.follow and (wide > b.p["wide"] + 1e-9 or b.p["lasting"] != 1 and usual is None):
+                    continue
                 if self.follow:
-                    fair = between(views[g][1], tops, min(b.p["trust"] / 2, 1.0))
+                    fair = between(views[g][1], tops, min(b.p["trust"] / 2, 1.0), usual and [x * (1 - b.p["lasting"]) for x in usual])
                 else:
                     fair = self.outlook.pooled(views[g][1], middles, r.high, h, b.p["trust"], g > 0)
                 if b.looks_at(r, now) and (not b.p["news_h"] or now - self.weather.last_news(b.p["news"].split(",")) <= b.p["news_h"] * HOUR):
@@ -709,14 +720,39 @@ def place_day(r: Range) -> date:
     return datetime.fromtimestamp(r.start + DAY / 2, timezone.utc).date()
 
 
-def between(ours: list[float], tops: list[list[float | None]], share: float) -> list[float]:
+def odds(p: float) -> float:
+    """The logarithm of the odds."""
+    p = min(max(p, 0.004), 0.996)
+    return math.log(p / (1 - p))
+
+
+def between(ours: list[float], tops: list[list[float | None]], share: float, off: list[float] | None = None) -> list[float]:
     """Chances between ours and the middle of Polymarket's own bid and offer, on the scale of the odds: ``share`` of the way to
-    ours. Half the way was best on the prices of 25 October to 26 December."""
+    ours. ``off``: how much of each gap is left out, because it has always been there."""
     out = []
-    for f, (bid, ask) in zip(ours, tops):
-        x, m = (min(max(v, 0.004), 0.996) for v in (f, ((bid or 0.0) + (1.0 if ask is None else ask)) / 2))
-        out.append(1 / (1 + math.exp(-share * math.log(x / (1 - x)) - (1 - share) * math.log(m / (1 - m)))))
+    for i, (f, (bid, ask)) in enumerate(zip(ours, tops)):
+        m = odds(((bid or 0.0) + (1.0 if ask is None else ask)) / 2)
+        out.append(1 / (1 + math.exp(-m - share * (odds(f) - m - (off[i] if off else 0.0)))))
     return out
+
+
+class Usual:
+    """The usual gap between our chances of an event's ranges and Polymarket's prices, on the scale of the odds: a running
+    mean with a half-life of two hours."""
+
+    HALF_S, FIRST_S = 7200.0, 1800.0
+
+    def __init__(self) -> None:
+        self.seen: dict[str, tuple] = {}  # event -> times of the first and the last look, the last look's gaps, weight, weighted sums
+
+    def gap(self, event: str, now: float, ours: list[float], tops: list[list[float | None]]) -> list[float] | None:
+        """The mean up to now, without what this look shows (None in the first half hour)."""
+        new = [odds(f) - odds(((bid or 0.0) + (1.0 if ask is None else ask)) / 2) for f, (bid, ask) in zip(ours, tops)]
+        first, last, gaps, weight, sums = self.seen.get(event, (now, now, new, 0.0, [0.0] * len(new)))
+        f = 0.5 ** ((now - last) / self.HALF_S)
+        weight, sums = weight * f + 1 - f, [x * f + g * (1 - f) for x, g in zip(sums, gaps)]
+        self.seen[event] = first, now, new, weight, sums
+        return [x / weight for x in sums] if now - first >= self.FIRST_S else None
 
 
 def middle(bid: float | None, ask: float | None) -> float:

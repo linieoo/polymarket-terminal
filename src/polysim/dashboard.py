@@ -299,6 +299,24 @@ DESC = {
           "the fair price for half an hour. On Musk's past markets +49% on the money, about $190 a week.",
     "t10": "t9 on Donald Trump's posts. On past markets +48%, about $70 a week.",
     "t11": "t9 with up to four buys of $10 in the same bucket, twelve hours apart: more money at work.",
+    "k1": "Follows Kalshi, the larger exchange for US weather: its prices for the day's highest temperature run 10 to 60 minutes ahead of Polymarket's. Every 20 seconds it turns them into a price for each range, goes half of the way "
+          "from Polymarket's price to that one, and buys Yes or No for $20 when the offer is 4c cheaper. Eight cities where both read the same thermometer, held to the end. On real trades of 62 days: Yes +4c a share (+27% of the money), "
+          "No +2c (+3%), the first two weeks down. Played through the last nine days: +$1,228, half of the bets come in, a win brings $34, a loss costs $19.",
+    "k2": "k1 that counts only Kalshi's fresh moves of the last hours: a gap between the two prices that has always been there is ignored. No buys from 5 to 9 in the morning. The only one of the two rules that was up in the old "
+          "days and in the new ones with every setting tried. Last nine days: +$1,028, 55% of the bets come in, a win brings $25, a loss costs $18.",
+    "k3": "k2 for the big moves only: from 7c on, $50 a bet. Last nine days: +$1,633, 54% come in, a win brings $50, a loss costs $38.",
+    "k4": "The moonshots of k1: Yes shares for 20c at most, $10 each. Four of five are lost, a hit brings about $86. Last nine days: +$591.",
+    "k5": "k1 for the day's lowest temperature in six cities, only Yes, until 5 in the morning. Thin books and few bets, but up in all four parts of the test.",
+    "k6": "The calm one: k1 that sells as soon as somebody pays 3c more than the fair price. Last nine days: +$897 with half of k1's swings, 54% of the bets won, a win brings $22, a loss costs $14.",
+    "k7": "k1 from 7c on with $50: fewer and bigger bets. Last nine days: +$1,094, half come in, a win brings $66, a loss costs $41.",
+    "k8": "k2 in New York, Chicago and Dallas, where Kalshi reads another thermometer than Polymarket. Good on the older days, zero in the last nine: here to see which is true.",
+    "k9": "k1 during the day only, from 9 in the morning to 5 in the afternoon, when the thermometer decides. Last nine days: +$821, 56% come in, a win brings $24, a loss costs $19.",
+    "k10": "k1 and k2 mixed: Kalshi's fresh moves count most, old gaps a little. Last nine days: +$854, 51% come in.",
+    "w1": "The lowest temperature of tomorrow in 48 cities, after ten weather models with Google's new one counting most. Buys Yes or No that is 8c under its price, for $20, held to the end. Does what one of the best real "
+          "wallets does (+17% in nine weeks, most likely with the same model). An open test: old forecasts of Google's model can't be had, and with the other models alone this loses.",
+    "w2": "Moonshots after Google's weather model: Yes on the day's highest temperature between 8 and noon at the place, for 35c at most, $10 each. The real wallet that does this made +24%. An open test like w1.",
+    "w3": "No on the day's highest temperature between 8 and noon at the place, after Google's weather model. The real wallet that does this made +10 to 12%. An open test like w1.",
+    "w4": "Buys tomorrow's highest temperature only in the two hours after a new run of Google's model, four times a day. An open test like w1.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",

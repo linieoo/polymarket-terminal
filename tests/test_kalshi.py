@@ -8,7 +8,7 @@ from datetime import date, datetime, timezone
 import pytest
 
 from polysim.kalshi import Kalshi, Strike, day_of, fit, normal
-from polysim.temps import HOUR, Range, TempBot, TempPaper, between, read_event
+from polysim.temps import HOUR, TempBot, TempPaper, Usual, between
 
 utc = lambda *a: int(datetime(*a, tzinfo=timezone.utc).timestamp())
 DAY = date(2026, 12, 27)
@@ -16,17 +16,17 @@ MIDNIGHT = utc(2026, 12, 27, 5)  # in Miami
 ENDS = [(None, 75), (75, 76), (77, 78), (79, 80), (81, 82), (82, None)]  # as Kalshi writes them: below 75, 75 to 76, ..., above 82
 
 
-def market(i, lo, hi, chance=None, day="26DEC27", value=""):
+def market(i, lo, hi, chance=None, day="26DEC27", value="", half=0.01):
     kind = "less" if lo is None else "greater" if hi is None else "between"
     return {"ticker": f"KXHIGHMIA-{day}-{i}", "event_ticker": f"KXHIGHMIA-{day}", "strike_type": kind, "floor_strike": lo, "cap_strike": hi, "expiration_value": value,
-            **({} if chance is None else {"yes_bid_dollars": f"{max(chance - 0.01, 0):.4f}", "yes_ask_dollars": f"{min(chance + 0.01, 1):.4f}"})}
+            **({} if chance is None else {"yes_bid_dollars": f"{max(chance - half, 0):.4f}", "yes_ask_dollars": f"{min(chance + half, 1):.4f}"})}
 
 
 class World:
     """Kalshi's and Polymarket's markets of one day in Miami, with a clock."""
 
     def __init__(self, now, mean=80.0, spread=1.5):
-        self.now, self.mean, self.spread, self.down, self.asked = now, mean, spread, False, []
+        self.now, self.mean, self.spread, self.half, self.down, self.asked = now, mean, spread, 0.01, False, []
         self.yes = [0.01, 0.01, 0.02, 0.05, 0.12, 0.20, 0.30, 0.20, 0.06, 0.02, 0.01]
 
     def clock(self):
@@ -48,7 +48,7 @@ class World:
                 return {"markets": []}
             if "status=settled" in url:
                 return {"markets": [market(i, *e, day="26DEC26", value="81.00") for i, e in enumerate(ENDS)]}
-            return {"markets": [market(i, *e, chance=c) for i, (e, c) in enumerate(zip(ENDS, self.chances()))]}
+            return {"markets": [market(i, *e, chance=c, half=self.half) for i, (e, c) in enumerate(zip(ENDS, self.chances()))]}
         if url.endswith("/books"):
             mid = lambda t: self.yes[int(t[1:])] if t[0] == "y" else 1 - self.yes[int(t[1:])]
             return [{"asset_id": t, "bids": [{"price": f"{mid(t) - 0.005:.3f}", "size": "500"}], "asks": [{"price": f"{mid(t) + 0.005:.3f}", "size": "500"}]}
@@ -110,12 +110,50 @@ def test_a_bot_that_follows_kalshi(tmp_path):
     # Kalshi expects 80 F, 79.3 F by the airport's reports: 78 to 79 F costs 20.5c and is worth more, 76 to 77 F costs 30.5c and is worth less
     bought = {x.bucket.name: x.yes for x in bot.held.values()}
     assert bought["78°F to 79°F"] is True and bought["76°F to 77°F"] is False and {x.bucket.station for x in bot.held.values()} == {"KMIA"}
-    assert (tmp_path / "views-20261227.jsonl.gz").exists() and "days on Kalshi" in p.status()
+    assert (tmp_path / "views-20261227.jsonl.gz").exists() and "days on Kalshi" in p.status() and '"trade_id":"k-1"' in (tmp_path / "telemetry.jsonl").read_text().replace(" ", "")
     with pytest.raises(SystemExit):
         TempPaper(tmp_path, [bot, TempBot.make("w1")], get=w.get, clock=w.clock, sleep=w.sleep, numbers={})
+
+
+def test_no_bets_on_a_wide_book_or_in_the_pause(tmp_path):
+    (tmp_path / "kalshi.json").write_text(json.dumps({"KXHIGHMIA": {f"2026-12-{d}": 0.4 for d in range(10, 20)}}))
+    w = World(MIDNIGHT + 5.5 * HOUR)
+    w.half = 0.04
+    rules = dict(kalshi=1, kinds="high", from_h=-14, to_h=13, edge_min=0.04)
+    bots = [TempBot.make("k1", **rules), TempBot.make("k2", **rules, wide=0.6), TempBot.make("k3", **rules, wide=0.6, pause_h="5-9")]
+    p = TempPaper(tmp_path, bots, get=w.get, results=lambda due: {}, clock=w.clock, sleep=w.sleep, numbers={})
+    p.look()
+    assert p.kalshi.width("KMIA", True, DAY) == pytest.approx(0.44, abs=0.05) and p.kalshi.width("KMIA", False, DAY) == 0
+    assert [bool(b.held) for b in bots] == [False, True, False]
+    w.half, w.now = 0.01, MIDNIGHT + 9.5 * HOUR
+    p.look()
+    assert all(b.held for b in bots)
 
 
 def test_halfway_on_the_odds_scale():
     assert between([0.5], [[0.19, 0.21]], 0.0) == pytest.approx([0.2]) and between([0.5], [[0.19, 0.21]], 1.0) == pytest.approx([0.5])
     assert between([0.5], [[0.19, 0.21]], 0.5) == pytest.approx([1 / 3]) and between([0.0], [[None, None]], 0.5)[0] < 0.07
-    assert Range.__name__ == "Range" and read_event({"slug": "x"}) == []
+    assert between([0.5], [[0.19, 0.21]], 0.5, [math.log(4)]) == pytest.approx([0.2])  # the gap has always been there
+
+
+def test_the_usual_gap():
+    u, tops = Usual(), [[0.19, 0.21]]
+    assert u.gap("e", 0, [0.5], tops) is None and u.gap("e", 1000, [0.5], tops) is None
+    assert u.gap("e", 1800, [0.8], tops) == pytest.approx([math.log(4)])  # what it was until now, not what it is
+    # two hours later the new gap counts as much as the 30 minutes before would have in a day of it: weights 1/2 and (1 - 0.5 ** 0.25) / 2
+    old, new = (1 - 0.5 ** 0.25) / 2, 0.5
+    assert u.gap("e", 9000, [0.8], tops) == pytest.approx([(old * math.log(4) + new * math.log(16)) / (old + new)])
+
+
+def test_a_bot_that_only_wants_fresh_moves(tmp_path):
+    (tmp_path / "kalshi.json").write_text(json.dumps({"KXHIGHMIA": {f"2026-12-{d}": 0.4 for d in range(10, 20)}}))
+    w = World(MIDNIGHT - 5 * HOUR)
+    bot = TempBot.make("k2", kalshi=1, kinds="high", from_h=-14, to_h=13, edge_min=0.04, lasting=0)
+    p = TempPaper(tmp_path, [bot], get=w.get, results=lambda due: {}, clock=w.clock, sleep=w.sleep, numbers={})
+    for _ in range(4):
+        p.look()
+        w.now += 900
+    assert not bot.held  # the two have disagreed all the time
+    w.mean = 83.0
+    p.look()
+    assert bot.held and all(x.yes == (x.bucket.lo is not None and x.bucket.lo >= 80) for x in bot.held.values())  # it gets warmer

@@ -154,6 +154,10 @@ class Kalshi:
         mean = sum(x) / len(x)
         return mean, min(max(math.sqrt(sum((v - mean) ** 2 for v in x) / (len(x) - 1)), 0.25), 1.6)
 
+    def width(self, station: str, high: bool, day: date) -> float:
+        """The spreads of all its ranges of a day together, in dollars: usually 0.08, far more in a market's first hours."""
+        return sum(ask - bid for bid, ask in (self.quotes[s.ticker] for s in self.strikes.get((SERIES.get((station, high)), day), ())))
+
     def expects(self, station: str, high: bool, day: date, now: float) -> tuple[float, float] | None:
         """What its prices say about the highest (lowest) of the airport's reports of the day: mean and spread, degrees C."""
         key = SERIES.get((station, high)), day

@@ -1,7 +1,11 @@
 # Temperature markets: the highest and lowest temperature of a day
 
-`polysim-temps` (`src/polysim/temps.py`), bots `w…`, written on 26 December 2026 at linie's wish ("cook real hard on weather bots … build
-multiple strategies and look where it leads us"). The other agent's weather services (`polysim-wx-*`, `src/polysim/weather/`) are separate and untouched.
+`polysim-temps` (`src/polysim/temps.py`, `src/polysim/kalshi.py`), written on 26 December 2026 at linie's wish ("cook real hard on weather bots … build
+multiple strategies and look where it leads us"). Two services run it: `polysim-kalshi` with the bots `k…`, which follow Kalshi's prices, and `polysim-temps` with the bots `w…`,
+which follow weather models. The other agent's weather services (`polysim-wx-*`, `src/polysim/weather/`) are separate and untouched.
+
+**In short:** on Polymarket alone nothing simple earns money in the temperature markets, and public weather models are worse than its prices. One lead held up: for US cities the prices of Kalshi, a far larger
+exchange, run 10 to 60 minutes ahead of Polymarket's. Ten bots follow them (since 27 December, on paper). Four more test Google's new weather model, which the best real wallets most likely use.
 
 ## The markets
 
@@ -13,6 +17,64 @@ highs and 98.9 % of the lows. Hong Kong goes by its observatory and is left out.
 
 - Takers pay `0.01 × p × (1 − p)` a share, makers nothing. Smallest order 5 shares, prices in whole cents, no liquidity rewards.
 - Highs: $0.7 to 1.2 million a day, spread 4c, $70 to $300 within 3c of the best offer. Lows: $55,000 to $95,000 a day, spread 24 to 40c, about $20.
+
+## The lead: Kalshi's prices run ahead
+
+Kalshi asks for the same days in 11 US cities (highs) and 7 (lows), in six ranges of 2 °F. Its result is the day's climate report, which counts every minute, so its highs end 0.2 to 0.4 °C above the airport's hourly reports and its
+lows below. That difference is known day by day for every city (`kalshi.json`, learned on). A bell curve fitted to Kalshi's six prices, moved by the difference and widened by its scatter, gives a chance for each of Polymarket's eleven ranges.
+Kalshi's public prices need no account. New York, Chicago and Dallas are read from **another thermometer** there (Central Park, Midway, DFW) than here (LaGuardia, O'Hare, Love Field), the other eight cities from the same one.
+
+- Minute by minute over 62 days (25 October to 26 December): what Kalshi moved in the last half hour, Polymarket makes up by 26 % in the next half hour, 28 % in an hour, 39 % in two (t about 4). Kalshi doesn't follow Polymarket.
+- A gap that has been there for hours isn't closed soon, but Kalshi's side of it is right more often: next to Polymarket's price the gap has a weight of 0.3 (t 2.6) in the eight cities. In the other three only fresh moves count.
+
+Two rules, both on the scale of the odds, each range priced by itself (making the eleven chances add up to 1 turns old offers into false bargains):
+
+1. **level** (`lasting=1`): fair price half way between Polymarket's middle and Kalshi's chance;
+2. **fresh** (`lasting=0`): the same, less the usual gap of the last hours (a running mean with a half-life of two hours; one to four are all alike).
+
+Per share after fees, one bet a range and side, held to the end, 11 hours before the day until 1 in the afternoon. "Old" are 25 October to 16 December, on **real trades** for the level rule and on the price history with
+half the usual spread added for the fresh one; "new" are the real offers recorded from 17 to 26 December:
+
+| | old, Yes | old, No | new, Yes | new, No |
+|---|---|---|---|---|
+| level, from 4c | +4.0c (518 bets with the new days, t 2.5, +27 % of the money) | +2.1c (843, t 1.9, +3 %) | +9.8c (100, t 2.3) | +6.2c (122, t 2.0) |
+| level, from 7c | +4.9c (251, +37 %) | +3.6c (487, t 2.3, +9 %) | +12.8c (43) | +8.5c (75) |
+| fresh, from 4c | +3.1c | +3.2c | +8.3c (t 2.2) | +5.4c |
+| fresh, bolder, from 7c | +4.9c (115) | +6.3c (144, t 1.8) | +8.5c (66, t 2.2) | +6.4c (76) |
+
+- **Not proven.** The values of t are around 2 to 3, the first two weeks (25 October to 9 November) lost 3.5c a share, and the last nine days were kinder than the seven weeks before.
+- By price: Yes for 12 to 20c earned most (+66 %), under 6c nothing. By hour: 17 to 11 hours before the day nothing (Kalshi's own book is still wide), 5 to 9 in the morning a loss with both rules, before and after that good.
+  When Kalshi's six spreads add up to more than 20c the bets on highs earn nothing (`wide`; the lows' books are wider and stand 50c).
+- **Speed:** bought five minutes later, half of the gain is gone on the new days. The bots look every 20 seconds.
+- Holding to the end beats selling after 15 minutes to 4 hours. Selling as soon as somebody pays the fair price keeps about 60 % of the profit with much smaller swings.
+- New York, Chicago, Dallas: the level rule loses, the fresh one made +8.6c (Yes) and +2.8c (No) on the old days and nothing on the new ones. Dallas lost on both sides.
+- Lows without New York: only Yes, +7.8c a share (106 bets, t 1.9), up in all four periods; No is zero or worse. Few bets, thin books.
+- Resting orders priced after Kalshi: zero before the day, a loss during it.
+
+### The bots `k1` to `k10` (`deploy/vps/kalshi.env.example`)
+
+What the bots' own code did with the recorded offers of 17 to 26 December (sizes assumed: 150 shares at the best offer, 40 in the lows):
+
+| bot | rule | bets | came in | a win / a loss | result |
+|---|---|---|---|---|---|
+| k1 | level, from 4c, $20 | 175 | 49 % | $34 / $19 | +$1,228 (+37 %) |
+| k2 | fresh, from 4c, $20 | 182 | 55 % | $25 / $18 | +$1,028 (+30 %) |
+| k3 | fresh, bolder, from 7c, $50 | 170 | 54 % | $50 / $38 | +$1,633 (+23 %) |
+| k4 | level, Yes up to 20c, $10 (moonshots) | 61 | 20 % | $86 / $9 | +$591 (+108 %) |
+| k5 | level, lows, Yes until 5 in the morning, Kalshi's spreads up to 50c together | 14 | 64 % | $26 / $11 | +$180 on $162 |
+| k6 | k1 that sells at 3c over the fair price (the calm one) | 179 | 54 % | $22 / $14 | +$897 (+26 %) |
+| k7 | level, from 7c, $50 | 88 | 50 % | $66 / $41 | +$1,094 (+29 %) |
+| k8 | fresh, New York, Chicago, Dallas | 79 | 54 % | $15 / $17 | +$18 (+1 %) |
+| k9 | level, 9 in the morning to 5 in the afternoon, from 5c | 158 | 56 % | $24 / $19 | +$821 (+27 %) |
+| k10 | mostly fresh, a little level, from 4c | 211 | 51 % | $26 / $19 | +$854 (+21 %) |
+
+They are ten looks at one idea, not ten ideas: a good or bad week will show in most of them at once. **How to judge them:** after two weeks (about 10 January) the level and the fresh rule have some 300 bets each. Expect a third of the result of the
+nine days, +2 to +4c a share. Under zero after 300 bets, or a bid five minutes after the buy that is below the price paid on average, means the lead is gone (`why.edge` and the views in `data/paper-kalshi` tell).
+
+### The bots `w1` to `w4` (`deploy/vps/temps.env.example`)
+
+An open test of Google's WeatherNext 3 (next section): old runs of it can't be had for free, so nothing could be tested beforehand, and without it our forecast loses. w1 bets on tomorrow's lows, w2 on Yes and w3 on No for highs between 8 and noon at the place (the three
+things the best operator does), w4 buys tomorrow's highs in the two hours after a new run. The runs we can read for free come four times a day, 9.7 hours after their start; Google itself hands out hourly runs after 7.2 hours. That needs an approved Google account (WeatherNext Data Request Form).
 
 ## Who wins there
 
@@ -55,8 +117,8 @@ plus the day's reports so far (`curve.py`, `day.py`; the scored days are 23 Nove
 - **Highs: the market is 20 to 25 % more exact than nine public models together.** Next to its price our forecast has no weight at all. This is a market of professionals.
 - **Lows: as exact as the market, but no money in it.** Mixing both chances foresees the results clearly better than either (log score 1.53 to 1.47 in the evening before), yet on the real offers of 18 to
   26 December what looks 3 to 10c too cheap loses 7 to 15c a share: spreads are 20 to 40c, and where an offer looks cheap to us its owner usually knows better.
-- **Learning on which kinds of days the models are wrong** (clouds, wind, moisture, the day's range, the last runs' changes, airport by airport, `mosfit.py`) makes the forecast 6 % (highs) to 11 % (lows) more exact.
-  Next to the market's price it is still worth nothing for the highs, and the lows still lose on real offers.
+- **Learning on which kinds of days the models are wrong** (clouds, wind, moisture, the day's range, the last runs' changes, airport by airport), with last winter's forecasts too, makes the forecast 17 % more exact.
+  Next to the market's price it is still worth nothing: on real offers its bets lose 8 to 14c a share. Since the middle of December its weight next to the price is even negative (highs in the US −0.24, t −2.4): prices stay away from the public models, and are right to.
 - **Fast trades on a new run:** prices start to follow about 5 hours after a run's start and need 3 to 7 hours. The move that is still to come when we can read the run is real, but 0.1 °C at most: nothing left after the spread.
 - The airports' own forecasts (TAF, 18 airports name the day's highest and lowest temperature) are a quarter less exact than our mix and add 1 to 2 %.
 - The shape of the book alone (bids and offers of the eleven ranges, no forecast) foresees nothing that can be bought.
