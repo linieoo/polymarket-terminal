@@ -40,6 +40,8 @@ The next points come from earlier runs with nearly the same skill (kept by kind 
 - **Speed doesn't matter much:** the same from one second to an hour after them, still +10% from the second hour on. So do cheaper offers: whoever misses the first and takes the next one a minute later still makes +10.9%.
 - **An expert on the other side** halves the result, two turn it into a loss.
 - **Their sales** say nothing, large buys (over $200) say less than small ones.
+- **By the price we pay** (held; behind it the same after just anybody): 10 to 20c +56% (-2%), 20 to 35c +31% (+5%), 35 to 50c +21% (+5%), 50 to 65c +10% (+5%), 65 to 80c +6% (+2%), over 80c +3% (+1%), under 10c nothing. A bot that
+  only buys at 10 to 50c makes three times as much on the money (+33%), but with $1,000 not more dollars (+$21 a day at $20 a bet, worst fall $417), so there is none; e7 (up to 30c) watches that end.
 - **By kind:** economy +12.6%, charts +22%, politics +22%, AI and app rankings +9.6%, TV +8.3%, world +6.9%, mentions +6.6%, tweets +6.4%, elections +4.1%, films -0.5%.
 - **Not one lucky hit:** without the 20 best questions +8.7%, without the five best wallets +10.3%, without the 20 best +5.9%.
 
@@ -92,4 +94,4 @@ see them. `views-*.jsonl.gz` tells which: compare the price an hour and a day af
 
 ## Before real money
 
-Some experts may know things others may not trade on, copying a public trade is allowed; our own eligibility and the place the orders come from must be right. The offers are small: $17 a bet on average at $20, $36 at $50, $62 at $100.
+Some experts may know things that aren't public. We only see their public trades, but whether following them is fine with real money has to be checked first, like our own eligibility and the place the orders come from. The offers are small: $17 a bet on average at $20, $36 at $50, $62 at $100.
