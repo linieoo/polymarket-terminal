@@ -12,7 +12,7 @@ What came out is in `docs/temps.md` on main (bots `k…`, service `polysim-kalsh
 | `wxleaders.py` | the public leaderboard's weather wallets |
 | `wxruns.py OUT FROM TO CALLS` | single runs of nine models (00 and 12 UTC, 1 October to 26 December) at 48 airports; stops at CALLS calls an hour |
 | `wxprobe.py`, `wxlive.py` | how long after its start each model's run can be read |
-| `wxwn3.py` | records Google's WeatherNext 3 (with its percentiles) from now on: old runs can't be fetched |
+| `wxwn3.py` | recorded the free copy of Google's WeatherNext 3 from 26 December on; `polysim-weathernext` has replaced it |
 | `wxdepth.py` | one picture of all order books, for the size on offer |
 
 ## The study (`study/`, run from one folder with the unpacked data in `raw/`)
@@ -42,3 +42,15 @@ Server: `wxkal*.py` read its public results and prices (events and candles by th
 ## Last winter's forecasts
 
 `mosdata.py`, `mosfit2.py`, `moseval.py`, `stackday.py`: our forecast learned on last winter too (17 % more exact), `taketape.py`, `tapelow.py`: its bets on real trades (they lose). `ownlogit.py`: its weight next to the price, day by day (negative since the middle of December).
+
+## Google's hourly forecasts (27 December, the second lead)
+
+What came out: `docs/temps.md` on main, "The second lead", bots w5 to w12. All 2,165 runs since 28 September are on audit-data, `weather1226/wn3` (`wn3-mean.npz`, `late.csv` = when each run was really in the storage; `wn3-spread.npz` = Google's own 10th and 90th percentile).
+
+- `wn3pack.py` (server) packs the runs, `gruns.py` reads them, `gcurve.py` + `gday.py` (or `gview.py OUT` at any minute) turn them into a view of every event as the bots would have had it, `gbook.py`, `gtape.py` put prices and real trades beside it. `gall.sh` runs the whole first pass.
+- `gscore.py`, `gpool.py`, `gstale.py`: what the forecast adds to the price, in log score. `g3.py`, `g3f.py`: the price made of three parts (newest run, market, runs of 3 to 8 hours before), weights always from other weeks. `glag.py`, `wn3avg.py`, `wn3older.py`: one run or a mean of several?
+- Money: `gcomp.py` (real trades, assumed offers before 17 December, recorded offers since), `gquote.py`, `greal.py`, `gloo.py`, `g3bets.py`, `gsum.py`, `gpnl.py FILE` (whole rules, dollars a day), `gstress.py` (other limits, wider spreads, later buys), `gplacebo.py`, `gwhere.py`, `gsince.py`.
+- `gom.py` (the free copy is worthless), `gmaker.py` (resting orders lose), `gwho.py` (do the best wallets follow Google?), `greact.py` (how fast prices follow a run), `gfix.py` (corrections by airport), `gkal.py` (Kalshi and Google together in US cities).
+- `gexport.py OUT`: the numbers of the bots ("google" in temps.json, `errors_wn3.json`, `habits.json`). `replayg.py FIRST LAST STEP ARGS NUMBERS OUT`: the bots' real code with the runs as they came in, `greplay.py OUT`: what it earned. `gcheck.py`: the bots see what the study saw. `w5.env`, `w5b.env`: the variants tried.
+- `deploy1227b.sh` with `start/errors_wn3.json`, `start/habits.json`: what was done on the server.
+
