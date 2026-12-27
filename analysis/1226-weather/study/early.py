@@ -1,13 +1,27 @@
-"""the first hours of a market (two days ahead), pooled chances on real offers: by day, side, edge, a later fill.  early.py kind h0 h1"""
-import sys,io,contextlib
-kind_,H0,H1=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); sys.argv=["x",kind_]
-with contextlib.redirect_stdout(io.StringIO()): exec(open("lowmoney.py").read().split('if __name__')[0])
-h0,h1=H0,H1; b5,a5,_=sim2.quotes(D.ev.values,(D.tau.values+660).astype("int64")); b5=np.nan_to_num(b5); a5=np.where(np.isfinite(a5),a5,1.)
-def bets5(p,e,sides=(1,0),lo=.02,hi=.96,cap=.02):
-    g0=((D.h>=h0)&(D.h<h1)).values; L=[]
-    for yes in sides:
-        c=a if yes else 1-b; c5=a5 if yes else 1-b5; pr=p if yes else 1-p; g=(pr-c-fee(c)>=e)&(c>lo)&(c<hi)&g0[:,None]&(c5<=c+cap); i,j=np.where(g); L.append(pd.DataFrame(dict(ev=D.ev.values[i],mk=j,yes=yes,h=D.h.values[i],c=c5[g],p=pr[g],won=(W[i]==j)==bool(yes),d=d[i],st=D.st.values[i])))
-    L=pd.concat(L).sort_values("h",kind="stable").drop_duplicates(["ev","mk","yes"]); L["e"]=L.won-L.c-fee(L.c); L["r"]=L.e/L.c; return L
-for k in ("bid+ask/4+ours","apart","ours alone"):
-    for e in (.03,.05,.08,.12): print(f"{kind_} {h0}..{h1} {k:15s} {e:.2f} | {say(bets(P[k],e,h0,h1))} | ten minutes later {say(bets5(P[k],e))} | Yes {say(bets(P[k],e,h0,h1,(1,)))} | No {say(bets(P[k],e,h0,h1,(0,)))}")
-L=bets5(P["bid+ask/4+ours"],.05); print(L.groupby("d").agg(n=("e","size"),c=("c","mean"),won=("won","mean"),cents=("e","sum")).round(2).T.to_string()); S=L.groupby("st").agg(n=("e","size"),cents=("e","sum")); print(S.sort_values("cents").round(2).T.to_string()); print(L.groupby(pd.cut(L.h,[-37,-34,-31,-28,-24])).agg(n=("e","size"),c=("c","mean"),won=("won","mean"),e=("e","mean")).round(3).T.to_string()); print(L.groupby(pd.cut(L.c,[0,.1,.2,.4,.6,.8,1])).agg(n=("e","size"),c=("c","mean"),p=("p","mean"),won=("won","mean"),e=("e","mean")).round(3).T.to_string())
+"""what is an airport's reading worth N minutes before its report is made?  Ranges ruled out by a report: what was still bid for them; ranges that become the leader: what were they offered at?"""
+from base import *
+from scipy.stats import norm
+E=events(); meta=pd.read_pickle("meta.pkl").set_index("ev"); B=pd.read_pickle("booksq.pkl"); M=pd.read_pickle("live_metar.pkl"); M=M[M.typ=="METAR"]
+bk=(B.ev.values.astype("int64")*16+B.mk.values)*(1<<34)+B.t.values; bb=B.bid.values; ba=B.ask.values
+def book(ev,mk,t):
+    i=np.searchsorted(bk,(ev*16+mk)*(1<<34)+int(t),side="right")-1
+    return (0.,1.) if i<0 or bk[i]>>34!=ev*16+mk else (bb[i],ba[i])
+G={s:g for s,g in M.groupby("st")}; out=[]; LAG=(60,45,30,20,15,10,5,2,0)
+for ev,r in meta.iterrows():
+    if r.date<dt.date(2026,12,18) or r.st not in G or r.w<0: continue
+    e=E[ev]; g=G[r.st]; g=g[(g.t>=r.t0)&(g.t<r.t1)]
+    if len(g)<4: continue
+    ext=None; hi=r.kind=="high"
+    for q in g.itertuples():
+        v=float(value(q.v,r.unit)); old=ext; ext=v if ext is None else (max(ext,v) if hi else min(ext,v))
+        if old is None or ext==old: continue
+        for mk,(lo,h,_) in enumerate(e["b"]):
+            was=(old<=h) if hi else (old>=lo); dead=(ext>h) if hi else (ext<lo)
+            if was and dead: out.append((ev,mk,r.city,r.kind,(q.t-r.t0)/3600,q.t,old,ext,r.date,*[book(ev,mk,q.t-60*x)[0] for x in LAG],mk==r.w))
+K=pd.DataFrame(out,columns=["ev","mk","city","kind","h","t","old","ext","date",*[f"b{x}" for x in LAG],"won"]); K.to_pickle("early.pkl"); d=K.date.nunique()
+print(len(K),"ranges ruled out,",d,"days,",K.won.sum(),"won all the same")
+K=K[~K.won]
+for kd in ("high","lowe"):
+    k=K[K.kind==kd]; print(kd,len(k),"a day %.0f"%(len(k)/d))
+    for x in LAG:
+        b=k[f"b{x}"]; g=b-.01*b*(1-b); ok=(b>=.03); sh=20/np.maximum(1-b,.02); print(f"  {x:3d} min before: mean bid {100*b.mean():.1f}c, with a bid of 3c or more: {ok.sum()/d:.0f} a day, their mean bid {100*b[ok].mean():.1f}c, $ a day at $20 each: {(g*sh)[ok].sum()/d:.0f}")

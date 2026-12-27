@@ -13,6 +13,7 @@ What came out is in `docs/temps.md` on main (bots `k…`, service `polysim-kalsh
 | `wxruns.py OUT FROM TO CALLS` | single runs of nine models (00 and 12 UTC, 1 October to 26 December) at 48 airports; stops at CALLS calls an hour |
 | `wxprobe.py`, `wxlive.py` | how long after its start each model's run can be read |
 | `wxwn3.py` | recorded the free copy of Google's WeatherNext 3 from 26 December on; `polysim-weathernext` has replaced it |
+| `wxtherm.py kalshi\|past\|probe` | thermometers that show the temperature before the official report: Kalshi's weather index (one-minute readings of the US airports), Japan, Finland, Singapore, Munich; `probe` measures how late every live source is |
 | `wxdepth.py` | one picture of all order books, for the size on offer |
 
 ## The study (`study/`, run from one folder with the unpacked data in `raw/`)
