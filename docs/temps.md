@@ -177,6 +177,23 @@ About 50 wallets win week after week. They come in three kinds:
 - Whole events were never offered under a dollar for more than seconds (0.01 % of the time).
 - The market's own mean is off by 0.84 °C 36 hours before the day, 0.71 °C at noon before, 0.66 °C at midnight, 0.62 °C at 8 in the morning, 0.52 °C at 11. That is the number to beat.
 
+## Airport thermometers: a report known before it is made (27 December, not used)
+
+Between two official reports the airports' own thermometers go on. Who reads them knows the next report better than the price does.
+
+- **What it would be worth.** With the next report known exactly ten minutes before its time, the highs' rule (8c under our price, $20 a bet, 8 AM to 8 PM local, 48 airports) makes +$782 a day on the recorded offers of 18 to 26 December (+44 %, up on all nine days),
+  and against the real trades of 12 November to 16 December $810 a day (34 of 35 days up). With the reports everybody has it loses $59 a day on the same recorded offers, and a report known one minute after its time is worth nothing any more. Lows: a fifth of it.
+- **Who has readings in time, free and without an account:** Kalshi's own weather index for New York, Chicago, Miami, Houston and Dallas (`/live_data/weather/{city}`, every minute, 2 to 3 minutes late, whole °C, also for past days), Helsinki (FMI, every ten minutes, under 8 late),
+  Tokyo (JMA, 7 late), Singapore (data.gov.sg, 3 late). Too late: Germany (32 minutes), Poland (40), Israel (22), the US weather service (20). Only with a login or paid: South Korea, France, Spain, the Netherlands, New Zealand. None found: Taipei, Cape Town, Kuala Lumpur, Guangzhou, Istanbul, Ankara,
+  Lucknow, and just there the early report is worth most ($25 to $50 a day each).
+- **A reading is not the report.** Eight minutes before a US report the last one is off by 1.00 °C, Google's curve on top of it by 0.69 °C (right to the °F in 38 %), with the thermometer 0.44 °C (54 %). Reports elsewhere come every half hour in whole degrees: 0.46 °C, with the thermometer 0.39 °C.
+- **What the real readings earn** at the five US airports, a day at $20 a bet: 35 older days (real trades) from 8c +$12 instead of +$4 without them (an exact early report: +$36), from 12c +$26 instead of +$5 (+$49); 17 to 26 December +$24 instead of +$32, and +$45 instead of +$29. The view gets better by
+  1.7 thousandths (t 0.8) and 5 (t 0.9). In nine days alone all eight airports made $68 a day, which the older days didn't confirm. Too little and too uncertain for a bot.
+- **How fast others are.** The last buy at 5c or more in a range that a report rules out comes 66 seconds after the report's time in Warsaw, Munich, Istanbul and Ankara, 4.1 minutes after it in Madrid, 84 seconds *before* it in Wellington, 2 to 5 minutes before it in São Paulo, Panama, Amsterdam and Jeddah: the report is out then,
+  and within seconds nothing is left. 71 wallets that hit the next report again and again (45 % of their buys instead of 7 %) made $206 a day together.
+
+The readings of past days can be fetched at any time (`wxtherm.py` on analysis-data), so this test can be repeated on new recorded days without a bot.
+
 ## Our own forecast against the market
 
 Nine weather models (ECMWF's IFS and AIFS, ICON, UKMO, GFS, ARPEGE, GEM, JMA and for American airports the NBM), read run by run from 5 November to 26 December
