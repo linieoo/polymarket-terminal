@@ -13,6 +13,8 @@ dependencies = [
 dev = ["pytest>=8"]
 # Live trading only: the official SDK. Not needed for paper trading.
 live = ["polymarket-client>=0.23"]
+# Only polysim-weathernext, which fetches Google's weather forecasts for the temperature bots, in a venv of its own
+weathernext = ["zarr>=3", "obstore>=0.8", "numpy>=2"]
 
 [project.scripts]
 polysim-record = "polysim.recorder:main"
@@ -36,6 +38,7 @@ polysim-slow = "polysim.slow:main"
 polysim-rewards = "polysim.rewards:main"
 polysim-tweets = "polysim.tweets:main"
 polysim-temps = "polysim.temps:main"
+polysim-weathernext = "polysim.weathernext:main"
 polysim-pack = "polysim.pack:main"
 polysim-wallets = "polysim.wallets:main"
 polysim-fillalign = "polysim.fillalign:main"
