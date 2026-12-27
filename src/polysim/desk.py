@@ -1,5 +1,5 @@
-"""What the paper services for events with many ranges share (tweets.py, temps.py): orders filled on a newly fetched book,
-holdings and cash that live in one telemetry file and survive restarts, results, and the loop around it all."""
+"""What the paper services for events with many ranges share (tweets.py, temps.py, twins.py, experts.py): orders filled on a newly
+fetched book, holdings and cash that live in one telemetry file and survive restarts, results, and the loop around it all."""
 
 from __future__ import annotations
 
@@ -41,6 +41,30 @@ class Order:
     @property
     def token(self) -> str:
         return self.bucket.yes if self.yes else self.bucket.no
+
+
+@dataclass
+class Once:
+    """A bot that buys each real offer only once: a paper trade leaves the offer where it is, so it has to remember what it took."""
+
+    had: dict[str, dict[float, float]] = field(default_factory=dict, kw_only=True)  # token -> price -> shares it has bought of what is offered there
+
+    def offers(self, token: str, book: Book | None) -> list[tuple[float, float]]:
+        """What it can still buy, (price, shares), best first."""
+        there = side_levels(book, "asks")
+        if token not in self.had and token not in self.held:
+            return there
+        sizes = dict(there)
+        self.had.setdefault(token, sizes)  # held, but nothing noted: the program was restarted, so all of it may be ours already
+        had = self.had[token] = {price: min(n, sizes[price]) for price, n in self.had[token].items() if price in sizes}
+        return [(price, size - had.get(price, 0.0)) for price, size in there if size - had.get(price, 0.0) > 0.01]
+
+    def bought(self, token: str, offers: list[tuple[float, float]], shares: float) -> None:
+        """Remember which of the ``offers`` these shares came from."""
+        had = self.had.setdefault(token, {})
+        for price, size in offers:
+            had[price] = had.get(price, 0.0) + min(size, max(shares, 0.0))
+            shares -= size
 
 
 def affordable(orders: list[Order], usd: float) -> list[Order]:
@@ -119,7 +143,9 @@ class Desk:
     def _fill(self, b, o: Order, book: Book | None) -> None:
         """What the new book offers at the limit or better, level by level; at least MIN_SHARES or nothing."""
         bucket, got, paid, fee, usd = o.bucket, 0.0, 0.0, 0.0, min(o.usd, b.cash)
-        for price, size in side_levels(book, "asks" if o.buy else "bids"):
+        once = o.buy and isinstance(b, Once)
+        levels = b.offers(o.token, book) if once else side_levels(book, "asks" if o.buy else "bids")
+        for price, size in levels:
             if (price > o.limit + 1e-9) if o.buy else (price < o.limit - 1e-9):
                 break
             each = fee_of(price, bucket.fee_rate)
@@ -134,6 +160,8 @@ class Desk:
             return
         self.n += 1
         price, fee = paid / got, round(fee, 5)
+        if once:
+            b.bought(o.token, levels, got)
         self._book(b, bucket, o.yes, o.buy, got, price, fee, self.clock())
         self.write({"type": "fill", "trade_id": f"{self.letter}-{self.n}", "order_id": f"{self.name}-{self.n}", **info, "liquidity": "taker", "price_u": round(price * 1e6),
                     "size_u": round(got * 1e6), "source": "book", "fee": str(fee), "fee_equivalent": "0", "market_info": asdict(bucket), "cash": round(b.cash, 2)})
@@ -205,4 +233,4 @@ def read_args(argv: list[str] | None, about: str, out: str, make) -> tuple[argpa
     return args, [make(b, **k) for b, k in kw.items()]
 
 
-__all__ = ["Desk", "Holding", "Order", "affordable", "read_args"]
+__all__ = ["Desk", "Holding", "Once", "Order", "affordable", "read_args"]

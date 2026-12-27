@@ -514,3 +514,11 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 
 - Running since 16:24 UTC, 27 MB, about 1 % of a core. On past trades nothing speaks for ranges that lie far from Kalshi's own thresholds (24 bets, a small loss), so a range now needs a threshold at most one step away at each end. That took 2 of 110 ranges out.
 - Only `polysim-twins` restarts for it.
+
+## 2026-12-27 17:49 UTC · claude · new service polysim-experts: following wallets that keep winning
+
+- Every trade is public with its wallet. In slow questions (charts, economy, world news, politics, who says what; no sport, coins, weather) some wallets keep winning, and buying the same up to a day later at most 3c dearer made about 10% on the money
+  in the real trades of all 10,103 finished questions of the year, about 2% of it owed to the test. `polysim-experts` (`src/polysim/experts.py`, bots e1 to e12, settings `data/experts.env`, data in `data/paper-experts`) does that on paper.
+  `polysim-experts-record.timer` adds the questions that ended to every wallet's record every three hours. Tests, numbers, doubts: `docs/experts.md`.
+- `desk.py`: the memory of offers that a paper bot has bought already moved there from `twins.py` (`Once`), same rules. Dashboard category "experts", `--steady data/paper-experts` in `polysim-dashboard.service`.
+- Restarted: `polysim-dashboard`, `polysim-twins` (with the fix that no offer is bought twice after a restart). Nothing else.

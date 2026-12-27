@@ -1,0 +1,14 @@
+[Unit]
+Description=Add the questions that ended to every wallet's record (polysim-experts-record)
+
+[Service]
+Type=oneshot
+User=__USER__
+WorkingDirectory=__REPO__
+ExecStart=__VENV__/bin/polysim-experts-record --out data/paper-experts
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=30%
+MemoryMax=400M
+StandardOutput=append:__REPO__/data/experts-record.log
+StandardError=append:__REPO__/data/experts-record.log

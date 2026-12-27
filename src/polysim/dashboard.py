@@ -340,6 +340,20 @@ DESC = {
     "q6": "Rain, gas price, films and ships together with $50 a bet, from 4c on: how much money do these small markets take?",
     "q7": "The careful one: rain, gas price, films and ships from 2c on, but measured by the price at which somebody on Kalshi really buys, not by the middle between its bids and offers.",
     "q8": "Rain, gas price, films and ships from 4c on, but it sells as soon as somebody here pays what Kalshi's price says a share is worth: the money is free again sooner.",
+    "e1": "Does what the experts do. Every trade on Polymarket is public, with the wallet behind it, and some wallets keep winning in slow questions: charts, economy, world news, who says what. When a wallet with a good record from at least ten "
+          "finished questions buys something, it buys the same for $20, at most 3c dearer, unless another expert has bought the other side, and holds it to the end. Only questions that end within 30 days. "
+          "On the real trades from February to December +$28 a day: 72% come in. Following just anybody that way brings a little too, so expect less.",
+    "e2": "e1 for questions that end within a week: the money is free again sooner. On past trades +$22 a day, 73% come in.",
+    "e3": "e1 that sells a day after the buy: half of what the experts know is in the price by then, and the money is free again. On past trades +$27 a day.",
+    "e4": "The calm one: e1 that sells as soon as it is up 10c a share, and after two days in any case. On past trades +$32 a day, 71% of the bets end in profit, the worst fall was $157.",
+    "e5": "e4 with $50 a bet: how much money do these markets take? On past trades +$49 a day, worst fall $336.",
+    "e6": "The wide net: e1 for $10 a bet after many more wallets, also those with a shorter or less clear record, in questions that end within two weeks. On past trades +$20 a day, up in 45 of 48 weeks.",
+    "e7": "Moonshots of the experts: e1 only when a share costs 30c at most, $10 a bet. Three of four are lost, a hit pays three times the bet or more. On past trades +$9 a day.",
+    "e8": "e1 for money and technology only: company results, inflation, interest rates, the best AI model, app store charts, polls. On past trades +$8 a day.",
+    "e9": "e1 for show business and talk only: Netflix, music charts, films, awards, what somebody will say, how many posts somebody makes. On past trades +$15 a day.",
+    "e10": "e1 for world news, politics and elections only. On past trades +$6 a day.",
+    "e11": "e1 only in the first hour after an expert's buy. On past trades +$20 a day.",
+    "e12": "e4 in the large questions, over $400,000 traded. The past trades of those were not tested, so this one is a try.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
@@ -411,7 +425,7 @@ def market(run: dict | None) -> str:
     """The kind of market a bot trades, from the settings it started with (CATS on the page)."""
     if not run:
         return "other"
-    if own := {"R-rewards": "rewards", "T-tweets": "tweets", "W-weather": "weather", "Q-twins": "small questions"}.get(run.get("strategy")):
+    if own := {"R-rewards": "rewards", "T-tweets": "tweets", "W-weather": "weather", "Q-twins": "small questions", "E-experts": "experts"}.get(run.get("strategy")):
         return own
     p = run.get("params") or {}
     noon = "days ahead" if float(p.get("max_hours") or 0) > 24 else "daily"

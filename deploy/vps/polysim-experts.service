@@ -1,0 +1,21 @@
+[Unit]
+Description=Paper bots that buy what wallets with a good record buy (polysim-experts)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=-__REPO__/data/experts.env
+ExecStart=__VENV__/bin/polysim-experts --out data/paper-experts --every 20 $EXPERTS_ARGS
+Restart=on-failure
+RestartSec=60
+# The list of all buys changes every 20 seconds; these questions take days
+Nice=13
+CPUQuota=25%
+MemoryMax=300M
+StandardOutput=append:__REPO__/data/experts.log
+StandardError=append:__REPO__/data/experts.log
+
+[Install]
+WantedBy=multi-user.target

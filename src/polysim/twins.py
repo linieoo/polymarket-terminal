@@ -25,7 +25,7 @@ from pathlib import Path
 from statistics import NormalDist
 from urllib.parse import urlencode
 
-from .desk import Desk, Holding, Order, affordable, read_args
+from .desk import Desk, Holding, Once, Order, affordable, read_args
 from .kalshi import API, PAUSE_S
 from .kalshi import MONTHS as SHORT
 from .official import fetch_results
@@ -235,7 +235,7 @@ def among(markets: list[dict], lo: float | None, hi: float | None, tick: float) 
 
 # --------------------------------------------------------------------- bots
 @dataclass
-class TwinBot:
+class TwinBot(Once):
     """One set of rules with its own demo balance."""
 
     bot_id: str
@@ -243,7 +243,6 @@ class TwinBot:
     cash: float = 0.0
     held: dict[str, Holding] = field(default_factory=dict)  # token -> holding
     buys: dict[str, tuple[int, float]] = field(default_factory=dict)  # token -> buys so far, time of the last one (kept by Desk)
-    had: dict[str, dict[float, float]] = field(default_factory=dict)  # token -> price -> shares it has bought of what is offered there
 
     defaults = {
         "bankroll": 1000.0,
@@ -272,23 +271,6 @@ class TwinBot:
         if odd := set(p["kinds"].split(",")) - set(KINDS):
             raise ValueError(f"{bot_id}: unknown kinds {', '.join(sorted(odd))} (known: {', '.join(KINDS)})")
         return cls(bot_id, p, cash=p["bankroll"])
-
-    def offers(self, token: str, book: Book | None) -> list[tuple[float, float]]:
-        """What it can still buy, (price, shares), best first. A paper trade leaves the real offer where it is: each is bought once."""
-        there = side_levels(book, "asks")
-        if token not in self.had and token not in self.held:
-            return there
-        sizes = dict(there)
-        self.had.setdefault(token, sizes)  # held, but nothing noted: the program was restarted, so all of it may be ours already
-        had = self.had[token] = {price: min(n, sizes[price]) for price, n in self.had[token].items() if price in sizes}
-        return [(price, size - had.get(price, 0.0)) for price, size in there if size - had.get(price, 0.0) > 0.01]
-
-    def bought(self, token: str, offers: list[tuple[float, float]], shares: float) -> None:
-        """Remember which of the ``offers`` these shares came from."""
-        had = self.had.setdefault(token, {})
-        for price, size in offers:
-            had[price] = had.get(price, 0.0) + min(size, max(shares, 0.0))
-            shares -= size
 
     def fair(self, t: Twin, c: Chance, yes: bool) -> float:
         """What a share of this side is worth."""
@@ -350,13 +332,6 @@ class TwinPaper(Desk):
                 if (got := read_event(e)) and got[0].kind in kinds:
                     found[e["slug"]] = got
         self.events, self.next_discover = found, now + DISCOVER_S
-
-    def _fill(self, b: TwinBot, o: Order, book: Book | None) -> None:
-        if not (o.buy and book):
-            return super()._fill(b, o, book)
-        offers, before = b.offers(o.token, book), b.held[o.token].shares if o.token in b.held else 0.0
-        super()._fill(b, o, Book(book.bids, offers))
-        b.bought(o.token, offers, (b.held[o.token].shares if o.token in b.held else 0.0) - before)
 
     def look(self) -> None:
         """One round: Kalshi's prices, the books, every bot's decisions, fills."""

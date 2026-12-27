@@ -1,0 +1,9 @@
+[Unit]
+Description=Every three hours: what every wallet won in the questions that ended
+
+[Timer]
+OnCalendar=*-*-* 01/3:40:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -45,8 +45,9 @@ mkdir -p "$REPO/data/raw" "$REPO/data/prices"
 [ -e "$REPO/data/temps.env" ] || cp "$REPO/deploy/vps/temps.env.example" "$REPO/data/temps.env"
 [ -e "$REPO/data/kalshi.env" ] || cp "$REPO/deploy/vps/kalshi.env.example" "$REPO/data/kalshi.env"
 [ -e "$REPO/data/twins.env" ] || cp "$REPO/deploy/vps/twins.env.example" "$REPO/data/twins.env"
+[ -e "$REPO/data/experts.env" ] || cp "$REPO/deploy/vps/experts.env.example" "$REPO/data/experts.env"
 for f in polysim-record.service polysim-prices.service polysim-prune.service polysim-prune.timer polysim-paper.service \
-         polysim-replays.service polysim-replays.timer polysim-side.service polysim-slow.service polysim-far.service polysim-rewards.service polysim-tweets.service polysim-temps.service polysim-kalshi.service polysim-twins.service polysim-weathernext.service polysim-dashboard.service polysim-pack.service polysim-pack.timer \
+         polysim-replays.service polysim-replays.timer polysim-side.service polysim-slow.service polysim-far.service polysim-rewards.service polysim-tweets.service polysim-temps.service polysim-kalshi.service polysim-twins.service polysim-experts.service polysim-experts-record.service polysim-experts-record.timer polysim-weathernext.service polysim-dashboard.service polysim-pack.service polysim-pack.timer \
          polysim-wallets.service; do
     sed -e "s|__USER__|$USER_NAME|g" -e "s|__REPO__|$REPO|g" -e "s|__VENV__|$VENV|g" -e "s|__HOME__|$HOME|g" \
         "$REPO/deploy/vps/$f" | $SUDO tee "/etc/systemd/system/$f" >/dev/null
