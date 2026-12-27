@@ -512,5 +512,5 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 
 ## 2026-12-27 16:32 UTC · claude · polysim-twins is live, first fix
 
-- Running since 16:24 UTC, 27 MB, about 1 % of a core. The first look showed bets on ranges that lie far from Kalshi's own thresholds (1,600 ships between its 1,575 and 1,650): nothing in the tests speaks for those, now a range needs a threshold at most one step away at each end.
+- Running since 16:24 UTC, 27 MB, about 1 % of a core. On past trades nothing speaks for ranges that lie far from Kalshi's own thresholds (24 bets, a small loss), so a range now needs a threshold at most one step away at each end. That took 2 of 110 ranges out.
 - Only `polysim-twins` restarts for it.

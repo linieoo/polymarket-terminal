@@ -276,9 +276,10 @@ class TwinBot:
     def offers(self, token: str, book: Book | None) -> list[tuple[float, float]]:
         """What it can still buy, (price, shares), best first. A paper trade leaves the real offer where it is: each is bought once."""
         there = side_levels(book, "asks")
-        if token not in self.had:
+        if token not in self.had and token not in self.held:
             return there
         sizes = dict(there)
+        self.had.setdefault(token, sizes)  # held, but nothing noted: the program was restarted, so all of it may be ours already
         had = self.had[token] = {price: min(n, sizes[price]) for price, n in self.had[token].items() if price in sizes}
         return [(price, size - had.get(price, 0.0)) for price, size in there if size - had.get(price, 0.0) > 0.01]
 

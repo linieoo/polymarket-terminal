@@ -132,8 +132,13 @@ def test_bots_buy_what_is_cheap_against_kalshi(tmp_path):
     assert boston == ["Boston, MA", [0.55, 0.54, 0.56], [0.39, 90.0], [0.41, 30.0]] and reno[1] is None
     p.look()
     assert len(a.held) == 1 and a.cash == pytest.approx(980, abs=0.01)  # its $20 are spent
-    again = paper(tmp_path, w, TwinBot.make("q1", kinds="rain"))
-    assert again.bots["q1"].cash == pytest.approx(a.cash, abs=0.001) and again.bots["q1"].held.keys() == a.held.keys()
+    again = paper(tmp_path, w, more := TwinBot.make("q1", kinds="rain", usd=100))
+    assert more.cash == pytest.approx(a.cash, abs=0.001) and more.held.keys() == a.held.keys()
+    again.look()
+    assert more.cash == pytest.approx(a.cash, abs=0.001)  # it doesn't know any more which of the offers it has had: none of them again
+    w.size = 60
+    again.look()
+    assert more.held["yBoston, MA"].shares == pytest.approx(a.held["yBoston, MA"].shares + 30)
 
 
 def test_a_real_offer_is_bought_once(tmp_path):
