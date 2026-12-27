@@ -50,6 +50,9 @@ half the usual spread added for the fresh one; "new" are the real offers recorde
 - New York, Chicago, Dallas: the level rule loses, the fresh one made +8.6c (Yes) and +2.8c (No) on the old days and nothing on the new ones. Dallas lost on both sides.
 - Lows without New York: only Yes, +7.8c a share (106 bets, t 1.9), up in all four periods; No is zero or worse. Few bets, thin books.
 - Resting orders priced after Kalshi: zero before the day, a loss during it.
+- The picture behind it (`leadpic.py`, 494 jumps of Kalshi's chance by 10c or more within half an hour): measured from Polymarket's price half an hour before, Kalshi goes from −6c to +9c and stays there; Polymarket is at +2c at that moment,
+  +4c after half an hour, +6c after an hour, and doesn't get further in three hours. The results end at +7.5c.
+- **From 14 March 2027** (daylight time) Kalshi's climate day runs from 1 in the morning to 1 in the morning, Polymarket's from midnight to midnight: look at the lows again then.
 
 ### The bots `k1` to `k10` (`deploy/vps/kalshi.env.example`)
 
