@@ -21,6 +21,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .desk import Desk, Holding, Order, read_args
+from .kalshi import SERIES, Kalshi
 from .official import fetch_results
 from .slow import GAMMA, MIN_SHARES, fee_of, fetch, fetch_books, side_levels
 from .slowfeed import Book
@@ -424,7 +425,7 @@ class Outlook:
 
     def __init__(self, weather: Weather, reports: Reports, numbers: dict | None = None) -> None:
         self.weather, self.reports = weather, reports
-        self.n = numbers or json.loads(Path(__file__).with_name("temps.json").read_text())
+        self.n = json.loads(Path(__file__).with_name("temps.json").read_text()) if numbers is None else numbers
         self.curves: dict = {}
         self.version = -1
 
@@ -525,6 +526,8 @@ class TempBot:
         "bankroll": 1000.0,
         "kinds": "high,low",  # the day's highest temperature, its lowest, or both
         "sides": "yes,no",
+        "without": "",  # airports it leaves out, e.g. KLGA,KORD
+        "kalshi": 0.0,  # 1: our chances are what Kalshi's prices say (US cities), not a weather forecast
         "from_h": -36.0,  # buys from this local hour of the day (0 is midnight at its start) ...
         "to_h": 0.0,  # ... to this one
         "trust": 1.0,  # weight of our own chances next to the market's price, as a multiple of the tested one (0: the market's alone)
@@ -557,7 +560,8 @@ class TempBot:
         return self.p["exit_edge"] > -1 or self.p["exit_h"] > 0
 
     def looks_at(self, r: Range, now: float) -> bool:
-        return ("high" if r.high else "low") in self.p["kinds"].split(",") and self.p["from_h"] <= (now - r.start) / HOUR < self.p["to_h"]
+        return (("high" if r.high else "low") in self.p["kinds"].split(",") and self.p["from_h"] <= (now - r.start) / HOUR < self.p["to_h"]
+                and r.station not in self.p["without"].split(",") and (not self.p["kalshi"] or (r.station, r.high) in SERIES))
 
     def wants(self, now: float, ranges: list[Range], fair: list[float], books: dict[str, Book], sure: bool = True) -> list[Order]:
         """What to buy of one event, the best offer first. Not ``sure``: somebody may know a report that we don't, so nothing
@@ -597,7 +601,7 @@ class TempBot:
 
 
 # ------------------------------------------------------------------ service
-DISCOVER_S, REPORTS_S, SETTLE_S, VALUES_S, VIEWS_S = 1800.0, 60.0, 600.0, 600.0, 1800.0
+DISCOVER_S, REPORTS_S, SETTLE_S, VALUES_S, VIEWS_S, KALSHI_S = 1800.0, 60.0, 600.0, 600.0, 1800.0, 60.0
 
 
 class TempPaper(Desk):
@@ -606,7 +610,12 @@ class TempPaper(Desk):
     def __init__(self, out: Path, bots: list[TempBot], delay_s: float = 1.0, get=fetch, results=fetch_results, clock=time.time,
                  sleep=time.sleep, numbers: dict | None = None) -> None:
         self.out = out
-        self.reports, self.weather = Reports(get), Weather(out / "runs", get=get)
+        # bots that follow Kalshi run in a service of their own: they look three times as often, and need no forecasts
+        self.follow = any(b.p["kalshi"] for b in bots)
+        if self.follow and not all(b.p["kalshi"] for b in bots):
+            raise SystemExit("bots that follow Kalshi and bots that follow the weather models need a service each")
+        self.reports, self.kalshi = Reports(get), Kalshi(out, get)
+        self.weather = Weather(out / "runs", () if self.follow else MODELS, get)
         self.outlook = Outlook(self.weather, self.reports, numbers)
         self.events: dict[str, list[Range]] = {}
         self.next_discover = self.next_reports = self.next_settle = self.next_values = self.next_views = 0.0
@@ -621,6 +630,18 @@ class TempPaper(Desk):
                 break
         self.events, self.next_discover = found, now + DISCOVER_S
 
+    def extreme(self, station: str, high: bool, day: date) -> float | None:
+        """The highest (lowest) of the reports of a day that is over, degrees C."""
+        start, end = local_day(STATIONS[station][1], day)
+        x = [v for _, v in self.reports.of(station, start, end)]
+        return (max(x) if high else min(x)) / 10 if len(x) >= 20 and self.clock() > end + 900 else None
+
+    def followed(self, r: Range, now: float) -> View | None:
+        """What Kalshi's prices say about this event."""
+        x = self.kalshi.expects(r.station, r.high, place_day(r), now)
+        known = self.reports.of(r.station, r.start, min(r.end, now))
+        return x and View(*x, (max if r.high else min)((v for _, v in known), default=None))
+
     def look(self) -> None:
         """One round: reports, forecasts, books, every bot's decisions, fills."""
         now = self.clock()
@@ -631,9 +652,14 @@ class TempPaper(Desk):
             self.next_reports = now + REPORTS_S
         self.weather.update(now, self.reports)
         views_due, values_due = now >= self.next_views, now >= self.next_values
+        if self.follow:
+            self.kalshi.learn(now, self.extreme)
         held = {x.bucket.event for b in self.bots.values() if values_due or b.sells for x in b.held.values()}
-        live = {k: v for k, v in self.events.items() if now < v[0].end and (views_due or k in held or any(b.looks_at(v[0], now) for b in self.bots.values()))}
+        noted = {k for k, v in self.events.items() if views_due and (not self.follow or (v[0].station, v[0].high) in SERIES and -14 * HOUR <= now - v[0].start)}
+        live = {k: v for k, v in self.events.items() if now < v[0].end and (k in noted or k in held or any(b.looks_at(v[0], now) for b in self.bots.values()))}
         books = fetch_books([t for v in live.values() for r in v for t in (r.yes, r.no)], self.get)
+        if self.follow:
+            self.kalshi.update(now, {(SERIES[r.station, r.high], place_day(r)) for r in (v[0] for v in live.values()) if (r.station, r.high) in SERIES})
         now = self.clock()
         buys, todo, rows = {b: [] for b in self.bots}, [], []
         for slug, ranges in live.items():
@@ -645,20 +671,23 @@ class TempPaper(Desk):
             for b in self.bots.values():
                 g = b.p["google"]
                 if g not in views:
-                    views[g] = v = self.outlook.view(r, now, g)
+                    views[g] = v = self.followed(r, now) if self.follow else self.outlook.view(r, now, g)
                     views[g] = v and (v, v.chances(ranges))
                 if not views[g] or sum(middles) <= 0:
                     continue
-                fair = self.outlook.pooled(views[g][1], middles, r.high, h, b.p["trust"], g > 0)
+                if self.follow:
+                    fair = between(views[g][1], tops, min(b.p["trust"] / 2, 1.0))
+                else:
+                    fair = self.outlook.pooled(views[g][1], middles, r.high, h, b.p["trust"], g > 0)
                 if b.looks_at(r, now) and (not b.p["news_h"] or now - self.weather.last_news(b.p["news"].split(",")) <= b.p["news_h"] * HOUR):
                     buys[b.bot_id] += b.wants(now, ranges, fair, books, sure)
                 todo += [(b, o) for o in b.exits(now, ranges, fair, books, sure)]
-            if views_due:  # for later tests: the tested mix, Google's model alone, and the market
-                both = [self.outlook.view(r, now, g) for g in (0.0, 1.0)]
-                rows.append([slug, round(h, 2), [v and [round(v.mean, 2), round(v.sd, 2), v.seen] for v in both], tops])
+            if slug in noted:  # for later tests: what Kalshi says, or the tested mix and Google's model alone, and the market
+                said = [self.followed(r, now)] if self.follow else [self.outlook.view(r, now, g) for g in (0.0, 1.0)]
+                rows.append([slug, round(h, 2), [v and [round(v.mean, 2), round(v.sd, 2), v.seen] for v in said], tops])
         self.trade(todo + [(b, o) for b in self.bots.values() for o in affordable(buys[b.bot_id], b.cash)], books)
         if views_due:
-            self.next_views = now + VIEWS_S
+            self.next_views = now + (KALSHI_S if self.follow else VIEWS_S)
             with gzip.open(self.out / f"views-{datetime.fromtimestamp(now, timezone.utc):%Y%m%d}.jsonl.gz", "at") as f:
                 f.write(json.dumps({"ts": round(now), "views": rows}, separators=(",", ":")) + "\n")
         if values_due:
@@ -670,7 +699,24 @@ class TempPaper(Desk):
 
     def status(self) -> str:
         now = self.clock()
+        if self.follow:
+            return f"{len(self.events)} events, prices of {sum(now - t < 300 for t in self.kalshi.asked.values())} days on Kalshi"
         return f"{len(self.events)} events, newest runs " + ", ".join(f"{m} {(now - max(x)) / HOUR:.0f} h" if x else f"{m} none" for m, x in self.weather.runs.items())
+
+
+def place_day(r: Range) -> date:
+    """The day of an event in the Americas."""
+    return datetime.fromtimestamp(r.start + DAY / 2, timezone.utc).date()
+
+
+def between(ours: list[float], tops: list[list[float | None]], share: float) -> list[float]:
+    """Chances between ours and the middle of Polymarket's own bid and offer, on the scale of the odds: ``share`` of the way to
+    ours. Half the way was best on the prices of 25 October to 26 December."""
+    out = []
+    for f, (bid, ask) in zip(ours, tops):
+        x, m = (min(max(v, 0.004), 0.996) for v in (f, ((bid or 0.0) + (1.0 if ask is None else ask)) / 2))
+        out.append(1 / (1 + math.exp(-share * math.log(x / (1 - x)) - (1 - share) * math.log(m / (1 - m)))))
+    return out
 
 
 def middle(bid: float | None, ask: float | None) -> float:
