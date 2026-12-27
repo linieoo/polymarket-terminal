@@ -73,7 +73,7 @@ def test_a_run_is_read_at_the_grid_point_next_to_every_airport(place):
 
 def test_new_runs_become_files_and_nothing_is_read_twice(place, tmp_path):
     where, publish = place
-    out, now = tmp_path / "runs", [START + 7.2 * 3600]
+    out, now = tmp_path / "runs", [START + 6.85 * 3600]
     out.mkdir()
     publish(START, 360)
     opened, slept = [], []
@@ -92,7 +92,7 @@ def test_new_runs_become_files_and_nothing_is_read_twice(place, tmp_path):
     assert sorted(f.name for f in out.glob("wn3-*")) == ["wn3-2026122700.json.gz", "wn3-2026122701.json.gz"]
     assert len(list(out.glob("*.json.gz"))) == 8 and not list(out.glob("*.tmp"))
     assert opened == [1]
-    assert slept[0] == pytest.approx(0.8 * 3600) and slept[1] == pytest.approx(3600)  # until seven hours after the start of the next one
+    assert slept[0] == pytest.approx(0.3 * 3600) and slept[1] == pytest.approx(3600)  # until a good six hours after the start of the next one
     assert slept[2] == 60  # that one is due and not there yet
     temps = json.loads(gzip.decompress((out / "wn3-2026122700.json.gz").read_bytes()))
     assert temps["KLGA"][30] == pytest.approx(true(40.8, 286.1, START + 30 * 3600), abs=0.01)

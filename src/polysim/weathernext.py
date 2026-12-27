@@ -3,8 +3,8 @@
     polysim-weathernext --out data/paper-temps/runs                                  # every new run, as soon as it is there
     polysim-weathernext --out data/wn3 --since 2026-10-23 --until 2026-12-27         # past runs, for tests
 
-Google starts a run every hour and puts the mean and the percentiles of its 64 forecasts into one large Zarr store about
-seven hours later. The runs of 0, 6, 12 and 18 UTC reach fifteen days ahead, the others two. We take the temperature of its
+Google starts a run every hour and puts the mean and the percentiles of its 64 forecasts into one large Zarr store some
+six and a half hours later. The runs of 0, 6, 12 and 18 UTC reach fifteen days ahead, the others two. We take the temperature of its
 "station head", which has learned from the reports of weather stations, at the grid point next to every airport.
 
 The store costs nothing, but only accounts that Google has let in may read it: ``--key`` names the file with the key of such
@@ -31,7 +31,7 @@ BUCKET, PREFIX = "weathernext_3_0_0_statistics", "zarr/predictions.zarr"
 GROUP, FIELD = "res_0p05", "station_head_temperature_2m"  # one point every 0.05 degrees
 STATS = ("mean", "p10", "p50", "p90")
 HOUR = 3600
-DELAY = 7.0  # hours from the start of a run until we begin to look for it (Google says 7 h 10 min to 7 h 45 min)
+MAIN, OTHERS = 6.65, 6.15  # hours from the start of a run until we begin to look for it: since 14 December 2026 they came after 6.7 to 7.4 h and 6.2 to 6.7 h
 SECONDS = {"second": 1, "minute": 60, "hour": 3600, "day": 86400}
 
 log = logging.getLogger("polysim.weathernext")
@@ -143,7 +143,8 @@ def follow(opened, out: Path, every: float, clock=time.time, sleep=time.sleep, r
                 newest = max(out.glob("wn3-*.json.gz")).name[4:14]
                 start = datetime.strptime(newest, "%Y%m%d%H").replace(tzinfo=timezone.utc).timestamp()
                 log.info("run of %s here %.2f h after its start", when(start), (clock() - start) / HOUR)
-                wait = max(every, start + (1 + DELAY) * HOUR - clock())
+                due = start + HOUR
+                wait = max(every, due + (OTHERS if due % (6 * HOUR) else MAIN) * HOUR - clock())
         except Exception as e:  # noqa: BLE001
             log.warning("%s %s", type(e).__name__, str(e)[:200])
             store, wait = None, max(every, 300)
@@ -172,7 +173,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--until", type=datetime.fromisoformat, help="... up to and with this day (default: the same day)")
     ap.add_argument("--stats", default=",".join(STATS), help="which of mean, p10, p25, p50, p75, p90")
     ap.add_argument("--threads", type=int, default=16)
-    ap.add_argument("--every", type=float, default=60.0, help="seconds between looks for a run that is due")
+    ap.add_argument("--every", type=float, default=20.0, help="seconds between looks for a run that is due")
     ap.add_argument("--check", action="store_true", help="only see whether the store can be read")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
