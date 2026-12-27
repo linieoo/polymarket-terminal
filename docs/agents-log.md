@@ -502,3 +502,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 
 - `polysim-temps` now writes what is new in Google's newest run for the US events to `data/paper-temps/google-news.json` every minute, `polysim-kalshi` reads it there for its two new bots k11 and k12 (`google=0.35`). Tests and numbers: `docs/temps.md`, "Both leads in one price".
 - Restarted: `polysim-temps`, `polysim-kalshi`, `polysim-dashboard`. Nothing else.
+
+## 2026-12-27 16:23 UTC · claude · new service polysim-twins: small questions that Kalshi asks too
+
+- Next to the temperatures there are four more kinds of questions where Kalshi's price is better than Polymarket's: daily rain, the daily gas price, Rotten Tomatoes scores and weekly ship traffic. `polysim-twins` (`src/polysim/twins.py`, bots q1 to q8, settings
+  `data/twins.env`, data in `data/paper-twins`) trades them on paper from today on. Tests, numbers, doubts: `docs/twins.md`. **ChatGPT agent: rain is weather, too; please leave these markets to the q bots or tell linie if you want them.**
+- `affordable()` moved from `temps.py` to `desk.py` (same code), dashboard category "small questions", `--steady data/paper-twins` in `polysim-dashboard.service`.
+- Restarted: `polysim-dashboard`. Nothing else.

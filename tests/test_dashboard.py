@@ -253,6 +253,7 @@ def test_the_kind_of_market_comes_from_the_settings():
     assert market(slow(kinds="noon", max_hours=3.0)) == "daily" and market(slow(kinds="noon", max_hours=168.0)) == "days ahead"
     assert market(slow(kinds="noon,hit", max_hours=72)) == "days ahead" and market(slow(kinds="noon,1h", max_hours=12)) == "mixed"
     assert market({"strategy": "T-tweets", "params": {"who": "elon"}}) == "tweets" and market({"strategy": "W-weather", "params": {"kinds": "low"}}) == "weather"
+    assert market({"strategy": "Q-twins", "params": {"kinds": "rain"}}) == "small questions"
     assert market({"strategy": "R-rewards", "params": {}}) == "rewards" and market(None) == market({}) == "other"
 
 

@@ -330,6 +330,16 @@ DESC = {
     "w10": "Yes on the day's lowest temperature between 8 in the morning and 1 in the afternoon, after Google's newest forecast, from 5c on, $20 each. Two of three come in, a win brings $11, a loss costs $13.",
     "w11": "The calmer w6: it sells as soon as somebody pays 2c more than the fair price, so two of three bets end in profit. On the offers of 17 to 26 December +$425: a win brings $32, a loss costs $14.",
     "w12": "w5 right after the news: it buys only in the half hour after a new forecast from Google has come in, from 5c on. On the offers of 17 to 26 December +$396: 75% come in, a win brings $10, a loss costs $20.",
+    "q1": "Will it rain in Boston tomorrow? Kalshi, the other exchange, asks the same for the same weather station and trades far more of it, so its price knows more. Buys Yes or No here when it costs 4c less than Kalshi's price says, "
+          "$20 a bet, held to the end. On the real trades of 128 past days about $19 a day: 63% come in, a win brings $12, a loss costs $9. Others hunt the same offers, so expect less.",
+    "q2": "q1 for tomorrow's average gas price in the US. On the real trades of 71 past days about $15 a day: 78% come in, a win brings $12, a loss costs $9. Others hunt the same offers, so expect less.",
+    "q3": "q1 for the Rotten Tomatoes score of new films. On the real trades of 46 past films about $70 a film: 57% of the bets come in, a win brings $25, a loss costs $14. Others hunt the same offers, so expect less.",
+    "q4": "q1 for the number of ships that pass Suez, Panama, Hormuz and two more straits in a week. It buys only from the week's Tuesday on: before that nobody knows anything yet. On the real trades of five past weeks about $23 a day: "
+          "58% come in, a win brings $17, a loss costs $12.",
+    "q5": "Rain, gas price, films and ships together with one balance, already from 2c on, $20 a bet, at most $100 in one question.",
+    "q6": "Rain, gas price, films and ships together with $50 a bet, from 4c on: how much money do these small markets take?",
+    "q7": "The careful one: rain, gas price, films and ships from 2c on, but measured by the price at which somebody on Kalshi really buys, not by the middle between its bids and offers.",
+    "q8": "Rain, gas price, films and ships from 4c on, but it sells as soon as somebody here pays what Kalshi's price says a share is worth: the money is free again sooner.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
@@ -401,7 +411,7 @@ def market(run: dict | None) -> str:
     """The kind of market a bot trades, from the settings it started with (CATS on the page)."""
     if not run:
         return "other"
-    if own := {"R-rewards": "rewards", "T-tweets": "tweets", "W-weather": "weather"}.get(run.get("strategy")):
+    if own := {"R-rewards": "rewards", "T-tweets": "tweets", "W-weather": "weather", "Q-twins": "small questions"}.get(run.get("strategy")):
         return own
     p = run.get("params") or {}
     noon = "days ahead" if float(p.get("max_hours") or 0) > 24 else "daily"

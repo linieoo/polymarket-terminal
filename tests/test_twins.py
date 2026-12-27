@@ -6,11 +6,12 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-from polysim.twins import KINDS, Board, Twin, TwinBot, TwinPaper, among, code, day_of, over, read_event, span
+from polysim.twins import KINDS, Board, Twin, TwinBot, TwinPaper, among, code, day_of, event_of, over, read_event, span
 
 utc = lambda *a: datetime(*a, tzinfo=timezone.utc).timestamp()
 NOW = utc(2026, 12, 27, 20)
 RAIN, GAS = "where-will-it-rain-on-december-28-2026", "us-gas-price-on-december-28-2026"
+SHIPS, FILM = "ship-traffic-through-the-suez-canal-week-of-december-28", "coyote-vs-acme-rotten-tomatoes-score-20261228"
 CITIES = {"Boston, MA": 0.40, "New Orleans, LA": 0.70, "Reno, NV": 0.50}  # the middle of Polymarket's book
 RANGES = {"<$3.1500": 0.02, "$3.1500-3.1599": 0.30, "$3.1600-3.1699": 0.60, "$3.1700+": 0.10}
 
@@ -19,7 +20,7 @@ class World:
     """Both exchanges, with a clock."""
 
     def __init__(self, now=NOW):
-        self.now, self.down, self.half, self.asked = now, False, 0.01, []
+        self.now, self.down, self.half, self.size, self.asked = now, False, 0.01, 30, []
         self.rain = {"Boston": 0.55, "New Orleans": 0.71}  # what Kalshi says; it doesn't ask about Reno
         self.gas = {3.145: 0.99, 3.150: 0.97, 3.155: 0.85, 3.160: 0.50, 3.165: 0.15, 3.170: 0.03}
         self.closes = "2026-12-29T04:59:00Z"
@@ -52,7 +53,7 @@ class World:
             for t in (b["token_id"] for b in body):
                 mid = (CITIES | RANGES)[t[1:]]
                 mid = mid if t[0] == "y" else 1 - mid
-                out.append({"asset_id": t, "bids": [{"price": f"{mid - 0.01:.3f}", "size": "90"}], "asks": [{"price": f"{mid + 0.01:.3f}", "size": "30"}, {"price": f"{mid + 0.02:.3f}", "size": "90"}]})
+                out.append({"asset_id": t, "bids": [{"price": f"{mid - 0.01:.3f}", "size": "90"}], "asks": [{"price": f"{mid + 0.01:.3f}", "size": f"{self.size}"}, {"price": f"{mid + 0.02:.3f}", "size": "90"}]})
             return out
         return [self.event(RAIN, CITIES, "2026-12-29T19:00:00Z")] if "tag_slug=rain" in url else [
             self.event(GAS, RANGES, "2026-12-28T15:00:00Z"), self.event("will-gas-hit-5", ["Yes"], "2027-12-28T15:00:00Z")]
@@ -66,14 +67,37 @@ def test_the_same_day_on_both_exchanges():
     assert day_of(RAIN, NOW) == date(2026, 12, 28) and day_of("where-will-it-rain-on-december-31", utc(2027, 1, 2)) == date(2026, 12, 31)
     assert day_of("rain-in-spain", NOW) is None and code("KXRAIN", date(2026, 12, 8)) == "KXRAIN-26DEC08"
     x = read_event(World().event(GAS, RANGES, "2026-12-28T15:00:00Z"))
-    assert [(t.lo, t.hi) for t in x] == [(None, 3.149), (3.15, 3.159), (3.16, 3.169), (3.17, None)]
+    assert [(t.lo, t.hi) for t in x] == [(None, 3.1499), (3.15, 3.1599), (3.16, 3.1699), (3.17, None)]
     assert {t.other for t in x} == {"KXAAAGASD-26DEC28"} and {t.fee_rate for t in x} == {0.05}
-    assert read_event({"slug": "will-gas-hit-5", "endDate": "2027-12-28T15:00:00Z"}) == []
+    x = read_event(World().event(SHIPS, ["195+", "1,200+"], "2027-01-04T04:59:00Z"))  # Kalshi names the week after its last day
+    assert [(t.kind, t.lo, t.hi, t.other) for t in x] == [("ships", 195, None, "KXSUEZWEEKLY-27JAN03"), ("ships", 1200, None, "KXSUEZWEEKLY-27JAN03")]
+    x = read_event(World().event("peak-daily-ship-traffic-through-the-strait-of-hormuz-week-of-december-21", ["9+"], "2026-12-28T04:59:00Z"))
+    assert [(t.kind, t.lo, t.other) for t in x] == [("peak", 9, "KXHORMUZPEAK-26DEC27")]
+    for other in ("will-gas-hit-5", "peak-daily-ship-traffic-through-the-bab-el-mandeb-strait-week-of-december-21", "ship-traffic-through-the-english-channel-week-of-december-21"):
+        assert read_event({"slug": other, "endDate": "2027-12-28T15:00:00Z", "markets": [{}]}) == []
+
+
+def test_a_film_is_known_by_its_name():
+    x = read_event(World().event(FILM, ["85+", "90 or higher"], "2026-12-28T15:00:00Z"))
+    assert [(t.kind, t.lo, t.hi, t.other) for t in x] == [("films", 85, None, "KXRT-coyotevsacme"), ("films", 90, None, "KXRT-coyotevsacme")]
+    m = lambda above, ticker, film, close: {"event_ticker": ticker, "strike_type": "greater", "floor_strike": above, "yes_bid_dollars": "0.40", "yes_ask_dollars": "0.44",
+                                            "close_time": close, "rules_primary": f"If {film} has a Tomatometer score of above {above} on Dec 28, 2026 at 10:00 AM ET, then …"}
+    there = [m(a, "KXRT-COY", "Coyote vs. Acme", "2026-12-28T15:00:00Z") for a in (80, 84, 90)] + [m(80, "KXRT-ZER", "ZERO A.D.: The Birth of Christ", "2026-12-28T15:00:00Z")]
+    assert event_of(there[0]) == x[0].other and event_of(there[-1]) == "KXRT-zeroadthebirthofchrist"
+    board = Board(lambda url: {"markets": there}, lambda s: None)
+    board.update(NOW, ["KXRT"])
+    assert board.chance(x[0], NOW).p == pytest.approx(0.42) and board.chance(x[0], NOW + 400) is None  # its prices are too old then
+    there[:3] = [m(a, "KXRT-COY", "Coyote vs. Acme", "2027-01-04T15:00:00Z") for a in (80, 84, 90)]
+    board.update(NOW + 30, ["KXRT"])
+    assert board.chance(x[0], NOW + 30).p == pytest.approx(0.42)  # not asked again so soon
+    board.update(NOW + 60, ["KXRT"])
+    assert board.chance(x[0], NOW + 60) is None  # it looks at the score a week later
 
 
 def test_what_a_range_s_name_says():
     assert span("35-44", 1) == (35, 44) and span("9+", 1) == (9, None) and span("38.0-38.4", 0.1) == (38, 38.4) and span("<1,000", 1) == (None, 999)
-    assert span("soon", 1) is None
+    assert span("80 or higher", 1) == (80, None) and span("$3.3700+", 0.0001) == (3.37, None)
+    assert span("soon", 1) is None and span("80", 1) is None
 
 
 def test_the_curve_between_two_strikes():
@@ -84,11 +108,13 @@ def test_the_curve_between_two_strikes():
 
 def test_a_range_out_of_kalshi_s_strikes():
     w = World()
-    c = among(w.kalshi("KXAAAGASD"), 3.16, 3.169, 0.001)
-    assert 0.5 < c.p < 0.62 and c.low < c.p < c.high and c.high - c.low == pytest.approx(0.04, abs=0.01)
-    whole = [among(w.kalshi("KXAAAGASD"), *x, 0.001).p for x in ((None, 3.149), (3.15, 3.159), (3.16, 3.169), (3.17, None))]
+    c = among(w.kalshi("KXAAAGASD"), 3.16, 3.1699, 0.0001)
+    assert c.p == pytest.approx(0.47, abs=0.01) and c.low < c.p < c.high and c.high - c.low == pytest.approx(0.04, abs=0.01)
+    whole = [among(w.kalshi("KXAAAGASD"), *x, 0.0001).p for x in ((None, 3.1499), (3.15, 3.1599), (3.16, 3.1699), (3.17, None))]
     assert sum(whole) == pytest.approx(1, abs=0.001)
-    assert among(w.kalshi("KXAAAGASD"), 3.18, None, 0.001) is None  # beyond its strikes it says nothing
+    assert among(w.kalshi("KXAAAGASD"), 3.18, None, 0.0001) is None  # beyond its strikes it says nothing
+    empty = [m | {"yes_bid_dollars": "0.0000", "yes_ask_dollars": "1.0000"} if m["floor_strike"] == 3.155 else m for m in w.kalshi("KXAAAGASD")]
+    assert among(empty, 3.16, 3.1699, 0.0001).p == pytest.approx(c.p, abs=0.01)  # a strike without orders is no strike
 
 
 def test_bots_buy_what_is_cheap_against_kalshi(tmp_path):
@@ -104,27 +130,45 @@ def test_bots_buy_what_is_cheap_against_kalshi(tmp_path):
     boston, _, reno = dict(json.loads(gzip.open(tmp_path / "views-20261227.jsonl.gz", "rt").readline())["views"])[RAIN]
     assert boston == ["Boston, MA", [0.55, 0.54, 0.56], [0.39, 90.0], [0.41, 30.0]] and reno[1] is None
     p.look()
-    assert len(a.held) == 1  # once is enough
+    assert len(a.held) == 1 and a.cash == pytest.approx(980, abs=0.01)  # its $20 are spent
     again = paper(tmp_path, w, TwinBot.make("q1", kinds="rain"))
     assert again.bots["q1"].cash == pytest.approx(a.cash, abs=0.001) and again.bots["q1"].held.keys() == a.held.keys()
 
 
+def test_a_real_offer_is_bought_once(tmp_path):
+    w = World()
+    p = paper(tmp_path, w, a := TwinBot.make("q1", kinds="rain", usd=80, edge_min=0.13))
+    p.look()  # 41c is 13c under the 55c less doubt and fee, 42c is not: 30 shares are offered
+    assert a.held["yBoston, MA"].shares == pytest.approx(30)
+    p.look()
+    assert a.held["yBoston, MA"].shares == pytest.approx(30)  # the same 30 are still there, but they are ours already
+    w.size = 50
+    p.look()
+    assert a.held["yBoston, MA"].shares == pytest.approx(50)  # 20 new ones
+    w.size = 10
+    p.look()
+    w.size = 40
+    p.look()
+    assert a.held["yBoston, MA"].shares == pytest.approx(80)  # most of ours are gone, 30 more came
+
+
 def test_when_not_to_buy(tmp_path):
     w = World()
-    wide, sure, doubt, late = (TwinBot.make(f"q{i}", kinds="rain", **kw) for i, kw in enumerate((dict(wide=0.05), dict(sure=1, edge_min=0.1), dict(doubt=0.4), dict(stop_min=60 * 48)), 1))
+    wide, sure, early, late = (TwinBot.make(f"q{i}", kinds="rain", **kw) for i, kw in enumerate((dict(wide=0.05), dict(sure=1, edge_min=0.1), dict(last_h=24), dict(stop_min=60 * 48)), 1))
     w.half = 0.05
-    p = paper(tmp_path, w, wide, sure, doubt, late)
+    p = paper(tmp_path, w, wide, sure, early, late)
     p.look()
-    assert not wide.held and not doubt.held and not late.held and not sure.held  # Kalshi's own bid is 50c: 9c over the offer, less the fee
+    assert not wide.held and not early.held and not late.held and not sure.held  # Kalshi's own bid is 50c: 9c over the offer, less the fee
     w.down, w.half = True, 0.01
-    w.now += 130
+    w.now += 310
     p.look()
     assert not any(b.held for b in p.bots.values())  # Kalshi doesn't answer: its old prices don't count
     w.down = False
     p.look()
-    assert wide.held and sure.held and not doubt.held
+    assert wide.held and sure.held and not early.held and not late.held
     w.closes = "2026-12-27T19:00:00Z"
-    assert Board(w.get, w.sleep).chance(p.events[RAIN][0], w.now) is None
+    p.board.update(w.now + 60, ["KXRAIN"])
+    assert p.board.chance(p.events[RAIN][0], w.now + 60) is None
 
 
 def test_selling_at_the_fair_price(tmp_path):
@@ -133,6 +177,7 @@ def test_selling_at_the_fair_price(tmp_path):
     p = paper(tmp_path, w, hold, sell)
     p.look()
     w.rain["Boston"] = 0.30
+    w.now += 60
     p.look()
     assert "yBoston, MA" in hold.held and "yBoston, MA" not in sell.held and {"nBoston, MA"} <= hold.held.keys() & sell.held.keys()  # it is dry now
 

@@ -1,0 +1,21 @@
+[Unit]
+Description=Paper bots for the small questions that Kalshi asks too: rain, gas price, film scores, ship traffic (polysim-twins)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=-__REPO__/data/twins.env
+ExecStart=__VENV__/bin/polysim-twins --out data/paper-twins --every 10 $TWINS_ARGS
+Restart=on-failure
+RestartSec=60
+# Polymarket's offers every ten seconds: the first who sees a cheap one gets it. Kalshi's prices once a minute, they may be old
+Nice=12
+CPUQuota=20%
+MemoryMax=200M
+StandardOutput=append:__REPO__/data/twins.log
+StandardError=append:__REPO__/data/twins.log
+
+[Install]
+WantedBy=multi-user.target

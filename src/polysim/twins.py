@@ -1,10 +1,10 @@
-"""Paper bots for the small questions that Kalshi asks too: will it rain in Boston today, what does petrol cost tomorrow?
+"""Paper bots for the small questions that Kalshi asks too: will it rain in Boston today, what does petrol cost tomorrow, how
+many ships pass the Suez Canal this week, what score does a new film get?
 
-    polysim-twins --out data/paper-twins --every 20 --bot q1 --param q1.kinds=rain --bot q3 --param q3.kinds=gas
+    polysim-twins --out data/paper-twins --every 10 --bot q1 --param q1.kinds=rain --bot q2 --param q2.kinds=gas
 
-Kalshi trades a hundred times more of them than Polymarket, and its price knows more: Polymarket's comes after it within
-the hour, hardly ever the other way round. A bot takes Kalshi's price for the chance, buys what costs less on Polymarket,
-fee included, and holds it to the end. Kalshi's public prices need no account.
+Kalshi trades many times more of them than Polymarket, and its price knows more. A bot takes Kalshi's price for the chance,
+buys what costs less on Polymarket, fee included, and holds it to the end. Kalshi's public prices need no account.
 
 Numbers and the tests behind them: docs/twins.md. Paper fills: decided on one book, filled ``delay_s`` later on a newly
 fetched one, never dearer than the edge allows. One process, one telemetry file that continues over restarts.
@@ -35,7 +35,8 @@ from .slowfeed import Book
 HOUR, DAY = 3600.0, 86400.0
 MONTHS = {m: i for i, m in enumerate(("january", "february", "march", "april", "may", "june", "july", "august", "september",
                                       "october", "november", "december"), 1)}
-DISCOVER_S, SETTLE_S, VALUES_S, VIEWS_S, STALE_S = 600.0, 600.0, 600.0, 60.0, 120.0
+DISCOVER_S, SETTLE_S, VALUES_S, VIEWS_S = 600.0, 600.0, 600.0, 60.0
+BOARD_S, STALE_S = 60.0, 300.0  # Kalshi's prices: read again after, too old after. In the tests a quarter of an hour did no harm
 NORMAL = NormalDist()
 
 log = logging.getLogger("polysim.twins")
@@ -50,11 +51,17 @@ class Kind:
     series: Callable[[re.Match], str]
     tick: float = 0.0  # the step of the number that is asked for (0: names, not numbers)
     shift: int = 0  # days from the date in Polymarket's name to the one in Kalshi's
+    doubt: float = 0.0  # how often the two settle the same question differently: a share is worth that part less
+    film: bool = False  # the name begins with a film's, not with a date's
 
 
+STRAITS = {"strait-of-hormuz": "HORMUZ", "bab-el-mandeb-strait": "BABELMANDEB", "suez-canal": "SUEZ", "panama-canal": "PANAMA", "malacca-strait": "MALACCA"}
 KINDS = {
-    "rain": Kind("rain", r"where-will-it-rain-on-", lambda x: "KXRAIN"),
-    "gas": Kind("gas", r"us-gas-price-on-", lambda x: "KXAAAGASD", 0.001),
+    "rain": Kind("rain", r"where-will-it-rain-on-", lambda x: "KXRAIN", doubt=0.01),
+    "gas": Kind("gas", r"us-gas-price-on-", lambda x: "KXAAAGASD", 0.0001, doubt=0.01),
+    "ships": Kind("shipping", rf"ship-traffic-through-the-({'|'.join(STRAITS)})-week-of-", lambda x: f"KX{STRAITS[x[1]]}WEEKLY", 1, 6),
+    "peak": Kind("shipping", r"peak-daily-ship-traffic-through-the-strait-of-hormuz-week-of-", lambda x: "KXHORMUZPEAK", 1, 6),
+    "films": Kind("rotten-tomatoes", r"(.+?)-rotten-tomatoes-score", lambda x: "KXRT", 1, film=True),
 }
 
 
@@ -74,7 +81,7 @@ class Twin:
     yes: str
     no: str
     fee_rate: float
-    other: str  # Kalshi's event
+    other: str  # Kalshi's event; for films the series and the film's name
 
 
 def at(iso: str) -> float:
@@ -97,17 +104,17 @@ def code(series: str, day: date) -> str:
 
 
 def span(name: str, tick: float) -> tuple[float | None, float | None] | None:
-    """The numbers that a range's name allows, in steps of ``tick``: "$3.4600-3.4699" is 3.460 to 3.469, "<$3.4600" up to 3.459."""
+    """The numbers that a range's name allows, in steps of ``tick``: "$3.4600-3.4699" is just that, "<$3.4600" is up to 3.4599."""
     n = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", name.replace(",", ""))]
     if len(n) == 1 and re.match(r"\s*<", name):
         return None, round(n[0] - tick, 6)
-    if len(n) == 1 and name.rstrip().endswith("+"):
+    if len(n) == 1 and re.search(r"\d\s*(\+|or (higher|more))\s*$", name):
         return n[0], None
-    return (n[0], round(math.floor(n[1] / tick + 1e-6) * tick, 6)) if len(n) == 2 and n[0] <= n[1] else None
+    return (n[0], n[1]) if len(n) == 2 and n[0] <= n[1] else None
 
 
 def plain(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", name.lower()).strip()
+    return re.sub(r"[^a-z0-9]+", "", name.lower())
 
 
 def read_event(e: dict) -> list[Twin]:
@@ -116,10 +123,12 @@ def read_event(e: dict) -> list[Twin]:
     kind, x = next(((k, x) for k, v in KINDS.items() if (x := re.match(v.slug, slug))), (None, None))
     if not kind or not e.get("endDate"):
         return []
-    q, end = KINDS[kind], at(e["endDate"])
-    if not (day := day_of(slug, end)):
+    q, end, series = KINDS[kind], at(e["endDate"]), KINDS[kind].series(x)
+    day = None if q.film else day_of(slug, end)
+    if not q.film and not day:
         log.warning("%s: no date in its name: left out", slug)
         return []
+    other = f"{series}-{plain(x[1])}" if q.film else code(series, day + timedelta(days=q.shift))
     out = []
     for m in e.get("markets") or []:
         ids, sides = (json.loads(v) if isinstance(v, str) else v or [] for v in (m.get("clobTokenIds"), m.get("outcomes")))
@@ -131,8 +140,7 @@ def read_event(e: dict) -> list[Twin]:
             log.warning("%s: %r is no range we can read: left out", slug, name)
             continue
         fee = float((m.get("feeSchedule") or {}).get("rate", 0.05)) if m.get("feesEnabled", True) else 0.0
-        out.append(Twin(m.get("slug", ""), m.get("conditionId", ""), slug, kind, name, *ends, end, str(ids[0]), str(ids[1]), fee,
-                        code(q.series(x), day + timedelta(days=q.shift))))
+        out.append(Twin(m.get("slug", ""), m.get("conditionId", ""), slug, kind, name, *ends, end, str(ids[0]), str(ids[1]), fee, other))
     return out
 
 
@@ -146,6 +154,12 @@ class Chance:
     high: float
 
 
+def event_of(m: dict) -> str:
+    """The name we look for a Kalshi market under: its event's, or the film's that its rules are about."""
+    film = re.match(r"If (.+?) has a Tomatometer score", m.get("rules_primary") or "")
+    return f"{m['event_ticker'].split('-')[0]}-{plain(film[1])}" if film else m["event_ticker"]
+
+
 class Board:
     """Kalshi's open markets of the series that are needed."""
 
@@ -155,13 +169,13 @@ class Board:
         self.asked: dict[str, float] = {}  # series -> when they were read
 
     def update(self, now: float, series: Iterable[str]) -> None:
-        """New prices. When Kalshi doesn't answer, the old ones stay until they are too old."""
-        for s in sorted(set(series)):
+        """New prices where they are due. When Kalshi doesn't answer, the old ones stay until they are too old."""
+        for s in sorted(s for s in set(series) if now - self.asked.get(s, -math.inf) >= BOARD_S):
             try:
                 self.sleep(PAUSE_S)
                 found: dict[str, list[dict]] = {}
                 for m in self.get(f"{API}/markets?{urlencode({'series_ticker': s, 'status': 'open', 'limit': 1000})}").get("markets") or []:
-                    found.setdefault(m["event_ticker"], []).append(m)
+                    found.setdefault(event_of(m), []).append(m)
             except (OSError, ValueError, KeyError, TypeError) as e:
                 log.warning("%s: %s %s", s, type(e).__name__, str(e)[:160])
                 continue
@@ -169,12 +183,12 @@ class Board:
             self.asked[s] = now
 
     def chance(self, t: Twin, now: float) -> Chance | None:
-        """None when it doesn't ask this, has closed, or was last heard of too long ago."""
-        markets = [m for m in self.events.get(t.other, ()) if now < at(m["close_time"])]
+        """None when it doesn't ask this, has closed, asks it for another day, or was last heard of too long ago."""
+        markets = [m for m in self.events.get(t.other, ()) if now < at(m["close_time"]) and -5 * DAY < at(m["close_time"]) - t.end < 3 * DAY]
         if not markets or now - self.asked.get(t.other.split("-")[0], -math.inf) > STALE_S:
             return None
         if not KINDS[t.kind].tick:
-            found = [m for m in markets if plain(m.get("yes_sub_title") or "") == plain(t.name.split(",")[0])]
+            found = [m for m in markets if plain(m.get("yes_sub_title") or "") == plain(t.name.split(",")[0])]  # "Boston, MA"
             return Chance(*quote(found[0])) if len(found) == 1 else None
         return among(markets, t.lo, t.hi, KINDS[t.kind].tick)
 
@@ -198,8 +212,9 @@ def over(points: list[tuple[float, float]], x: float) -> float:
 
 
 def among(markets: list[dict], lo: float | None, hi: float | None, tick: float) -> Chance | None:
-    """The chance that a number ends from ``lo`` to ``hi``, from Kalshi's "above" markets. Thresholds lie half a step beside the numbers."""
-    lines = sorted((float(m["floor_strike"]) + tick / 2, *quote(m)) for m in markets if m.get("strike_type") == "greater")
+    """The chance that a number ends from ``lo`` to ``hi``, from Kalshi's "above" markets where somebody bids or offers.
+    Thresholds lie half a step beside the numbers."""
+    lines = sorted((float(m["floor_strike"]) + tick / 2, *q) for m in markets if m.get("strike_type") == "greater" and (q := quote(m))[1:] != (0.0, 1.0))
     a, b = None if lo is None else lo - tick / 2, None if hi is None else hi + tick / 2
     if len(lines) < 3 or a is not None and not lines[0][0] <= a <= lines[-1][0] or b is not None and not lines[0][0] <= b <= lines[-1][0]:
         return None
@@ -226,25 +241,25 @@ class TwinBot:
     p: dict
     cash: float = 0.0
     held: dict[str, Holding] = field(default_factory=dict)  # token -> holding
-    buys: dict[str, tuple[int, float]] = field(default_factory=dict)  # token -> buys so far, time of the last one
+    buys: dict[str, tuple[int, float]] = field(default_factory=dict)  # token -> buys so far, time of the last one (kept by Desk)
+    had: dict[str, dict[float, float]] = field(default_factory=dict)  # token -> price -> shares it has bought of what is offered there
 
     defaults = {
         "bankroll": 1000.0,
-        "kinds": "rain,gas",  # the questions it trades (KINDS)
+        "kinds": ",".join(KINDS),  # the questions it trades
         "sides": "yes,no",
         "edge_min": 0.03,  # fair price less ask and fee, per share
         "edge_part": 0.0,  # ... and at least this part of what a share costs
         "sure": 0.0,  # 1: the fair price is what Kalshi's own bid allows, not the middle of its book
         "wide": 0.1,  # only while Kalshi's prices leave no more room than this
-        "doubt": 0.02,  # how often the two settle the same question differently: a share is worth that part less
         "cost_min": 0.02,  # prices it buys at
         "cost_max": 0.97,
-        "usd": 20.0,  # per buy
-        "max_shares": 200.0,  # per buy: long shots would be thousands
-        "event_usd": 100.0,  # at most this much in one event
-        "max_buys": 1.0,  # of one side of one market
-        "rebuy_h": 1.0,  # hours between two of them
-        "stop_min": 5.0,  # no buys in the last minutes before Polymarket's market ends
+        "usd": 20.0,  # at most this much on one side of one market, in as many pieces as it takes
+        "max_shares": 200.0,  # ... and at most so many shares: long shots would be thousands
+        "event_usd": 200.0,  # at most this much in one event
+        "last_h": 0.0,  # only in the last hours before Polymarket's market ends (0: always)
+        "stop_min": 5.0,  # not in the very last minutes
+        "rebuy_h": 1.0,  # what it has sold, it buys again only so many hours after the buy
         "exit_edge": -1.0,  # sell when the bid less the fee is this much over the fair price (-1: hold to the end)
     }
 
@@ -257,28 +272,50 @@ class TwinBot:
             raise ValueError(f"{bot_id}: unknown kinds {', '.join(sorted(odd))} (known: {', '.join(KINDS)})")
         return cls(bot_id, p, cash=p["bankroll"])
 
-    def fair(self, c: Chance, yes: bool) -> float:
+    def offers(self, token: str, book: Book | None) -> list[tuple[float, float]]:
+        """What it can still buy, (price, shares), best first. A paper trade leaves the real offer where it is: each is bought once."""
+        there = side_levels(book, "asks")
+        if token not in self.had:
+            return there
+        sizes = dict(there)
+        had = self.had[token] = {price: min(n, sizes[price]) for price, n in self.had[token].items() if price in sizes}
+        return [(price, size - had.get(price, 0.0)) for price, size in there if size - had.get(price, 0.0) > 0.01]
+
+    def bought(self, token: str, offers: list[tuple[float, float]], shares: float) -> None:
+        """Remember which of the ``offers`` these shares came from."""
+        had = self.had.setdefault(token, {})
+        for price, size in offers:
+            had[price] = had.get(price, 0.0) + min(size, max(shares, 0.0))
+            shares -= size
+
+    def fair(self, t: Twin, c: Chance, yes: bool) -> float:
         """What a share of this side is worth."""
         p = c.p if not self.p["sure"] else c.low if yes else c.high
-        return (p if yes else 1 - p) * (1 - self.p["doubt"])
+        return (p if yes else 1 - p) * (1 - KINDS[t.kind].doubt)
 
     def wants(self, now: float, twins: list[Twin], chances: list[Chance | None], books: dict[str, Book]) -> list[Order]:
         """What to buy of one event."""
-        p, out = self.p, []
-        if twins[0].kind not in p["kinds"].split(",") or now > twins[0].end - 60 * p["stop_min"]:
+        p, out, left = self.p, [], twins[0].end - now
+        if twins[0].kind not in p["kinds"].split(",") or left < 60 * p["stop_min"] or 0 < p["last_h"] * HOUR < left:
             return []
         spent = sum(x.cost for x in self.held.values() if x.bucket.event == twins[0].event)
         for t, c in zip(twins, chances):
             if not c or c.high - c.low > p["wide"] + 1e-9:
                 continue
             for yes in (True, False):
-                token, f, (n, last) = t.yes if yes else t.no, self.fair(c, yes), self.buys.get(t.yes if yes else t.no, (0, -math.inf))
-                good = [(x, size) for x, size in side_levels(books.get(token), "asks") if p["cost_min"] <= x <= p["cost_max"]
-                        and f - (cost := x + fee_of(x, t.fee_rate)) >= max(p["edge_min"], p["edge_part"] * cost)]
-                if good and ("yes" if yes else "no") in p["sides"].split(",") and n < p["max_buys"] and now - last >= p["rebuy_h"] * HOUR:
-                    cost = good[0][0] + fee_of(good[0][0], t.fee_rate)
-                    out.append(Order(t, yes, True, good[-1][0], usd=min(p["usd"], p["max_shares"] * cost), why={
-                        "fair": f, "ask": good[0][0], "edge": f - cost, "left_h": (t.end - now) / HOUR, "offered_usd": sum(x * size for x, size in good)}))
+                token, f = t.yes if yes else t.no, self.fair(t, c, yes)
+                x, sold = self.held.get(token) or Holding(t, yes), token in self.buys and token not in self.held
+                if ("yes" if yes else "no") not in p["sides"].split(",") or sold and now - self.buys[token][1] < p["rebuy_h"] * HOUR:
+                    continue
+                good = [(price, size) for price, size in self.offers(token, books.get(token)) if p["cost_min"] <= price <= p["cost_max"]
+                        and f - (cost := price + fee_of(price, t.fee_rate)) >= max(p["edge_min"], p["edge_part"] * cost)]
+                if not good:
+                    continue
+                cost = good[0][0] + fee_of(good[0][0], t.fee_rate)
+                usd = min(p["usd"] - x.cost, (p["max_shares"] - x.shares) * cost)
+                if usd >= MIN_SHARES * cost:
+                    out.append(Order(t, yes, True, good[-1][0], usd=usd, why={"fair": f, "ask": good[0][0], "edge": f - cost, "left_h": left / HOUR,
+                                                                             "offered_usd": sum(price * size for price, size in good)}))
         return affordable(out, p["event_usd"] - spent)
 
     def exits(self, now: float, twins: list[Twin], chances: list[Chance | None], books: dict[str, Book]) -> list[Order]:
@@ -288,8 +325,8 @@ class TwinBot:
             for yes in (True, False):
                 x = self.held.get(t.yes if yes else t.no)
                 bids = side_levels(books.get(t.yes if yes else t.no), "bids") if x and x.shares >= MIN_SHARES and c and self.p["exit_edge"] > -1 else []
-                if bids and (edge := bids[0][0] - fee_of(bids[0][0], t.fee_rate) - self.fair(c, yes)) >= self.p["exit_edge"]:
-                    out.append(Order(t, yes, False, bids[0][0], shares=x.shares, why={"fair": self.fair(c, yes), "edge": edge, "held_h": (now - x.since) / HOUR}))
+                if bids and (edge := bids[0][0] - fee_of(bids[0][0], t.fee_rate) - self.fair(t, c, yes)) >= self.p["exit_edge"]:
+                    out.append(Order(t, yes, False, bids[0][0], shares=x.shares, why={"fair": self.fair(t, c, yes), "edge": edge, "held_h": (now - x.since) / HOUR}))
         return out
 
 
@@ -311,6 +348,13 @@ class TwinPaper(Desk):
                 if (got := read_event(e)) and got[0].kind in kinds:
                     found[e["slug"]] = got
         self.events, self.next_discover = found, now + DISCOVER_S
+
+    def _fill(self, b: TwinBot, o: Order, book: Book | None) -> None:
+        if not (o.buy and book):
+            return super()._fill(b, o, book)
+        offers, before = b.offers(o.token, book), b.held[o.token].shares if o.token in b.held else 0.0
+        super()._fill(b, o, Book(book.bids, offers))
+        b.bought(o.token, offers, (b.held[o.token].shares if o.token in b.held else 0.0) - before)
 
     def look(self) -> None:
         """One round: Kalshi's prices, the books, every bot's decisions, fills."""
@@ -347,7 +391,8 @@ class TwinPaper(Desk):
 
     def status(self) -> str:
         now = self.clock()
-        return f"{len(self.events)} events, {sum(now - t < STALE_S for t in self.board.asked.values())} series on Kalshi"
+        alone = [k for k, v in self.events.items() if now < v[0].end and not any(self.board.chance(t, now) for t in v)]
+        return f"{len(self.events)} events, {sum(now - t < STALE_S for t in self.board.asked.values())} series on Kalshi, without a price there: {', '.join(alone) or 'none'}"
 
 
 def main(argv: list[str] | None = None) -> None:
