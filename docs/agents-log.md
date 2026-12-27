@@ -529,3 +529,9 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - The first look bought 19 sides at once, up to 24 hours after the expert's buy. These first buys (18:28 UTC) don't count when the bots are judged.
 - One of them was wrong: Serbia's turnout under 30% was offered at 0.3c, a lost side, but the bots looked at the next offer behind it (over 3c). Now a side whose best offer is under the lowest price isn't bought at all.
 - Only `polysim-experts` restarts for it.
+
+## 2026-12-27 23:40 UTC · claude · following experts in sport: tested, no bots
+
+- All buys of $20 and more made before 21,719 games since November were read from the public list on the server (18:36 to 23:17 UTC, transient unit `sportfetch`, 30 % of a core, 147 MB, gone now; its files are in /root/study/sport). Winners of past games keep winning, but no more than the
+  fee takes. Numbers: `docs/experts.md`, "Sport: no". The same list tested e12's rule in the questions over $400,000: +3.0% after experts, -1.7% after just anybody.
+- Nothing was started, stopped or changed. `polysim-experts` had restarted once at about 18:41 UTC for the fix above.

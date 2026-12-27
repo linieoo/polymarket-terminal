@@ -81,11 +81,36 @@ $1,000 of paper money each, live since 27 December 2026. "Past" is the bots' own
 | e9 | e1 for TV, charts, films, culture, mentions, tweets | +$15 | $203 | 38 |
 | e10 | e1 for world, politics, elections | +$6 | $205 | 35 |
 | e11 | e1 in the first hour only | +$20 | $245 | 42 |
-| e12 | e4 in questions over $400,000 | not tested | | |
+| e12 | e4 in questions over $400,000 | +$10 (since November) | $274 | 8 of 9 |
 
 **How it runs:** `polysim-experts-record.timer` adds the questions that ended to every wallet's record (`data/paper-experts/record.db`) every three hours. `polysim-experts` asks for Polymarket's list of all buys over $20 every 20 seconds
 (one request), finds the experts among them, and watches the books of what they bought for a day. Their buys are kept in `signals.jsonl`, the best bid and offer of each every five minutes in `views-*.jsonl.gz`.
 Before the first start, or after it stood still for more than two hours: `polysim-experts-record --out data/paper-experts --open` collects what the experts have bought so far in the open questions (about half an hour).
+
+## Questions over $400,000
+
+Tested on 27 December, after e12 had started: all buys of $20 and more since 1 November in 549 such questions (the Fed, the Senate, next prime ministers), experts by their record in the smaller ones, what isn't over yet counted at its last price.
+
+| rule | after experts | after just anybody |
+|---|---|---|
+| sold 10c up or after two days (e12) | +3.0% (981 bets, 8 of 9 weeks up) | -1.7% |
+| sold after a day | +2.5% | +0.9% |
+| held, questions that end within 30 days | +8.0% (314 bets) | +5.1% |
+| held, all | +5.9% | +5.6% |
+
+The experts still help, but less than in smaller questions, and eight weeks are little. e12 stays as the only bot for them.
+
+## Sport: no
+
+The same study on games (1.28 million buys of $20 and more made before the start of 21,719 games since 1 November, 80,000 wallets; `analysis/1227-sport/` on analysis-data, data in audit-data `sport1227/`):
+
+- The price is right: everybody's bets together make 0.0% before fees. The fee (5% x p x (1-p), 1.25c at 50c) costs 2.5% of the money.
+- Winners exist: who won in the first four weeks made +2.6% before fees in the next four (t 3.3), wallets with 100 and more games +3.7% (t 3.8). The fee eats that: +0.2 to +1.3% is left for them.
+- Whoever follows them 30 seconds later at most 1c dearer loses 2.5 to 3%, in every sport, for every length of record, hours before the start or minutes.
+- Limit orders 1 to 4c under their price (no fee) lose 2 to 3% as well: they get filled when the price goes the other way.
+- No kind of bet (spreads, totals, exact scores, favourites, long shots) is priced wrongly for everybody.
+
+So there are no bots for sport.
 
 ## How to judge
 
