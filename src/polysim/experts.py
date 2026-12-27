@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 
-from .desk import Desk, Holding, Once, Order, affordable, read_args
+from .desk import Desk, Holding, Once, Order, affordable, first_price, read_args
 from .official import fetch_results
 from .slow import GAMMA, MIN_SHARES, fee_of, fetch, fetch_books, side_levels
 from .slowfeed import Book
@@ -409,6 +409,7 @@ class ExpertBot(Once):
         "skill": 2.0,  # it follows wallets whose skill is at least this ...
         "least": 10.0,  # ... from at least so many finished questions
         "worse": 0.03,  # it pays at most this much more than the expert did
+        "fallen": 0.10,  # not when it costs this much less than the expert paid: then the news has changed (1: any price)
         "window_h": 24.0,  # so many hours after the expert's buy
         "against": 0.0,  # not when more than so many experts have bought the other side
         "cost_min": LOW,  # prices it buys at
@@ -452,11 +453,13 @@ class ExpertBot(Once):
         for token in tokens:
             if not (good := self.follows(now, token, signals)):
                 continue
-            q, yes = signals.where[token]
-            best = max(good, key=lambda s: s.price)
             there = side_levels(books.get(token), "asks")
             if not there or there[0][0] < p["cost_min"] - 1e-9:
                 continue  # offered for next to nothing: lost by now, whatever stands behind that offer
+            if not (good := [s for s in good if there[0][0] > s.price - p["fallen"] - 1e-9]):
+                continue
+            q, yes = signals.where[token]
+            best = max(good, key=lambda s: s.price)
             offers = [(price, size) for price, size in self.offers(token, books.get(token)) if p["cost_min"] <= price <= min(best.price + p["worse"], p["cost_max"]) + 1e-9]
             if not offers:
                 continue
@@ -473,9 +476,10 @@ class ExpertBot(Once):
         p, out = self.p, []
         for token, x in self.held.items():
             bids, asks = (side_levels(books.get(token), side) for side in ("bids", "asks"))
-            if x.shares < MIN_SHARES or not bids:
+            bid = first_price(bids, MIN_SHARES)
+            if x.shares < MIN_SHARES or bid is None:
                 continue
-            bid, paid, held_h = bids[0][0], x.cost / x.shares, (now - x.since) / HOUR
+            paid, held_h = x.cost / x.shares, (now - x.since) / HOUR
             up = bid - fee_of(bid, x.bucket.fee_rate) - paid
             if 0 < p["gain"] <= up + 1e-9 or 0 < p["sell_h"] <= held_h and asks and asks[0][0] - bid <= p["spread"] + 1e-9:
                 out.append(Order(x.bucket, x.yes, False, bid, shares=x.shares, why={"up": up, "held_h": held_h}))

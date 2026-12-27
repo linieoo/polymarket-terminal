@@ -535,3 +535,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - All buys of $20 and more made before 21,719 games since November were read from the public list on the server (18:36 to 23:17 UTC, transient unit `sportfetch`, 30 % of a core, 147 MB, gone now; its files are in /root/study/sport). Winners of past games keep winning, but no more than the
   fee takes. Numbers: `docs/experts.md`, "Sport: no". The same list tested e12's rule in the questions over $400,000: +3.0% after experts, -1.7% after just anybody.
 - Nothing was started, stopped or changed. `polysim-experts` had restarted once at about 18:41 UTC for the fix above.
+
+## 2026-12-27 23:51 UTC · claude · e bots don't buy after a fall any more, no orders for crumbs
+
+- First five live hours: e1 lost $57, $56 of it on five sides that had fallen 11 to 27c since the expert's buy because the news had changed. New setting `fallen` (0.10 for all e bots): not when it costs over 10c less than the expert paid. Replayed on the year: `docs/experts.md`.
+- `desk.py`: offers and bids of less than five shares at the limit are left alone. Before, such crumbs were tried again at every look and counted as "missed" (226 times in five hours for e3 and e4, 247 for q7), as if somebody had been faster. Holds for the k, q, t and w bots
+  from their next restart on. q8 and the e bots now sell at the price at which five shares are really bid.
+- Restarts: `polysim-experts`, `polysim-twins`. Nothing else.

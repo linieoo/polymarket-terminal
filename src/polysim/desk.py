@@ -67,6 +67,15 @@ class Once:
             shares -= size
 
 
+def first_price(levels: list[tuple[float, float]], shares: float) -> float | None:
+    """The price down to which the ``levels`` (best first) take so many shares: the best one is often a crumb."""
+    for price, size in levels:
+        shares -= size
+        if shares <= 1e-9:
+            return price
+    return None
+
+
 def affordable(orders: list[Order], usd: float) -> list[Order]:
     """The orders with the largest edge that ``usd`` pays for."""
     out = []
@@ -140,14 +149,17 @@ class Desk:
             if x.shares < 0.01:
                 del b.held[token]
 
+    @staticmethod
+    def levels(b, o: Order, book: Book | None) -> list[tuple[float, float]]:
+        """What there is for this order at its limit or better, best first."""
+        all_ = b.offers(o.token, book) if o.buy and isinstance(b, Once) else side_levels(book, "asks" if o.buy else "bids")
+        return [(price, size) for price, size in all_ if ((price <= o.limit + 1e-9) if o.buy else (price >= o.limit - 1e-9))]
+
     def _fill(self, b, o: Order, book: Book | None) -> None:
         """What the new book offers at the limit or better, level by level; at least MIN_SHARES or nothing."""
         bucket, got, paid, fee, usd = o.bucket, 0.0, 0.0, 0.0, min(o.usd, b.cash)
-        once = o.buy and isinstance(b, Once)
-        levels = b.offers(o.token, book) if once else side_levels(book, "asks" if o.buy else "bids")
+        levels = self.levels(b, o, book)
         for price, size in levels:
-            if (price > o.limit + 1e-9) if o.buy else (price < o.limit - 1e-9):
-                break
             each = fee_of(price, bucket.fee_rate)
             take = min(size, (usd - paid - fee) / (price + each) if o.buy else o.shares - got)
             if take <= 1e-9:
@@ -160,7 +172,7 @@ class Desk:
             return
         self.n += 1
         price, fee = paid / got, round(fee, 5)
-        if once:
+        if o.buy and isinstance(b, Once):
             b.bought(o.token, levels, got)
         self._book(b, bucket, o.yes, o.buy, got, price, fee, self.clock())
         self.write({"type": "fill", "trade_id": f"{self.letter}-{self.n}", "order_id": f"{self.name}-{self.n}", **info, "liquidity": "taker", "price_u": round(price * 1e6),
@@ -168,6 +180,7 @@ class Desk:
 
     def trade(self, todo: list[tuple[object, Order]], books: dict[str, Book]) -> None:
         """Fill the orders decided on ``books`` on newly fetched ones, ``delay_s`` later."""
+        todo = [(b, o) for b, o in todo if o.token not in books or sum(size for _, size in self.levels(b, o, books[o.token])) >= MIN_SHARES]  # crumbs are left lying
         if todo:
             self.sleep(self.delay_s)
             books |= fetch_books(sorted({o.token for _, o in todo}), self.get)

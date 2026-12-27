@@ -178,16 +178,39 @@ def test_when_not_to_follow(tmp_path):
 def test_a_lost_side_is_not_bought(tmp_path):
     book_of(tmp_path, ACE)
     w = World()
-    b = ExpertBot.make("e1")
-    p = paper(tmp_path, w, b)
+    b, any_price = ExpertBot.make("e1"), ExpertBot.make("e2", fallen=1.0)
+    p = paper(tmp_path, w, b, any_price)
     w.asks["y7Heist"] = [(0.003, 5000), (0.042, 900)]  # offered for next to nothing: whatever stands behind it is no price to look at
     w.trades = [row(ACE, "y7Heist", 0.18, ts=NOW)]
     p.look()
-    assert b.held == {} and rows_of(tmp_path, "fill") == []
-    w.asks["y7Heist"] = [(0.042, 900)]
+    assert b.held == {} == any_price.held and rows_of(tmp_path, "fill") == []
+    w.asks["y7Heist"] = [(0.07, 900)]  # 11c less than the expert paid: something has happened since
+    w.now += 15
+    p.look()
+    assert b.held == {} and any_price.held["y7Heist"].shares == pytest.approx(200)
+    w.asks["y7Heist"] = [(0.09, 900)]
     w.now += 15
     p.look()
     assert b.held["y7Heist"].shares == pytest.approx(200)
+
+
+def test_crumbs(tmp_path):
+    book_of(tmp_path, ACE)
+    w = World()
+    b = ExpertBot.make("e1", gain=0.1)
+    p = paper(tmp_path, w, b)
+    w.asks["y7Heist"] = [(0.40, 3), (0.44, 100)]  # three shares within the limit: not worth an order, and nobody was faster either
+    w.trades = [row(ACE, "y7Heist", 0.40, ts=NOW)]
+    p.look()
+    assert b.held == {} and rows_of(tmp_path, "missed") == []
+    w.asks["y7Heist"] = [(0.40, 3), (0.42, 20)]
+    w.now += 15
+    p.look()
+    assert b.held["y7Heist"].shares == pytest.approx(23)
+    w.asks |= {"n7Heist": [(0.40, 2), (0.45, 10)], "y7Heist": [(0.62, 100)]}  # two shares are bid at 60c, ten at 55c
+    w.now += 61
+    p.look()
+    assert b.held["y7Heist"].shares == pytest.approx(11) and rows_of(tmp_path, "missed") == [] and rows_of(tmp_path, "fill")[-1]["limit"] == 0.55
 
 
 def test_selling(tmp_path):

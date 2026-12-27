@@ -25,7 +25,7 @@ from pathlib import Path
 from statistics import NormalDist
 from urllib.parse import urlencode
 
-from .desk import Desk, Holding, Once, Order, affordable, read_args
+from .desk import Desk, Holding, Once, Order, affordable, first_price, read_args
 from .kalshi import API, PAUSE_S
 from .kalshi import MONTHS as SHORT
 from .official import fetch_results
@@ -308,9 +308,9 @@ class TwinBot(Once):
         for t, c in zip(twins, chances):
             for yes in (True, False):
                 x = self.held.get(t.yes if yes else t.no)
-                bids = side_levels(books.get(t.yes if yes else t.no), "bids") if x and x.shares >= MIN_SHARES and c and self.p["exit_edge"] > -1 else []
-                if bids and (edge := bids[0][0] - fee_of(bids[0][0], t.fee_rate) - self.fair(t, c, yes)) >= self.p["exit_edge"]:
-                    out.append(Order(t, yes, False, bids[0][0], shares=x.shares, why={"fair": self.fair(t, c, yes), "edge": edge, "held_h": (now - x.since) / HOUR}))
+                bid = first_price(side_levels(books.get(t.yes if yes else t.no), "bids"), MIN_SHARES) if x and x.shares >= MIN_SHARES and c and self.p["exit_edge"] > -1 else None
+                if bid is not None and (edge := bid - fee_of(bid, t.fee_rate) - self.fair(t, c, yes)) >= self.p["exit_edge"]:
+                    out.append(Order(t, yes, False, bid, shares=x.shares, why={"fair": self.fair(t, c, yes), "edge": edge, "held_h": (now - x.since) / HOUR}))
         return out
 
 

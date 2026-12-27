@@ -66,22 +66,26 @@ Half of what the experts know is in the price after a few hours, most after two 
 
 ## The bots
 
-$1,000 of paper money each, live since 27 December 2026. "Past" is the bots' own code on the real trades from 1 February to 26 December, each trade of somebody else being an offer of its size:
+$1,000 of paper money each, live since 27 December 2026. "Past" is the bots' own code on the real trades from 1 February to 26 December, each trade of somebody else being an offer of its size. None of them buys when it costs over 10c less than the expert paid (see below):
 
 | bot | rule | past, a day | worst fall | weeks up (48) |
 |---|---|---|---|---|
-| e1 | held to the end, questions that end within 30 days, $20 | +$28 | $455 | 40 |
-| e2 | ... within 7 days | +$22 | $273 | 43 |
-| e3 | sold after a day | +$27 | $190 | 47 |
-| e4 | sold 10c up or after two days | +$32 | $157 | 44 |
-| e5 | e4 with $50 | +$49 | $336 | 44 |
-| e6 | skill from 1.25, 5+ questions, $10, within 14 days | +$20 | $191 | 45 |
-| e7 | only up to 30c a share, $10, within 30 days | +$9 | $215 | 32 |
-| e8 | e1 for economy, rankings, polls | +$8 | $354 | 33 |
-| e9 | e1 for TV, charts, films, culture, mentions, tweets | +$15 | $203 | 38 |
-| e10 | e1 for world, politics, elections | +$6 | $205 | 35 |
-| e11 | e1 in the first hour only | +$20 | $245 | 42 |
-| e12 | e4 in questions over $400,000 | +$10 (since November) | $274 | 8 of 9 |
+| e1 | held to the end, questions that end within 30 days, $20 | +$22 | $395 | 42 |
+| e2 | ... within 7 days | +$19 | $226 | 41 |
+| e3 | sold after a day | +$22 | $145 | 42 |
+| e4 | sold 10c up or after two days | +$27 | $156 | 44 |
+| e5 | e4 with $50 | +$42 | $314 | 41 |
+| e6 | skill from 1.25, 5+ questions, $10, within 14 days | +$17 | $160 | 45 |
+| e7 | only up to 30c a share, $10, within 30 days | +$6 | $153 | 30 |
+| e8 | e1 for economy, rankings, polls | +$7 | $383 | 33 |
+| e9 | e1 for TV, charts, films, culture, mentions, tweets | +$14 | $162 | 37 |
+| e10 | e1 for world, politics, elections | +$5 | $149 | 32 |
+| e11 | e1 in the first hour only | +$18 | $262 | 41 |
+| e12 | e4 in questions over $400,000 | +$9 (since November) | $209 | 7 of 9 |
+
+**Not after a fall of more than 10c** (rule since the evening of 27 December). An open limit gets filled when bad news comes. On past trades such buys look best of all (+18% held, +32% sold on a jump), but they do so after just anybody, too (+9%, +17%):
+past trades only show the cheap offers that somebody wanted, and who wants a share in the middle of bad news knows something. In the first five live hours e1 made five of them (Serbia's election night, Musk's tweet count, a box office) and lost $56 there, and nothing
+on its other 19 buys. With the limit the rule makes +9.3% on past trades instead of +9.9%, just anybody +1.1% instead of +1.8%, so more of it is real.
 
 **How it runs:** `polysim-experts-record.timer` adds the questions that ended to every wallet's record (`data/paper-experts/record.db`) every three hours. `polysim-experts` asks for Polymarket's list of all buys over $20 every 20 seconds
 (one request), finds the experts among them, and watches the books of what they bought for a day. Their buys are kept in `signals.jsonl`, the best bid and offer of each every five minutes in `views-*.jsonl.gz`.
