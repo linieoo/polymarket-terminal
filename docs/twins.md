@@ -4,7 +4,7 @@
 The question here: is that so in other markets, too? Study: analysis-data `analysis/1227-lead/`, prices and trades: audit-data `leads1227/`.
 
 **In short:** in large markets the two exchanges move together within seconds, there is nothing for us. But some small questions that both repeat every day or week are traded on Kalshi far more than on Polymarket, and there
-its price is simply the better one. Whoever sold or bought against it on Polymarket lost, in four kinds of questions, in old and new days alike. Eight paper bots trade that since 27 December.
+its price is simply the better one. Whoever sold or bought against it on Polymarket lost, in four kinds of questions, in old and new days alike. Eight paper bots trade that since 27 December, nine since the 28th, and all but one wait a minute before they buy (below: "The minute in which it begins to rain").
 
 ## What was looked at
 
@@ -23,12 +23,12 @@ Everything both exchanges trade was listed on 27 December and the same questions
 
 ## The rule
 
-Kalshi's price a minute old is the chance. A share of Yes or No is bought when it costs 4c less than that, fee included, and held to the end. For numbers (gas, scores, ships) Kalshi asks "above 3.355?", "above 3.360?" …; the chance of
+Kalshi's price a minute old is the chance. A share of Yes or No is bought when it costs 4c less than that, fee included, and has done so for more than a minute (`wait_min`, since 28 December), and held to the end. For numbers (gas, scores, ships) Kalshi asks "above 3.355?", "above 3.360?" …; the chance of
 one of Polymarket's ranges is the difference of two such prices. Often the two are one step apart ("80+" here, "above 80" there: exactly 80 is the difference); then the chance is read off a normal curve through the thresholds beside it.
 That reading fits what happened better than taking the neighbour's price as it is (films: log score 0.478 against 0.509), the dollars are the same. What lies further from Kalshi's thresholds is left alone: 24 such bets lost $84.
 Only while Kalshi's own bids and offers leave no more than 10c of room.
 
-The bots' own settings on the past's real trades (somebody took each of these offers; at most $20 on one side of one market and never more than was traded; account of $1,000):
+The bots' own settings on the past's real trades, bought at first sight (somebody took each of these offers; at most $20 on one side of one market and never more than was traded; account of $1,000):
 
 | | days | bets | money | profit | a day | bets won | win / loss | questions up / down | weeks up / down |
 |---|---|---|---|---|---|---|---|---|---|
@@ -54,6 +54,36 @@ independent questions: the weakest of the four.
 
 So half of the table would be a good result. The paper bots see only offers that are there when they look (every ten seconds), buy each of them once, and are filled a second later on a newly fetched book: that is the real test.
 
+## The minute in which it begins to rain
+
+After two days all q bots were down, and rain had lost 10 of 11 bets. The recorded prices show why, three times out of three (New York time):
+
+| Bought at first sight | Kalshi's price as the bot knew it | ... read again a minute later |
+|---|---|---|
+| Tampa, 27 December 16:40:42: No at 51c | No 65c | No 7c: it rained |
+| San Francisco, 28 December 00:28:48: No at 77c | No 88c | No 10c: it rained |
+| Los Angeles, 28 December 10:29:56: Yes at 80c and 78c | Yes 83c | Yes 72c: a new forecast |
+
+Whoever sits in Polymarket's book reacts to the news within seconds, the bots read Kalshi once a minute. What looks cheap in that minute is the lost side, and nobody else wants it. The test could not show that: it knew only offers that somebody had taken, and in
+1,439 such trades Kalshi's price moved over 20c against the buyer within the minute only four times. (The e bots fell into the same trap on their first evening, see docs/experts.md.)
+
+So a side must now have been cheap at every look for 75 seconds, by then Kalshi's price has been read again. On the past's real trades that keeps the return on the money and costs bets (`patient.py`; offers that nobody took meanwhile are missing there, so the number
+of bets is a lower limit):
+
+| | bets | money | profit | a day | bets won | t by question |
+|---|---|---|---|---|---|---|
+| q1 rain | 217 | $2,863 | +$600 (+21 %) | +$4.7 | 62 % | 2.2 |
+| q2 gas | 50 | $860 | +$527 (+61 %) | +$7.8 | 88 % | 3.1 |
+| q3 films | 288 | $4,748 | +$2,392 (+50 %) | +$15.8 | 60 % | 4.5 |
+| q4 ships | 105 | $1,657 | +$454 (+27 %) | +$12.9 | 61 % | 2.3 |
+| q5's settings (q9) | 823 | $12,010 | +$2,930 (+24 %) | +$18.8 | 63 % | 4.4 |
+| q6 | 633 | $17,756 | +$5,853 (+33 %) | +$37.5 | 64 % | 4.1 |
+| q7 | 684 | $10,211 | +$3,302 (+32 %) | +$21.2 | 66 % | 5.0 |
+| q8's buys | 637 | $9,318 | +$3,132 (+34 %) | +$20.1 | 63 % | 4.8 |
+
+In the first 29 recorded hours a wait of 70 seconds would have cost 2 of 22 cheap offers in films, 3 of 17 in ships and 4 of 9 in gas, and what was still there was worth no less five minutes later. q5 goes on buying at first sight, q9 is its twin
+with patience. **Buys of q1 to q4 and q6 to q8 before the restart on 28 December don't count when they are judged.**
+
 ## Resting orders: no
 
 Our own bids X cents under what Kalshi's price says a share is worth, both sides, no fee, filled when a real taker's trade went through our price (`maker3.py`, $20 a side): rain loses at every distance (−6 to −22 %, t down to −4.5), films
@@ -75,7 +105,7 @@ The hourly line in the log names the questions that have no price on Kalshi: rai
 
 ## How to judge
 
-About 10 January. Expect some 10 bets a day over all kinds. q1 to q4 are four separate ideas; q5 to q8 trade the same questions with other rules and win and lose with them.
+About 10 January. Expect some 5 to 10 bets a day over all kinds. q1 to q4 are four separate ideas; q5 to q9 trade the same questions with other rules and win and lose with them. q9 against q5: what a minute's patience is worth.
 Good: +10 to +20 % on the money and the bids a few minutes after the buys not lower than the price paid. Under zero after 150 bets of a kind: others were faster, or closed the gap.
 
 ## Ideas for later

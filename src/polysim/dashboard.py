@@ -330,16 +330,17 @@ DESC = {
     "w10": "Yes on the day's lowest temperature between 8 in the morning and 1 in the afternoon, after Google's newest forecast, from 5c on, $20 each. Two of three come in, a win brings $11, a loss costs $13.",
     "w11": "The calmer w6: it sells as soon as somebody pays 2c more than the fair price, so two of three bets end in profit. On the offers of 17 to 26 December +$425: a win brings $32, a loss costs $14.",
     "w12": "w5 right after the news: it buys only in the half hour after a new forecast from Google has come in, from 5c on. On the offers of 17 to 26 December +$396: 75% come in, a win brings $10, a loss costs $20.",
-    "q1": "Will it rain in Boston tomorrow? Kalshi, the other exchange, asks the same for the same weather station and trades far more of it, so its price knows more. Buys Yes or No here when it costs 4c less than Kalshi's price says, "
-          "$20 a bet, held to the end. On the real trades of 128 past days about $19 a day: 63% come in, a win brings $12, a loss costs $9. Others hunt the same offers, so expect less.",
-    "q2": "q1 for tomorrow's average gas price in the US. On the real trades of 71 past days about $15 a day: 78% come in, a win brings $12, a loss costs $9. Others hunt the same offers, so expect less.",
-    "q3": "q1 for the Rotten Tomatoes score of new films. On the real trades of 46 past films about $70 a film: 57% of the bets come in, a win brings $25, a loss costs $14. Others hunt the same offers, so expect less.",
-    "q4": "q1 for the number of ships that pass Suez, Panama, Hormuz and two more straits in a week. It buys only from the week's Tuesday on: before that nobody knows anything yet. On the real trades of five past weeks about $23 a day: "
-          "58% come in, a win brings $17, a loss costs $12.",
-    "q5": "Rain, gas price, films and ships together with one balance, already from 2c on, $20 a bet, at most $100 in one question.",
+    "q1": "Will it rain in Boston tomorrow? Kalshi, the other exchange, asks the same for the same weather station and trades far more of it, so its price knows more. Buys Yes or No here when it has cost 4c less than Kalshi's price says "
+          "for more than a minute, $20 a bet, held to the end. (Until 28 December it bought at first sight, and twice took No in the very minute the rain began.) On the real trades of 128 past days +21% on the money.",
+    "q2": "q1 for tomorrow's average gas price in the US. On the real trades of 71 past days +61% on the money, about $8 a day: 88% come in, a win brings $14, a loss costs $16. Others hunt the same offers, so expect less.",
+    "q3": "q1 for the Rotten Tomatoes score of new films. On the real trades of 46 past films +50% on the money, about $50 a film: 60% of the bets come in, a win brings $23, a loss costs $14. Others hunt the same offers, so expect less.",
+    "q4": "q1 for the number of ships that pass Suez, Panama, Hormuz and two more straits in a week. It buys only from the week's Tuesday on: before that nobody knows anything yet. On the real trades of five past weeks +27% on the money: "
+          "61% come in, a win brings $16, a loss costs $14.",
+    "q5": "Rain, gas price, films and ships together with one balance, already from 2c on, $20 a bet, at most $100 in one question. The only q bot that still buys at first sight: a comparison for q9.",
     "q6": "Rain, gas price, films and ships together with $50 a bet, from 4c on: how much money do these small markets take?",
     "q7": "The careful one: rain, gas price, films and ships from 2c on, but measured by the price at which somebody on Kalshi really buys, not by the middle between its bids and offers.",
     "q8": "Rain, gas price, films and ships from 4c on, but it sells as soon as somebody here pays what Kalshi's price says a share is worth: the money is free again sooner.",
+    "q9": "q5 with a minute's patience: when it begins to rain, Polymarket's price falls within seconds, but Kalshi's is read once a minute, so what looks cheap in that minute is the lost side. What is still cheap after a fresh look is bought.",
     "e1": "Does what the experts do. Every trade on Polymarket is public, with the wallet behind it, and some wallets keep winning in slow questions: charts, economy, world news, who says what. When a wallet with a good record from at least ten "
           "finished questions buys something, it buys the same for $20, at most 3c dearer, unless another expert has bought the other side, and holds it to the end. Only questions that end within 30 days. "
           "On the real trades from February to December +$28 a day: 72% come in. Following just anybody that way brings a little too, so expect less.",

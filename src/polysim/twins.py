@@ -243,6 +243,7 @@ class TwinBot(Once):
     cash: float = 0.0
     held: dict[str, Holding] = field(default_factory=dict)  # token -> holding
     buys: dict[str, tuple[int, float]] = field(default_factory=dict)  # token -> buys so far, time of the last one (kept by Desk)
+    cheap: dict[str, float] = field(default_factory=dict)  # token -> since when it has been cheap enough at every look
 
     defaults = {
         "bankroll": 1000.0,
@@ -254,6 +255,8 @@ class TwinBot(Once):
         "wide": 0.1,  # only while Kalshi's prices leave no more room than this
         "cost_min": 0.02,  # prices it buys at
         "cost_max": 0.97,
+        "wait_min": 1.25,  # it must have been cheap enough for this long, by then Kalshi's price has been read again: when it begins
+        # to rain, Polymarket's falls within seconds, and whoever buys by a price of a minute ago gets exactly the lost side
         "usd": 20.0,  # at most this much on one side of one market, in as many pieces as it takes
         "max_shares": 200.0,  # ... and at most so many shares: long shots would be thousands
         "event_usd": 200.0,  # at most this much in one event
@@ -285,6 +288,7 @@ class TwinBot(Once):
         spent = sum(x.cost for x in self.held.values() if x.bucket.event == twins[0].event)
         for t, c in zip(twins, chances):
             if not c or c.high - c.low > p["wide"] + 1e-9:
+                self.cheap.pop(t.yes, None), self.cheap.pop(t.no, None)
                 continue
             for yes in (True, False):
                 token, f = t.yes if yes else t.no, self.fair(t, c, yes)
@@ -294,11 +298,13 @@ class TwinBot(Once):
                 good = [(price, size) for price, size in self.offers(token, books.get(token)) if p["cost_min"] <= price <= p["cost_max"]
                         and f - (cost := price + fee_of(price, t.fee_rate)) >= max(p["edge_min"], p["edge_part"] * cost)]
                 if not good:
+                    self.cheap.pop(token, None)
                     continue
+                since = self.cheap.setdefault(token, now)
                 cost = good[0][0] + fee_of(good[0][0], t.fee_rate)
                 usd = min(p["usd"] - x.cost, (p["max_shares"] - x.shares) * cost)
-                if usd >= MIN_SHARES * cost:
-                    out.append(Order(t, yes, True, good[-1][0], usd=usd, why={"fair": f, "ask": good[0][0], "edge": f - cost, "left_h": left / HOUR,
+                if now - since >= p["wait_min"] * 60 and usd >= MIN_SHARES * cost:
+                    out.append(Order(t, yes, True, good[-1][0], usd=usd, why={"fair": f, "ask": good[0][0], "edge": f - cost, "left_h": left / HOUR, "cheap_min": (now - since) / 60,
                                                                              "offered_usd": sum(price * size for price, size in good)}))
         return affordable(out, p["event_usd"] - spent)
 

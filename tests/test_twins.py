@@ -59,6 +59,11 @@ class World:
             self.event(GAS, RANGES, "2026-12-28T15:00:00Z"), self.event("will-gas-hit-5", ["Yes"], "2027-12-28T15:00:00Z")]
 
 
+def hasty(bot_id, **kw):
+    """A bot that buys what is cheap at first sight."""
+    return TwinBot.make(bot_id, **{"wait_min": 0.0} | kw)
+
+
 def paper(tmp_path, w, *bots):
     return TwinPaper(tmp_path, list(bots), get=w.get, results=lambda due: {}, clock=w.clock, sleep=w.sleep)
 
@@ -120,7 +125,7 @@ def test_a_range_out_of_kalshi_s_strikes():
 
 def test_bots_buy_what_is_cheap_against_kalshi(tmp_path):
     w = World()
-    a, b = TwinBot.make("q1", kinds="rain"), TwinBot.make("q2", kinds="gas", edge_min=0.06)
+    a, b = hasty("q1", kinds="rain"), hasty("q2", kinds="gas", edge_min=0.06)
     p = paper(tmp_path, w, a, b)
     p.look()
     # Boston's rain costs 41c and is worth 55c, New Orleans is priced alike, nobody says anything about Reno
@@ -132,7 +137,7 @@ def test_bots_buy_what_is_cheap_against_kalshi(tmp_path):
     assert boston == ["Boston, MA", [0.55, 0.54, 0.56], [0.39, 90.0], [0.41, 30.0]] and reno[1] is None
     p.look()
     assert len(a.held) == 1 and a.cash == pytest.approx(980, abs=0.01)  # its $20 are spent
-    again = paper(tmp_path, w, more := TwinBot.make("q1", kinds="rain", usd=100))
+    again = paper(tmp_path, w, more := hasty("q1", kinds="rain", usd=100))
     assert more.cash == pytest.approx(a.cash, abs=0.001) and more.held.keys() == a.held.keys()
     again.look()
     assert more.cash == pytest.approx(a.cash, abs=0.001)  # it doesn't know any more which of the offers it has had: none of them again
@@ -143,7 +148,7 @@ def test_bots_buy_what_is_cheap_against_kalshi(tmp_path):
 
 def test_a_real_offer_is_bought_once(tmp_path):
     w = World()
-    p = paper(tmp_path, w, a := TwinBot.make("q1", kinds="rain", usd=80, edge_min=0.13))
+    p = paper(tmp_path, w, a := hasty("q1", kinds="rain", usd=80, edge_min=0.13))
     p.look()  # 41c is 13c under the 55c less doubt and fee, 42c is not: 30 shares are offered
     assert a.held["yBoston, MA"].shares == pytest.approx(30)
     p.look()
@@ -160,7 +165,7 @@ def test_a_real_offer_is_bought_once(tmp_path):
 
 def test_when_not_to_buy(tmp_path):
     w = World()
-    wide, sure, early, late = (TwinBot.make(f"q{i}", kinds="rain", **kw) for i, kw in enumerate((dict(wide=0.05), dict(sure=1, edge_min=0.1), dict(last_h=24), dict(stop_min=60 * 48)), 1))
+    wide, sure, early, late = (hasty(f"q{i}", kinds="rain", **kw) for i, kw in enumerate((dict(wide=0.05), dict(sure=1, edge_min=0.1), dict(last_h=24), dict(stop_min=60 * 48)), 1))
     w.half = 0.05
     p = paper(tmp_path, w, wide, sure, early, late)
     p.look()
@@ -179,13 +184,58 @@ def test_when_not_to_buy(tmp_path):
 
 def test_selling_at_the_fair_price(tmp_path):
     w = World()
-    hold, sell = TwinBot.make("q1", kinds="rain"), TwinBot.make("q2", kinds="rain", exit_edge=0.0)
+    hold, sell = hasty("q1", kinds="rain"), hasty("q2", kinds="rain", exit_edge=0.0)
     p = paper(tmp_path, w, hold, sell)
     p.look()
     w.rain["Boston"] = 0.30
     w.now += 60
     p.look()
     assert "yBoston, MA" in hold.held and "yBoston, MA" not in sell.held and {"nBoston, MA"} <= hold.held.keys() & sell.held.keys()  # it is dry now
+
+
+def test_patience(tmp_path, monkeypatch):
+    """When it begins to rain Polymarket knows at once and Kalshi's price is up to a minute old: what is cheap only then is the lost side."""
+    w = World()
+    w.rain = {"Boston": 0.40, "New Orleans": 0.71}
+    now, calm = hasty("q1", kinds="rain"), TwinBot.make("q2", kinds="rain")
+    p = paper(tmp_path, w, now, calm)
+
+    def look(after):
+        w.now += after
+        p.look()
+
+    look(0)
+    assert not now.held and not calm.held and not calm.cheap  # both exchanges say the same
+    monkeypatch.setitem(CITIES, "Boston, MA", 0.60)
+    look(20)
+    assert now.held.keys() == {"nBoston, MA"} and not calm.held and calm.cheap.keys() == {"nBoston, MA"}  # No at 41c, 60c by the old price
+    w.rain["Boston"] = 0.95
+    look(45)
+    assert not calm.held and calm.cheap.keys() == {"yBoston, MA"}  # Kalshi has been read again: Yes is the cheap side
+    look(60)
+    assert not calm.held
+    look(20)
+    assert calm.held.keys() == {"yBoston, MA"}  # still there after more than a minute
+    fills = [r for r in map(json.loads, (tmp_path / "telemetry.jsonl").read_text().splitlines()) if r["type"] == "fill"]
+    assert [r["cheap_min"] for r in fills if r["bot_id"] == "q2"] == [pytest.approx(1.33, abs=0.05)]
+
+
+def test_patience_starts_again(tmp_path):
+    w = World()
+    p = paper(tmp_path, w, calm := TwinBot.make("q1", kinds="rain"))
+    p.look()
+    assert calm.cheap.keys() == {"yBoston, MA"}  # 41c, 55c by Kalshi's price
+    w.now += 60
+    w.half = 0.06
+    p.look()
+    assert not calm.cheap  # Kalshi's bids and offers have drifted apart: that says nothing
+    w.now += 60
+    w.half = 0.01
+    p.look()
+    assert calm.cheap and not calm.held
+    w.now += 80
+    p.look()
+    assert calm.held.keys() == {"yBoston, MA"}
 
 
 def test_a_bot_s_settings():

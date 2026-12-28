@@ -542,3 +542,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `desk.py`: offers and bids of less than five shares at the limit are left alone. Before, such crumbs were tried again at every look and counted as "missed" (226 times in five hours for e3 and e4, 247 for q7), as if somebody had been faster. Holds for the k, q, t and w bots
   from their next restart on. q8 and the e bots now sell at the price at which five shares are really bid.
 - Restarts: `polysim-experts`, `polysim-twins`. Nothing else.
+
+## 2026-12-28 21:40 UTC · claude · q bots wait a minute before they buy, new bot q9
+
+- After two days rain had cost the q bots 10 of 11 bets, always the same way: news comes, Polymarket's price moves within seconds, Kalshi's is read once a minute, and in that minute the lost side looks cheap. New setting `wait_min` in `twins.py` (default 1.25): a side must have been
+  cheap at every look for that long. Past trades and numbers: `docs/twins.md`, "The minute in which it begins to rain". q5 keeps buying at first sight (`wait_min=0`) as a comparison, q9 is the same bot with patience.
+- First settled day of the others: k bots (Kalshi, temperatures) 27 of 52 sides won, 24 would have been needed to break even; w5 to w12 (Google's forecast) 17 of 40, about 19 needed; e bots (experts) down $3 to $83 each on what they bought since last night's fix, within normal luck. Nothing changed there.
+- Restarts: `polysim-twins`, `polysim-dashboard`. Nothing else.
