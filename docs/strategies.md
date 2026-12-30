@@ -454,6 +454,14 @@ explains, which takes most of the luck out.
 | **h10**: h3b with a quarter of the Kelly stake, more when the gap opens | +5.1 %, $92 a day (t 8.0) | +4.2 %, $57 a day (t 4.3) | +7.7 % (t 2.9), deepest fall $293 |
 | **h11**: h10, but only gaps from 5c on until 40 minutes before the end | +5.5 %, $102 a day (t 8.3) | +5.4 %, $72 a day (t 5.4) | +8.7 % (t 3.2), deepest fall $233 |
 
+Their real code on the same 200 hours of books (`realh.py`, a look every 10 s) keeps to the plan: never both sides, never more than the Kelly stake, additions of $20 and more. The order is the same, the numbers are smaller, mostly because it doesn't buy while the
+Chainlink price is over 3 s old: h3b +2.6 % (t 1.0, deepest fall $1,534), h9 +3.0 % (t 0.7, $161), h10 +3.8 % (t 1.6, $187), h11 +4.6 % (t 1.9, $183).
+
+- **That guard is right, and the hedge has a trap.** In 16 windows the price was 3 to 13 s old and the gap looked like 5 to 19c. Ten seconds later our own price had come down to the ask nearly every time: the market knew first (`hstale.py`). "Hedged" from the moment of the buy
+  credits us with that move. The strict measure counts the coin's move from the look 10 s later: h3b -0.2 %, h9 -1.0 %, h10 +1.5 %, h11 +2.7 % (t 1.1). So nine days of books prove nothing yet, they only rank the rules.
+- With the strict measure, too, our real buys earn at wide gaps and not at thin ones: from 7c on h3b +7.3c a share (t 1.1), h6 +10.8c (t 3.0), h9 +17.6c (t 3.0), the older h bots +11.0c (t 3.5); under 7c between -2.9 and +3.9c.
+- Thin gaps in the first ten minutes cost 1 to 7c a share at nearly every price, after that they earn about 2c (`hband.py`). That is h11's rule.
+
 h3b and h9 stay as they are. New settings of `LockTaker`: `top_up` (with `bet_kelly`: the bet follows the gap; when it asks for at least so many dollars more than the bot has put into this window, it buys the difference,
 always the same side, nothing is sold when the gap closes; `max_buys` and `rebuy_ms` space the buys), `early_edge` and `early_secs` (another `value_edge` while more than so many seconds are left).
 
