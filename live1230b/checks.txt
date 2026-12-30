@@ -1,0 +1,109 @@
+== expviews.py 60
+experts (2+, 10+ questions): 430 buys at 0.598 on average; offers right after: 108 of 430 within 3c of their price
+    1 h later (423): middle +0.8c (t +2.0); bid then less offer at the start, where that was within 3c: -3.0c (108)
+    3 h later (404): middle +0.8c (t +1.7); bid then less offer at the start, where that was within 3c: -2.3c (105)
+    8 h later (354): middle +0.9c (t +1.6); bid then less offer at the start, where that was within 3c: -1.0c (96)
+   23 h later (204): middle -0.5c (t -0.5); bid then less offer at the start, where that was within 3c: -1.8c (56)
+others with skill 1 to 2: 572 buys at 0.573 on average; offers right after: 239 of 572 within 3c of their price
+    1 h later (564): middle +0.0c (t +0.2); bid then less offer at the start, where that was within 3c: -5.0c (238)
+    3 h later (528): middle -0.2c (t -0.7); bid then less offer at the start, where that was within 3c: -4.8c (219)
+    8 h later (482): middle +0.2c (t +0.4); bid then less offer at the start, where that was within 3c: -4.4c (200)
+   23 h later (314): middle +0.3c (t +0.6); bid then less offer at the start, where that was within 3c: -4.0c (145)
+== expfirst.py 60
+signals in 60 h: 2894 by wallets of 1+, 754 by experts on 607 sides: {'world': 243, 'rankings': 195, 'economy': 98, 'films': 66, 'mentions': 37, 'politics': 33, 'elections': 31, 'tweets': 27, 'charts': 13, 'tv': 7, 'culture': 2, 'polls': 2}
+of these sides e4 bought 67
+e1   buys   50 for $   719, missed   2, finished   12: $ -87.34, won 6; cash    2.22, open  910.43 worth  817.08, all in all $-180.70
+e2   buys   36 for $   550, missed   2, finished   13: $ -96.59, won 6; cash  311.90, open  591.50 worth  510.02, all in all $-178.08
+e3   buys  111 for $  1742, missed   3, finished  107: $-133.49, won 51; cash   18.60, open  859.58 worth  739.61, all in all $-241.79
+e4   buys   82 for $  1353, missed   3, finished   65: $ -68.91, won 33; cash    3.94, open  937.58 worth  823.48, all in all $-172.58
+e5   buys   42 for $   913, missed   0, finished   52: $-124.25, won 33; cash   48.64, open  844.47 worth  742.67, all in all $-208.69
+e6   buys   91 for $   741, missed   7, finished    9: $ -49.64, won 3; cash  118.25, open  832.10 worth  710.63, all in all $-171.12
+e7   buys    9 for $    69, missed   1, finished    3: $ -30.00, won 0; cash  880.00, open   90.00 worth   93.64, all in all $-26.36
+e8   buys   27 for $   377, missed   0, finished    0: $  +0.00, won 0; cash  481.01, open  518.99 worth  494.39, all in all $-24.60
+e9   buys   32 for $   450, missed   1, finished   10: $ -97.81, won 4; cash  500.21, open  401.98 worth  374.53, all in all $-125.26
+e10  buys    2 for $    40, missed   1, finished    3: $  +1.22, won 2; cash  872.74, open  128.48 worth   81.16, all in all $-46.10
+e11  buys   44 for $   676, missed   1, finished    2: $ -16.37, won 1; cash  225.74, open  757.89 worth  694.61, all in all $-79.65
+e12  buys   41 for $   770, missed   1, finished   43: $ +12.50, won 26; cash  541.40, open  473.88 worth  471.02, all in all $+12.42
+    38 min ago no  at 0.870 (expert 0.870, 14.2 h before, skill 2.4, 1 of them), $ 20.0, ends in 366.8 d, politics  icc-convicts-duterte-of-crimes-against-humanit | ICC convicts Duterte of 
+    96 min ago yes at 0.520 (expert 0.490,  0.0 h before, skill 1.4, 1 of them), $ 10.0, ends in   4.8 d, economy   peak-daily-ship-traffic-through-the-strait-of- | 5+
+   104 min ago no  at 0.620 (expert 0.630,  7.5 h before, skill 3.4, 1 of them), $ 19.6, ends in 182.8 d, rankings  next-grok-model-4pt8-hle-diamond-debut-2026122 | 40%+
+   131 min ago yes at 0.750 (expert 0.720,  0.5 h before, skill 1.4, 1 of them), $  3.8, ends in   1.8 d, world     shipping-successfully-targeted-in-hormuz-on-de | December 31
+   132 min ago no  at 0.920 (expert 0.920, 12.7 h before, skill 2.4, 1 of them), $ 20.0, ends in  91.8 d, world     lebanon-declares-state-of-emergency-by | January 31, 2027
+   135 min ago no  at 0.190 (expert 0.217, 16.8 h before, skill 2.9, 1 of them), $ 19.2, ends in  12.8 d, rankings  best-ai-model-on-january-11 | GPT-6.3 Astra (Max)
+   156 min ago no  at 0.880 (expert 0.880,  0.1 h before, skill 1.5, 1 of them), $ 10.0, ends in   9.3 d, tweets    elon-musk-of-tweets-january-1-january-8-2027 | 300-319
+   156 min ago no  at 0.950 (expert 0.950,  0.1 h before, skill 2.9, 1 of them), $ 20.0, ends in   9.3 d, tweets    elon-musk-of-tweets-january-1-january-8-2027 | 400-419
+   176 min ago no  at 0.840 (expert 0.860,  0.0 h before, skill 1.3, 1 of them), $ 10.0, ends in   9.4 d, tweets    donald-trump-of-truth-social-posts-january-1-j | 100-119
+   178 min ago yes at 0.880 (expert 0.850,  1.0 h before, skill 2.9, 1 of them), $ 11.1, ends in   5.9 d, rankings  best-ai-model-on-january-4 | GPT-6.3 Astra (Max)
+   204 min ago yes at 0.425 (expert 0.460, 17.0 h before, skill 2.3, 1 of them), $ 19.9, ends in   0.4 d, tweets    elon-musk-of-tweets-december-28-december-30-20 | 65-89
+   221 min ago no  at 0.850 (expert 0.835,  0.0 h before, skill 1.4, 1 of them), $ 10.0, ends in  13.9 d, economy   december-inflation-us-monthly-20270113 | -0.2%
+   244 min ago no  at 0.460 (expert 0.450,  2.1 h before, skill 1.9, 2 of them), $  9.7, ends in   4.9 d, rankings  openrouter-token-usage-week-of-december-28 | 290T+
+   244 min ago no  at 0.940 (expert 0.940, 10.8 h before, skill 2.4, 1 of them), $ 20.0, ends in 182.9 d, world     which-cities-will-russia-enter-by-june-30-2027 | Sumy
+   244 min ago no  at 0.940 (expert 0.940,  7.2 h before, skill 2.1, 2 of them), $ 20.0, ends in 366.9 d, world     will-reza-pahlavi-visit-iran-byptptpt | June 30, 2027
+   290 min ago yes at 0.800 (expert 0.770,  9.0 h before, skill 1.9, 1 of them), $  8.0, ends in   4.9 d, economy   ship-traffic-through-the-bab-el-mandeb-strait- | 185+
+   359 min ago yes at 0.222 (expert 0.208,  0.7 h before, skill 2.0, 1 of them), $  5.5, ends in   2.0 d, culture   will-stableronaldo-leave-the-white-room-by-dec | Will StableRonaldo leave
+   362 min ago yes at 0.828 (expert 0.828,  1.1 h before, skill 3.1, 2 of them), $ 19.8, ends in  33.0 d, rankings  next-grok-model-4pt8-released-by | January 15
+   388 min ago yes at 0.800 (expert 0.830,  0.1 h before, skill 1.4, 1 of them), $ 10.0, ends in  12.0 d, films     golden-globes-2027-best-director-winner | Christopher Nolan
+   451 min ago no  at 0.900 (expert 0.900,  7.3 h before, skill 2.4, 1 of them), $ 20.0, ends in 183.0 d, elections any-candidates-democratic-nomination-odds-hit- | February 28, 2027
+== twinviews.py 40
+2056 minutes of views, 182 sides
+  gas       1 times cheap by 4c, seen for 1 minutes (half), 1 (nine of ten), once only 100%; offered $92 in the middle
+  rain      2 times cheap by 4c, seen for 6 minutes (half), 6 (nine of ten), once only 50%; offered $6 in the middle
+  films    41 times cheap by 4c, seen for 2 minutes (half), 50 (nine of ten), once only 37%; offered $27 in the middle
+  ships    86 times cheap by 4c, seen for 2 minutes (half), 29 (nine of ten), once only 40%; offered $21 in the middle
+  peak      2 times cheap by 4c, seen for 1 minutes (half), 1 (nine of ten), once only 100%; offered $9 in the middle
+buys: edge when bought | five minutes later: best bid less price paid, worth by Kalshi less price paid | worth an hour later
+  q3  films    5 for $    60 |  +4.6c (5) |  -6.0c (5)  +4.4c (5) |  +5.5c (5)
+  q4  ships   16 for $   213 |  +6.5c (16) |  -4.1c (16)  +6.0c (16) |  +8.6c (16)
+  q5  films    4 for $    80 |  +2.5c (4) |  -4.4c (4)  +0.6c (4) |  +1.4c (4)
+  q5  gas      1 for $    20 |  +2.5c (1) |  +4.4c (1)  +3.9c (1) |  +3.0c (1)
+  q5  peak     6 for $    75 |  +2.8c (6) |  -2.6c (6)  +1.8c (6) |  +4.3c (6)
+  q5  rain     4 for $    26 |  +3.2c (4) | -14.9c (4)  +1.9c (4) |  +6.7c (4)
+  q5  ships   18 for $   207 |  +2.8c (18) |  -4.6c (17)  +2.7c (18) |  +3.4c (18)
+  q6  films    7 for $   149 |  +4.5c (7) |  -6.0c (7)  +4.4c (7) |  +5.2c (7)
+  q6  ships   24 for $   467 |  +6.6c (24) |  -4.5c (24)  +6.7c (24) |  +9.0c (24)
+  q7  films    6 for $    68 |  +2.5c (6) |  -4.6c (6)  +2.7c (6) |  +3.2c (6)
+  q7  rain     1 for $    10 |  +3.0c (1) | -89.0c (1)  +3.5c (1) |  +3.5c (1)
+  q7  ships   11 for $   117 |  +4.5c (11) |  -2.6c (11)  +6.2c (11) |  +9.2c (11)
+  q8  films    5 for $    60 |  +4.6c (5) |  -6.0c (5)  +4.4c (5) |  +5.5c (5)
+  q8  ships   22 for $   307 |  +6.0c (22) |  -4.5c (22)  +5.8c (22) |  +7.7c (22)
+  q9  films    6 for $   120 |  +3.0c (6) |  -9.0c (6)  +3.8c (6) |  +4.1c (6)
+  q9  peak     4 for $    53 |  +2.7c (4) |  -2.5c (4)  +2.5c (4) |  +3.4c (4)
+  q9  rain     1 for $    20 |  +2.3c (1) |  -4.6c (1)  +2.3c (1) |  +2.3c (1)
+  q9  ships   24 for $   355 |  +2.7c (24) |  -4.6c (23)  +3.0c (24) |  +3.0c (24)
+== twinfirst.py 40
+now 30 Dec 06:14 New York | 12:15:10 up 9 days, 22 min,  3 users,  load average: 2.02, 2.02, 2.04 | free 1190 MB | disk 31%
+polysim-twins: active since Mon 2026-12-28 22:34:40 CET, restarts 0, 36 MB, 0.8 % of a core
+last status: 2026-12-30 11:35:10,447 INFO 12 events, 9 series on Kalshi, without a price there: us-gas-price-on-december-30-2026, where-will-it-rain-on-december-29-2026, the-liberation-rotten-tomatoes-score-20270111 | q1 cash 966, 0 open | q2 cash 981, 0 open | q3 cash 896, 5 open | q4 cash 809, 12 open | q5 cash 436, 35 open | q6 cash 151, 18 open | q7 cash 643, 19 open | q8 cash 710, 13 open | q9 cash 451, 28 open
+4 warnings; the last ones:
+    2026-12-28 03:53:01,301 WARNING TimeoutError: The read operation timed out; next look in 20 s
+    2026-12-28 04:12:47,665 WARNING KXMALACCAWEEKLY: RemoteDisconnected Remote end closed connection without response
+    2026-12-29 20:08:03,945 WARNING URLError: <urlopen error _ssl.c:984: The handshake operation timed out>; next look in 20 s
+    2026-12-29 20:08:41,186 WARNING KXAAAGASD: URLError <urlopen error _ssl.c:984: The handshake operation timed out>
+  q1    0 buys for $0, 0 sold, 0 missed, 3 over (1 won, $-34), cash 966, holds 0 (paid 0), total -34
+  q2    0 buys for $0, 0 sold, 1 missed, 1 over (0 won, $-20), cash 981, holds 0 (paid 0), total -19
+  q3    5 buys for $60, 0 sold, 0 missed, 1 over (1 won, $+7), cash 896, holds 70 (paid 77), total -34
+  q4   16 buys for $213, 0 sold, 0 missed, 10 over (7 won, $+23), cash 809, holds 242 (paid 214), total +51
+  q5   33 buys for $408, 0 sold, 5 missed, 23 over (15 won, $+90), cash 436, holds 647 (paid 622), total +82
+  q6   31 buys for $616, 0 sold, 1 missed, 15 over (9 won, $-70), cash 151, holds 756 (paid 694), total -93
+  q7   18 buys for $195, 0 sold, 1 missed, 11 over (7 won, $+20), cash 643, holds 362 (paid 346), total +5
+  q8   27 buys for $367, 18 sold, 1 missed, 14 over (8 won, $-14), cash 710, holds 251 (paid 234), total -39
+  q9   35 buys for $547, 0 sold, 1 missed, 0 over (0 won, $+0), cash 451, holds 600 (paid 549), total +51
+  results in rain: 18 sides over, 7 won, $-197 on $385
+  results in films: 5 sides over, 5 won, $+41 on $112
+  results in ships: 45 sides over, 32 won, $+222 on $828
+  results in peak: 3 sides over, 2 won, $+20 on $41
+  results in gas: 7 sides over, 2 won, $-84 on $129
+    29 Dec 19:34 q6  ships the-suez-canal-week-of-december-28 300+               No    40.1 at 0.460, fair 0.574, edge 0.111, 124 h left, offered $18
+    29 Dec 20:03 q6  ships the-suez-canal-week-of-december-28 310+               No    15.6 at 0.800, fair 0.848, edge 0.046, 124 h left, offered $30
+    29 Dec 23:03 q5  films ial-rotten-tomatoes-score-20270111 86+                Yes   22.2 at 0.900, fair 0.935, edge 0.034, 299 h left, offered $446
+    29 Dec 23:27 q3  films one-rotten-tomatoes-score-20270118 55 or higher       No    23.5 at 0.480, fair 0.536, edge 0.054, 467 h left, offered $27
+    29 Dec 23:27 q6  films one-rotten-tomatoes-score-20270118 55 or higher       No    55.5 at 0.480, fair 0.536, edge 0.054, 467 h left, offered $27
+    29 Dec 23:27 q8  films one-rotten-tomatoes-score-20270118 55 or higher       No    23.5 at 0.480, fair 0.536, edge 0.054, 467 h left, offered $27
+    29 Dec 23:37 q6  films one-rotten-tomatoes-score-20270118 55 or higher       No    29.5 at 0.490, fair 0.536, edge 0.044, 466 h left, offered $15
+    30 Dec 01:54 q5  ships the-suez-canal-week-of-december-28 290+               No     5.0 at 0.410, fair 0.461, edge 0.049, 118 h left, offered $2
+    30 Dec 02:19 q4  ships malacca-strait-week-of-december-28 1450+              No    13.0 at 0.180, fair 0.237, edge 0.055, 118 h left, offered $2
+    30 Dec 02:19 q8  ships malacca-strait-week-of-december-28 1450+              No    13.0 at 0.180, fair 0.237, edge 0.055, 118 h left, offered $2
+    30 Dec 03:55 q5  ships rait-of-hormuz-week-of-december-28 14+                No    10.0 at 0.370, fair 0.395, edge 0.023, 116 h left, offered $4
+    30 Dec 04:21 q9  peak  rait-of-hormuz-week-of-december-28 6+                 No    20.1 at 0.620, fair 0.660, edge 0.038, 116 h left, offered $12
+views at 30 Dec 06:14: 9 questions with a price on Kalshi, 57 ranges; files 6.0 MB
+dashboard: 111 running, 218 in all, loading False; q1:small questions/-34.42/text q2:small questions/-19.33/text q3:small questions/-34.22/text q4:small questions/50.84/text q5:small questions/82.44/text q6:small questions/-93.1/text q7:small questions/5.46/text q8:small questions/-38.8/text q9:small questions/50.81/text
