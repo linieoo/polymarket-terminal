@@ -1,0 +1,125 @@
+== kalfirst.py 100
+now 30 Dec 10:26 New York | 16:26:54 up 9 days,  4:34,  3 users,  load average: 3.34, 3.31, 2.98 | free 1549 MB | disk 31%
+
+polysim-kalshi: active since Sun 2026-12-27 14:10:20 CET, restarts 0, 66 MB, 1.7 % of a core
+  last status: 2026-12-30 16:12:16,980 INFO 213 events, prices of 27 days on Kalshi | k1 cash 779, 20 open | k2 cash 866, 8 open | k3 cash 890, 6 open | k4 cash 944, 1 open | k5 cash 1014, 2 open | k6 cash 896, 17 open | k7 cash 991, 7 open | k8 cash 933, 6 open | k9 cash 1113, 0 open | k10 cash 804, 22 open | k11 cash 969, 24 open | k12 cash 
+  122 warnings; the last ones:
+    2026-12-30 15:40:48,133 WARNING TimeoutError: The read operation timed out; next look in 40 s
+    2026-12-30 15:55:28,885 WARNING TimeoutError: The read operation timed out; next look in 40 s
+    2026-12-30 15:56:09,254 WARNING TimeoutError: The read operation timed out; next look in 80 s
+    2026-12-30 16:03:29,276 WARNING TimeoutError: The read operation timed out; next look in 40 s
+  k1    91 buys for $965, 0 sold, 6 missed, 68 over (34 won, $+48), cash 732, holds 293 (paid 317), total +24
+  k2    98 buys for $924, 0 sold, 6 missed, 87 over (44 won, $-2), cash 825, holds 140 (paid 174), total -35
+  k3    88 buys for $1353, 0 sold, 3 missed, 80 over (39 won, $+131), cash 869, holds 179 (paid 262), total +47
+  k4    29 buys for $119, 0 sold, 5 missed, 26 over (4 won, $-55), cash 925, holds 17 (paid 20), total -58
+  k5     7 buys for $40, 0 sold, 2 missed, 5 over (2 won, $+22), cash 1014, holds 7 (paid 7), total +22
+  k6    91 buys for $965, 57 sold, 7 missed, 50 over (25 won, $+7), cash 849, holds 243 (paid 268), total +92
+  k7    45 buys for $744, 0 sold, 3 missed, 37 over (19 won, $+210), cash 973, holds 265 (paid 236), total +238
+  k8    31 buys for $363, 0 sold, 8 missed, 25 over (13 won, $+29), cash 933, holds 84 (paid 96), total +17
+  k9    76 buys for $685, 0 sold, 2 missed, 73 over (33 won, $+113), cash 1072, holds 34 (paid 40), total +106
+  k10  113 buys for $1303, 0 sold, 44 missed, 90 over (49 won, $+157), cash 784, holds 364 (paid 373), total +147
+  k11  116 buys for $1304, 0 sold, 73 missed, 90 over (42 won, $+271), cash 945, holds 284 (paid 326), total +229
+  k12  104 buys for $1091, 0 sold, 5 missed, 88 over (42 won, $+22), cash 806, holds 161 (paid 216), total -33
+    30 Dec 10:15 k11  high miami         64°F to 65°F     No    10.3 at 0.700, fair 0.744, edge 0.042, hour +10.3, offered $7, cheap for 0 min
+    30 Dec 10:15 k12  high miami         61°F or below    Yes  130.8 at 0.152, fair 0.224, edge 0.075, hour +10.3, offered $21, cheap for 0 min
+    30 Dec 10:18 k11  high miami         66°F to 67°F     No    20.0 at 0.820, fair 0.871, edge 0.050, hour +10.3, offered $26, cheap for 0 min
+    30 Dec 10:18 k12  high miami         66°F to 67°F     No    20.0 at 0.820, fair 0.863, edge 0.042, hour +10.3, offered $26, cheap for 0 min
+    30 Dec 10:19 k1   high miami         66°F to 67°F     No    24.0 at 0.832, fair 0.883, edge 0.051, hour +10.3, offered $59, cheap for 0 min
+    30 Dec 10:19 k2   high miami         66°F to 67°F     No    20.0 at 0.830, fair 0.875, edge 0.044, hour +10.3, offered $17, cheap for 0 min
+    30 Dec 10:19 k3   high miami         64°F to 65°F     No     5.0 at 0.750, fair 0.831, edge 0.079, hour +10.3, offered $4, cheap for 0 min
+    30 Dec 10:19 k6   high miami         66°F to 67°F     No    24.0 at 0.832, fair 0.883, edge 0.051, hour +10.3, offered $59, cheap for 0 min
+    30 Dec 10:19 k9   high miami         64°F to 65°F     No     5.0 at 0.750, fair 0.805, edge 0.053, hour +10.3, offered $4, cheap for 0 min
+    30 Dec 10:19 k9   high miami         66°F to 67°F     No    20.0 at 0.830, fair 0.883, edge 0.051, hour +10.3, offered $17, cheap for 0 min
+    30 Dec 10:19 k12  high miami         64°F to 65°F     No     5.0 at 0.750, fair 0.798, edge 0.047, hour +10.3, offered $4, cheap for 0 min
+    30 Dec 10:20 k4   high san-francisco 60°F to 61°F     Yes   47.0 at 0.186, fair 0.389, edge 0.187, hour +7.3, offered $5, cheap for 0 min
+  views at 30 Dec 10:26: 20 events, 19 with a forecast; highest-dallas-on-december-30-20 h +9 61.8+-1.2 F; highest-chicago-on-december-30-2 h +9 41.7+-1.6 F; lowest-nyc-on-december-30-2026 h +10 34.3+-1.8 F; highest-nyc-on-december-30-2026 h +10 44.2+-1.7 F; highest-denver-on-december-30-20 h +8 56.1+-1.6 F; lowest-nyc-on-december-31-2026 h -14 33.7+-2.6 F; highest-miami-on-december-31-202 h -14 72.7+-2.1 F
+
+polysim-temps: active since Wed 2026-12-30 13:06:52 CET, restarts 0, 111 MB, 0.0 % of a core
+  last status: 2026-12-30 16:07:01,427 INFO 213 events, newest runs ifs 9 h, aifs 9 h, gfs 9 h, icon 9 h, gem 15 h, ukmo 9 h, arpege 9 h, jma 15 h, nbm 3 h, google 15 h, wn3 7 h | w5 cash 737, 16 open | w6 cash 813, 12 open | w7 cash 672, 8 open | w8 cash 984, 9 open | w9 cash 920, 5 open | w10 cash 852, 6 open | w11 cash 883, 10 open | w12 ca
+  199 warnings; the last ones:
+    2026-12-30 14:47:56,859 WARNING ukmo: HTTPError HTTP Error 400: Bad Request
+    2026-12-30 15:52:09,914 WARNING TimeoutError: The read operation timed out; next look in 120 s
+    2026-12-30 16:00:09,892 WARNING TimeoutError: The read operation timed out; next look in 120 s
+    2026-12-30 16:05:09,904 WARNING TimeoutError: The read operation timed out; next look in 120 s
+  w1    29 buys for $358, 0 sold, 0 missed, 29 over (21 won, $+148), cash 1148, holds 0 (paid 0), total +148
+  w2     1 buys for $10, 0 sold, 1 missed, 1 over (0 won, $-10), cash 990, holds 0 (paid 0), total -10
+  w3     8 buys for $137, 0 sold, 2 missed, 8 over (6 won, $+10), cash 1010, holds 0 (paid 0), total +10
+  w4    47 buys for $728, 0 sold, 4 missed, 47 over (25 won, $+70), cash 1070, holds 0 (paid 0), total +70
+  w5    45 buys for $643, 0 sold, 9 missed, 27 over (18 won, $-31), cash 737, holds 250 (paid 232), total -12
+  w6    46 buys for $407, 0 sold, 11 missed, 33 over (10 won, $-98), cash 813, holds 148 (paid 89), total -40
+  w7    16 buys for $378, 0 sold, 1 missed, 8 over (4 won, $-106), cash 672, holds 196 (paid 222), total -132
+  w8    40 buys for $233, 0 sold, 6 missed, 31 over (7 won, $+36), cash 984, holds 121 (paid 53), total +104
+  w9     8 buys for $99, 0 sold, 0 missed, 2 over (0 won, $-40), cash 900, holds 38 (paid 60), total -62
+  w10   30 buys for $335, 0 sold, 12 missed, 24 over (14 won, $-72), cash 852, holds 43 (paid 77), total -105
+  w11   46 buys for $407, 21 sold, 16 missed, 28 over (10 won, $-26), cash 883, holds 132 (paid 67), total +15
+  w12   68 buys for $1068, 0 sold, 9 missed, 42 over (32 won, $-7), cash 575, holds 432 (paid 418), total +7
+    30 Dec 08:24 w8   high buenos-aires  23°C             Yes    5.0 at 0.175, fair 0.222, edge 0.046, hour +10.4, offered $1, cheap for 0 min
+    30 Dec 09:17 w5   high buenos-aires  22°C             No     5.0 at 0.370, fair 0.436, edge 0.076, hour +11.3, offered $13, cheap for 0 min
+    30 Dec 09:21 w5   high chicago       42°F to 43°F     No    35.6 at 0.560, fair 0.627, edge 0.064, hour +8.4, offered $71, cheap for 0 min
+    30 Dec 09:21 w8   high chicago       38°F to 39°F     Yes  110.0 at 0.086, fair 0.121, edge 0.041, hour +8.4, offered $9, cheap for 0 min
+    30 Dec 09:21 w12  high chicago       42°F to 43°F     No    35.6 at 0.560, fair 0.627, edge 0.064, hour +8.4, offered $74, cheap for 0 min
+    30 Dec 09:54 w7   high chicago       42°F to 43°F     No    11.0 at 0.550, fair 0.645, edge 0.093, hour +8.9, offered $6, cheap for 0 min
+    30 Dec 10:11 w9   low  london        0°C              No    24.6 at 0.810, fair 0.883, edge 0.071, hour -32.8, offered $23, cheap for 0 min
+    30 Dec 10:23 w5   high nyc           42°F to 43°F     No    32.7 at 0.610, fair 0.688, edge 0.076, hour +10.4, offered $127, cheap for 0 min
+    30 Dec 10:23 w5   high warsaw        7°C              No    26.3 at 0.760, fair 0.822, edge 0.060, hour -7.6, offered $30, cheap for 0 min
+    30 Dec 10:23 w12  high warsaw        7°C              No    26.3 at 0.760, fair 0.822, edge 0.060, hour -7.6, offered $30, cheap for 0 min
+    30 Dec 10:24 w6   high nyc           44°F to 45°F     Yes    5.0 at 0.500, fair 0.580, edge 0.078, hour +10.4, offered $2, cheap for 0 min
+    30 Dec 10:24 w11  high nyc           44°F to 45°F     Yes    5.0 at 0.500, fair 0.580, edge 0.078, hour +10.4, offered $2, cheap for 0 min
+  views at 30 Dec 10:13: 207 events, 191 with a forecast; highest-london-on-december-30-20 h +15 47.4+-1.0 F / 46.7+-1.0 F / 46.6+-1.0 F; highest-austin-on-december-30-20 h +9 66.7+-1.7 F / 66.4+-1.5 F / 67.1+-1.5 F; highest-warsaw-on-december-31-20 h -8 45.4+-1.9 F / 46.8+-1.5 F / 46.7+-1.5 F; lowest-shenzhen-on-december-31-2 h -1 63.9+-1.7 F / 65.2+-2.0 F / 65.0+-2.0 F; highest-ankara-on-january-1-2027 h -30 44.4+-1.9 F / 45.1+-2.5 F / 43.7+-2.5 F; lowest-ankara-on-january-1-2027 h -30 25.1+-2.9 F / 21.2+-2.4 F / 21.6+-2.4 F; highest-los-angeles-on-january-1 h -41 64.0+-2.4 F / 61.8+-1.7 F / 62.3+-1.7 F
+
+dashboard: 91 running, 223 in all, loading False; k1:weather/24.27/text k10:weather/147.12/text k11:weather/228.69/text k12:weather/-33.26/text k2:weather/-35.16/text k3:weather/47.48/text k4:weather/-58.21/text k5:weather/21.7/text k6:weather/92.14/text k7:weather/238.18/text k8:weather/17.08/text k9:weather/106.33/text w1:weather/148.34/text w10:weather/-105.03/text w11:weather/15.05/text w12:weather/6.64/text w2:weather/-10.0/text w3:weather/10.25/text w4:weather/69.82/text w5:weather/-12.14/text w6:weather/-39.72/text w7:weather/-131.72/text w8:weather/104.21/text w9:weather/-61.68/text
+== twinfirst.py 100 30
+now 30 Dec 10:27 New York | 16:27:55 up 9 days,  4:35,  3 users,  load average: 1.98, 2.94, 2.87 | free 1543 MB | disk 31%
+polysim-twins: active since Mon 2026-12-28 22:34:40 CET, restarts 0, 35 MB, 0.5 % of a core
+last status: 2026-12-30 15:35:11,015 INFO 13 events, 9 series on Kalshi, without a price there: us-gas-price-on-december-30-2026, where-will-it-rain-on-december-29-2026, the-liberation-rotten-tomatoes-score-20270111 | q1 cash 966, 0 open | q2 cash 981, 0 open | q3 cash 896, 5 open | q4 cash 789, 13 open | q5 cash 394, 38 open | q6 cash 101, 19 open | q7 cash 620, 20 open | q8 cash 710, 13 open | q9 cash 411, 30 open
+4 warnings; the last ones:
+    2026-12-28 03:53:01,301 WARNING TimeoutError: The read operation timed out; next look in 20 s
+    2026-12-28 04:12:47,665 WARNING KXMALACCAWEEKLY: RemoteDisconnected Remote end closed connection without response
+    2026-12-29 20:08:03,945 WARNING URLError: <urlopen error _ssl.c:984: The handshake operation timed out>; next look in 20 s
+    2026-12-29 20:08:41,186 WARNING KXAAAGASD: URLError <urlopen error _ssl.c:984: The handshake operation timed out>
+  q1    3 buys for $60, 0 sold, 10 missed, 3 over (1 won, $-34), cash 966, holds 0 (paid 0), total -34
+  q2    2 buys for $29, 0 sold, 1 missed, 2 over (1 won, $-19), cash 981, holds 0 (paid 0), total -19
+  q3   12 buys for $155, 0 sold, 0 missed, 4 over (2 won, $-27), cash 896, holds 69 (paid 77), total -35
+  q4   34 buys for $378, 0 sold, 1 missed, 10 over (7 won, $+23), cash 789, holds 265 (paid 234), total +54
+  q5  100 buys for $1154, 0 sold, 57 missed, 27 over (17 won, $+58), cash 373, holds 708 (paid 684), total +81
+  q6   68 buys for $1380, 0 sold, 13 missed, 19 over (11 won, $-155), cash 101, holds 808 (paid 744), total -91
+  q7   54 buys for $647, 0 sold, 249 missed, 15 over (9 won, $-11), cash 620, holds 389 (paid 370), total +9
+  q8   60 buys for $759, 34 sold, 13 missed, 16 over (8 won, $-53), cash 710, holds 254 (paid 234), total -36
+  q9   37 buys for $587, 0 sold, 1 missed, 0 over (0 won, $+0), cash 411, holds 637 (paid 589), total +48
+  results in gas: 11 sides over, 6 won, $-79 on $188
+  results in films: 19 sides over, 9 won, $-185 on $473
+  results in rain: 18 sides over, 7 won, $-197 on $385
+  results in ships: 45 sides over, 32 won, $+222 on $828
+  results in peak: 3 sides over, 2 won, $+20 on $41
+    29 Dec 19:32 q4  ships the-suez-canal-week-of-december-28 300+               No    20.1 at 0.450, fair 0.573, edge 0.120, 124 h left, offered $9
+    29 Dec 19:32 q6  ships the-suez-canal-week-of-december-28 300+               No    20.1 at 0.450, fair 0.573, edge 0.120, 124 h left, offered $9
+    29 Dec 19:32 q7  ships the-suez-canal-week-of-december-28 300+               No    20.1 at 0.450, fair 0.548, edge 0.095, 124 h left, offered $9
+    29 Dec 19:32 q8  ships the-suez-canal-week-of-december-28 300+               No    20.1 at 0.450, fair 0.573, edge 0.120, 124 h left, offered $9
+    29 Dec 19:34 q6  ships the-suez-canal-week-of-december-28 300+               No    40.1 at 0.460, fair 0.574, edge 0.111, 124 h left, offered $18
+    29 Dec 20:03 q6  ships the-suez-canal-week-of-december-28 310+               No    15.6 at 0.800, fair 0.848, edge 0.046, 124 h left, offered $30
+    29 Dec 23:03 q5  films ial-rotten-tomatoes-score-20270111 86+                Yes   22.2 at 0.900, fair 0.935, edge 0.034, 299 h left, offered $446
+    29 Dec 23:27 q3  films one-rotten-tomatoes-score-20270118 55 or higher       No    23.5 at 0.480, fair 0.536, edge 0.054, 467 h left, offered $27
+    29 Dec 23:27 q6  films one-rotten-tomatoes-score-20270118 55 or higher       No    55.5 at 0.480, fair 0.536, edge 0.054, 467 h left, offered $27
+    29 Dec 23:27 q8  films one-rotten-tomatoes-score-20270118 55 or higher       No    23.5 at 0.480, fair 0.536, edge 0.054, 467 h left, offered $27
+    29 Dec 23:37 q6  films one-rotten-tomatoes-score-20270118 55 or higher       No    29.5 at 0.490, fair 0.536, edge 0.044, 466 h left, offered $15
+    30 Dec 01:54 q5  ships the-suez-canal-week-of-december-28 290+               No     5.0 at 0.410, fair 0.461, edge 0.049, 118 h left, offered $2
+    30 Dec 02:19 q4  ships malacca-strait-week-of-december-28 1450+              No    13.0 at 0.180, fair 0.237, edge 0.055, 118 h left, offered $2
+    30 Dec 02:19 q8  ships malacca-strait-week-of-december-28 1450+              No    13.0 at 0.180, fair 0.237, edge 0.055, 118 h left, offered $2
+    30 Dec 03:55 q5  ships rait-of-hormuz-week-of-december-28 14+                No    10.0 at 0.370, fair 0.395, edge 0.023, 116 h left, offered $4
+    30 Dec 04:21 q9  peak  rait-of-hormuz-week-of-december-28 6+                 No    20.1 at 0.620, fair 0.660, edge 0.038, 116 h left, offered $12
+    30 Dec 06:28 q5  ships rait-of-hormuz-week-of-december-28 14+                Yes    5.0 at 0.860, fair 0.885, edge 0.024, 114 h left, offered $4
+    30 Dec 06:28 q5  ships rait-of-hormuz-week-of-december-28 14+                Yes    5.0 at 0.860, fair 0.885, edge 0.024, 114 h left, offered $4
+    30 Dec 06:29 q5  ships rait-of-hormuz-week-of-december-28 14+                Yes   13.2 at 0.862, fair 0.895, edge 0.034, 113 h left, offered $139
+    30 Dec 06:30 q9  ships rait-of-hormuz-week-of-december-28 14+                Yes   23.2 at 0.861, fair 0.895, edge 0.034, 113 h left, offered $148
+    30 Dec 07:28 q4  ships rait-of-hormuz-week-of-december-28 14+                Yes   24.3 at 0.820, fair 0.870, edge 0.049, 113 h left, offered $234
+    30 Dec 07:28 q6  ships rait-of-hormuz-week-of-december-28 14+                Yes   60.9 at 0.820, fair 0.870, edge 0.049, 113 h left, offered $234
+    30 Dec 07:28 q8  ships rait-of-hormuz-week-of-december-28 14+                Yes   24.3 at 0.820, fair 0.870, edge 0.049, 113 h left, offered $234
+    30 Dec 08:20 q9  ships -mandeb-strait-week-of-december-28 205+               No    25.9 at 0.770, fair 0.803, edge 0.032, 112 h left, offered $705
+    30 Dec 08:20 q7  ships -mandeb-strait-week-of-december-28 205+               No    25.9 at 0.770, fair 0.797, edge 0.025, 112 h left, offered $651
+    30 Dec 08:24 q5  rain  e-will-it-rain-on-december-30-2026 Miami, FL          No    10.0 at 0.150, fair 0.178, edge 0.027, 30 h left, offered $2
+    30 Dec 08:57 q5  rain  e-will-it-rain-on-december-30-2026 Miami, FL          Yes   24.1 at 0.830, fair 0.856, edge 0.025, 29 h left, offered $110
+    30 Dec 09:17 q7  ships -mandeb-strait-week-of-december-28 185+               Yes    5.0 at 0.750, fair 0.773, edge 0.021, 111 h left, offered $8
+    30 Dec 10:20 q5  gas   us-gas-price-on-december-31-2026   $3.3300-3.3399     No    20.0 at 0.540, fair 0.580, edge 0.027, 24 h left, offered $11
+    30 Dec 10:21 q5  gas   us-gas-price-on-december-31-2026   $3.3400-3.3499     Yes   20.0 at 0.480, fair 0.534, edge 0.041, 24 h left, offered $10
+views at 30 Dec 10:26: 11 questions with a price on Kalshi, 74 ranges; files 6.3 MB
+dashboard: 91 running, 223 in all, loading False; q1:small questions/-34.42/text q2:small questions/-19.33/text q3:small questions/-34.79/text q4:small questions/54.45/text q5:small questions/81.15/text q6:small questions/-91.41/text q7:small questions/8.98/text q8:small questions/-35.9/text q9:small questions/48.18/text
