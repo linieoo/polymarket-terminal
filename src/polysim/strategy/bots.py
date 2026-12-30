@@ -372,7 +372,22 @@ class LockTaker(StrategyBot):
     Dec 2026): +2.7, +6.6 and +4.0 % a buy (t 4.4, 2.9, 2.4), and at 0.15 two
     weeks of random days ended at $2,400-5,500, one in twenty below
     $1,300-4,300, with a deepest fall of 9-29 %; $250 a buy without the edge
-    (g8b) fell by 30-42 % and was broke in 8 of 100."""
+    (g8b) fell by 30-42 % and was broke in 8 of 100.
+
+    ``top_up`` > 0 (with ``bet_kelly`` and ``max_buys``): the bet follows the
+    gap. Whenever the gap of the moment asks for a stake at least this many
+    dollars larger than what the window already holds, the difference is bought,
+    always on the side bought first. linie's idea, 30 Dec 2026: "maybe fair price
+    gap could affect sizing of the position". In 2,600 hourly windows (1 Sep -
+    20 Dec, real takers' prices 1 s old, direction hedged out) a gap of 2-3c
+    earned 2-3 % of the money, 5-7c 4-6 %, 10c and more 6-12 %; a quarter of
+    Kelly that tops up by $20 or more made +5.1 and +4.2 % (t 8.0 and 4.3),
+    $250 at the first 2c gap +4.0 and +3.2 % (t 5.4 and 2.7). On our own books
+    of 22-30 Dec it fell by $290 at most, the flat bet by $3,165.
+    ``early_edge`` / ``early_secs``: with more than ``early_secs`` left the price
+    has to be ``early_edge`` under the chance instead of ``value_edge``. Before
+    the last 40 minutes thin gaps of an hourly window have paid nothing since
+    mid-November (past trades), nor in 96 live buys of h3b; 5c and more did."""
 
     strategy = "L1-lock-taker"
     defaults = {**StrategyBot.defaults,
@@ -383,6 +398,9 @@ class LockTaker(StrategyBot):
                 "max_ask": 0.99,
                 "usd": 50.0,
                 "bet_kelly": 0.0,
+                "top_up": 0.0,
+                "early_edge": 0.0,
+                "early_secs": 0.0,
                 "robust_sigma": 0,
                 "need_nowcast": 1,
                 "max_spot_age_ms": 3000,
@@ -407,6 +425,8 @@ class LockTaker(StrategyBot):
             raise ValueError("LockTaker: max_buys above 1 is for bots that hold to the end (no exit_z, no exit_bid)")
         if self.p["both_sides"] and self.p["value_edge"] <= 0:
             raise ValueError("LockTaker: both_sides needs value_edge")
+        if self.p["top_up"] > 0 and (self.p["bet_kelly"] <= 0 or self.p["max_buys"] < 2 or self.p["both_sides"] or self.p["sell_edge"] < 1):
+            raise ValueError("LockTaker: top_up needs bet_kelly and max_buys, and is for bots that hold one side to the end")
         self.losing_since: dict[str, int] = {}  # token -> when our side's z last fell below exit_z
         self.minutes = MinuteFeed.of("btc") if self.p["slow_fair"] else None
 
@@ -418,7 +438,8 @@ class LockTaker(StrategyBot):
         if p["value_edge"] > 0:
             rate = float(rules_of(w.slug).fee.rate)
             win = 1.0 - leader_wrong(z, secs_left) if win is None else win
-            top = min(top, max_buy_price(win, p["value_edge"], rate) or 0.0)
+            edge = p["early_edge"] if p["early_edge"] > 0 and secs_left > p["early_secs"] else p["value_edge"]
+            top = min(top, max_buy_price(win, edge, rate) or 0.0)
         return top
 
     def _lasting_z(self, w: Window, now: int, f: Fair, z: float) -> float | None:
@@ -501,6 +522,12 @@ class LockTaker(StrategyBot):
         if ask > limit:
             return self.hold(ctx, w, "too_dear_for_z", ask=ask, limit=limit, **info)
         usd = await self._stake(ctx, w, 1.0 - leader_wrong(low, f.secs_left) if win is None else win, ask)
+        if p["top_up"] > 0 and w.spent_usd > 0:
+            if self.inventory(w.token("Down" if outcome == "Up" else "Up")) > 0:
+                return self.hold(ctx, w, "holds_other_side", ask=ask, **info)
+            usd = round(usd - w.spent_usd, 2)
+            if usd < p["top_up"]:
+                return self.hold(ctx, w, "already_bought", ask=ask, usd=usd, spent_usd=w.spent_usd, **info)
         if usd < MIN_SHARES * ask:
             return self.hold(ctx, w, "below_min_size", ask=ask, usd=usd, **info)
         did = self.decide(ctx, w, "buy", "locked", ask=ask, usd=usd, limit=limit, **info)

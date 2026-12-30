@@ -25,7 +25,7 @@ def settings(name: str) -> tuple[list[str], list[str], set[str]]:
     return bots, params, flags
 
 
-@pytest.mark.parametrize("name, make, least", [("rewards", RewardBot.make, 10), ("slow", SlowBot.make, 10), ("far", SlowBot.make, 1)])
+@pytest.mark.parametrize("name, make, least", [("rewards", RewardBot.make, 10), ("slow", SlowBot.make, 5), ("far", SlowBot.make, 0)])
 def test_example_bots(name, make, least):
     names, params, _ = settings(name)
     bots = {b: {} for b in names}
@@ -35,7 +35,7 @@ def test_example_bots(name, make, least):
         bots[bot].update([setting.split("=", 1)])
     for bot, own in bots.items():
         assert make(bot, **own).bot_id == bot
-        assert bot in DESC, f"{bot} has no description"
+        assert bot in DESC and not DESC[bot].startswith("Stopped"), f"{bot} has no description or counts as stopped"
 
 
 def test_example_paper_bots():

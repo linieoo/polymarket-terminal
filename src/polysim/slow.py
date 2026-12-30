@@ -367,6 +367,8 @@ class SlowBot:
         "by_kind": "",
         "usd": 20.0,  # per buy
         "usd_top": 0.0,  # above usd: the stake grows with the edge, usd at edge_min up to this much
+        "bet_kelly": 0.0,  # above 0: a side of a market gets this part of the full Kelly stake for its gap (of all the bot owns, at most usd) ...
+        "top_up": 20.0,  # ... and more whenever the gap of the moment asks for at least so many dollars more than it already holds
         "max_buys": 1.0,  # per market, counting sold ones
         "side_usd": 0.0,  # most dollars held of one side of a market (0: usd times max_buys)
         "rebuy_min": 10.0,  # minutes between two buys in one market
@@ -430,6 +432,18 @@ class SlowBot:
         """Dollars for a buy with this edge (``least``: the smallest it buys with, edge_min unless by_kind says otherwise)."""
         usd, top = self.sized("usd"), self.sized("usd_top")
         return min(usd * max(edge / (least or self.p["edge_min"]), 1.0), top) if top > usd else usd
+
+    def missing(self, o: dict) -> float:
+        """With ``bet_kelly``: the dollars that the gap of this offer asks for beyond what the side already holds, 0 if that is
+        too little to buy. A market is only ever bought on one side."""
+        m, cost = o["market"], o["fair"] - o["edge"]  # what a share costs, fee included
+        mine, other = (m.yes, m.no) if o["yes"] else (m.no, m.yes)
+        if other in self.held:
+            return 0.0
+        owns = self.cash + sum(x.cost for x in self.held.values())
+        have = self.held[mine].cost if mine in self.held else 0.0
+        usd = min(self.p["usd"], self.p["bet_kelly"] * owns * o["edge"] / max(1.0 - cost, 0.01)) - have
+        return usd if usd >= max(self.p["top_up"] if have else 0.0, MIN_SHARES * o["ask"]) else 0.0
 
     @property
     def looks_back(self) -> tuple[float, bool]:
@@ -550,7 +564,11 @@ class SlowBot:
         net = {c: self.exposure(c, now, spots) for c in coins}
         for o in found:
             m, usd = o["market"], self.stake(o["edge"], o["least"])
-            if self.p["side_usd"]:
+            if self.p["bet_kelly"]:
+                usd = min(self.missing(o), self.end_room(m, by_end), cash)
+                if usd < MIN_SHARES * o["ask"]:
+                    continue
+            elif self.p["side_usd"]:
                 usd = min(usd, self.side_room(m.yes if o["yes"] else m.no))
                 if usd < MIN_SHARES * o["ask"]:
                     continue

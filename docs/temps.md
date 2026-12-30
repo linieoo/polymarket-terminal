@@ -127,7 +127,7 @@ What the bots' own code did with the recorded offers of 17 to 26 December and Go
 w11 and w12 are the best of eight variants tried on these same days, so their numbers flatter most. The other six were up too: w5 sold early +5 %, w6 only after new runs +9 %, up to three buys a range +13 % (No) and +14 % (Yes), from 4c on +5 % and +9 %.
 
 w1 to w4 are older: rules written before we had Google's old runs, with a mix of all models. With the hourly runs the same offers brought w1 −13 % (−$310), w2 −2 % (−$16), w3 −2 % (−$63) and w4 −11 % (−$358). So they stopped buying on 27 December
-(`from_h=99`) and only hold what they have.
+(`from_h=99`), and since their last bets were decided they are out (30 December).
 
 w5 to w12 need the hourly runs. If the newest one is more than ten hours old (usual: 6 to 8.5), they wait: Open-Meteo's copy is no replacement.
 

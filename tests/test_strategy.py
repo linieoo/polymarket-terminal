@@ -1593,6 +1593,58 @@ def test_lock_taker_bets_by_the_bargain_and_what_it_owns(monkeypatch):
     assert len(sent) == 4 and logs[-1][1]["reason"] == "below_min_size"
 
 
+def test_lock_takers_bet_can_follow_the_gap(monkeypatch):
+    from types import SimpleNamespace
+
+    from polysim import minutes
+    from polysim.runner import LocalBook
+    from polysim.strategy import LockTaker
+    from polysim.strategy.base import Window
+    from polysim.strategy.fair import Fair
+    far = [0.80]
+    monkeypatch.setattr(minutes.MinuteFeed, "of", classmethod(lambda cls, coin: SimpleNamespace(fair=SimpleNamespace(
+        chance=lambda *a: (0.8, far[0])))))
+    h = W5 // 3600 * 3600
+    t = [(h + 1800) * 1000]
+    rule = dict(series="1h", slow_fair=1, z_min=0, value_edge=0.02, min_ask=0.5, max_ask=0.98, min_secs_left=240, max_secs_left=3000,
+                usd=250, bet_kelly=0.25, max_buys=50, rebuy_ms=10_000, top_up=20, hold_log_ms=0)
+    b = LockTaker(**rule, early_edge=0.05, early_secs=2400)
+    ref = SimpleNamespace(primary="chainlink", last={"chainlink": (t[0], 100.2)}, lead_price=lambda n: (mean[0], "x"))
+    b.model, mean = SimpleNamespace(ref=ref), [100.2]
+    w = Window(slug=f"btc-updown-1h-{h}", series="1h", start_s=h, end_s=h + 3600, market_id="0x01", up="U", down="D")
+    b.windows, b.cash, book, logs, sent = {"w": w}, 1000.0, LocalBook(), [], []
+
+    async def buy_now(ctx, w, tok, usd, limit, did):  # filled at once
+        sent.append((tok, usd, limit))
+        b.pos[tok] = b.pos.get(tok, 0.0) + usd / 0.7
+        b.cash -= usd
+        w.spent_usd, w.buys, w.last_buy = w.spent_usd + usd, w.buys + 1, t[0]
+
+    b.buy_now = buy_now
+    ctx = SimpleNamespace(bot_id="h11", now_ms=lambda: t[0], log=lambda n, **f: logs.append(f), book=lambda tok: book)
+
+    def act(win, ask, left=1800.0, up=True, later=10):
+        t[0] += later * 1000
+        ref.last["chainlink"] = (t[0], 100.0)
+        far[0], mean[0] = win, 100.2 if up else 99.8
+        book.bids, book.asks = {int(ask * 1e6) - 10_000: 500e6}, {int(round(ask * 1e6)): 500e6}
+        asyncio.run(b.act(ctx, w, Fair(p_up=0.5, mean=mean[0], sd=9.0, k=100.0, secs_left=left), "official"))
+        return logs[-1]["reason"]
+
+    assert act(0.74, 0.70, left=2700.0) == "too_dear_for_z" and not sent  # 3.8c are too thin with 45 minutes left
+    assert act(0.76, 0.70, left=2700.0) == "locked" and sent == [("U", 48.25, 0.707)]  # 5.8c on the 30c it can win, a quarter of that
+    assert act(0.80, 0.70, later=5) == "already_bought"  # too soon
+    assert act(0.76, 0.70) == "already_bought"  # the same gap: it has what fits
+    assert act(0.78, 0.70) == "already_bought"  # $16.65 more isn't worth an order
+    assert act(0.80, 0.70) == "locked" and sent[-1] == ("U", 33.33, 0.778)  # $81.58 fit now
+    assert act(0.76, 0.70) == "already_bought" and len(sent) == 2  # nothing is sold when the gap closes
+    assert act(0.80, 0.70, up=False) == "holds_other_side"
+    assert w.spent_usd == pytest.approx(81.58)
+    for bad in (dict(bet_kelly=0), dict(max_buys=1), dict(both_sides=1), dict(sell_edge=0)):
+        with pytest.raises(ValueError):
+            LockTaker(**{**rule, **bad})
+
+
 def test_lock_taker_buys_either_side_when_it_is_cheap(monkeypatch):
     from types import SimpleNamespace
 

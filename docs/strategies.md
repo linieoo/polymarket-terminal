@@ -429,6 +429,34 @@ All 53,475 buys of the fast bots from 17 December, 16:15 UTC, to 26 December, 12
 **A restart keeps the balances** (`polysim-paper --carry`, `carry.py`): until 26 December every restart gave all fast bots a fresh $1,000. Now each goes on with
 what it owned (open shares at what they cost, their result comes after the run); a new bot starts with $1,000. The dashboard draws no refill line then.
 
+## The bet follows the gap (30 December)
+
+linie's guess after a morning that cost h3b $656 (four bets of $250): it loses when the gap between our fair price and the ask is thin, and wins when it is
+wide. That holds, checked in three places (analysis-data `analysis/1230-review`). All results here are "hedged": without what Bitcoin's own move after the buy
+explains, which takes most of the luck out.
+
+| gap after the fee | past trades, Sep - 17 Nov | past trades, 18 Nov - 20 Dec | our recorded books, 22 - 30 Dec |
+| --- | --- | --- | --- |
+| 2 - 3c | +2.3 % | +2.9 % | -0.1c a share |
+| 3 - 5c | +4.1 % | +2.9 % | +3.9c (t 2.3) |
+| 5 - 7c | +5.7 % | +4.3 % | +6.8c |
+| 7 - 10c | +6.8 % | +6.3 % | +6.6c (t 2.4) |
+| 10c and more | +12.0 % | +5.9 % | +14c (t 1.9) |
+
+- **h3b's own 176 bets:** under 3.5c of gap 127 windows lost $642, above it 49 windows made $2,606. All eight bets from 7c on won. h6 and h9 say the same (7c and more: +13.5c and +21.5c a share, t 3.2 each).
+- **The first minutes of the hour are worth nothing.** 96 of the 176 bets were made with 45 to 50 minutes left: -0.1c a share. 35 to 45 minutes: +2.9c, 25 to 35: +12.5c (t 3.6), later +8 to +9c. v36, v37 and v9 show it as well,
+  and so do past trades since the middle of November.
+- **Waiting doesn't help:** a gap that was not there a look before pays more (+3.9c, t 2.5) than one that has been there for a while (+0.7 to +1.8c). The side that is behind loses at every gap.
+
+| rule | past trades, Sep - 17 Nov | 18 Nov - 20 Dec | our books, 22 - 30 Dec |
+| --- | --- | --- | --- |
+| h3b: $250 once a window, from 2c | t 5.4 | t 2.7 | +5.9 % (t 2.7), deepest fall $3,165 |
+| **h10**: h3b with a quarter of the Kelly stake, more when the gap opens | +5.1 %, $92 a day (t 8.0) | +4.2 %, $57 a day (t 4.3) | +7.7 % (t 2.9), deepest fall $293 |
+| **h11**: h10, but only gaps from 5c on until 40 minutes before the end | +5.5 %, $102 a day (t 8.3) | +5.4 %, $72 a day (t 5.4) | +8.7 % (t 3.2), deepest fall $233 |
+
+h3b and h9 stay as they are. New settings of `LockTaker`: `top_up` (with `bet_kelly`: the bet follows the gap; when it asks for at least so many dollars more than the bot has put into this window, it buys the difference,
+always the same side, nothing is sold when the gap closes; `max_buys` and `rebuy_ms` space the buys), `early_edge` and `early_secs` (another `value_edge` while more than so many seconds are left).
+
 ## Known limits
 
 - Our reference is a proxy: the basis and TWAP error say how good it is.

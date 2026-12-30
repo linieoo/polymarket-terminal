@@ -560,6 +560,22 @@ what it has and never runs dry.
 Stopped on 26 December, because they repeat another bot or because their rule has no hope (the reason of each is in its description on the dashboard): v1 to v3, v4, v4c, v5, v5s, v6, v7, v8, v9s, v12, v13, v15, v15b, v16, v17, v17b, v28, v31,
 v34, v34b, v35, v35b, v23, v23b, v27. Still running: v4b, v5h, v8w, v9, v12b, v14, v16b, v16c, v24, v26 and the three new ones.
 
+### The other coins with a bet that follows the gap (30 December)
+
+What was found for Bitcoin's hours (`docs/strategies.md`, "The bet follows the gap") holds for the others on past trades: a growing bet on the side that is ahead, in an hour only its last 40 minutes. Hedged results, September to 17 November | 18 November to 20 December:
+
+| windows | Bitcoin | Ether | Solana | XRP |
+| --- | --- | --- | --- | --- |
+| 1 hour | see there | +5.1 % (t 6.0), +3.9 % (t 2.9) | +3.9 % (t 2.7) | +7.4 % (t 5.9) |
+| 4 hours | +4.3 % (t 5.5), +2.7 % | +3.4 %, +1.0 % | +3.2 % | +3.9 % |
+
+- **v38** has all of it on one balance: from 3c on, 15 % of the Kelly stake, $250 at most, $300 at most on everything that ends together (the coins move together). $1,000 became about $14,200 in 76 past days (hedged +3.9 %, t 5.4; deepest fall 18 %).
+- **Not proven:** its real code on our own books of 22 to 30 December (`real38.py`, best offer only, 5 s late) made +$209 in dollars and -$247 without the coins' moves (298 sides, t -0.6): Bitcoin's 4 hours +18 %, Solana's hour +9 %, Ether's -12 %, XRP's -9 %,
+  34 to 66 windows each. The same rule in Bitcoin's 1-hour windows made +11 % there (90 windows, +$442 in dollars, +$624 hedged), which fits h10 and h11.
+- New settings of `SlowBot`: `bet_kelly` (this part of the full Kelly stake for the gap, of all the bot owns, `usd` at most) and `top_up` (it buys more when the gap asks for at least so many dollars more than it holds). A market is bought on one side only.
+- The bots that ran: shares at 30 to 50c lost (v9 -$1,610, v8w -$300, v16b and v16c -$767), the side that is ahead at 60c and more won (v36 +$312, v37 +$385, v9 +$349). v8w is up $552, but its first day made $1,017 of that; since 25 December it lost $722.
+- Stopped: v9 (out of money), v16b and v16c (v12b and v14 have the same orders and hold on to more of what they win), v37 (v36 and v8l on one balance, both go on), v24 (v26 is the same from 2c on). Running: v4b, v5h, v8w, v8l, v12b, v14, v26, v36, v38.
+
 ## Short windows: only for the fast
 
 The calm rule (one $20 order a side, 4c, 15 to 95c, sold from 1c under the fair price on) in 5- and 15-minute windows on all trades of takers, dollars a day,

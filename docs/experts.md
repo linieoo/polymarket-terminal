@@ -116,11 +116,31 @@ The same study on games (1.28 million buys of $20 and more made before the start
 
 So there are no bots for sport.
 
+## Three days on real books: the offers are gone (30 December)
+
+The experts buy with orders that wait. Right after such a buy the next offer costs 7c more than they paid, the middle of the book 4.5c. Of 430 buys that the bots saw, only 108 could be followed within 3c, and from there on the
+middle hardly moves (+0.2c after an hour, +0.3c after eight, +1.2c after a day). The year of past trades above couldn't show this: it holds only offers that somebody took.
+
+The bots' 313 different buys since the fix of 27 December, valued at the middle: -5 %.
+
+| buys | result |
+| --- | --- |
+| less than 4 hours after the expert, at most 3c cheaper than he paid, no tweet counts, nobody's words (126) | +1.7 % |
+| all others | -13.1 % (t -3.1) |
+| of these: 4 to 25 hours after the expert | -10 to -11 % |
+| 3c and more under the expert's price | -13.5 % |
+| tweet counts; "will he say ...?" | -20 %; -85 % (one evening) |
+
+Orders of our own that wait at the expert's price would have made +2.7 %, but the same after just anybody's buy.
+
+- Stopped: e1 to e6, e9, e10 and e11. **e13** is e1 with what is left: `window_h=4`, `fallen=0.03`, no tweets, no mentions. e7 (long shots), e8 (money and tech) and e12 (large questions) go on as they are.
+- If e13 is under zero after 150 finished bets, the idea is finished.
+
 ## How to judge
 
 The buys of the first look (27 December, 18:28 UTC, 19 sides at once and one of them by mistake) don't count.
 
-They all follow the same wallets, so they win and lose together. After about 300 finished bets of e1 (two weeks): +4 to +8% on the money is what the past suggests; under zero means that others have closed the gap or that the offers are gone by the time we
+They all follow the same wallets, so they win and lose together. After about 300 finished bets (two weeks): +4 to +8% on the money is what the past suggests; under zero means that others have closed the gap or that the offers are gone by the time we
 see them. `views-*.jsonl.gz` tells which: compare the price an hour and a day after each signal with the offer at the signal.
 
 ## Before real money

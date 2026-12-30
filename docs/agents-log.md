@@ -549,3 +549,13 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
   cheap at every look for that long. Past trades and numbers: `docs/twins.md`, "The minute in which it begins to rain". q5 keeps buying at first sight (`wait_min=0`) as a comparison, q9 is the same bot with patience.
 - First settled day of the others: k bots (Kalshi, temperatures) 27 of 52 sides won, 24 would have been needed to break even; w5 to w12 (Google's forecast) 17 of 40, about 19 needed; e bots (experts) down $3 to $83 each on what they bought since last night's fix, within normal luck. Nothing changed there.
 - Restarts: `polysim-twins`, `polysim-dashboard`. Nothing else.
+
+## 2026-12-30 11:29 UTC · claude · review of all bots: 25 out, 5 in, the bet that follows the gap
+
+- linie asked for it after a bad morning: h3b, v36, v37, h9 and h2 lost $1,770 in twelve hours, all in the same few 1-hour windows. Their guess that h3b loses where the gap to our fair price is thin holds on past trades, on our recorded books and in h3b's own buys. Numbers: `docs/strategies.md`,
+  "The bet follows the gap", and `docs/slow-markets.md`, "The other coins with a bet that follows the gap". Scripts: analysis-data `analysis/1230-review`.
+- `LockTaker`: new settings `top_up`, `early_edge`, `early_secs`. `SlowBot`: new settings `bet_kelly`, `top_up`. All off by default, no running bot decides anything differently.
+- New: h10 and h11 (fast), v38 (slow), r21 (rewards), e13 (experts). h3b, h9 and a1fav are untouched.
+- Out, with the reason of each in its text on the dashboard: l1, v9, v16b, v16c, v37, v24, r2, r7, r9, r10, r12, r16, w1 to w4, e1 to e6, e9, e10, e11. Their history stays. 91 bots run, 223 in all.
+- Copying good wallets doesn't work on real books (`docs/experts.md`, "Three days on real books"): the offers are gone when we see the buy.
+- Restarts: paper (while h3b, h6, h9 and h2 hold nothing), slow, far, rewards, temps, experts, dashboard. Not touched: the tunnel, the recorder, tweets, kalshi, twins and everything of the second agent.

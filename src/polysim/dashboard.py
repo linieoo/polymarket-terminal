@@ -137,6 +137,11 @@ DESC = {
     "h9": "h3b made stricter, after reading all 91 of its windows and three months of other people's trades: it buys once an hour, 4 to 50 minutes before the end, and only when the favourite costs 5c or "
           "more less than our fair price. h3b's own buys lost $707 where that gap was under 4c and made $1,885 where it was more. The bet moves with its balance and with the gap: a quarter of what "
           "Kelly's formula allows, $250 at most, so a bad day cannot empty it.",
+    "h10": "h3b with a bet that follows the gap: a quarter of what Kelly's formula says. With $1,000 and a favourite at 75c that is $20 where it costs 2c less than our fair price and $100 where it costs "
+           "10c less, $250 at most. When the gap opens further it buys more of the same side, as soon as at least $20 are missing. On 2,600 past hours it made $57 to $92 a day, "
+           "and replayed on the books of 22 to 30 December its deepest fall was a tenth of that with flat $250 bets.",
+    "h11": "h10 that is pickier early in the hour, so h3b and h9 in one: with more than 40 minutes left only gaps of 5c or more count, after that everything from 2c. Over half of h3b's buys came in the first "
+           "minutes of an hour and earned nothing. The best of the three in the tests: $72 to $102 a day on 2,600 past hours.",
     "h7": "h5 that sells again as soon as the market pays our fair price, after about ten minutes on average. Earns about as "
           "much as h5 in the tests, with half the swings.",
     "h8": "h7 on both sides: buys whichever side costs 5c or more less than our fair price, also the one that is behind (at "
@@ -259,6 +264,9 @@ DESC = {
            "fair price on, held to the end. $40 a buy, at most two in a market and $160 on everything that ends together; all of it moves with its balance.",
     "v37": "Two ideas on one balance that win at different times: v36's side that is ahead in the 1-hour and 4-hour windows, and v8l's long shots at the full-hour strikes. $20 to $40 a buy, at most $160 on "
            "everything that ends together, moving with its balance. On the recorded books of 22 to 26 December it was up on each of the five days, but four fifths of the profit came on the 22nd.",
+    "v38": "h11's idea for the other coins: Ether, Solana and XRP in the last 40 minutes of their 1-hour windows, and all four coins in the 4-hour windows. Only the side that is ahead, from 3c under our fair "
+           "price on, and the wider the gap the bigger the bet (15% of Kelly's formula, $250 at most). The coins move together, so everything that ends at the same time gets $300 at most. It earned in both "
+           "halves of 76 past days, but nothing on our own books of 22 to 30 December: a try.",
     "r1": "Lives on rewards: Polymarket pays people whose orders wait near the middle of a book. r1 keeps a $25 bid and offer in up to 36 small, quiet markets where few others do (politics, films, "
           "technology and so on, no weather) and looks once a minute. The profit is the reward less what the takers' trades cost it. Needs no speed. Since the evening of 22 December none of the r bots "
           "goes into a market on its first day (the price is still being found, that made most of the first losses), into markets on what somebody will say, into the last four days of a market (since 25 December also: of the day its question asks about), or where the price has moved more than 12 cents since yesterday. Since 23 December they sell their oldest shares when cash falls under $300, so that they never run out of money for orders.",
@@ -285,6 +293,7 @@ DESC = {
            "What it holds is offered near the middle, and the oldest is sold when cash falls under $300.",
     "r19": "r13 only where less than $2,000 is traded a day. The sturdiest of 20 rules on 40 hours of recorded prices: about $125 a day, and still $100 if every filled order had lost twice as much.",
     "r20": "r19 with only $300, in up to 24 markets and with orders a little further out (half of the largest distance that is paid). A rehearsal for a small test with real money.",
+    "r21": "r20's rule with $1,000, in up to 80 quiet markets. From 26 to 30 December the r bots whose orders kept the most distance from the middle earned the most, and r20 made as much with $300 as others with $1,000.",
     "t1": "Elon Musk's post counts (\"how many tweets from ... to ...?\"). It takes his posts so far, adds his usual pace for the hours left, and buys a bucket (or its No) for $20 once it "
           "has cost at least 3c less than that for half an hour. Held to the end. No race: it looks once a minute and waits until he is silent. On the past 13 months: +20% on the money, about $135 a "
           "week, 70% of the weeks up, August and September down.",
@@ -315,10 +324,10 @@ DESC = {
     "k11": "k1 with Google's news on top: its fair price goes half of the way to Kalshi's and then further with what is new in Google's newest hourly weather forecast. From 4c on, $20 each. In the 53 days before 17 December the two "
            "together made +$2,958 where Kalshi alone made +$1,204, since then both the same.",
     "k12": "k2 with Google's news on top: only Kalshi's fresh moves and what is new in Google's newest hourly forecast count. In the 53 days before 17 December +$2,683 where Kalshi alone made +$329, since then both about the same.",
-    "w1": "Has stopped buying, holds what it has. Its rule (tomorrow's lowest temperature, 8c under the price of a mix of ten weather models) was a guess; on the past forecasts of Google's model, which we can read since 27 December, it lost.",
-    "w2": "Has stopped buying, holds what it has. Moonshots on the day's highest temperature between 8 and noon at the place, after a mix of ten weather models: a guess, and on Google's past forecasts it didn't pay. w8 is the tested version.",
-    "w3": "Has stopped buying, holds what it has. No on the day's highest temperature between 8 and noon at the place, after a mix of ten weather models: a guess, and on Google's past forecasts it didn't pay. w5 is the tested version.",
-    "w4": "Has stopped buying, holds what it has. It bought tomorrow's highest temperature after every new run of Google's model; on the past forecasts that lost.",
+    "w1": "tomorrow's lowest temperature, 8c under the price of a mix of ten weather models.",
+    "w2": "moonshots on the day's highest temperature between 8 and noon at the place, after a mix of ten weather models. w8 is the tested version.",
+    "w3": "No on the day's highest temperature between 8 and noon at the place, after a mix of ten weather models. w5 is the tested version.",
+    "w4": "tomorrow's highest temperature after every new run of Google's model.",
     "w5": "The calm half of our best weather rule. Google computes a new weather forecast every hour; what is new in the latest one is not in the prices yet. Buys No on the day's highest temperature in 48 cities, from the day before until 1 in the "
           "afternoon, when it is 6c too cheap by that, for $20, held to the end. In 53 past days +6% on the money, on the offers of 17 to 26 December +$238: 73% come in, a win brings $10, a loss costs $20.",
     "w6": "The other half of w5's rule: Yes on the day's highest temperature, from midnight until 1 in the afternoon at the place, 6c too cheap, for 50c at most, $20 each. Only every third comes in, but a win brings $44 and a loss costs $20. "
@@ -355,6 +364,8 @@ DESC = {
     "e10": "e1 for world news, politics and elections only. On past trades +$6 a day.",
     "e11": "e1 only in the first hour after an expert's buy. On past trades +$20 a day.",
     "e12": "e4 in the large questions, over $400,000 traded. The past trades of those were not tested, so this one is a try.",
+    "e13": "What is left of e1 after checking 313 real bets of the e bots: only buys that are less than 4 hours old, only while the price is within 3c of what the expert paid, and no tweet counts or questions on "
+           "what somebody will say. The 126 bets like that made 1.7%, all the others lost 13%.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
@@ -402,7 +413,16 @@ for _day, _bots, _why in (
     (26, "v17b", "v17 with bigger orders, down $974: its buys lost money sold early and held."),
     (26, "v34 v34b v35 v35b", "at the strikes and at noon a gap of 4c turned out to be worth nothing: the price does not come our way afterwards. v36 is what is left, from 5c on."),
     (26, "v23 v23b v27", "v26 is the same rule but holds out for 1c more when it sells, and made $236 where v23 lost $50."),
-    (25, "r10 r12", "it only sells what it still holds. People who know more take the large orders, and in three days that cost more than the rewards brought."),
+    (25, "r10 r12", "people who know more take its large orders, and in three days that cost more than the rewards brought."),
+    (30, "l1", "it still ran on our first price model, which was too sure of itself, and lost $216 in its last four days. g1 is the same rule with the corrected price and is up."),
+    (30, "v9", "out of money. Shares at 30 to 50c cost it $1,610, more than everything else made. v36 and v38 buy only the side that is ahead."),
+    (30, "v16b v16c", "v12b and v14 keep the same orders in the book and hold on to more of what they win. These two were down $452 and $660."),
+    (30, "v37", "it was v36 and v8l with one balance, and both go on by themselves."),
+    (30, "v24", "v26 is the same rule, buys from 2c on and holds out for 1c more when it sells: it made $305 where this one lost $104."),
+    (30, "r2 r7 r9 r16", "its orders stood too close to the middle, where people who know more take them: since 26 December that cost more than the rewards brought. The r bots that keep more distance are up."),
+    (30, "w1 w2 w3 w4", "a guess from before we could read Google's past forecasts. On those it lost, so it bought nothing after 27 December, and its last bets are decided."),
+    (30, "e1 e2 e3 e4 e5 e6 e9 e10 e11", "copying good wallets like this doesn't work: they buy with waiting orders, and right after their buy the next share costs 7c more. The e bots' 313 real bets lost 5%, the later "
+     "they followed the more. e13 goes on with the few that did work."),
 ):
     for _b in _bots.split():
         DESC[_b] = f"Stopped on {_day} December: {_why} Its rule: {DESC[_b]}"

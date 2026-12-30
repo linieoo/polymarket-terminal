@@ -209,6 +209,29 @@ def test_the_stake_can_grow_with_the_gap(tmp_path):
     assert f["edge"] > 0.06 and f["size_u"] / 1e6 * 0.7 == pytest.approx(60, abs=0.01)
 
 
+def test_the_bet_can_follow_the_gap(tmp_path):
+    b = SlowBot.make("v38", kinds="1h", min_hours=0.05, max_hours=0.67, min_price=0.5, max_price=0.97, edge_min=0.03, usd=250, bet_kelly=0.25,
+                     max_buys=99, rebuy_min=0.1, sweep=1, max_exposure=999, max_end_usd=300, all_end_usd=300)
+    sp = service(tmp_path, Net([]), b)
+    sp.spots["btc"].update(NOW)
+    m = Market("a", "0xa", "e", "btc", 47000.0, math.inf, NOW + 1800, "Y", "N", 0.0, kind="1h")
+
+    def want(fair, ask, other=0.99):
+        books = {"Y": Book([(ask - 0.02, 900.0)], [(ask, 900.0)]), "N": Book([(0.01, 900.0)], [(other, 900.0)])}
+        return [(o["yes"], round(o["usd"], 2)) for o in b.wants(NOW, {"a": m}, books, sp.spots, {"a": fair}, {})]
+
+    assert want(0.76, 0.70) == [(True, 50.0)]  # 6c on the 30c it can win, a quarter of that part of $1,000
+    b.cash, b.held["Y"] = 950.0, Position(m, True, 71.4, 50.0)
+    assert want(0.76, 0.70) == want(0.78, 0.70) == []  # it has what fits, or nearly
+    assert want(0.80, 0.70) == [(True, 33.33)]
+    assert want(0.30, 0.90, other=0.60) == []  # never the other side as well
+    b.held["Y"].cost, b.cash = 240.0, 9000.0
+    assert want(0.90, 0.70) == []  # at most usd on a side
+    b.held.clear()
+    b.p["all_end_usd"] = 100.0
+    assert want(0.90, 0.70) == [(True, 100.0)]
+
+
 def test_the_strike_chance_changes_smoothly_into_the_last_hours():
     from polysim.minutes import LeadFair
     f = LeadFair("btc")

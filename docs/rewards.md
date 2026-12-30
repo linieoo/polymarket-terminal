@@ -203,8 +203,20 @@ All start with $1,000 on 22 December 2026, r6 to r9 half an hour after the other
 | r18 | $25 | 40 | 20 % | at least $5 a day, looks every 15 seconds, at most $25 a market, brings a holding down at 10 % of `v`: everything learned so far |
 | r19 | $25 | 36 | 40 % | r13 where less than $2,000 a day is traded |
 | r20 | $25 | 24 | 50 % | the same on a balance of $300, sells while cash is under $100: a rehearsal for a small test with real money |
+| r21 | $25 | 80 | 50 % | r20's rule on the full $1,000, sells while cash is under $300 |
 
-r19 and r20 started on 25 December. Since then r10 and r12 place nothing new (`markets` = 0) and sell what they hold (`reserve` = 1e9).
+r19 and r20 started on 25 December, r21 on 30 December. Stopped on 30 December: r10 and r12 (they had placed nothing new since 25 December), r2, r7, r9 and r16.
+
+### Four days later: distance pays (30 December)
+
+Since 26 December the rewards have halved (r13: $119 to $135 a day before, $66 to $79 now), while a filled order costs as much as before. So the graphs are flatter, and the bots whose orders lie close to the middle lose:
+
+| orders at | results since 26 December |
+| --- | --- |
+| 40 to 50 % of `v` | r1 +$128, r3 +$139, r13 +$116, r19 +$100, r20 +$92 (with $300), r5 -$6 |
+| 70 % | r4 +$40 |
+| 30 % | r11 +$88, r15 +$113, r17 +$73 |
+| 20 % | r2 -$42, r6 +$4, r7 -$82, r8 +$9, r9 -$28, r14 +$27, r16 -$156; only r18 (at least $5 a day) +$97 |
 
 `data/paper-rewards/middles.jsonl` has every change of the middle in their markets, up to six hours after the last fill there, so each fill can be judged later.
 
