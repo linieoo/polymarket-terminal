@@ -558,4 +558,4 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New: h10 and h11 (fast), v38 (slow), r21 (rewards), e13 (experts). h3b, h9 and a1fav are untouched.
 - Out, with the reason of each in its text on the dashboard: l1, v9, v16b, v16c, v37, v24, r2, r7, r9, r10, r12, r16, w1 to w4, e1 to e6, e9, e10, e11. Their history stays. 91 bots run, 223 in all.
 - Copying good wallets doesn't work on real books (`docs/experts.md`, "Three days on real books"): the offers are gone when we see the buy.
-- Restarts: paper (while h3b, h6, h9 and h2 hold nothing), slow, far, rewards, temps, experts, dashboard. Not touched: the tunnel, the recorder, tweets, kalshi, twins and everything of the second agent.
+- Restarts, 12:05:51 to 12:07:23 UTC (c873225): paper (h3b, h6, h9 and h2 held nothing), slow, far, rewards, temps, experts, dashboard. Two hours later: no error, no restart, every graph runs on, h10 and h11 bet as planned ($77 on a wide gap, $11 to $23 on thin ones). Not touched: the tunnel, the recorder, tweets, kalshi, twins and everything of the second agent.
