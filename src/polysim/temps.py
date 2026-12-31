@@ -25,6 +25,7 @@ from .kalshi import SERIES, Kalshi
 from .official import fetch_results
 from .slow import GAMMA, MIN_SHARES, fee_of, fetch, fetch_books, side_levels
 from .slowfeed import Book
+from .taken import Once
 
 AWC = "https://aviationweather.gov/api/data/metar"
 METEO = "https://{}.open-meteo.com"  # single-runs-api, api or ensemble-api
@@ -631,7 +632,7 @@ def multiplied(*parts: tuple[list[float], float, float]) -> list[float]:
 
 # --------------------------------------------------------------------- bots
 @dataclass
-class TempBot:
+class TempBot(Once):
     """One set of rules with its own demo balance."""
 
     bot_id: str
@@ -695,7 +696,7 @@ class TempBot:
         for b, f_yes in zip(ranges, fair):
             for yes in (True, False):
                 token, f = (b.yes, f_yes) if yes else (b.no, 1 - f_yes)
-                good = [(x, size) for x, size in side_levels(books.get(token), "asks") if p["cost_min"] <= x <= p["cost_max"]
+                good = [(x, size) for x, size in self.left(b, yes, True, side_levels(books.get(token), "asks")) if p["cost_min"] <= x <= p["cost_max"]
                         and f - (c := x + fee_of(x, b.fee_rate)) >= max(p["edge_min"], p["edge_part"] * c)]
                 if not good or ("yes" if yes else "no") not in p["sides"].split(","):
                     self.cheap.pop(token, None)
@@ -715,7 +716,7 @@ class TempBot:
             for yes in (True, False):
                 token, f = (b.yes, f_yes) if yes else (b.no, 1 - f_yes)
                 x = self.held.get(token)
-                bids = side_levels(books.get(token), "bids") if x and x.shares >= MIN_SHARES else []
+                bids = self.left(b, yes, False, side_levels(books.get(token), "bids")) if x and x.shares >= MIN_SHARES else []
                 if not bids:
                     continue
                 edge, age = bids[0][0] - fee_of(bids[0][0], b.fee_rate) - f, (now - x.since) / HOUR

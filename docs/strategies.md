@@ -481,6 +481,23 @@ linie asked why g8b climbs while the h bots struggle more than before. Scripts: 
 - **g8b's shares over 97c earn nothing:** 481 of its 1,061 buys, -$207; on past weeks 959 buys -0.05% each. The same rule up to 95c, which waits for a cheaper offer, made +$15,053 against +$13,540 there with 1,864 instead of 2,831 buys (a signal one second
   old; +$8,084 against +$7,664 with two seconds), with falls of the same size. **g12** is g8b with that limit.
 
+### A real start with $20, and where paper is still too kind (31 December)
+
+linie thinks of a first real test with $20 from a server in Dublin, all winnings back into the bot. Nothing live exists yet. Scripts: analysis-data `analysis/1231-twenty`, `1231-harsher`, `1231-h9-small`, `1231-twice`.
+
+- **The smallest order is 5 shares**, for market orders too: $3 to $4 of the $20. Whole past days drawn at random, two weeks, every winning put back:
+
+| start | v4b, 5 shares | h9, past prices | h9, at the pace of its first 70 paper hours |
+| --- | --- | --- | --- |
+| $20 | 18 % lose nearly all, $42 in the middle | 18 %, $76 | 38 %, $37 |
+| $50 | 0 %, $77 | 1 %, $122 | 4 %, $77 |
+
+- **h12 and h13 rehearse it with h9's rule from $20 and $50, v39 with v4b's from $20.** New settings: `min_order` (never less than 5 shares, even at the highest price the order pays) and `deposit` (fast bots: the dollars it starts with). h9's own bet, 4 to 5 % of
+  the balance, passes 5 shares at about $75; until then the bet stays the same and a bad day weighs a fifth of the account.
+- **What the paper orders really got.** Of 5,112 orders of the fast bots since 26 December 19 % got nothing and 5 % only a part: they get what is still in the real book when they arrive, about 140 ms after they were sent. Nobody shares that rest with them.
+  With only half of it h9, h10 and h11 earn the same, g8b 5 % less, h3b half (its $250 orders take most of an offer).
+- **The slow bots took real orders more than once** (the friend's AI saw it in v26): `docs/slow-markets.md`, "Taken twice". The fast bots' simulator never did.
+
 ## Known limits
 
 - Our reference is a proxy: the basis and TWAP error say how good it is.

@@ -144,6 +144,9 @@ DESC = {
            "and replayed on the books of 22 to 30 December its deepest fall was a tenth of that with flat $250 bets.",
     "h11": "h10 that is pickier early in the hour, so h3b and h9 in one: with more than 40 minutes left only gaps of 5c or more count, after that everything from 2c. Over half of h3b's buys came in the first "
            "minutes of an hour and earned nothing. The best of the three in the tests: $72 to $102 a day on 2,600 past hours.",
+    "h12": "h9 from $20, a rehearsal for real money: all winnings go back into the bot. Its own bet would be about 4% of the balance, but the exchange takes no order under 5 shares (about $3.20), so up to about $75 "
+           "it always sends that smallest order. On past hours two weeks from $20 went broke in 18% of the cases, at the pace h9 had on paper until 31 December in 38%.",
+    "h13": "h12 from $50: the same rule with more air. On past hours two weeks went broke in 1% of the cases, at h9's own pace until 31 December in 4%.",
     "h7": "h5 that sells again as soon as the market pays our fair price, after about ten minutes on average. Earns about as "
           "much as h5 in the tests, with half the swings.",
     "h8": "h7 on both sides: buys whichever side costs 5c or more less than our fair price, also the one that is behind (at "
@@ -167,7 +170,7 @@ DESC = {
     "v8": "Strikes at every full hour (\"Bitcoin above 45,800 at 10 PM\", also Ether), open for two hours: buys either side at "
           "30-95c when it costs 3c or more less than our fair price ($20, up to $60 on bigger gaps), and sells at the fair "
           "price. In ten days of real takers' prices: 265 buys, +9% each.",
-    "v8w": "v8 that also buys long shots from 5c up, when they cost 4c less than our fair price.",
+    "v8w": "v8 that also buys long shots from 5c up, when they cost 4c less than our fair price. Until 31 December 2026 it sold several times into the same real bid, which hardly changed its result.",
     "v8l": "Only v8w's long shots: shares at 5 to 30c in the strikes at every full hour that cost 4c or more less than our fair price, held to the end. On the recorded books of 22 to 26 December they made all of "
            "v8w's profit and its dearer shares nothing. It loses a little in most hours and wins big when the coin suddenly runs, which is when most other bots lose.",
     "v9": "All in one, with one balance: v5's, v6's, v7's and v8's markets (strikes at noon and at every full hour, hourly and "
@@ -234,7 +237,7 @@ DESC = {
            "fair price instead of 1c under it. The calmest version on past trades: +$109 to +$215 a day with $20 an order.",
     "v25b": "v25 with $50 an order: +$149 to +$274 a day on past trades.",
     "v26": "v23 that holds out for 1c more than our fair price before it sells, an hour on average. A little more money in the tests (+$56 to +$147 a day), but its worst "
-           "day was -$208 instead of -$20.",
+           "day was -$208 instead of -$20. Until 31 December 2026 it sold several times into the same real bid: about half of the +$294 it had by then is not real, maybe all of it.",
     "v27": "v23 that compares with the last four hours instead of one, and in \"will Bitcoin hit $X\" markets takes out what we disagree on in a way that fits their "
            "prices (we are far off there, and by a different number of cents at every price). The best of the days-ahead bots in the tests: +$68 to +$159 a day with "
            "$20 an order, also better in October, which was not used for choosing. Binds twice as much money as v23.",
@@ -369,6 +372,8 @@ DESC = {
     "e13": "What is left of e1 after checking 313 real bets of the e bots: only buys that are less than 4 hours old, only while the price is within 3c of what the expert paid, and no tweet counts or questions on "
            "what somebody will say. The 126 bets like that made 1.7%, all the others lost 13%.",
     "v4b": "v4 at $200 per buy, taking all offers that are still 2c under our fair price.",
+    "v39": "v4b from $20, a rehearsal for real money: a fifth of the balance per buy like v4b, never less than the exchange's smallest order of 5 shares (about $4), all winnings go back into the bot. "
+           "Past fortnights with 5 shares a buy ended at $42 in the middle, 18% lost nearly everything.",
     "c3r": "5m+15m pair in the last 5 min of a 15m window (15m Up + 5m Down or the mirror). Pays $1 at least, "
            "$2 if BTC ends between the two strikes. Buys only riskless pairs (cost < 99c).",
     "c3b": "c3r's pair, also when it costs up to 4c over $1 if the chance of the $2 band makes it worth it. "
@@ -429,7 +434,7 @@ for _day, _bots, _why in (
     for _b in _bots.split():
         DESC[_b] = f"Stopped on {_day} December: {_why} Its rule: {DESC[_b]}"
 KEY_PARAMS = ("series", "min_price", "max_price", "min_ask", "max_ask", "edge_min", "half_spread", "usd",
-              "max_order_usd", "max_window_usd", "only_last_s", "value_edge", "max_buys", "sell_edge", "both_sides",
+              "max_order_usd", "max_window_usd", "min_order", "deposit", "only_last_s", "value_edge", "max_buys", "sell_edge", "both_sides",
               "z_min", "z_min_95", "z_min_98", "z_for_ms", "exit_z",
               "vol_model", "min_move_bp")
 
@@ -852,8 +857,12 @@ def merged(trackers: list[Tracker], steady: list[Tracker] = []) -> Tracker:
 
 def order_usd(run: dict | None) -> float:
     """The dollars of a bot's usual order: with less than that left it does not trade any more. A bot whose orders
-    move with its balance (``grow``) goes on until those are too small for the exchange (5 shares)."""
+    move with its balance (``grow``, ``bet_kelly``) goes on until those are too small for the exchange (5 shares)."""
     p = (run or {}).get("params") or {}
+    if p.get("min_order"):  # a small account that sends the smallest order then
+        return 2.5
+    if p.get("bet_kelly"):  # a quarter of Kelly is 4 to 5% of the balance in the middle
+        return min(float(p.get("usd") or 60.0), 60.0)
     usd = float(p.get("usd") or p.get("max_order_usd") or 25.0)
     return 2.5 * p["bankroll"] / usd if p.get("grow") and p.get("bankroll") else usd
 

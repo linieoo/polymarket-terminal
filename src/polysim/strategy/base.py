@@ -168,6 +168,7 @@ class StrategyBot:
         # handled: the lag catcher's own delay); 0 = off. Replays have no such lag.
         "max_host_lag_ms": 1000,
         "bankroll": 1000.0,  # for Kelly sizing (the demo deposit)
+        "deposit": 0.0,  # on paper: the dollars it starts with (0: what the run gives everyone)
         "kelly_frac": 0.25,
         "fee_rate": 0.05,
         "need_official_k": 0,  # 1: never act on our own price-to-beat estimate

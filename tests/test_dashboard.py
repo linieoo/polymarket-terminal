@@ -159,6 +159,14 @@ def test_refills_and_out_of_balance_stretches_come_from_full_windows():
     assert {r["bot"]: (r["balance"], r["order"]) for r in t.snapshot()["bots"]} == {"h2": (245.0, 50.0), "h2b": (245.0, 250.0)}
 
 
+def test_the_least_a_bot_needs_to_go_on():
+    from polysim.dashboard import order_usd
+    need = lambda **p: order_usd({"params": p})
+    assert need(usd=250.0) == 250 and need(max_order_usd=40.0) == 40 and order_usd(None) == 25
+    assert need(usd=250.0, bet_kelly=0.25) == 60 and need(usd=5.0, grow=1, bankroll=1000.0) == 500
+    assert need(usd=250.0, bet_kelly=0.25, min_order=1) == need(usd=4.0, grow=1, bankroll=20.0, min_order=1) == 2.5
+
+
 def test_clip_keeps_the_range_and_the_value_at_its_left_edge():
     from polysim.dashboard import clip
     pts = [(10, 1.0), (20, 2.0), (30, 3.0), (40, 4.0)]

@@ -18,7 +18,7 @@ def desk(price=0.40, shares=50.0, yes=True, buy=True, ahead=0.0):
     trade = lambda at, token, p, size: [(h.price, h.shares, h.cause) for h in
                                         d.traded([(at, round(at * 1000), token, p, size)], TOKENS, there)]
     look = lambda at, fair, best=None, front=None: [(h.price, h.shares, h.cause) for h in d.passed(
-        at, "m", lambda bot_id: fair, lambda y, b: front if b == buy else best, there)]
+        at, "m", lambda bot_id: fair, lambda y, b: front, lambda bot_id, y, b: best, there)]
     return d, trade, look
 
 
@@ -67,7 +67,7 @@ def test_an_order_is_late_only_against_the_price_its_own_bot_goes_by():
     d = Desk(0.3)
     d.place(0.0, "r", "m", {(True, True): (0.40, 50.0)}, 600)
     d.place(0.0, "s", "m", {(True, True): (0.40, 50.0)}, 600)
-    assert [(h.bot_id, h.cause) for h in d.passed(1, "m", {"r": 0.45, "s": 0.34}.get, lambda y, b: None, lambda *a: 0.0)] == [("s", "late")]
+    assert [(h.bot_id, h.cause) for h in d.passed(1, "m", {"r": 0.45, "s": 0.34}.get, lambda y, b: None, lambda *a: None, lambda *a: 0.0)] == [("s", "late")]
 
 
 def test_nobody_takes_a_late_order_while_better_ones_stand_in_front_of_it():
@@ -183,6 +183,40 @@ def test_a_bid_near_the_markets_price_is_not_taken_because_our_plain_price_is_lo
     assert rows(tmp_path, "fill") == []
 
 
+def test_an_offer_is_met_by_the_resting_bid_or_taken_but_not_both(tmp_path):
+    net, feed = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}]), Feed()
+
+    def show(*offers):
+        feed.books = {"a-Y": Book([(0.30, 50.0)], [*offers, (0.70, 50.0)]), "a-N": Book([(0.30, 50.0)] + [(round(1 - p, 2), n) for p, n in offers], [(0.70, 50.0)])}
+        net.books = {t: {side: [{"price": str(p), "size": str(n)} for p, n in getattr(b, side)] for side in ("bids", "asks")} for t, b in feed.books.items()}
+
+    def start(name):
+        net.t = END - 3600
+        show()
+        sp = service(tmp_path / name, net, SlowBot.make("r", min_hours=0.2, max_hours=3, min_price=0.2, edge_min=0.05, max_exposure=99, max_buys=9, rebuy_min=0, rest_buy=0.05),
+                     feed=feed, delay_s=0.3)
+        sp.look()
+
+        def after(*seconds):
+            for s in seconds:
+                net.t += s
+                sp.look(near=True)
+            return [(r["source"], r["price_u"] / 1e6, r["size_u"] / 1e6) for r in rows(tmp_path / name, "fill") if r["asset"] == "a-Y"]
+        return sp, after
+
+    sp, after = start("bid first")
+    assert after(1, 1) == []
+    bid = sp.desk.orders["a"]["r", True, True].price
+    show((0.35, 9.0))
+    assert bid > 0.37 and after(1, 1, 1) == [("crossed", bid, 9.0)]
+    show((0.35, 21.0))
+    assert after(1, 1) == [("crossed", bid, 9.0), ("book", 0.35, 12.0)]  # twelve new ones
+    sp, after = start("bid late")
+    assert after(1) == []  # its bid is on its way
+    show((0.35, 9.0))
+    assert after(0.1, 1, 1) == [("book", 0.35, 9.0)]
+
+
 def test_resting_bids_respect_the_offers_and_the_limits(tmp_path):
     net, feed = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $47,000 on December 24?")]}]), Feed()
     net.t = END - 3600
@@ -248,7 +282,7 @@ def test_no_more_than_side_usd_is_held_of_one_side_of_a_market():
     def orders(held, **more):
         b = SlowBot.make("r", **kw, **more)
         if held:
-            b.held["Y"] = Position(m, True, held / 0.40, held)
+            b.held["Y"], b.had["Y"] = Position(m, True, held / 0.40, held), {}
         buys = [round(o["usd"], 2) for o in b.wants(now, {"a": m}, books, spots, {"a": 0.5}, {})]
         price, shares = b.quotes(now, {"a": m}, books, {"a": 0.5}, lambda x: 0.0)["a"][True, True]
         return buys, round(price * shares, 2)

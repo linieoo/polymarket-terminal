@@ -46,6 +46,14 @@ def test_live_paper_answers_an_order_once_the_feed_has_moved_on(tmp_path):
     assert lp.ex.account("b").cash < Decimal("95")
 
 
+def test_a_bot_can_start_with_a_deposit_of_its_own(tmp_path):
+    from types import SimpleNamespace
+    bots = {b: SimpleNamespace(p={"deposit": d}) for b, d in (("h9", 0.0), ("h12", 20), ("h13", 50), ("broke", 50))}
+    lp = LivePaper(tmp_path, ["5m"], bots, Decimal("1000"), record=False, owned={"h13": Decimal("61.5"), "broke": Decimal("0")})
+    lp.archive.close()
+    assert {b: lp.ex.account(b).cash for b in bots} == {"h9": 1000, "h12": 20, "h13": Decimal("61.5"), "broke": 0}  # an old balance goes on, also an empty one
+
+
 def test_frames_from_the_writer_thread_reach_the_bots_in_order(tmp_path):
     import json
     import threading

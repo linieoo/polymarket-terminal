@@ -44,6 +44,7 @@ from pathlib import Path
 from .official import fetch_results
 from .slow import CLOB, GAMMA, fee_of, fetch, fetch_books
 from .slowfeed import Book
+from .taken import Once
 from .telemetry import JsonlSink
 
 TRADES = "https://data-api.polymarket.com/v2/trades"
@@ -211,7 +212,7 @@ class Holding:
 
 
 @dataclass
-class RewardBot:
+class RewardBot(Once):
     bot_id: str
     p: dict
     cash: float
@@ -507,10 +508,11 @@ class RewardPaper:
         if x is None or now - x.since < b.p["sell_min"] * 60:
             return
         rate, least = self.fee(pool), x.cost / x.shares - b.p["sell_loss"]
-        for price, size in book.bids if x.yes else [(round(1.0 - p, 4), size) for p, size in book.asks]:
+        for price, size in b.left(pool, x.yes, False, book.bids if x.yes else [(round(1.0 - p, 4), size) for p, size in book.asks]):
             got = math.floor(min(size, x.shares) * 100 + 1e-6) / 100
             if got < 0.01 or price - fee_of(price, rate) < least - 1e-9:
                 break
+            b.take(pool, x.yes, False, [(price, size)], got)
             self._filled(b, pool, x.yes, False, got, price, "sold", round(fee_of(price, rate) * got, 5))
             if pool.condition not in b.held:
                 break

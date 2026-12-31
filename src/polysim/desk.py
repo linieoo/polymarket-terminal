@@ -13,6 +13,7 @@ from pathlib import Path
 from .official import fetch_results
 from .slow import MIN_SHARES, fee_of, fetch, fetch_books, side_levels
 from .slowfeed import Book
+from .taken import Levels
 from .telemetry import JsonlSink
 
 log = logging.getLogger("polysim.desk")
@@ -43,39 +44,6 @@ class Order:
         return self.bucket.yes if self.yes else self.bucket.no
 
 
-@dataclass
-class Once:
-    """A bot that buys each real offer only once: a paper trade leaves the offer where it is, so it has to remember what it took."""
-
-    had: dict[str, dict[float, float]] = field(default_factory=dict, kw_only=True)  # token -> price -> shares it has bought of what is offered there
-
-    def offers(self, token: str, book: Book | None) -> list[tuple[float, float]]:
-        """What it can still buy, (price, shares), best first."""
-        there = side_levels(book, "asks")
-        if token not in self.had and token not in self.held:
-            return there
-        sizes = dict(there)
-        self.had.setdefault(token, sizes)  # held, but nothing noted: the program was restarted, so all of it may be ours already
-        had = self.had[token] = {price: min(n, sizes[price]) for price, n in self.had[token].items() if price in sizes}
-        return [(price, size - had.get(price, 0.0)) for price, size in there if size - had.get(price, 0.0) > 0.01]
-
-    def bought(self, token: str, offers: list[tuple[float, float]], shares: float) -> None:
-        """Remember which of the ``offers`` these shares came from."""
-        had = self.had.setdefault(token, {})
-        for price, size in offers:
-            had[price] = had.get(price, 0.0) + min(size, max(shares, 0.0))
-            shares -= size
-
-
-def first_price(levels: list[tuple[float, float]], shares: float) -> float | None:
-    """The price down to which the ``levels`` (best first) take so many shares: the best one is often a crumb."""
-    for price, size in levels:
-        shares -= size
-        if shares <= 1e-9:
-            return price
-    return None
-
-
 def affordable(orders: list[Order], usd: float) -> list[Order]:
     """The orders with the largest edge that ``usd`` pays for."""
     out = []
@@ -88,7 +56,7 @@ def affordable(orders: list[Order], usd: float) -> list[Order]:
 
 class Desk:
     """The paper account of all bots of one service. A bot has bot_id, p (its settings), cash, held (token -> Holding) and buys
-    (token -> how many so far, time of the last one). What to do when is up to ``look`` of the service."""
+    (token -> how many so far, time of the last one), and takes each real order only ``Once``. What to do when is up to ``look`` of the service."""
 
     market: type  # the dataclass of one market
     strategy = name = letter = ""  # e.g. T-tweets, tweets, t
@@ -150,10 +118,10 @@ class Desk:
                 del b.held[token]
 
     @staticmethod
-    def levels(b, o: Order, book: Book | None) -> list[tuple[float, float]]:
+    def levels(b, o: Order, book: Book | None) -> Levels:
         """What there is for this order at its limit or better, best first."""
-        all_ = b.offers(o.token, book) if o.buy and isinstance(b, Once) else side_levels(book, "asks" if o.buy else "bids")
-        return [(price, size) for price, size in all_ if ((price <= o.limit + 1e-9) if o.buy else (price >= o.limit - 1e-9))]
+        left = b.left(o.bucket, o.yes, o.buy, side_levels(book, "asks" if o.buy else "bids"))
+        return [(price, size) for price, size in left if ((price <= o.limit + 1e-9) if o.buy else (price >= o.limit - 1e-9))]
 
     def _fill(self, b, o: Order, book: Book | None) -> None:
         """What the new book offers at the limit or better, level by level; at least MIN_SHARES or nothing."""
@@ -172,14 +140,15 @@ class Desk:
             return
         self.n += 1
         price, fee = paid / got, round(fee, 5)
-        if o.buy and isinstance(b, Once):
-            b.bought(o.token, levels, got)
+        b.take(o.bucket, o.yes, o.buy, levels, got)
         self._book(b, bucket, o.yes, o.buy, got, price, fee, self.clock())
         self.write({"type": "fill", "trade_id": f"{self.letter}-{self.n}", "order_id": f"{self.name}-{self.n}", **info, "liquidity": "taker", "price_u": round(price * 1e6),
                     "size_u": round(got * 1e6), "source": "book", "fee": str(fee), "fee_equivalent": "0", "market_info": asdict(bucket), "cash": round(b.cash, 2)})
 
     def trade(self, todo: list[tuple[object, Order]], books: dict[str, Book]) -> None:
         """Fill the orders decided on ``books`` on newly fetched ones, ``delay_s`` later."""
+        for b in self.bots.values():
+            b.watch(books)
         todo = [(b, o) for b, o in todo if o.token not in books or sum(size for _, size in self.levels(b, o, books[o.token])) >= MIN_SHARES]  # crumbs are left lying
         if todo:
             self.sleep(self.delay_s)
@@ -246,4 +215,4 @@ def read_args(argv: list[str] | None, about: str, out: str, make) -> tuple[argpa
     return args, [make(b, **k) for b, k in kw.items()]
 
 
-__all__ = ["Desk", "Holding", "Once", "Order", "affordable", "read_args"]
+__all__ = ["Desk", "Holding", "Order", "affordable", "read_args"]

@@ -28,10 +28,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 
-from .desk import Desk, Holding, Once, Order, affordable, first_price, read_args
+from .desk import Desk, Holding, Order, affordable, read_args
 from .official import fetch_results
 from .slow import GAMMA, MIN_SHARES, fee_of, fetch, fetch_books, side_levels
 from .slowfeed import Book
+from .taken import Once, first_price
 
 HOUR, DAY = 3600.0, 86400.0
 TRADES = "https://data-api.polymarket.com/v2/trades"
@@ -462,7 +463,7 @@ class ExpertBot(Once):
                 continue
             q, yes = signals.where[token]
             best = max(good, key=lambda s: s.price)
-            offers = [(price, size) for price, size in self.offers(token, books.get(token)) if p["cost_min"] <= price <= min(best.price + p["worse"], p["cost_max"]) + 1e-9]
+            offers = [(price, size) for price, size in self.left(q, yes, True, there) if p["cost_min"] <= price <= min(best.price + p["worse"], p["cost_max"]) + 1e-9]
             if not offers:
                 continue
             x, cost = self.held.get(token) or Holding(q, yes), offers[0][0] + fee_of(offers[0][0], q.fee_rate)
@@ -478,7 +479,7 @@ class ExpertBot(Once):
         p, out = self.p, []
         for token, x in self.held.items():
             bids, asks = (side_levels(books.get(token), side) for side in ("bids", "asks"))
-            bid = first_price(bids, MIN_SHARES)
+            bid = first_price(self.left(x.bucket, x.yes, False, bids), MIN_SHARES)
             if x.shares < MIN_SHARES or bid is None:
                 continue
             paid, held_h = x.cost / x.shares, (now - x.since) / HOUR

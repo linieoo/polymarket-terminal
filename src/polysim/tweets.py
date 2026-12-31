@@ -36,6 +36,7 @@ from .desk import Desk, Holding, Order, read_args
 from .official import fetch_results
 from .slow import GAMMA, MIN_SHARES, fee_of, fetch, fetch_books, side_levels
 from .slowfeed import Book
+from .taken import Once
 
 XTRACKER = "https://xtracker.polymarket.com/api"
 HOUR, DAY = 3600.0, 86400.0
@@ -204,7 +205,7 @@ class Counter:
 
 # --------------------------------------------------------------------- bots
 @dataclass
-class TweetBot:
+class TweetBot(Once):
     """One set of rules with its own demo balance."""
 
     bot_id: str
@@ -256,7 +257,7 @@ class TweetBot:
         for b, f_yes in zip(buckets, fair):
             for yes in (True, False):
                 token, f = (b.yes, f_yes) if yes else (b.no, 1 - f_yes)
-                good = [(x, size) for x, size in side_levels(books.get(token), "asks")
+                good = [(x, size) for x, size in self.left(b, yes, True, side_levels(books.get(token), "asks"))
                         if 0.001 < x < 0.995 and f - (c := x + fee_of(x, b.fee_rate)) >= self.need(c)]
                 n, last = self.buys.get(token, (0, -math.inf))
                 if not good or ("yes" if yes else "no") not in p["sides"].split(","):
@@ -279,7 +280,7 @@ class TweetBot:
             for yes in (True, False):
                 token, f = (b.yes, f_yes) if yes else (b.no, 1 - f_yes)
                 x = self.held.get(token)
-                bids = side_levels(books.get(token), "bids") if x and self.p["exit_edge"] > -1 else []
+                bids = self.left(b, yes, False, side_levels(books.get(token), "bids")) if x and self.p["exit_edge"] > -1 else []
                 edge = bids[0][0] - fee_of(bids[0][0], b.fee_rate) - f if bids else -math.inf
                 if edge < self.p["exit_edge"]:
                     self.dear.pop(token, None)

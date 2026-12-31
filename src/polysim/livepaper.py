@@ -108,7 +108,8 @@ class LivePaper(Recorder):
             ctx = BotContext(bid, self.venue)
             ctx.client = PaperClient(self.venue, ctx)
             self.venue.bots[bid] = (bot, ctx)
-            money = (owned or {}).get(bid, deposit)  # what it had when the last run stopped (carry), or a fresh deposit
+            # what it had when the last run stopped (carry), or a fresh deposit: its own, or the run's
+            money = (owned or {}).get(bid, Decimal(str(getattr(bot, "p", {}).get("deposit") or deposit)))
             ctx.deposit = float(money)
             self.ex.account(bid).deposit(money)
 

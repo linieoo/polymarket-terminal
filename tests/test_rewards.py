@@ -360,6 +360,23 @@ def test_sells_a_fill_at_once(tmp_path):
     assert again.cash == pytest.approx(b.cash) and again.held["a"].since == pytest.approx(net.t, abs=0.01)
 
 
+def test_sells_into_a_real_bid_only_once(tmp_path):
+    net = Net(market("a"))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net, sell_min=0, most=1, jump=1)
+    look(net, s)
+    net.trade("a", 0.47, 30, buys=False, at=net.t + 30)
+    net.book("a", [(0.46, 8), (0.40, 100)], [(0.52, 50)])
+    look(net, s)
+    b = s.bots["r1"]
+    assert b.signed("a") == 22
+    look(net, s)
+    assert b.signed("a") == 22  # the bid for eight is still there: it was ours
+    net.book("a", [(0.46, 10), (0.40, 100)], [(0.52, 50)])
+    look(net, s)
+    assert b.signed("a") == 20
+
+
 def test_waits_before_it_sells_and_offers_what_it_holds_closer_to_the_middle(tmp_path):
     net = Net(market("a", v=5))
     net.book("a", [(0.48, 50)], [(0.52, 50)])

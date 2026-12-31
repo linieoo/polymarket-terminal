@@ -25,12 +25,13 @@ from pathlib import Path
 from statistics import NormalDist
 from urllib.parse import urlencode
 
-from .desk import Desk, Holding, Once, Order, affordable, first_price, read_args
+from .desk import Desk, Holding, Order, affordable, read_args
 from .kalshi import API, PAUSE_S
 from .kalshi import MONTHS as SHORT
 from .official import fetch_results
 from .slow import GAMMA, MIN_SHARES, fee_of, fetch, fetch_books, side_levels
 from .slowfeed import Book
+from .taken import Once, first_price
 
 HOUR, DAY = 3600.0, 86400.0
 MONTHS = {m: i for i, m in enumerate(("january", "february", "march", "april", "may", "june", "july", "august", "september",
@@ -295,7 +296,7 @@ class TwinBot(Once):
                 x, sold = self.held.get(token) or Holding(t, yes), token in self.buys and token not in self.held
                 if ("yes" if yes else "no") not in p["sides"].split(",") or sold and now - self.buys[token][1] < p["rebuy_h"] * HOUR:
                     continue
-                good = [(price, size) for price, size in self.offers(token, books.get(token)) if p["cost_min"] <= price <= p["cost_max"]
+                good = [(price, size) for price, size in self.left(t, yes, True, side_levels(books.get(token), "asks")) if p["cost_min"] <= price <= p["cost_max"]
                         and f - (cost := price + fee_of(price, t.fee_rate)) >= max(p["edge_min"], p["edge_part"] * cost)]
                 if not good:
                     self.cheap.pop(token, None)
@@ -313,8 +314,9 @@ class TwinBot(Once):
         out = []
         for t, c in zip(twins, chances):
             for yes in (True, False):
-                x = self.held.get(t.yes if yes else t.no)
-                bid = first_price(side_levels(books.get(t.yes if yes else t.no), "bids"), MIN_SHARES) if x and x.shares >= MIN_SHARES and c and self.p["exit_edge"] > -1 else None
+                x = self.held.get(token := t.yes if yes else t.no)
+                bids = self.left(t, yes, False, side_levels(books.get(token), "bids")) if x and x.shares >= MIN_SHARES and c and self.p["exit_edge"] > -1 else []
+                bid = first_price(bids, MIN_SHARES)
                 if bid is not None and (edge := bid - fee_of(bid, t.fee_rate) - self.fair(t, c, yes)) >= self.p["exit_edge"]:
                     out.append(Order(t, yes, False, bid, shares=x.shares, why={"fair": self.fair(t, c, yes), "edge": edge, "held_h": (now - x.since) / HOUR}))
         return out

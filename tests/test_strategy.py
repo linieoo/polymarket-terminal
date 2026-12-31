@@ -1591,6 +1591,19 @@ def test_lock_taker_bets_by_the_bargain_and_what_it_owns(monkeypatch):
     b.cash = 40.0
     act()  # $3.26 is less than the exchange's five shares
     assert len(sent) == 4 and logs[-1][1]["reason"] == "below_min_size"
+    # h12, a rehearsal from $20: the smallest order instead, five shares even at the highest price it pays
+    b.p["min_order"] = 1
+    act()
+    limit = sent[-1] / 5
+    assert len(sent) == 5 and 0.70 < limit < 0.76 and sent[-1] >= 5 * limit
+    b.cash = 3.5
+    act()  # not enough left for one
+    assert len(sent) == 5 and logs[-1][1]["reason"] == "below_min_size"
+    b.cash = 300.0
+    act()
+    assert sent[-1] == 24.47  # from here on its own bet is large enough
+    with pytest.raises(ValueError):
+        LockTaker(min_order=1)
 
 
 def test_lock_takers_bet_can_follow_the_gap(monkeypatch):

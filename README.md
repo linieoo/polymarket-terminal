@@ -18,6 +18,7 @@ Rules last checked against docs.polymarket.com on 14 Dec 2026 (NEX)
 | - | - |
 | `book.py` | time-indexed L2 book; every level change split into trade, cancel and add parts |
 | `race.py` | taker matching against the book at match time, depletion, race reports |
+| `taken.py` | the same memory for the slow bots: what one of them took from a real book stays taken |
 | `maker.py` | queue position and fills for resting paper orders, cancel races, priority between bots |
 | `mirror.py` | Up and Down books as one pool |
 | `engine.py` | the exchange: order checks, latency, taker delay, deferred resolution, settlement |

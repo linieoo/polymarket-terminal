@@ -176,6 +176,24 @@ def test_it_can_sell_when_the_market_pays_the_fair_price(tmp_path):
     assert sp.bots["v2"].cash == pytest.approx(1000 - 20 - 0.04 + 24.975 - 0.01 * 0.999 * 0.001 * 25, abs=1e-4)
 
 
+def test_it_sells_into_a_real_bid_only_once(tmp_path):
+    """v26 on 29 December: 150 shares in 28 seconds, 30 times into the same bid for five."""
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $44,000 on December 24?")]}])
+    net.book("a-Y", 0.78, 0.80)
+    net.book("a-N", 0.20, 0.22)
+    sp = service(tmp_path, net, SlowBot.make("v26", max_exposure=99, exit_edge=0, usd=80))
+    sp.look()
+    sold = []
+    for bid, size in ((0.999, 12), (0.999, 12), (0.999, 8), (0.999, 11), (0.999, 30), (0.50, 900), (0.999, 900)):
+        net.t += 1
+        net.book("a-Y", bid, 1.0, size)
+        net.book("a-N", 0.0001, round(1 - bid, 4), size)
+        sp.look()
+        sold.append(round(100 - (sp.bots["v26"].held["a-Y"].shares if sp.bots["v26"].held else 0), 2))
+    assert sold == [12, 12, 12, 12, 34, 34, 100]  # 3 new shares are no order; the 50c are too little, and then the old bids are gone
+    assert not rows(tmp_path, "missed")
+
+
 def test_in_the_last_two_hours_it_takes_every_offer_that_is_cheap_enough(tmp_path):
     assert dearest(0.90, 0.02, 0.01, 0.98) == 0.87 and dearest(0.999, 0.01, 0.01, 0.95) == 0.95
     net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $46,900 on December 24?")]}])
@@ -221,7 +239,7 @@ def test_the_bet_can_follow_the_gap(tmp_path):
         return [(o["yes"], round(o["usd"], 2)) for o in b.wants(NOW, {"a": m}, books, sp.spots, {"a": fair}, {})]
 
     assert want(0.76, 0.70) == [(True, 50.0)]  # 6c on the 30c it can win, a quarter of that part of $1,000
-    b.cash, b.held["Y"] = 950.0, Position(m, True, 71.4, 50.0)
+    b.cash, b.held["Y"], b.had["Y"] = 950.0, Position(m, True, 71.4, 50.0), {}
     assert want(0.76, 0.70) == want(0.78, 0.70) == []  # it has what fits, or nearly
     assert want(0.80, 0.70) == [(True, 33.33)]
     assert want(0.30, 0.90, other=0.60) == []  # never the other side as well
@@ -230,6 +248,25 @@ def test_the_bet_can_follow_the_gap(tmp_path):
     b.held.clear()
     b.p["all_end_usd"] = 100.0
     assert want(0.90, 0.70) == [(True, 100.0)]
+
+
+def test_a_small_account_sends_the_smallest_order_and_grows(tmp_path):
+    """v39, a rehearsal of v4b from $20: a fifth of the balance a buy, never under the exchange's five shares."""
+    kw = dict(min_hours=0.25, max_hours=2, max_price=0.98, sweep=1, bankroll=20, grow=1, usd=4, max_end_usd=15, max_exposure=6)
+    m = Market("a", "0xa", "e", "btc", 47000.0, math.inf, END, "Y", "N", 0.01)
+    books, spots = {"Y": Book([], [(0.90, 900.0)]), "N": Book([], [(0.99, 900.0)])}, {"btc": type("S", (), {"exposure": lambda *a: 0.0})()}
+
+    def buys(cash, **more):
+        b = SlowBot.make("v39", **kw, **more)
+        b.cash = cash
+        return [round(o["usd"] / o["limit"], 2) for o in b.wants(END - 3600, {"a": m}, books, spots, {"a": 0.96}, {})]
+
+    limit = dearest(0.96, 0.02, 0.01, 0.98)
+    assert buys(20.0) == [pytest.approx(4 / limit, abs=0.01)] and 4 / limit < 5  # $4 at up to 93c or 94c: refused by the exchange
+    (smallest,) = buys(20.0, min_order=1)
+    assert 5 <= smallest < 5.02
+    assert buys(60.0, min_order=1) == [pytest.approx(12 / limit, abs=0.01)]
+    assert buys(4.0, min_order=1) == []  # not enough left for one
 
 
 def test_the_strike_chance_changes_smoothly_into_the_last_hours():
@@ -379,6 +416,9 @@ def test_a_bot_may_buy_again_after_a_while_also_after_a_restart(tmp_path):
     sp.look()  # the restart remembers when the last buy was
     assert count() == {"v1": 1, "v5": 1}
     net.t += 330
+    sp.look()  # but not how much of this offer was left to it
+    assert count() == {"v1": 1, "v5": 1}
+    net.book("a-Y", 0.78, 0.80, size=1100)
     sp.look()
     assert count() == {"v1": 1, "v5": 2} and sp.bots["v5"].held["a-Y"].shares == 50
     net.t += 900

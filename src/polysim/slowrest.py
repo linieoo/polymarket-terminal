@@ -107,8 +107,9 @@ class Desk:
         return out
 
     def passed(self, now: float, slug: str, fair: Callable[[str], float], best: Callable[[bool, bool], tuple[float, float] | None],
-               there) -> list[Hit]:
-        """Orders of one market that the real book (``best(yes, buy)``: the best price and size of a side) or the fair price has moved past.
+               offered: Callable[[str, bool, bool], tuple[float, float] | None], there) -> list[Hit]:
+        """Orders of one market that the real book or the fair price has moved past. ``best(yes, buy)``: the best price and size on the order's
+        own side of the book; ``offered(bot, yes, buy)``: the best one that it could trade with and that its bot has not had yet.
         ``fair(bot)`` is the price the bot itself goes by. Against another one, a bid near the market's price looks late all the time and is
         "taken" where nobody sells (so it was until 22 December 2026)."""
         out = []
@@ -117,7 +118,7 @@ class Desk:
             if not r.price:
                 continue
             sign, f = (1 if buy else -1), (fair(bot_id) if yes else 1.0 - fair(bot_id))
-            front, other = best(yes, buy), best(yes, not buy)
+            front, other = best(yes, buy), offered(bot_id, yes, buy)
             if (r.price - f) * sign > LATE and not (front and (front[0] - r.price) * sign > 1e-6):
                 out += self._take(slug, bot_id, yes, buy, r, r.shares, now, "late")
             elif other and (r.price - other[0]) * sign > -1e-6:

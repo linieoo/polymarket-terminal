@@ -20,7 +20,7 @@ class World:
     """Both exchanges, with a clock."""
 
     def __init__(self, now=NOW):
-        self.now, self.down, self.half, self.size, self.asked = now, False, 0.01, 30, []
+        self.now, self.down, self.half, self.size, self.bid, self.asked = now, False, 0.01, 30, 90, []
         self.rain = {"Boston": 0.55, "New Orleans": 0.71}  # what Kalshi says; it doesn't ask about Reno
         self.gas = {3.145: 0.99, 3.150: 0.97, 3.155: 0.85, 3.160: 0.50, 3.165: 0.15, 3.170: 0.03}
         self.closes = "2026-12-29T04:59:00Z"
@@ -53,7 +53,7 @@ class World:
             for t in (b["token_id"] for b in body):
                 mid = (CITIES | RANGES)[t[1:]]
                 mid = mid if t[0] == "y" else 1 - mid
-                out.append({"asset_id": t, "bids": [{"price": f"{mid - 0.01:.3f}", "size": "90"}], "asks": [{"price": f"{mid + 0.01:.3f}", "size": f"{self.size}"}, {"price": f"{mid + 0.02:.3f}", "size": "90"}]})
+                out.append({"asset_id": t, "bids": [{"price": f"{mid - 0.01:.3f}", "size": f"{self.bid}"}], "asks": [{"price": f"{mid + 0.01:.3f}", "size": f"{self.size}"}, {"price": f"{mid + 0.02:.3f}", "size": "90"}]})
             return out
         return [self.event(RAIN, CITIES, "2026-12-29T19:00:00Z")] if "tag_slug=rain" in url else [
             self.event(GAS, RANGES, "2026-12-28T15:00:00Z"), self.event("will-gas-hit-5", ["Yes"], "2027-12-28T15:00:00Z")]
@@ -191,6 +191,22 @@ def test_selling_at_the_fair_price(tmp_path):
     w.now += 60
     p.look()
     assert "yBoston, MA" in hold.held and "yBoston, MA" not in sell.held and {"nBoston, MA"} <= hold.held.keys() & sell.held.keys()  # it is dry now
+
+
+def test_a_real_bid_is_sold_into_once(tmp_path):
+    w = World()
+    p = paper(tmp_path, w, a := hasty("q8", kinds="rain", usd=80, edge_min=0.13, exit_edge=0.0))
+    p.look()
+    assert a.held["yBoston, MA"].shares == pytest.approx(30)
+    w.rain["Boston"], w.bid = 0.30, 12
+    w.now += 60
+    p.look()
+    assert a.held["yBoston, MA"].shares == pytest.approx(18)
+    p.look()
+    assert a.held["yBoston, MA"].shares == pytest.approx(18)  # the twelve are still bid for, but they were ours
+    w.bid = 18
+    p.look()
+    assert a.held["yBoston, MA"].shares == pytest.approx(12)
 
 
 def test_patience(tmp_path, monkeypatch):

@@ -576,6 +576,23 @@ What was found for Bitcoin's hours (`docs/strategies.md`, "The bet follows the g
 - The bots that ran: shares at 30 to 50c lost (v9 -$1,610, v8w -$300, v16b and v16c -$767), the side that is ahead at 60c and more won (v36 +$312, v37 +$385, v9 +$349). v8w is up $552, but its first day made $1,017 of that; since 25 December it lost $722.
 - Stopped: v9 (out of money), v16b and v16c (v12b and v14 have the same orders and hold on to more of what they win), v37 (v36 and v8l on one balance, both go on), v24 (v26 is the same from 2c on). Running: v4b, v5h, v8w, v8l, v12b, v14, v26, v36, v38.
 
+### Taken twice (31 December)
+
+A paper trade leaves the real order in the book. The fast bots' simulator remembers what each bot took (`race.Depletion`), the slow bots did so only for some buys. So a bot that sold 50 shares into a bid for five sold five again at every look: v26 on 29 December
+30 times in 28 seconds. Sales at a price the bot had sold at within the last two minutes (fills of 22 to 31 December, `sells.py`, `deplete3.py`):
+
+| bot | such sales | of all | dollars | gained against our own fair price | against the result |
+| --- | --- | --- | --- | --- | --- |
+| v26 | 1,178 | 2,484 | $3,725 of $18,484 | +$139 | +$315 (half of them have one) |
+| v8w | 793 | 1,471 | $3,112 of $10,534 | +$49 | -$87 |
+| v14 | 110 | 245 | $634 of $2,237 | +$24 | -$76 |
+
+- So about half of v26's +$294 is not real, maybe all of it. The others sold at about what the shares were worth: little changes. Small sums also for k6 (+$13), q8 (+$24), t9 (+$28), t3 (+$21), t11 (+$50).
+- Buying: v4b buys a market once and never sells, it is not affected. v26 put up to 14 % of its money into offers at a price it had paid there before; on the recorded books 3 % of what could be checked was really the same offer.
+- One order has two names: who pays 36c for Yes offers No at 64c. 249 of v26's sales came with a buy of the other side at that very price.
+- **Since then** (`taken.py`) every slow bot, also those for rewards, weather, Kalshi, tweets and experts, takes a real order once, whatever it is called, until others add to it. After a restart the offers of what it holds count as taken, until they change. Orders that
+  would only get crumbs (under 5 shares) are not sent. Judge v26 and v8w by what they make from then on.
+
 ## Short windows: only for the fast
 
 The calm rule (one $20 order a side, 4c, 15 to 95c, sold from 1c under the fair price on) in 5- and 15-minute windows on all trades of takers, dollars a day,

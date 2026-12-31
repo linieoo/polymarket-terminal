@@ -387,7 +387,15 @@ class LockTaker(StrategyBot):
     ``early_edge`` / ``early_secs``: with more than ``early_secs`` left the price
     has to be ``early_edge`` under the chance instead of ``value_edge``. Before
     the last 40 minutes thin gaps of an hourly window have paid nothing since
-    mid-November (past trades), nor in 96 live buys of h3b; 5c and more did."""
+    mid-November (past trades), nor in 96 live buys of h3b; 5c and more did.
+
+    ``min_order`` 1 (with ``bet_kelly``): a small account. Where its own bet is
+    under the exchange's smallest order (5 shares, about $3.20) it sends that,
+    as long as the cash is there. linie, 31 Dec 2026: "what if we take h9 with
+    $20 start, but with all the winnings to go back to the bot". On past hours
+    (1 Sep - 20 Dec, days drawn at random) two weeks of h9 from $20 went broke
+    in 18 % and ended at $76 in the middle, from $50 in 1 % and at $122; at the
+    pace h9 had on paper by then in 38 % ($37) and 4 % ($77)."""
 
     strategy = "L1-lock-taker"
     defaults = {**StrategyBot.defaults,
@@ -398,6 +406,7 @@ class LockTaker(StrategyBot):
                 "max_ask": 0.99,
                 "usd": 50.0,
                 "bet_kelly": 0.0,
+                "min_order": 0,
                 "top_up": 0.0,
                 "early_edge": 0.0,
                 "early_secs": 0.0,
@@ -427,6 +436,8 @@ class LockTaker(StrategyBot):
             raise ValueError("LockTaker: both_sides needs value_edge")
         if self.p["top_up"] > 0 and (self.p["bet_kelly"] <= 0 or self.p["max_buys"] < 2 or self.p["both_sides"] or self.p["sell_edge"] < 1):
             raise ValueError("LockTaker: top_up needs bet_kelly and max_buys, and is for bots that hold one side to the end")
+        if self.p["min_order"] and (self.p["bet_kelly"] <= 0 or self.p["top_up"] > 0):
+            raise ValueError("LockTaker: min_order goes with bet_kelly, without top_up")
         self.losing_since: dict[str, int] = {}  # token -> when our side's z last fell below exit_z
         self.minutes = MinuteFeed.of("btc") if self.p["slow_fair"] else None
 
@@ -521,7 +532,7 @@ class LockTaker(StrategyBot):
         limit = self._dearest(low, w, f.secs_left, win)
         if ask > limit:
             return self.hold(ctx, w, "too_dear_for_z", ask=ask, limit=limit, **info)
-        usd = await self._stake(ctx, w, 1.0 - leader_wrong(low, f.secs_left) if win is None else win, ask)
+        usd = await self._stake(ctx, w, 1.0 - leader_wrong(low, f.secs_left) if win is None else win, ask, limit)
         if p["top_up"] > 0 and w.spent_usd > 0:
             if self.inventory(w.token("Down" if outcome == "Up" else "Up")) > 0:
                 return self.hold(ctx, w, "holds_other_side", ask=ask, **info)
@@ -533,14 +544,18 @@ class LockTaker(StrategyBot):
         did = self.decide(ctx, w, "buy", "locked", ask=ask, usd=usd, limit=limit, **info)
         await self.buy_now(ctx, w, tok, usd, limit, did)
 
-    async def _stake(self, ctx, w: Window, win: float, ask: float) -> float:
+    async def _stake(self, ctx, w: Window, win: float, ask: float, limit: float) -> float:
         """The dollars of a buy at ``ask`` with this chance to win (``bet_kelly``)."""
         p = self.p
         if p["bet_kelly"] <= 0:
             return p["usd"]
-        owns = (await self._cash(ctx) or 0.0) + sum(x.spent_usd for x in self.windows.values() if not x.ended)
-        part = p["bet_kelly"] * kelly_fraction(win, ask, taker_fee(ask, float(rules_of(w.slug).fee.rate)))
-        return min(p["usd"], math.floor(100 * part * owns) / 100)
+        cash, rate = await self._cash(ctx) or 0.0, float(rules_of(w.slug).fee.rate)
+        owns = cash + sum(x.spent_usd for x in self.windows.values() if not x.ended)
+        usd = min(p["usd"], math.floor(100 * p["bet_kelly"] * kelly_fraction(win, ask, taker_fee(ask, rate)) * owns) / 100)
+        least = math.ceil(100 * MIN_SHARES * limit - 1e-6) / 100  # still 5 shares when it pays its highest price
+        if p["min_order"] and usd < least:
+            return least if least + MIN_SHARES * taker_fee(limit, rate) <= cash else 0.0
+        return usd
 
     def _spot_age(self, now: int) -> int | None:
         prim = self.model.ref.last.get(self.model.ref.primary)
@@ -562,7 +577,7 @@ class LockTaker(StrategyBot):
         if best is None:
             return self.hold(ctx, w, "too_dear" if seen else "no_ask", **{**info, "win": win}, **seen)
         _, outcome, ask, limit, worth = best
-        usd = await self._stake(ctx, w, worth, ask)
+        usd = await self._stake(ctx, w, worth, ask, limit)
         if usd < MIN_SHARES * ask:
             return self.hold(ctx, w, "below_min_size", ask=ask, usd=usd, **{**info, "outcome": outcome, "win": worth})
         did = self.decide(ctx, w, "buy", "cheap", ask=ask, usd=usd, limit=limit, leader=leader,
