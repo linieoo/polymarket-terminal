@@ -1,0 +1,20 @@
+224 bots, 92 running, series 92 total 68 | keys ['bots', 'series', 'trades', 'total', 'running', 'runs', 'refills', 'broke', 'run', 'updated', 'loading']
+    3s page done
+    3s    rows-20261230-120551.jsonl.gz 128 rows 0.0 MB
+    3s    rows-20261231-100550.jsonl.gz 1524 rows 0.04 MB
+    6s    rows-slow.jsonl.gz 1047 rows 0.04 MB
+    6s    rows-far.jsonl.gz 309 rows 0.02 MB
+    8s    rows-rewards.jsonl.gz 3326 rows 0.59 MB
+    8s    rows-kalshi.jsonl.gz 1198 rows 0.03 MB
+    9s    rows-twins.jsonl.gz 800 rows 0.01 MB
+    9s    rows-tweets.jsonl.gz 840 rows 0.01 MB
+    9s    rows-temps.jsonl.gz 692 rows 0.02 MB
+    9s    rows-experts.jsonl.gz 343 rows 0.01 MB
+    9s rows done
+   11s    BTC 2221 minutes
+   11s minutes done
+   12s    health.jsonl.gz 4270 rows 0.34 MB
+   12s health done
+22:00:45 20261231-100550 173 MB in 12 s; feat 8452 orders 4787 fills 553 races 531 errors 0
+   25s fast done
+   25s ALL DONE 2.5 MB in 23 files
