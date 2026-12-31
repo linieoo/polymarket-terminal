@@ -1,0 +1,212 @@
+# paper deploy of main c60ddfe (8fe258e + rewards at the bid), 31 Dec 2026, restart 23:05:46 UTC
+
+## botenv, checks, import test (8fe258e copied 22:47, c60ddfe copied 22:58)
+Thu Dec 31 10:47:48 PM UTC 2026
+24 bots before, 26 now
+out: 
+new: h12 h13
+changed: 
+options: --isolated --series 5m,15m,1h,4h --carry
+8 bots before, 9 now
+out: 
+new: v39
+changed: 
+options: --delay 0.3
+data/paper.env: 26 bots, the same bots and settings as in the example
+data/slow.env: 9 bots, the same bots and settings as in the example
+data/far.env: 1 bots, the same bots and settings as in the example
+data/rewards.env: 15 bots, the same bots and settings as in the example
+data/temps.env: 8 bots, the same bots and settings as in the example
+data/kalshi.env: 12 bots, the same bots and settings as in the example
+data/tweets.env: 11 bots, the same bots and settings as in the example
+data/twins.env: 9 bots, the same bots and settings as in the example
+data/experts.env: 4 bots, the same bots and settings as in the example
+== import test
+IMPORT OK
+
+## restart log and first after.py (23:10 UTC)
+22:48:04 waiting 1062 s
+23:05:46 open now: {}
+23:05:50 restarted polysim-paper 0 
+23:06:05 restarted polysim-slow 0 
+23:06:20 restarted polysim-far 0 
+23:06:37 restarted polysim-rewards 0 
+23:06:52 restarted polysim-temps 0 
+23:07:07 restarted polysim-kalshi 0 
+23:07:22 restarted polysim-tweets 0 
+23:07:37 restarted polysim-twins 0 
+23:07:52 restarted polysim-experts 0 
+23:08:08 restarted polysim-dashboard 0 
+23:08:23 polysim-paper active
+23:08:23 polysim-slow active
+23:08:23 polysim-far active
+23:08:23 polysim-rewards active
+23:08:23 polysim-temps active
+23:08:23 polysim-kalshi active
+23:08:23 polysim-tweets active
+23:08:23 polysim-twins active
+23:08:23 polysim-experts active
+23:08:23 polysim-dashboard active
+
+== after.py h12 h13 v39
+run 20261231-230550, 26 fast bots; page: 95 running, 227 in all, loading False
+carried -> on the page now: f4g 1270.91->1270.91 a1fav 6.85->6.85 f1s 1052.93->1052.93 f1sx 1079.1->1079.1 f3 1005.46->1005.46 f3x 1009.9->1009.9 f3k 892.48->892.48 f3s 817.38->817.38 f4 963.19->963.19 f4e 1078.83->1078.83 c3b 891.77->891.77 g1 1258.46->1208.44 g7 1163.85->1163.85 g8 1800.21->1750.16 g8b 4486.95->4236.7 h2 891.03->891.03 h3b 4444.97->4444.97 g10 1647.99->1647.99 h6 1346.77->1346.77 h9 1109.2->1109.2 g11 2078.73->2078.73 h10 1409.61->1409.61 h11 1309.81->1309.81 g12 1368.38->1368.38 h12 new->20.0 h13 new->50.0
+  5 min (14): a1fav f1s f1sx f3s f4 f4e f4g g1 g10 g11 g12 g7 g8 g8b
+  5 + 15 min (1): c3b
+  experts (4): e12 e13 e7 e8
+  15 min (3): f3 f3k f3x
+  hourly (12): h10 h11 h12 h13 h2 h3b h6 h9 v36 v38 v8l v8w
+  weather (20): k1 k10 k11 k12 k2 k3 k4 k5 k6 k7 k8 k9 w10 w11 w12 w5 w6 w7 w8 w9
+  small questions (9): q1 q2 q3 q4 q5 q6 q7 q8 q9
+  rewards (15): r1 r11 r13 r14 r15 r17 r18 r19 r20 r21 r3 r4 r5 r6 r8
+  tweets (11): t1 t10 t11 t2 t3 t4 t5 t6 t7 t8 t9
+  daily (5): v12b v14 v39 v4b v5h
+  days ahead (1): v26
+new h12: hourly, balance 20.0, trades 0, h9 from $20, a rehearsal for real money: all winnings go back into the bot. Its own bet wo
+refill marks since the last start: none | last start 31 18:05 NY | out of money marks: 16
+total of all: -21046.11 | running: 16599.49
+share of one core, %, 20 s: python3.12 67.2, python3.12 far 11.4, /usr/lib/systemd/systemd-resol 0.8, service.py 0.8,  0.3, python 0.2, /root/google-venv/bin/python - 0.2, /sbin/init  0.1, /usr/lib/systemd/systemd-journ 0.1
+ 00:10:08 up 10 days, 12:17,  3 users,  load average: 1.64, 1.82, 1.76
+Mem:            3915        1584         623           1        1990        2331
+/dev/vda2       197G   60G  128G  32% /
+
+
+Note: g1, g8, g8b (and g7 at 23:14) show one bet less than carried: their 5-min bet of the new run was open when after.py read the page (bought 23:08:34, settled 23:10:28, all won); the difference is exactly that bet.
+
+Thu Dec 31 11:14:43 PM UTC 2026
+== after.py again (the first run read g1/g8/g8b while their 23:05-23:10 bet was open)
+carried -> on the page now: f4g 1270.91->1270.91 a1fav 6.85->6.85 f1s 1052.93->1052.93 f1sx 1079.1->1079.1 f3 1005.46->1005.46 f3x 1009.9->1009.9 f3k 892.48->892.48 f3s 817.38->817.38 f4 963.19->963.19 f4e 1078.83->1078.83 c3b 891.77->891.77 g1 1258.46->1208.92 g7 1163.85->1113.8 g8 1800.21->1751.13 g8b 4486.95->4241.55 h2 891.03->891.03 h3b 4444.97->4444.97 g10 1647.99->1647.99 h6 1346.77->1346.77 h9 1109.2->1109.2 g11 2078.73->2078.73 h10 1409.61->1409.61 h11 1309.81->1309.81 g12 1368.38->1368.38 h12 new->20.0 h13 new->50.0
+refill marks since the last start: none | last start 31 18:05 NY | out of money marks: 16
+
+== flat.py 1
+now 18:15 New York | 00:15:06 up 10 days, 12:22,  3 users,  load average: 2.91, 2.74, 2.19 | free 2101 MB | disk 32%
+  polysim-paper: active since Fri 2027-01-01 00:05:50 CET, restarts 0, 35.6 128108 00:03:18
+  polysim-slow: active since Fri 2027-01-01 00:06:05 CET, restarts 0, 9.8 73608 00:00:53
+10.3 79672 00:00:54
+  polysim-far: active since Fri 2027-01-01 00:06:20 CET, restarts 0, 
+  polysim-rewards: active since Fri 2027-01-01 00:06:37 CET, restarts 0, 8.1 101108 00:00:41
+  polysim-tweets: active since Fri 2027-01-01 00:07:22 CET, restarts 0, 0.8 51260 00:00:03
+  polysim-dashboard: active since Fri 2027-01-01 00:08:08 CET, restarts 0, 4.3 215336 00:00:18
+  polysim-record: active since Tue 2026-12-22 02:55:05 CET, restarts 0, 22.6 61736 2-05:43:12
+  polysim-prices: active since Tue 2026-12-22 02:55:08 CET, restarts 0, 
+
+REWARDS: last row 18:15, 354 MB, rows {'open_value': 45, 'quoting': 45, 'fill': 56, 'reward': 30, 'bot_run': 15}
+hour from (NY)          18:00
+fills, all bots            56
+rewards, all bots $     45.49
+r1     last fill 18:14 total    1258.8 | fills 3 | $ 1.9 | cash 329 open 930 promises 290.9 unbooked 0.0084 quoting 135/203 at 18:08
+r3     last fill 18:13 total    1296.2 | fills 7 | $ 4.0 | cash 407 open 889 promises 544.59 unbooked 0.0903 quoting 89/116 at 18:08
+r4     last fill 18:01 total    1033.4 | fills 1 | $ 1.3 | cash 402 open 631 promises 414.72 unbooked 0.0054 quoting 64/93 at 18:08
+r5     last fill 18:12 total    1089.9 | fills 2 | $ 1.8 | cash 303 open 786 promises 223.74 unbooked 0.011 quoting 78/110 at 18:08
+r6     last fill 18:06 total    1124.3 | fills 3 | $ 3.1 | cash 308 open 817 promises 310.41 unbooked 0.0136 quoting 107/168 at 18:08
+r8     last fill 18:08 total    1088.8 | fills 2 | $ 2.4 | cash 322 open 767 promises 119.69 unbooked 0.0048 quoting 107/151 at 18:08
+r11    last fill 18:15 total    1130.3 | fills 5 | $ 6.4 | cash 324 open 806 promises 422.96 unbooked 0.0288 quoting 193/235 at 18:08
+r13    last fill 18:14 total    1344.9 | fills 3 | $ 1.8 | cash 348 open 997 promises 290.9 unbooked 0.0657 quoting 146/217 at 18:08
+r14    last fill 18:13 total    1257.6 | fills 9 | $ 5.4 | cash 354 open 903 promises 657.67 unbooked 0.2494 quoting 87/104 at 18:08
+r15    last fill 18:15 total    1266.2 | fills 9 | $ 6.2 | cash 303 open 963 promises 422.96 unbooked 0.1299 quoting 209/250 at 18:08
+r17    last fill 18:15 total    1202.7 | fills 3 | $ 3.3 | cash 378 open 825 promises 206.16 unbooked 0.0608 quoting 163/219 at 18:08
+r18    last fill 18:12 total    1287.9 | fills 7 | $ 2.5 | cash 358 open 930 promises 333.47 unbooked 0.0831 quoting 139/211 at 18:08
+r19    last fill   -   total    1055.9 | fills 0 | $ 1.8 | cash 322 open 734 promises 249.57 unbooked 0.0569 quoting 113/166 at 18:08
+r20    last fill   -   total     345.0 | fills 0 | $ 0.8 | cash 106 open 239 promises 196.45 unbooked 0.0374 quoting 51/77 at 18:08
+r21    last fill 18:15 total    1010.2 | fills 2 | $ 2.7 | cash 494 open 516 promises 274.17 unbooked 0.0612 quoting 115/144 at 18:08
+
+SLOW: last row 18:15, 226 MB, rows {'gap': 49, 'missed': 5, 'bot_run': 9, 'marks': 1, 'open_value': 9, 'fill': 3, 'later': 3}
+hour from (NY)          18:00
+fills, all bots             3
+v4b    last fill   -   total    1558.2 | fills 0 | cash 1558 open 0
+v5h    last fill   -   total    1145.7 | fills 0 | cash 1146 open 0
+v8l    last fill   -   total    1136.3 | fills 0 | cash 1107 open 30
+v8w    last fill 18:09 total    2167.1 | fills 1 | cash 2151 open 16
+v12b   last fill   -   total    1412.2 | fills 0 | cash 1412 open 0
+v14    last fill   -   total    1239.7 | fills 0 | cash 1240 open 0
+v36    last fill 18:09 total     855.0 | fills 1 | cash 855 open 0
+v38    last fill 18:09 total    1204.6 | fills 1 | cash 1205 open 0
+v39    last fill   -   total      20.0 | fills 0 | cash 20 open 0
+
+FAR: last row 18:07, 47 MB, rows {'bot_run': 1, 'marks': 1, 'open_value': 1}
+hour from (NY)          18:00
+fills, all bots             0
+v26    last fill   -   total    1296.3 | fills 0 | cash 976 open 321
+
+TWEETS: last row 18:07, 10 MB, rows {'bot_run': 11, 'marks': 1, 'open_value': 11}
+hour from (NY)          18:00
+fills, all bots             0
+t1     last fill   -   total     769.3 | fills 0 | cash 265 open 504
+t2     last fill   -   total     934.0 | fills 0 | cash 654 open 280
+t3     last fill   -   total    1019.8 | fills 0 | cash 547 open 473
+t4     last fill   -   total     820.2 | fills 0 | cash 486 open 334
+t5     last fill   -   total     534.2 | fills 0 | cash -0 open 534
+t6     last fill   -   total    1104.0 | fills 0 | cash 803 open 301
+t7     last fill   -   total    1137.9 | fills 0 | cash 837 open 301
+t8     last fill   -   total    1016.9 | fills 0 | cash 869 open 148
+t9     last fill   -   total    1085.3 | fills 0 | cash 763 open 323
+t10    last fill   -   total    1039.7 | fills 0 | cash 988 open 52
+t11    last fill   -   total    1288.3 | fills 0 | cash 315 open 973
+
+LOGS since 18:00
+rewards: last line 2027-01-01 00:08:15 | 5x WARNING results of # assets: HTTP Error #: Internal Server Error (last 12-31 07:42) | 3x WARNING TimeoutError: The read operation timed out; next look in # s (last 12-29 20:08) | 1x WARNING URLError: <urlopen error [Errno #] Network is unreachable>; next look in #  (last 12-25 12:01) | 1x WARNING URLError: <urlopen error _ssl#c:#: The handshake operation timed out>; next  (last 12-25 13:41) | 1x WARNING HTTPError: HTTP Error #: Too Many Requests; next look in # s (last 12-28 13:13) | 1x WARNING RemoteDisconnected: Remote end closed connection without response; next look i (last 12-29 03:53)
+slow: last line 2027-01-01 00:07:46 | 40x WARNING futures ended: sent # (internal error) keepalive ping timeout; no close fra (last 12-31 15:40) | 21x WARNING connection # ended: no close frame received or sent (last 12-31 08:58) | 18x WARNING prices ended: sent # (internal error) keepalive ping timeout; no close fram (last 12-31 12:19) | 16x WARNING TimeoutError: The read operation timed out; next look in # s (last 12-22 09:23) | 13x WARNING futures ended: no close frame received or sent (last 12-31 15:30) | 4x WARNING futures ended: timed out during opening handshake (last 12-29 20:08)
+far: last line 2027-01-01 00:07:50 | 36x WARNING futures ended: sent # (internal error) keepalive ping timeout; no close fra (last 12-31 12:19) | 19x WARNING prices ended: sent # (internal error) keepalive ping timeout; no close fram (last 12-31 10:21) | 17x WARNING connection # ended: no close frame received or sent (last 12-31 08:39) | 10x WARNING futures ended: no close frame received or sent (last 12-28 14:22) | 5x WARNING prices ended: timed out during opening handshake (last 12-30 13:23) | 3x WARNING futures ended: timed out during opening handshake (last 12-29 20:08)
+tweets: last line 2027-01-01 00:07:32 | 1x WARNING counter of elonmusk: TimeoutError The read operation timed out (last 12-27 01:00)
+paper: last line 2027-01-01 00:14:53 | 8x WARNING lag | cause exchange | {"ts": #, "frames": #, "backlog": #, "o (last 12-31 23:00) | 4x WARNING lag | cause exchange | {"ts": #, "frames": #, "backlog": #, " (last 12-31 18:06) | 4x WARNING lag | cause paper process | {"ts": #, "frames": #, "backlog":  (last 12-31 19:33) | 3x WARNING connection # ended: no close frame received or sent (last 12-31 18:06) | 2x WARNING lag | cause exchange | {"ts": #, "frames": #, "backlog": #, "ow (last 12-31 18:06) | 2x WARNING lag | cause exchange | {"ts": #, "frames": #, "backlog": #,  (last 12-31 23:43)
+rewards.log, last lines:
+2026-12-31 23:29:52,748 INFO 7489 markets pay, 5621 fit; r1 36 markets, 309 dollars a day | r3 18 markets, 405 dollars a day | r4 18 markets, 284 dollars a day | r5 18 markets, 252 dollars a day | r6 36 markets, 416 dollars a day | r8 36 markets, 112 dollars a day | r11 148 markets, 503 dollars a day | r13 36 markets, 309 dollar
+2026-12-31 23:40:09,830 INFO 7493 markets pay, 5652 fit; r1 36 markets, 264 dollars a day | r3 18 markets, 319 dollars a day | r4 18 markets, 171 dollars a day | r5 18 markets, 234 dollars a day | r6 36 markets, 333 dollars a day | r8 36 markets, 119 dollars a day | r11 144 markets, 477 dollars a day | r13 36 markets, 265 dollar
+2026-12-31 23:50:21,032 INFO 7493 markets pay, 5628 fit; r1 36 markets, 218 dollars a day | r3 18 markets, 246 dollars a day | r4 18 markets, 147 dollars a day | r5 18 markets, 132 dollars a day | r6 36 markets, 228 dollars a day | r8 36 markets, 100 dollars a day | r11 143 markets, 361 dollars a day | r13 36 markets, 218 dollar
+2027-01-01 00:00:34,145 INFO 7498 markets pay, 5637 fit; r1 36 markets, 159 dollars a day | r3 18 markets, 237 dollars a day | r4 18 markets, 104 dollars a day | r5 18 markets, 136 dollars a day | r6 36 markets, 191 dollars a day | r8 36 markets, 112 dollars a day | r11 146 markets, 348 dollars a day | r13 36 markets, 160 dollar
+2027-01-01 00:08:15,476 INFO 7492 markets pay, 5637 fit; r1 36 markets, 291 dollars a day | r3 18 markets, 545 dollars a day | r4 18 markets, 415 dollars a day | r5 18 markets, 224 dollars a day | r6 36 markets, 310 dollars a day | r8 36 markets, 120 dollars a day | r11 107 markets, 423 dollars a day | r13 36 markets, 291 dollar
+
+DASHBOARD loading False updated 18:15 running 95
+95 running bots on the page, 73 with a point in the last 30 minutes
+running, but the line ends earlier (a fast bot has one point a finished trade): g10(31 17:15) g7(31 17:15) g11(31 17:10) g12(31 17:10) h10(31 17:00) h3b(31 17:00) h11(31 16:00) f4g(31 15:05) f3(31 14:15) f3x(31 14:15) h6(31 14:00) h9(31 14:00) f3k(31 13:45) f1s(31 13:00) h2(31 13:00) f3s(31 12:05) f4(31 12:05) f4e(31 12:01) f1sx(31 10:15) a1fav(24 19:10) h12(none) h13(none)
+out of money (under $25, open shares counted): a1fav($7) h12($20) v39($20)
+last trade more than 6 hours ago: w10(31 12:05, $901 left) f4(31 12:04, $963 left) f3s(31 12:02, $817 left) f4e(31 11:59, $1079 left) v12b(31 11:47, $1412 left) v14(31 11:47, $1240 left) v5h(31 11:30, $1146 left) v4b(31 11:29, $1558 left) f1sx(31 10:12, $1079 left) q4(31 08:30, $708 left) t1(31 08:24, $265 left) t3(31 08:24, $547 left) t10(31 07:06, $988 left) t6(31 07:06, $803 left) t7(31 07:06, $837 left) t8(31 07:06, $869 left) t5(31 01:17, $0 left) q6(30 20:17, $7 left) q2(30 12:24, $961 left) q3(29 23:27, $896 left) a1fav(24 19:05, $7 left) h12(never, $20 left) h13(never, $50 left) v39(never, $20 left)
+
+== again.py 23:05
+paper-experts {'e12': '1 fills, 0 again ($0), longest row 1, missed 0'}
+paper-far {}
+paper-kalshi {}
+paper-rewards {}
+paper-rewards-first {}
+paper-slow {'v36': '1 fills, 0 again ($0), longest row 1, missed 0', 'v38': '1 fills, 0 again ($0), longest row 1, missed 0', 'v8w': '1 fills, 0 again ($0), longest row 1, missed 3'}
+paper-temps {}
+paper-tweets {}
+paper-twins {}
+
+== journals since 23:05:40 UTC: Traceback / ERROR
+polysim-paper: 0
+polysim-slow: 0
+polysim-far: 0
+polysim-rewards: 0
+polysim-temps: 0
+polysim-kalshi: 0
+polysim-tweets: 0
+polysim-twins: 0
+polysim-experts: 0
+polysim-dashboard: 0
+data/paper.log: 0
+data/slow.log: 0
+data/far.log: 0
+data/rewards.log: 0
+data/temps.log: 0
+data/kalshi.log: 0
+data/tweets.log: 0
+data/twins.log: 0
+data/experts.log: 0
+
+== rewards open_value, last before and first after the restart (value, cost, cash)
+r11 
+  before {'ts': 1798758039037, 'value': 914.49, 'cost': 1146.53, 'cash': 329.31, 'not_booked': 5.8583, 'pays_a_day': 348.24} 
+  after  {'ts': 1798758457177, 'value': 816.09, 'cost': 1158.13, 'cash': 324.14, 'not_booked': 0, 'pays_a_day': 0}
+r13 
+  before {'ts': 1798758039045, 'value': 1148.42, 'cost': 1386.43, 'cash': 346.19, 'not_booked': 1.6603, 'pays_a_day': 159.93} 
+  after  {'ts': 1798758457178, 'value': 997.86, 'cost': 1386.43, 'cash': 348.04, 'not_booked': 0, 'pays_a_day': 0}
+r19 
+  before {'ts': 1798758039132, 'value': 860.02, 'cost': 1067.16, 'cash': 320.14, 'not_booked': 1.6866, 'pays_a_day': 152.66} 
+  after  {'ts': 1798758457186, 'value': 734.38, 'cost': 1067.16, 'cash': 321.98, 'not_booked': 0, 'pays_a_day': 0}
+r20 
+  before {'ts': 1798758039133, 'value': 310.34, 'cost': 435.34, 'cash': 104.98, 'not_booked': 0.7403, 'pays_a_day': 127.32} 
+  after  {'ts': 1798758457187, 'value': 239.26, 'cost': 435.34, 'cash': 105.8, 'not_booked': 0, 'pays_a_day': 0}
+ 00:15:14 up 10 days, 12:22,  3 users,  load average: 3.08, 2.78, 2.21
+2027-01-01 00:14:51,816 INFO conn 1 | 20 tokens | last 60s: 30548 frames, 788 books, 28343 level changes, 776 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 0 | total frames 347265 | disk free 136.6 GB | markets: btc-updown-15m-1798758000, btc-updown-15m-1798758900, btc-updown-1h-1798758000, btc-updown-1h-1798761600, btc-updown-4h-1798750800, btc-updown-4h-1798765200, btc-updown-5m-1798758000, btc-updown-5m-1798758300, btc-updown-5m-1798758600, btc-updown-5m-1798758900
+2027-01-01 00:14:53,271 INFO lag | own p50/p90/max [0.7, 7.5, 53.1] ms | feed [10.0, 25.1, 88.5] ms | stall 81.2 ms | gc [39.1, 53.2] ms | cpu 0.25 | load 3.35
