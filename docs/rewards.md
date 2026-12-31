@@ -177,7 +177,8 @@ from the middle. It holds at most `most` × `usd` shares of a side, stays away f
 
 - Pay: from the real book of each minute with our orders added. The others' score is the mean of their two sides, which is at least what they really score.
 - A real trade beyond our price fills us before anybody else. A trade at our price serves first what lay there before us. A real order that reaches our price trades with us.
-- Open shares count at the bid, what somebody pays for them now. Until 31 December 2026 they counted at the middle of the book, so every r bot's curve has a small step down there.
+- Open shares count at the bid, what somebody pays for them now. Until 31 December 2026 they counted at the middle of the book, so every r bot's curve has a step down there, and not a small one: r13 $151 of its $1,148 in open shares, r19 $126 of $860, r11 $98 of $914, r20 $71 of $310.
+  These markets are thin, the bid is often far below the middle. A bot that waits for the result or sells with a resting order gets more than that, so the truth lies between the two; the lower number is the safer one to judge by.
 - What it cannot see: takers who would have come only because of our better price. They may know something. So real fills will be more, and worse: how much is measured in "Are the rewards worth what paper says?".
 
 ## The bots
