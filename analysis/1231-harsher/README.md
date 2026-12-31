@@ -9,3 +9,8 @@ Data: audit-data `live1230/`, `live1230b/`, `live1231/`, `live1231b/`, `slow1224
 - `hdear.py`: past trades 1 Sep - 20 Dec, every share 0/1/2/3c dearer, return per dollar: v4b +7.5/+6.2/+4.9/+3.6, h9 +7.0/+5.5/+4.0/+2.5, h11 as it runs +4.2/+2.8/+1.4/+0.1, h10 +3.4/+2.1/+0.7/-0.7, h3b +2.1/+0.5/-1.1/-2.7.
 - `harsh.py`, `harsh2.py`: the 13-day stretches from $20, $50, $100 with 5 shares a bet, with dearer shares and missed orders. From $50, 2c dearer and every third order missed: v4b ends at $63 in the middle (under $5 in 0.2%, lost half in 4%), gaps of 5c+ $68 (0.9%, 15%), h3b's rule $48 (10%, 37%).
 Limits: a real order carries a price limit, so a worse price shows up as a miss. The books are looked at every 10 s (h) and 5 s (v). How often real orders miss, only real orders can tell.
+
+## Is PrivateLink a game changer? (5:18 PM New York, same day)
+- `lead.py`: how much earlier each late order had to be there (`required_lead_ms`). 1,135 of 5,112 orders late or partly filled, 76 ms in the middle (h bots 152, g bots 73). The paper orders need 41 ms to the exchange; from Dublin over the public line about 12 (28 less): 4.0% of all orders saved (h 2.9%, g 4.1%), with PrivateLink about 6 (36 less): 5.5% (h 3.7%, g 5.9%).
+- With 150 ms to the exchange instead of 41, another 3 to 9% of the orders would be late (g12 18% of only 40).
+- g12's stake: 600 bets drawn from g8b's 505 bets at 95c or less: 5% of the balance a bet: deepest fall 19% in the middle (23% if a share costs 1c more), 10%: 36% (42%).
