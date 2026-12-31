@@ -377,6 +377,26 @@ def test_sells_into_a_real_bid_only_once(tmp_path):
     assert b.signed("a") == 20
 
 
+def test_open_shares_count_at_what_somebody_pays_for_them(tmp_path):
+    net = Net(market("a"), market("b"))
+    for name in "ab":
+        net.book(name, [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net, most=1, jump=1)
+    look(net, s)
+    net.trade("a", 0.47, 30, buys=False, at=net.t + 30)
+    net.trade("b", 0.53, 30, at=net.t + 30)
+    look(net, s)
+    assert s.bots["r1"].signed("a") == 30 and s.bots["r1"].signed("b") == -30
+    net.book("a", [(0.44, 50)], [(0.52, 50)])
+    net.book("b", [(0.48, 50)], [(0.55, 50)])
+    look(net, s, 11)
+    assert rows(tmp_path, "open_value")[-1]["value"] == pytest.approx(30 * 0.44 + 30 * 0.45)
+    net.book("a", [], [(0.02, 50)])  # nobody wants Yes any more
+    net.book("b", [], [])
+    look(net, s, 11)
+    assert rows(tmp_path, "open_value")[-1]["value"] == pytest.approx(30 * 0.48)  # no prices: what was paid for it
+
+
 def test_waits_before_it_sells_and_offers_what_it_holds_closer_to_the_middle(tmp_path):
     net = Net(market("a", v=5))
     net.book("a", [(0.48, 50)], [(0.52, 50)])

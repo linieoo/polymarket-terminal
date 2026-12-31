@@ -658,10 +658,13 @@ class RewardPaper:
     def marks(self) -> None:
         for b in self.bots.values():
             value = 0.0
-            for c, x in b.held.items():
+            for x in b.held.values():  # what they would fetch: who offers Yes at 53c pays 47c for No
                 book = self.books.get(x.pool.yes)
-                mid = (book.bids[0][0] + book.asks[0][0]) / 2 if book and book.bids and book.asks else None
-                value += x.cost if mid is None else x.shares * (mid if x.yes else 1.0 - mid)
+                payers = (book.bids if x.yes else book.asks) if book else []
+                if payers:
+                    value += x.shares * (payers[0][0] if x.yes else 1.0 - payers[0][0])
+                elif not book or not (book.bids or book.asks):  # no prices at all: what was paid
+                    value += x.cost
             self.write({"type": "open_value", "bot_id": b.bot_id, "value": round(value, 2), "cost": round(sum(x.cost for x in b.held.values()), 2), "cash": round(b.cash, 2),
                         "not_booked": round(sum(b.earned.values()), 4), "pays_a_day": round(sum(b.chosen.values()), 2)})
             side = lambda o: [o.price, o.shares] if o else None

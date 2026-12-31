@@ -496,6 +496,8 @@ linie thinks of a first real test with $20 from a server in Dublin, all winnings
   the balance, passes 5 shares at about $75; until then the bet stays the same and a bad day weighs a fifth of the account.
 - **What the paper orders really got.** Of 5,112 orders of the fast bots since 26 December 19 % got nothing and 5 % only a part: they get what is still in the real book when they arrive, about 140 ms after they were sent. Nobody shares that rest with them.
   With only half of it h9, h10 and h11 earn the same, g8b 5 % less, h3b half (its $250 orders take most of an offer).
+- **The delay is not fixed.** Each fast order travels 24 to 93 ms (lognormal, 41 in the middle, 1 % longer) plus the exchange's 100, on a feed with its real lags: from a price to our trade 171 ms in the middle, over a second in the worst 1 %. Missing: orders
+  that fail or are refused. The slow bots wait a fixed 0.3 s and then ask for the book again.
 - **The slow bots took real orders more than once** (the friend's AI saw it in v26): `docs/slow-markets.md`, "Taken twice". The fast bots' simulator never did.
 
 ## Known limits
