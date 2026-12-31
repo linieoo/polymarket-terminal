@@ -1,0 +1,145 @@
+# deploy of main 0f6837f (g12), 31 Dec 2026
+
+## botenv + keyset
+23 bots before, 24 now
+out: 
+new: g12
+changed: 
+options: --isolated --series 5m,15m,1h,4h --carry
+data/paper.env: 24 bots, the same bots and settings as in the example
+finance | offset 300 | cursor 4500 events in 45 pages, 4500 different, 12 s
+first 300 the same: 300 | in order: 116 breaks | without closedTime 0 | with tags 4500 | with markets 4500 | with volume 2838
+from 2026-12-31T09:15:36.560245Z back to 2026-12-23T05:30:32.974528Z
+netflix | offset 300 | cursor 300 events in 3 pages, 300 different, 1 s
+first 300 the same: 300 | in order: 0 breaks | without closedTime 0 | with tags 300 | with markets 300 | with volume 300
+from 2026-12-29T22:03:57.524775Z back to 2026-05-05T22:03:18Z
+recheck: string-order breaks 116 | real time-order breaks 0 | largest step back in s 0
+examples []
+
+## experts-record.log, new lines of the 09:28 UTC run
+2026-12-31 10:29:01,907 INFO 7 new events, 10157 in all; 6217 wallets with skill 1 or more
+2026-12-31 10:40:45,553 INFO 0 new events, 10157 in all; 6217 wallets with skill 1 or more
+tracebacks: 0
+
+## restart log
+09:28:21 waiting 2245 s
+10:05:46 open now: {}
+10:05:49 restarted polysim-paper 0 
+10:06:05 restarted polysim-dashboard 0 
+10:06:20 polysim-paper active
+10:06:20 polysim-dashboard active
+
+== after.py g12
+run 20261231-100550, 24 fast bots; page: 92 running, 224 in all, loading False
+carried -> on the page now: f4g 1278.45->1278.45 a1fav 6.85->6.85 f1s 991.37->991.37 f1sx 1099.43->1099.43 f3 1036.79->1036.79 f3x 1032.01->1032.01 f3k 972.94->972.94 f3s 796.37->796.37 f4 943.92->943.92 f4e 1079.01->1079.01 c3b 954.46->954.46 g1 1218.46->1218.46 g7 1126.79->1126.79 g8 1705.97->1705.97 g8b 4036.83->4036.83 h2 862.08->862.08 h3b 3233.21->3233.21 g10 1563.62->1563.62 h6 1230.08->1230.08 h9 1144.51->1144.51 g11 1801.27->1801.27 h10 1130.88->1130.88 h11 1063.61->1063.61 g12 new->1000.0
+  5 min (14): a1fav f1s f1sx f3s f4 f4e f4g g1 g10 g11 g12 g7 g8 g8b
+  5 + 15 min (1): c3b
+  experts (4): e12 e13 e7 e8
+  15 min (3): f3 f3k f3x
+  hourly (10): h10 h11 h2 h3b h6 h9 v36 v38 v8l v8w
+  weather (20): k1 k10 k11 k12 k2 k3 k4 k5 k6 k7 k8 k9 w10 w11 w12 w5 w6 w7 w8 w9
+  small questions (9): q1 q2 q3 q4 q5 q6 q7 q8 q9
+  rewards (15): r1 r11 r13 r14 r15 r17 r18 r19 r20 r21 r3 r4 r5 r6 r8
+  tweets (11): t1 t10 t11 t2 t3 t4 t5 t6 t7 t8 t9
+  daily (4): v12b v14 v4b v5h
+  days ahead (1): v26
+new g12: 5 min, balance 1000.0, trades 0, g8b that never pays more than 95c: it waits for a cheaper offer instead. Shares at 97 and 
+refill marks since the last start: none | last start 31 05:05 NY | out of money marks: 15
+total of all: -25053.38 | running: 12592.22
+share of one core, %, 20 s: python3.12 106.7, python3.12 far 11.7, python 1.7, service.py 0.8,  0.4, /usr/lib/systemd/systemd-resol 0.4, /root/google-venv/bin/python - 0.3, /sbin/init  0.1, /usr/local/bin/cloudflared tun 0.1
+ 11:12:16 up 9 days, 23:19,  3 users,  load average: 1.51, 1.81, 1.84
+Mem:            3915        2033         484           1        1680        1882
+/dev/vda2       197G   59G  129G  32% /
+
+
+== flat.py 1
+now 05:12 New York | 11:12:17 up 9 days, 23:19,  3 users,  load average: 1.51, 1.81, 1.84 | free 1908 MB | disk 32%
+  polysim-paper: active since Thu 2026-12-31 11:05:49 CET, restarts 0, 38.1 117280 00:02:28
+  polysim-slow: active since Wed 2026-12-30 13:06:06 CET, restarts 0, 11.9 167032 02:38:53
+11.0 168792 02:27:07
+  polysim-far: active since Wed 2026-12-30 13:06:21 CET, restarts 0, 
+  polysim-rewards: active since Wed 2026-12-30 13:06:37 CET, restarts 0, 7.3 216804 01:37:15
+  polysim-tweets: active since Wed 2026-12-23 23:41:09 CET, restarts 0, 0.4 46792 00:44:06
+  polysim-dashboard: active since Thu 2026-12-31 11:06:05 CET, restarts 0, 3.9 206312 00:00:14
+  polysim-record: active since Tue 2026-12-22 02:55:05 CET, restarts 0, 22.6 62016 2-02:46:04
+  polysim-prices: active since Tue 2026-12-22 02:55:08 CET, restarts 0, 
+
+REWARDS: last row 05:10, 333 MB, rows {'fill': 17, 'reward': 15, 'open_value': 15, 'quoting': 15}
+hour from (NY)          05:00
+fills, all bots            17
+rewards, all bots $     38.97
+r1     last fill 05:10 total    1448.9 | fills 1 | $ 2.4 | cash 314 open 1135 promises 127.87 unbooked 0.1309 quoting 91/177 at 05:05
+r3     last fill 05:05 total    1385.9 | fills 1 | $ 2.7 | cash 414 open 972 promises 106.04 unbooked 0.1008 quoting 59/105 at 05:05
+r4     last fill   -   total    1141.4 | fills 0 | $ 0.9 | cash 416 open 725 promises 63.23 unbooked 0.0254 quoting 44/84 at 05:05
+r5     last fill   -   total    1236.4 | fills 0 | $ 2.1 | cash 321 open 916 promises 106.29 unbooked 0.0689 quoting 54/99 at 05:05
+r6     last fill 05:10 total    1357.9 | fills 2 | $ 3.6 | cash 321 open 1036 promises 156.47 unbooked 0.2166 quoting 74/148 at 05:05
+r8     last fill   -   total    1244.6 | fills 0 | $ 1.7 | cash 310 open 935 promises 56.19 unbooked 0.0576 quoting 78/151 at 05:05
+r11    last fill 05:00 total    1256.4 | fills 2 | $ 4.0 | cash 379 open 877 promises 142.73 unbooked 0.2881 quoting 117/190 at 05:05
+r13    last fill 05:05 total    1509.5 | fills 1 | $ 2.4 | cash 316 open 1194 promises 127.87 unbooked 0.1194 quoting 119/206 at 05:05
+r14    last fill 05:10 total    1309.6 | fills 4 | $ 4.4 | cash 327 open 982 promises 151.99 unbooked 0.1987 quoting 59/92 at 05:05
+r15    last fill 05:00 total    1363.1 | fills 2 | $ 4.0 | cash 374 open 989 promises 142.73 unbooked 0.271 quoting 137/217 at 05:05
+r17    last fill 05:00 total    1316.3 | fills 2 | $ 2.3 | cash 342 open 974 promises 68.42 unbooked 0.1559 quoting 126/215 at 05:05
+r18    last fill 05:01 total    1419.5 | fills 2 | $ 2.2 | cash 415 open 1005 promises 88.22 unbooked 0.1322 quoting 99/191 at 05:05
+r19    last fill   -   total    1196.9 | fills 0 | $ 2.3 | cash 309 open 888 promises 128.98 unbooked 0.1158 quoting 93/159 at 05:05
+r20    last fill   -   total     429.8 | fills 0 | $ 1.2 | cash 114 open 316 promises 95.76 unbooked 0.0623 quoting 44/75 at 05:05
+r21    last fill   -   total    1062.8 | fills 0 | $ 2.8 | cash 653 open 410 promises 172.81 unbooked 0.1972 quoting 74/114 at 05:05
+
+SLOW: last row 05:11, 221 MB, rows {'gap': 31, 'settlement': 7, 'missed': 4, 'marks': 1, 'open_value': 8}
+hour from (NY)          05:00
+fills, all bots             0
+v4b    last fill   -   total    1460.5 | fills 0 | cash 1461 open 0
+v5h    last fill   -   total    1091.1 | fills 0 | cash 1091 open 0
+v8l    last fill   -   total    1114.7 | fills 0 | cash 1114 open 1
+v8w    last fill   -   total    2025.0 | fills 0 | cash 2024 open 1
+v12b   last fill   -   total    1344.7 | fills 0 | cash 1206 open 138
+v14    last fill   -   total    1128.4 | fills 0 | cash 960 open 168
+v36    last fill   -   total     848.2 | fills 0 | cash 848 open 0
+v38    last fill   -   total    1043.4 | fills 0 | cash 1027 open 16
+
+FAR: last row 05:07, 46 MB, rows {'marks': 1, 'open_value': 1}
+hour from (NY)          05:00
+fills, all bots             0
+v26    last fill   -   total    1324.2 | fills 0 | cash 1152 open 172
+
+TWEETS: last row 05:10, 9 MB, rows {'fill': 1, 'marks': 2, 'open_value': 22}
+hour from (NY)          05:00
+fills, all bots             1
+t1     last fill   -   total     716.1 | fills 0 | cash 269 open 447
+t2     last fill   -   total     914.7 | fills 0 | cash 692 open 223
+t3     last fill   -   total     920.3 | fills 0 | cash 527 open 393
+t4     last fill   -   total     649.6 | fills 0 | cash 489 open 160
+t5     last fill   -   total     459.2 | fills 0 | cash 0 open 459
+t6     last fill   -   total    1129.1 | fills 0 | cash 896 open 233
+t7     last fill   -   total    1163.0 | fills 0 | cash 930 open 233
+t8     last fill   -   total    1024.8 | fills 0 | cash 937 open 87
+t9     last fill   -   total     871.9 | fills 0 | cash 766 open 106
+t10    last fill   -   total    1065.3 | fills 0 | cash 996 open 69
+t11    last fill 05:00 total     591.8 | fills 1 | cash 343 open 249
+
+LOGS since 05:00
+rewards: last line 2026-12-31 11:05:11 | 5x WARNING results of # assets: HTTP Error #: Internal Server Error (last 12-31 07:42) | 3x WARNING TimeoutError: The read operation timed out; next look in # s (last 12-29 20:08) | 1x WARNING URLError: <urlopen error [Errno #] Network is unreachable>; next look in #  (last 12-25 12:01) | 1x WARNING URLError: <urlopen error _ssl#c:#: The handshake operation timed out>; next  (last 12-25 13:41) | 1x WARNING HTTPError: HTTP Error #: Too Many Requests; next look in # s (last 12-28 13:13) | 1x WARNING RemoteDisconnected: Remote end closed connection without response; next look i (last 12-29 03:53)
+slow: last line 2026-12-31 10:58:37 | 35x WARNING futures ended: sent # (internal error) keepalive ping timeout; no close fra (last 12-31 10:21) | 21x WARNING connection # ended: no close frame received or sent (last 12-31 08:58) | 17x WARNING prices ended: sent # (internal error) keepalive ping timeout; no close fram (last 12-31 10:21) | 16x WARNING TimeoutError: The read operation timed out; next look in # s (last 12-22 09:23) | 12x WARNING futures ended: no close frame received or sent (last 12-27 18:59) | 4x WARNING futures ended: timed out during opening handshake (last 12-29 20:08)
+far: last line 2026-12-31 11:09:54 | 35x WARNING futures ended: sent # (internal error) keepalive ping timeout; no close fra (last 12-31 10:21) | 19x WARNING prices ended: sent # (internal error) keepalive ping timeout; no close fram (last 12-31 10:21) | 17x WARNING connection # ended: no close frame received or sent (last 12-31 08:39) | 10x WARNING futures ended: no close frame received or sent (last 12-28 14:22) | 5x WARNING prices ended: timed out during opening handshake (last 12-30 13:23) | 3x WARNING futures ended: timed out during opening handshake (last 12-29 20:08)
+tweets: last line 2026-12-31 10:41:25 | 1x WARNING counter of elonmusk: TimeoutError The read operation timed out (last 12-27 01:00)
+paper: last line 2026-12-31 11:11:53 | 6x WARNING lag | cause exchange | {"ts": #, "frames": #, "backlog": #, "o (last 12-31 10:36) | 5x WARNING lag | cause exchange | {"ts": #, "frames": #, "backlog": #,  (last 12-31 06:58) | 5x WARNING connection # ended: no close frame received or sent (last 12-31 09:10) | 3x WARNING lag | cause paper process | {"ts": #, "frames": #, "backlog":  (last 12-31 06:39) | 2x WARNING connection # ended: received # (internal error) book snapshot unavailable;  (last 12-31 02:00) | 1x WARNING lag | cause paper process | {"ts": #, "frames": #, "backlog": # (last 12-31 02:00)
+rewards.log, last lines:
+2026-12-31 10:24:23,439 INFO 7977 markets pay, 5432 fit; r1 36 markets, 183 dollars a day | r3 18 markets, 222 dollars a day | r4 18 markets, 102 dollars a day | r5 18 markets, 213 dollars a day | r6 36 markets, 226 dollars a day | r8 36 markets, 72 dollars a day | r11 99 markets, 263 dollars a day | r13 36 markets, 184 dollars 
+2026-12-31 10:34:35,141 INFO 7980 markets pay, 5430 fit; r1 36 markets, 121 dollars a day | r3 18 markets, 144 dollars a day | r4 18 markets, 55 dollars a day | r5 18 markets, 103 dollars a day | r6 36 markets, 164 dollars a day | r8 32 markets, 57 dollars a day | r11 81 markets, 102 dollars a day | r13 36 markets, 121 dollars a
+2026-12-31 10:44:49,546 INFO 7988 markets pay, 5443 fit; r1 36 markets, 126 dollars a day | r3 18 markets, 122 dollars a day | r4 18 markets, 67 dollars a day | r5 18 markets, 113 dollars a day | r6 36 markets, 143 dollars a day | r8 30 markets, 35 dollars a day | r11 91 markets, 163 dollars a day | r13 36 markets, 126 dollars a
+2026-12-31 10:55:02,539 INFO 7992 markets pay, 5449 fit; r1 36 markets, 194 dollars a day | r3 18 markets, 242 dollars a day | r4 18 markets, 125 dollars a day | r5 18 markets, 223 dollars a day | r6 36 markets, 200 dollars a day | r8 28 markets, 41 dollars a day | r11 101 markets, 250 dollars a day | r13 36 markets, 194 dollars
+2026-12-31 11:05:11,140 INFO 7983 markets pay, 5437 fit; r1 36 markets, 128 dollars a day | r3 18 markets, 106 dollars a day | r4 18 markets, 63 dollars a day | r5 18 markets, 106 dollars a day | r6 36 markets, 156 dollars a day | r8 29 markets, 56 dollars a day | r11 86 markets, 143 dollars a day | r13 36 markets, 128 dollars a
+
+DASHBOARD loading False updated 05:11 running 92
+92 running bots on the page, 78 with a point in the last 30 minutes
+running, but the line ends earlier (a fast bot has one point a finished trade): f4g(31 02:45) c3b(31 01:15) h2(31 01:00) h6(31 01:00) h9(31 01:00) f3(31 00:45) f3x(31 00:45) f4e(31 00:40) f3k(30 23:30) f1s(30 20:50) f1sx(30 20:50) f4(30 16:00) a1fav(24 19:10) g12(none)
+out of money (under $25, open shares counted): a1fav($7)
+last trade more than 6 hours ago: e13(30 22:38, $852 left) q4(30 22:11, $746 left) q9(30 21:33, $295 left) q5(30 21:31, $204 left) e8(30 20:59, $485 left) f1s(30 20:47, $991 left) f1sx(30 20:47, $1099 left) k2(30 20:31, $1001 left) q7(30 20:22, $587 left) q6(30 20:17, $7 left) t10(30 19:42, $996 left) t6(30 18:41, $896 left) t7(30 18:41, $930 left) q1(30 17:03, $946 left) k4(30 16:49, $974 left) k9(30 16:49, $1175 left) k3(30 16:26, $1026 left) t4(30 16:16, $489 left) f4(30 15:59, $944 left) k8(30 14:02, $1040 left) t2(30 13:44, $692 left) t1(30 13:16, $269 left) q2(30 12:24, $961 left) w9(30 11:46, $902 left) v5h(30 11:35, $1091 left) v4b(30 10:35, $1461 left) e7(30 09:46, $870 left) q3(29 23:27, $896 left) a1fav(24 19:05, $7 left) g12(never, $1000 left)
+
+== journal polysim-paper last 10 min, warnings/errors
+-- No entries --
+0
+== lag
+2026-12-31 11:10:53,401 INFO lag | own p50/p90/max [0.4, 3.4, 42.2] ms | feed [9.8, 13.7, 52.3] ms | stall 40.6 ms | gc [15.2, 20.7] ms | cpu 0.35 | load 1.54
+2026-12-31 11:11:53,330 INFO conn 1 | 20 tokens | last 60s: 50622 frames, 368 books, 46967 level changes, 359 trades, 0 resyncs | feed lag (host clock - exchange ts) median 10 ms | write backlog 0 | total frames 275207 | disk free 137.9 GB | markets: btc-updown-15m-1798711200, btc-updown-15m-1798712100, btc-updown-1h-1798711200, btc-updown-1h-1798714800, btc-updown-4h-1798707600, btc-updown-4h-1798722000, btc-updown-5m-1798711200, btc-updown-5m-1798711500, btc-updown-5m-1798711800, btc-updown-5m-1798712100
+2026-12-31 11:11:53,550 INFO lag | own p50/p90/max [0.5, 7.4, 55.6] ms | feed [9.9, 22.0, 129.5] ms | stall 87.2 ms | gc [8.6, 22.8] ms | cpu 0.39 | load 1.79
+ 11:12:21 up 9 days, 23:19,  3 users,  load average: 1.79, 1.86, 1.86
