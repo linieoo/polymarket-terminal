@@ -559,3 +559,11 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - Out, with the reason of each in its text on the dashboard: l1, v9, v16b, v16c, v37, v24, r2, r7, r9, r10, r12, r16, w1 to w4, e1 to e6, e9, e10, e11. Their history stays. 91 bots run, 223 in all.
 - Copying good wallets doesn't work on real books (`docs/experts.md`, "Three days on real books"): the offers are gone when we see the buy.
 - Restarts, 12:05:51 to 12:07:23 UTC (c873225): paper (h3b, h6, h9 and h2 held nothing), slow, far, rewards, temps, experts, dashboard. Two hours later: no error, no restart, every graph runs on, h10 and h11 bet as planned ($77 on a wide gap, $11 to $23 on thin ones). Not touched: the tunnel, the recorder, tweets, kalshi, twins and everything of the second agent.
+
+## 2026-12-31 10:13 UTC · claude · g12, the record job of the e bots follows a cursor
+
+- linie asked why g8b climbs while the h bots struggle: a lucky streak on a small edge, an ordinary dip. Numbers: `docs/strategies.md`, "A lucky streak and an ordinary dip". No running bot was changed.
+- New: g12 (fast), g8b with `max_ask` 0.95 instead of 0.98. 92 bots run, 224 in all.
+- `polysim-experts-record` had broken off at the tag "finance" since 30 December: Gamma answers 422 to an `offset` over 2,000. `experts.search` now follows the cursor of `/events/keyset` (`after_cursor`); checked on 4,500 events against the old list. `side.py` already asks
+  in pieces of two days. Whoever pages through a long list of Gamma should use the cursor too.
+- Restarts, 10:05:49 to 10:06:05 UTC (0f6837f): paper (h2, h3b, h6, h9, h10 and h11 held nothing) and dashboard. Every bot went on with its balance, no refill marks, no warnings. Nothing else was touched.
