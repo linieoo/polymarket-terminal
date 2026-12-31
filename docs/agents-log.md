@@ -567,3 +567,13 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - `polysim-experts-record` had broken off at the tag "finance" since 30 December: Gamma answers 422 to an `offset` over 2,000. `experts.search` now follows the cursor of `/events/keyset` (`after_cursor`); checked on 4,500 events against the old list. `side.py` already asks
   in pieces of two days. Whoever pages through a long list of Gamma should use the cursor too.
 - Restarts, 10:05:49 to 10:06:05 UTC (0f6837f): paper (h2, h3b, h6, h9, h10 and h11 held nothing) and dashboard. Every bot went on with its balance, no refill marks, no warnings. Nothing else was touched.
+
+## 2026-12-31 23:20 UTC · claude · slow bots take a real order once; small accounts h12, h13, v39
+
+- linie's friend pointed at it: a paper trade leaves the real order in the book, and our slow bots took it again at the next look (v26 sold 150 shares into a bid for five on 29 December). New `src/polysim/taken.py`: `Once` remembers what a bot took, buying and
+  selling, under one name for the books of both tokens. **Moved there from `desk.py`:** `Once.offers(token, book)` and `bought(...)` are now `left(market, yes, buy, levels)` and `take(...)`, `first_price` too. Every bot of a service built on `desk.Desk` has to be a `Once` now.
+  `slowrest.Desk.passed()` wants one more function, `offered(bot, yes, buy)`: the best order that this bot could still trade with. Numbers: `docs/slow-markets.md`, "Taken twice".
+- Reward bots: open shares count at the bid instead of the middle. r11 -$98, r13 -$151, r19 -$126, r20 -$71 at the restart. Older points of their curves stay as they are.
+- New: h12 and h13 (h9 from $20 and $50), v39 (v4b from $20), a rehearsal for a real start: `docs/strategies.md`, "A real start with $20". New settings `min_order` (`LockTaker`, `SlowBot`) and `deposit` (fast bots). 95 bots run, 227 in all.
+- Restarts, 23:05:50 to 23:08:08 UTC (c60ddfe): paper (h2, h3b, h6, h9, h10 and h11 held nothing), slow, far, rewards, temps, kalshi, tweets, twins, experts, dashboard. All balances carried over, no refill marks, no errors. Not touched: the tunnel, the recorders,
+  WeatherNext, the other agent's units.
