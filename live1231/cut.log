@@ -1,0 +1,26 @@
+223 bots, 91 running, series 91 total 68 | keys ['bots', 'series', 'trades', 'total', 'running', 'runs', 'refills', 'broke', 'run', 'updated', 'loading']
+    4s page done
+    4s    rows-20261226-180550.jsonl.gz 180 rows 0.01 MB
+    4s    rows-20261230-120551.jsonl.gz 2403 rows 0.06 MB
+    9s    rows-slow.jsonl.gz 2144 rows 0.1 MB
+    9s    rows-far.jsonl.gz 624 rows 0.05 MB
+   18s    rows-rewards.jsonl.gz 4978 rows 0.92 MB
+   18s    rows-kalshi.jsonl.gz 1936 rows 0.04 MB
+   19s    rows-twins.jsonl.gz 1270 rows 0.02 MB
+   19s    rows-tweets.jsonl.gz 1502 rows 0.02 MB
+   19s    rows-temps.jsonl.gz 1186 rows 0.03 MB
+   19s    rows-experts.jsonl.gz 626 rows 0.02 MB
+   19s rows done
+   21s    BTC 2773 minutes
+   21s minutes done
+   21s health FAILED FileNotFoundError [Errno 2] No such file or directory: 'data/paper/20261230-12/health.jsonl'
+09:13:02 20261230-120551 302 MB in 10 s; feat 14979 orders 8009 fills 879 races 851 errors 0
+   31s fast done
+   31s ALL DONE 3.4 MB in 21 files
+    0s page already there
+    0s rows already there
+    0s minutes already there
+    0s    health.jsonl.gz 7575 rows 0.59 MB
+    0s health done
+    0s fast already there
+    0s ALL DONE 4.0 MB in 23 files
