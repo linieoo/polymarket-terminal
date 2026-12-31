@@ -136,6 +136,9 @@ Orders of our own that wait at the expert's price would have made +2.7 %, but th
 - Stopped: e1 to e6, e9, e10 and e11. **e13** is e1 with what is left: `window_h=4`, `fallen=0.03`, no tweets, no mentions. e7 (long shots), e8 (money and tech) and e12 (large questions) go on as they are.
 - If e13 is under zero after 150 finished bets, the idea is finished.
 
+**31 December: the record stood still for a while.** `polysim-experts-record` asked for the finished questions page by page with `offset`, which Gamma refuses from 2,100 on (error 422). At the end of the year more than 2,000 events with the tag "finance" were closed
+in three days, so the job broke off there and left out every tag after it. It now follows the cursor of `/events/keyset`.
+
 ## How to judge
 
 The buys of the first look (27 December, 18:28 UTC, 19 sides at once and one of them by mistake) don't count.

@@ -120,6 +120,8 @@ DESC = {
     "g11": "g8 that buys only when the share costs 3c or more less than such a lead has been worth (25,000 windows). More than half of g8's buys have no such margin and earn nothing. "
            "On three separate stretches since 1 November these made +2.7%, +6.6% and +4.0% each. About 50 buys a day, and the bet moves with its balance and with the margin: 15% of what "
            "Kelly's formula allows, around $100 at first, $250 at most.",
+    "g12": "g8b that never pays more than 95c: it waits for a cheaper offer instead. Shares at 97 and 98c were almost half of g8b's buys and lost it $207 from 21 to 31 December; on past weeks "
+           "they earned nothing either, and the same rule up to 95c made as much with a third fewer buys. $250 a buy.",
     "a1g": "a1fav on the corrected price model: a test of whether any mid-window edge is left once the model is right.",
     "h1": "g8 on hourly and 4-hour windows: buys the leader in the last four minutes once the result is all but decided, up "
           "to 98c, $50. These windows pay a fifth of the fee and fewer bots trade them.",

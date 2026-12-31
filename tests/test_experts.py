@@ -28,7 +28,7 @@ class World:
     """The exchange, with a clock."""
 
     def __init__(self):
-        self.now, self.trades, self.open, self.over, self.asked = NOW, [], [event()], [], []
+        self.now, self.trades, self.open, self.over, self.asked, self.page = NOW, [], [event()], [], [], 2  # events a page
         self.asks = {"y7Heist": [(0.42, 30), (0.45, 100)], "n7Heist": [(0.60, 100)], "y7Bake": [(0.30, 100)], "n7Bake": [(0.72, 100)]}
 
     def clock(self):
@@ -51,7 +51,9 @@ class World:
             return {"data": rows[i:i + 1000], "pagination": {"has_more": len(rows) > i + 1000, "next_cursor": str(i + 1000)}}
         if "tag_slug" not in url:
             return [e for e in self.open if f"slug={e['slug']}" in url]
-        return [] if "tag_slug=netflix" not in url or "offset=0" not in url else list(self.over if "closed=true" in url else self.open)
+        rows, i = (self.over if "closed=true" in url else self.open) if "tag_slug=netflix" in url else [], int(url.split("after_cursor=")[1]) if "after_cursor=" in url else 0
+        assert "/events/keyset?" in url and "offset" not in url  # offsets end at 2,000
+        return {"events": rows[i:i + self.page], **({"next_cursor": str(i + self.page)} if len(rows) >= i + self.page else {})}
 
 
 def book_of(tmp_path, *wallets, n=12, others=()):

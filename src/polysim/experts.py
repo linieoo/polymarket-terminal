@@ -244,13 +244,15 @@ def tokens_of(e: dict) -> dict[str, tuple[str, int]]:
 
 
 def search(get, since: float | None = None) -> Iterator[tuple[int, dict]]:
-    """Our events one by one: those that were closed after ``since``, or the open ones. They are large, so none is kept."""
+    """Our events one by one: those that were closed after ``since``, or the open ones. They are large, so none is kept.
+    Page by page with a cursor: ``offset`` ends at 2,000 (error 422), and three days of finance hold more events than that."""
     seen = set()
     for tag in SEARCHED:
         q = {"tag_slug": tag, "limit": 100, **({"closed": "true", "order": "closedTime", "ascending": "false"} if since else {"closed": "false", "order": "id", "ascending": "true"})}
-        for page in range(50):
-            rows = get(f"{GAMMA}/events?{urlencode({**q, 'offset': 100 * page})}")
-            last = len(rows) < 100 or since and min(at(e.get("closedTime")) for e in rows) < since
+        for _ in range(200):
+            page = get(f"{GAMMA}/events/keyset?{urlencode(q)}")
+            rows, q["after_cursor"] = page.get("events") or [], page.get("next_cursor")
+            last = not rows or not q["after_cursor"] or since and min(at(e.get("closedTime")) for e in rows) < since
             while rows:
                 e = rows.pop()
                 if int(e["id"]) not in seen and kind_of(e) and (not since or at(e.get("closedTime")) >= since):

@@ -465,6 +465,22 @@ Chainlink price is over 3 s old: h3b +2.6 % (t 1.0, deepest fall $1,534), h9 +3.
 h3b and h9 stay as they are. New settings of `LockTaker`: `top_up` (with `bet_kelly`: the bet follows the gap; when it asks for at least so many dollars more than the bot has put into this window, it buys the difference,
 always the same side, nothing is sold when the gap closes; `max_buys` and `rebuy_ms` space the buys), `early_edge` and `early_secs` (another `value_edge` while more than so many seconds are left).
 
+### A lucky streak and an ordinary dip (31 December)
+
+linie asked why g8b climbs while the h bots struggle more than before. Scripts: analysis-data `analysis/1231-g-and-h`.
+
+- **g8b: luck on top of a small edge.** Of 214 windows since 28 December, 11 PM New York, it lost 3; its prices implied 10.2 and its usual rate 9.4. The price
+  5 seconds after a buy stood 0.5c under what it had paid, as before (746 windows: 0.45c), so the buys are no better. In all 1,061 windows it lost 40, the prices implied 51 (t 1.8 on the money).
+- **h3b: an ordinary dip.** Since its top at midnight of 28 December (+$3,122) it lost 17 of 46 bets and $757. The prices it paid implied 17. Before that it had lost 48 of 150, implied 54. On
+  past hours (2,508 bets since September) a flat $250 loses more than that in 20% of all stretches of 54 hours.
+- **The gap is still there.** The side that is ahead is 2c or more too cheap in 4% of the looks (3% until 28 December), and the market closes 9% of a gap within a minute, Bitcoin's own move taken out (11% before).
+- **The two groups don't feed each other.** On 45 past days with both rules the link between their results is -0.10 (rank, p 0.56), by the hour none (914 hours). By Bitcoin's volatility or by how straight an hour was neither rule turns bad on
+  past data, except that every bet on the side ahead loses in hours that end where they began (h3b's rule -16% and -9% of the money there, g8's still +0.8%).
+- **h10 and h11 in their first 18 hours:** +$111 and +$54 with $1,296 and $1,185 bet and falls of $112 and $130; h3b in the same hours +$67 with $3,430 and a fall of $712. On our recorded looks since h3b's top the rules made +$104 and +$404, h3b's -$480.
+  Without Bitcoin's own move all three are about zero there: no proof yet.
+- **g8b's shares over 97c earn nothing:** 481 of its 1,061 buys, -$207; on past weeks 959 buys -0.05% each. The same rule up to 95c, which waits for a cheaper offer, made +$15,053 against +$13,540 there with 1,864 instead of 2,831 buys (a signal one second
+  old; +$8,084 against +$7,664 with two seconds), with falls of the same size. **g12** is g8b with that limit.
+
 ## Known limits
 
 - Our reference is a proxy: the basis and TWAP error say how good it is.
