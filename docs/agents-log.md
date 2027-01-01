@@ -578,7 +578,7 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - Restarts, 23:05:50 to 23:08:08 UTC (c60ddfe): paper (h2, h3b, h6, h9, h10 and h11 held nothing), slow, far, rewards, temps, kalshi, tweets, twins, experts, dashboard. All balances carried over, no refill marks, no errors. Not touched: the tunnel, the recorders,
   WeatherNext, the other agent's units.
 
-## 2027-01-01 11:20 UTC · claude · all bots wait while nobody can trade on Polymarket
+## 2027-01-01 11:10 UTC · claude · all bots wait while nobody can trade on Polymarket
 
 - linie asked for it after last night: from 04:28:25 to 04:43:01 UTC nobody could trade (Polygon chain), and the paper bots went on buying. New `src/polysim/guard.py`, everything about it in `docs/stops.md`.
 - **For your programs:** the recorder now writes `data/exchange.json` every two seconds (`why` is empty while all is well, `notices` are Polymarket's announcements). `GuardFile("data/exchange.json").why()` before a buy is all it takes; without a fresh file it says
