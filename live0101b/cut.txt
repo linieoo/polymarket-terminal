@@ -1,0 +1,37 @@
+    3s    keys of the answer ['bots', 'series', 'trades', 'total', 'running', 'runs', 'refills', 'broke', 'run', 'updated', 'loading', 'fixes']
+    4s page done
+    4s    rows-20261230-120551.jsonl.gz 2506 rows 0.07 MB
+    4s    rows-20261231-100550.jsonl.gz 1606 rows 0.04 MB
+    4s    rows-20261231-230550.jsonl.gz 1674 rows 0.04 MB
+    4s    rows-20270101-110550.jsonl.gz 263 rows 0.01 MB
+    4s    rows-20270101-184121.jsonl.gz 31 rows 0.0 MB
+    8s    rows-slow.jsonl.gz 125894 rows 6.1 MB
+    8s    rows-far.jsonl.gz 18290 rows 1.09 MB
+   13s    rows-rewards.jsonl.gz 69234 rows 10.35 MB
+   14s    rows-tweets.jsonl.gz 14485 rows 0.21 MB
+   14s    rows-kalshi.jsonl.gz 11777 rows 0.24 MB
+   14s    rows-temps.jsonl.gz 8332 rows 0.18 MB
+   14s    rows-twins.jsonl.gz 6966 rows 0.12 MB
+   14s    rows-experts.jsonl.gz 7121 rows 0.23 MB
+   14s rows done
+   18s    tele-slow.jsonl.gz 39918 rows 2.55 MB
+   18s    tele-far.jsonl.gz 3403 rows 0.6 MB
+   19s    tele-tweets.jsonl.gz 3825 rows 0.29 MB
+   19s    tele-kalshi.jsonl.gz 5500 rows 0.11 MB
+   19s    tele-temps.jsonl.gz 2741 rows 0.07 MB
+   19s    tele-twins.jsonl.gz 3013 rows 0.05 MB
+   19s    tele-experts.jsonl.gz 1400 rows 0.05 MB
+   19s tele done
+   20s health done
+   23s    BTC 4019 minutes
+   26s    ETH 4019 minutes
+   29s    SOL 4019 minutes
+   32s    XRP 4019 minutes
+   32s minutes done
+18:58:57 20261230-120551 315 MB in 36 s; feat 15603 orders 8244 fills 917 races 882 errors 0
+18:59:04 20261231-100550 188 MB in 7 s; feat 9220 orders 5100 fills 579 races 555 errors 0
+18:59:10 20261231-230550 172 MB in 6 s; feat 8481 orders 5087 fills 635 races 511 errors 0
+18:59:12 20270101-110550 49 MB in 2 s; feat 2420 orders 872 fills 92 races 79 errors 0
+18:59:12 20270101-184121 4 MB in 0 s; feat 209 orders 196 fills 2 races 3 errors 0
+   84s fast done
+   84s ALL DONE 28.5 MB in 65 files

@@ -1,0 +1,230 @@
+fast run 20270101-184121 | last 48.0 hours, New York time
+== fast
+h3b: 0 buys $0, sold $0, paid out $0, now None, reasons {'ask_out_of_range': 7, 'too_dear_for_z': 5, 'outside_slice': 4, 'price_stale': 2, 'exchange_unknown': 1, 'exchange_starting': 1, 'no_minute_history': 1}
+h9: 0 buys $0, sold $0, paid out $0, now None, reasons {'ask_out_of_range': 10, 'too_dear_for_z': 5, 'no_ask': 3, 'price_stale': 2, 'spot_stale': 2, 'exchange_unknown': 1, 'exchange_starting': 1}
+h10: 0 buys $0, sold $0, paid out $0, now None, reasons {'ask_out_of_range': 7, 'too_dear_for_z': 5, 'outside_slice': 4, 'price_stale': 2, 'exchange_unknown': 1, 'exchange_starting': 1, 'no_minute_history': 1}
+h11: 0 buys $0, sold $0, paid out $0, now None, reasons {'ask_out_of_range': 10, 'too_dear_for_z': 5, 'no_ask': 3, 'price_stale': 2, 'spot_stale': 2, 'exchange_unknown': 1, 'exchange_starting': 1}
+== slow
+v36: 72 buys $1982, sold $0, paid out $2410, now {'value': 25.33, 'cost': 38.69, 'cash': 925.47}, reasons {}
+    30 14:03:52 RESULT sol-updown-1h-1798653600 won 20.0
+    30 14:03:52 RESULT eth-updown-1h-1798653600 lost 0.0
+    30 14:03:52 RESULT btc-updown-1h-1798653600 won 46.8
+    30 14:03:52 RESULT xrp-updown-1h-1798653600 won 46.01
+    30 14:53:40 eth-updown-1h-1798657200 Yes BUY 48 at 0.580, fair 0.633, edge 0.0506
+    30 15:03:33 RESULT eth-updown-1h-1798657200 won 48.1
+    30 15:35:22 btc-updown-1h-1798660800  BUY 38 at 0.750, fair 0.8098, edge 0.0579
+      ...
+    01 07:16:48 xrp-updown-1h-1798804800  BUY 55 at 0.658, fair 0.7159, edge 0.0537
+    01 07:47:22 eth-updown-1h-1798804800 Yes BUY 69 at 0.525, fair 0.7529, edge 0.1505
+    01 07:47:25 btc-updown-4h-1798794000  BUY 41 at 0.880, fair 0.9498, edge 0.0886
+    01 08:03:38 RESULT xrp-updown-1h-1798804800 won 55.17
+    01 08:03:38 RESULT eth-updown-1h-1798804800 won 69.14
+    01 08:03:38 RESULT btc-updown-4h-1798794000 won 41.26
+    01 13:52:49 xrp-updown-1h-1798826400 Yes BUY 58 at 0.670, fair 0.7273, edge 0.0551
+v38: 125 buys $2724, sold $0, paid out $2959, now {'value': 27.14, 'cost': 33.07, 'cash': 1109.35}, reasons {}
+    30 14:03:52 RESULT sol-updown-1h-1798653600 won 5.0
+    30 14:20:03 xrp-updown-1h-1798657200  BUY 18 at 0.527, fair 0.5642, edge 0.0317
+    30 14:22:20 sol-updown-1h-1798657200  BUY 5 at 0.500, fair 0.5364, edge 0.0339
+    30 14:53:30 eth-updown-1h-1798657200 Yes BUY 23 at 0.670, fair 0.725, edge 0.0329
+    30 15:03:33 RESULT xrp-updown-1h-1798657200 lost 0.0
+    30 15:03:33 RESULT sol-updown-1h-1798657200 lost 0.0
+    30 15:03:33 RESULT eth-updown-1h-1798657200 won 22.52
+      ...
+    01 07:47:26 eth-updown-1h-1798804800  BUY 57 at 0.710, fair 0.8026, edge 0.0607
+    01 07:47:35 btc-updown-4h-1798794000  BUY 42 at 0.800, fair 0.9638, edge 0.1622
+    01 08:03:38 RESULT eth-updown-1h-1798804800 lost 0.0
+    01 08:03:38 RESULT sol-updown-1h-1798804800 lost 0.0
+    01 08:03:38 RESULT btc-updown-4h-1798794000 won 176.7
+    01 13:43:48 btc-updown-4h-1798822800  BUY 23 at 0.580, fair 0.6156, edge 0.0332
+    01 13:52:40 xrp-updown-1h-1798826400 Yes BUY 30 at 0.640, fair 0.6827, edge 0.0404
+== rewards
+r19: 139 buys $830, sold $691, paid out $0, now {'value': 796.14, 'cost': 1102.06, 'cash': 313.91}, reasons {}
+    30 14:26:31 will-summer-lee-be-the-2028-democratic-nominee-for-s Yes BUY 10 at 0.180, fair None, edge None
+    30 14:52:50 george-pickens-10-receiving-touchdowns-2026-27  BUY 0 at 0.717, fair None, edge None
+    30 14:52:50 george-pickens-10-receiving-touchdowns-2026-27  BUY 20 at 0.724, fair None, edge None
+    30 15:22:21 will-celonis-ipo-before-2028 Yes BUY 20 at 0.170, fair None, edge None
+    30 15:22:21 will-celonis-ipo-before-2028 Yes BUY 5 at 0.170, fair None, edge None
+    30 15:22:22 will-the-swiss-national-bank-make-no-change-to-the-s Yes BUY 14 at 0.190, fair None, edge None
+    30 15:32:31 will-celonis-ipo-before-2028 Yes BUY 20 at 0.160, fair None, edge None
+      ...
+    01 09:10:41 will-russia-re-enter-dobropillia-by-february-28-2027  BUY 5 at 0.560, fair None, edge None
+    01 09:10:42 will-trump-meet-with-mark-carney-by-january-31-2027 Yes SELL 50 at 0.190, fair None, edge None
+    01 09:25:29 will-the-republicans-win-arkansass-second-congressio  BUY 25 at 0.280, fair None, edge None
+    01 09:25:29 will-sara-megre-win-festival-da-cancao-2027 Yes BUY 20 at 0.210, fair None, edge None
+    01 09:25:29 will-sara-megre-win-festival-da-cancao-2027 Yes BUY 5 at 0.210, fair None, edge None
+    01 09:25:31 will-the-central-bank-of-chile-make-no-change-to-the  SELL 38 at 0.630, fair None, edge None
+    01 09:28:22 will-the-republicans-win-arkansass-second-congressio  BUY 25 at 0.270, fair None, edge None
+r20: 74 buys $448, sold $385, paid out $0, now {'value': 275.81, 'cost': 436.45, 'cash': 108.93}, reasons {}
+    30 14:26:31 will-summer-lee-be-the-2028-democratic-nominee-for-s Yes BUY 10 at 0.170, fair None, edge None
+    30 14:52:50 george-pickens-10-receiving-touchdowns-2026-27  BUY 0 at 0.712, fair None, edge None
+    30 14:52:50 george-pickens-10-receiving-touchdowns-2026-27  BUY 20 at 0.719, fair None, edge None
+    30 14:52:51 next-grok-model-4pt8-released-by-january-4-2027 Yes SELL 25 at 0.390, fair None, edge None
+    30 14:52:51 will-the-central-bank-of-chile-make-no-change-to-the  SELL 43 at 0.570, fair None, edge None
+    30 15:22:21 will-celonis-ipo-before-2028 Yes BUY 20 at 0.170, fair None, edge None
+    30 15:22:21 will-celonis-ipo-before-2028 Yes BUY 5 at 0.170, fair None, edge None
+      ...
+    01 08:50:41 will-andrea-hunley-win-the-2027-indianapolis-mayoral  SELL 25 at 0.610, fair None, edge None
+    01 09:00:11 RESULT january-31-2027-20261216 lost 0.0
+    01 09:25:29 will-the-republicans-win-arkansass-second-congressio  BUY 25 at 0.280, fair None, edge None
+    01 09:25:29 will-sara-megre-win-festival-da-cancao-2027 Yes BUY 20 at 0.210, fair None, edge None
+    01 09:25:29 will-sara-megre-win-festival-da-cancao-2027 Yes BUY 5 at 0.210, fair None, edge None
+    01 09:28:22 will-the-republicans-win-arkansass-second-congressio  BUY 25 at 0.260, fair None, edge None
+    01 09:28:23 will-usd-cad-hit-1-37-low-before-2028  SELL 25 at 0.580, fair None, edge None
+r21: 174 buys $1081, sold $404, paid out $0, now {'value': 745.2, 'cost': 864.74, 'cash': 308.52}, reasons {}
+    30 14:26:31 will-summer-lee-be-the-2028-democratic-nominee-for-s Yes BUY 10 at 0.170, fair None, edge None
+    30 14:52:50 george-pickens-10-receiving-touchdowns-2026-27  BUY 0 at 0.712, fair None, edge None
+    30 14:52:50 george-pickens-10-receiving-touchdowns-2026-27  BUY 20 at 0.719, fair None, edge None
+    30 14:57:06 brock-purdy-33pt5-passing-touchdowns-2026-27  BUY 1 at 0.210, fair None, edge None
+    30 15:22:21 will-celonis-ipo-before-2028 Yes BUY 20 at 0.170, fair None, edge None
+    30 15:22:21 will-celonis-ipo-before-2028 Yes BUY 5 at 0.170, fair None, edge None
+    30 15:32:31 will-celonis-ipo-before-2028 Yes BUY 20 at 0.160, fair None, edge None
+      ...
+    01 09:10:43 quentin-johnston-649pt5-receiving-yards-2026-27 Yes SELL 20 at 0.251, fair None, edge None
+    01 09:10:43 will-no-us-cuba-diplomatic-meeting-take-place-by-jun Yes SELL 25 at 0.390, fair None, edge None
+    01 09:25:29 will-the-republicans-win-arkansass-second-congressio  BUY 25 at 0.280, fair None, edge None
+    01 09:25:29 will-sara-megre-win-festival-da-cancao-2027 Yes BUY 20 at 0.210, fair None, edge None
+    01 09:25:29 will-sara-megre-win-festival-da-cancao-2027 Yes BUY 5 at 0.210, fair None, edge None
+    01 09:25:31 will-one-person-dissent-the-march-fed-decision-2027  SELL 25 at 0.750, fair None, edge None
+    01 09:28:22 will-the-republicans-win-arkansass-second-congressio  BUY 25 at 0.260, fair None, edge None
+== experts
+e12: 46 buys $807, sold $653, paid out $117, now {'value': 524.75, 'cost': 546.17, 'cash': 496.23}, reasons {}
+    30 14:26:19 israel-x-iran-ceasefire-continues-through-january-3- Yes BUY 23 at 0.860, fair None, edge 0.04
+    30 14:36:19 trump-impeached-and-removed-by-september-30-2027  BUY 24 at 0.830, fair None, edge 0.03
+    30 14:36:19 will-trump-be-impeached-by-january-31-2027  BUY 22 at 0.910, fair None, edge 0.03
+    30 14:36:19 israel-x-iran-ceasefire-continues-through-january-5- Yes BUY 23 at 0.860, fair None, edge 0.03
+    30 15:16:38 will-trump-be-impeached-by-september-30-2027  SELL 41 at 0.450, fair None, edge None
+    30 15:41:19 israel-x-iran-ceasefire-continues-through-december-3  BUY 29 at 0.680, fair None, edge 0.02
+    30 16:01:19 israel-x-iran-ceasefire-continues-through-january-1- Yes BUY 22 at 0.920, fair None, edge 0.01
+      ...
+    01 13:44:00 iran-leadership-change-by-february-28-2027  SELL 10 at 0.810, fair None, edge None
+    01 13:44:00 h200-average-rental-price-in-january-2027-above-4pt0 Yes SELL 5 at 0.927, fair None, edge None
+    01 13:48:01 iran-leadership-change-by-january-31-2027  SELL 5 at 0.894, fair None, edge None
+    01 13:49:20 iran-leadership-change-by-january-31-2027  SELL 5 at 0.887, fair None, edge None
+    01 13:52:01 iran-leadership-change-by-january-31-2027  SELL 5 at 0.891, fair None, edge None
+    01 13:53:21 iran-leadership-change-by-january-31-2027  SELL 5 at 0.887, fair None, edge None
+    01 13:56:00 iran-leadership-change-by-february-28-2027  SELL 5 at 0.800, fair None, edge None
+e13: 33 buys $494, sold $0, paid out $42, now {'value': 524.32, 'cost': 554.47, 'cash': 450.04}, reasons {}
+    30 14:41:19 will-jfk-hermes-briefcase-sell-for-between-2m-and-3m  BUY 20 at 0.760, fair None, edge 0.0
+    30 14:55:38 will-jfk-hermes-briefcase-sell-for-between-2m-and-3m  BUY 6 at 0.760, fair None, edge 0.0
+    30 18:53:18 RESULT inst-cuba-by-december-30 won 19.65
+    30 19:33:39 will-stableronaldo-leave-the-white-room-by-december-  BUY 22 at 0.910, fair None, edge 0.02
+    30 20:19:19 will-rockin-around-the-christmas-tree-brenda-lee-be- Yes BUY 6 at 0.950, fair None, edge 0.03
+    30 20:31:59 will-rockin-around-the-christmas-tree-brenda-lee-be- Yes BUY 5 at 0.950, fair None, edge 0.03
+    30 20:42:39 will-rockin-around-the-christmas-tree-brenda-lee-be- Yes BUY 10 at 0.950, fair None, edge 0.03
+      ...
+    01 09:00:26 800-819-votes-for-ilse-aigner-for-president-of-germa  BUY 25 at 0.812, fair None, edge 0.01
+    01 13:42:56 will-china-delay-rare-earth-export-controls-by-janua Yes BUY 22 at 0.930, fair None, edge 0.03
+    01 13:42:56 will-the-december-2026-unemployment-rate-be-4pt1  BUY 30 at 0.660, fair None, edge 0.02
+    01 13:42:56 will-the-7-day-average-ship-traffic-through-the-mala Yes BUY 24 at 0.839, fair None, edge 0.0183
+    01 13:42:56 will-egg-prices-be-between-2pt35-and-2pt45-in-decemb Yes BUY 44 at 0.450, fair None, edge 0.01
+    01 13:45:00 will-185-ships-transit-the-bab-el-mandeb-strait-week  BUY 76 at 0.260, fair None, edge 0.0018
+    01 13:46:00 jumanji-open-world-2nd-weekend-box-office-threshold- Yes BUY 36 at 0.553, fair None, edge 0.0277
+
+===== after.py
+run 20270101-184121, 26 fast bots; page: 94 running, 227 in all, loading False
+carried -> on the page now: f4g 1266.95->1266.95 a1fav 6.85->6.85 f1s 1040.64->1040.64 f1sx 1086.6->1086.6 f3 1005.46->1005.46 f3x 1009.9->1009.9 f3k 892.48->892.48 f3s 796.98->776.6 f4 972.35->972.35 f4e 1078.83->1078.83 c3b 940.45->940.45 g1 1195.72->1195.72 g7 1176.27->1176.27 g8 1761.07->1761.07 g8b 4211.09->4211.09 h2 919.76->919.76 h3b 3799.48->3799.48 g10 1641.14->1641.14 h6 1412.78->1412.78 h9 1167.08->1167.08 g11 1975.29->1975.29 h10 1333.15->1333.15 h11 1370.51->1370.51 g12 1101.67->1101.67 h12 24.64->24.64 h13 54.74->54.74
+  5 min (14): a1fav f1s f1sx f3s f4 f4e f4g g1 g10 g11 g12 g7 g8 g8b
+  5 + 15 min (1): c3b
+  experts (4): e12 e13 e7 e8
+  15 min (3): f3 f3k f3x
+  hourly (12): h10 h11 h12 h13 h2 h3b h6 h9 v36 v38 v8l v8w
+  weather (20): k1 k10 k11 k12 k2 k3 k4 k5 k6 k7 k8 k9 w10 w11 w12 w5 w6 w7 w8 w9
+  small questions (9): q1 q2 q3 q4 q5 q6 q7 q8 q9
+  rewards (15): r1 r11 r13 r14 r15 r17 r18 r19 r20 r21 r3 r4 r5 r6 r8
+  tweets (11): t1 t10 t11 t2 t3 t4 t5 t6 t7 t8 t9
+  daily (4): v12b v14 v39 v5h
+  days ahead (1): v26
+new h10: hourly, balance 1333.15, trades 79, h3b with a bet that follows the gap: a quarter of what Kelly's formula says. With $1,000 a
+new h11: hourly, balance 1370.51, trades 73, h10 that is pickier early in the hour, so h3b and h9 in one: with more than 40 minutes lef
+new v38: hourly, balance 1109.35, trades 146, h11's idea for the other coins: Ether, Solana and XRP in the last 40 minutes of their 1-ho
+new r21: rewards, balance 308.52, trades 257, r20's rule with $1,000, in up to 80 quiet markets. From 26 to 30 December the r bots whose
+new e13: experts, balance 450.04, trades 41, What is left of e1 after checking 313 real bets of the e bots: only buys that are less tha
+refill marks since the last start: none | last start 01 13:41 NY | out of money marks: 18
+total of all: -23753.34 | running: 13494.4
+share of one core, %, 20 s: python3.12 143.2, python3.12 far 6.3, /usr/lib/systemd/systemd-resol 0.9,  0.5, /usr/bin/python3 /usr/bin/fail 0.1, /usr/local/bin/cloudflared tun 0.1, /sbin/init  0.0, /usr/lib/polkit-1/polkitd --no 0.0, python 0.0
+ 19:57:15 up 16 min,  1 user,  load average: 2.29, 2.71, 2.37
+Mem:            3915        2167         552           2        1420        1748
+/dev/vda2       197G   61G  127G  33% /
+
+
+
+===== flat.py
+now 13:57 New York | 19:57:15 up 16 min,  1 user,  load average: 2.29, 2.71, 2.37 | free 1763 MB | disk 33%
+  polysim-paper: active since Fri 2027-01-01 19:41:14 CET, restarts 0, 33.1 115104 00:05:18
+  polysim-slow: active since Fri 2027-01-01 19:41:07 CET, restarts 0, 8.3 74376 00:01:20
+ 5.1 69572 00:00:49
+  polysim-far: active since Fri 2027-01-01 19:41:07 CET, restarts 0, 
+  polysim-rewards: active since Fri 2027-01-01 19:41:07 CET, restarts 0, 8.3 115012 00:01:20
+  polysim-tweets: active since Fri 2027-01-01 19:41:07 CET, restarts 0, 0.7 49672 00:00:07
+  polysim-dashboard: active since Fri 2027-01-01 19:41:08 CET, restarts 0, 3.0 220852 00:00:29
+  polysim-record: active since Fri 2027-01-01 19:41:13 CET, restarts 0, 19.3 50764 00:03:06
+  polysim-prices: active since Fri 2027-01-01 19:41:13 CET, restarts 0, 
+
+REWARDS: last row 13:57, 381 MB, rows {'bot_run': 15, 'reward': 15, 'open_value': 45, 'quoting': 45, 'settlement': 1, 'fill': 22}
+hour from (NY)          12:00    13:00
+fills, all bots             0       22
+rewards, all bots $      0.00    12.51
+r1     last fill   -   total         -   1314.5 | fills 0 0 | $ 0.0 0.8 | cash 302 open 1013 promises 196.81 unbooked 0.7432 quoting 139/205 at 13:55
+r3     last fill   -   total         -   1312.2 | fills 0 0 | $ 0.0 0.8 | cash 358 open 955 promises 187.75 unbooked 0.8163 quoting 80/120 at 13:55
+r4     last fill   -   total         -   1072.4 | fills 0 0 | $ 0.0 0.4 | cash 305 open 767 promises 89.19 unbooked 0.234 quoting 68/100 at 13:55
+r5     last fill   -   total         -   1129.1 | fills 0 0 | $ 0.0 0.6 | cash 319 open 810 promises 173.79 unbooked 0.7175 quoting 71/111 at 13:55
+r6     last fill 13:57 total         -   1142.9 | fills 0 4 | $ 0.0 0.9 | cash 302 open 841 promises 214.08 unbooked 0.9001 quoting 96/170 at 13:55
+r8     last fill 13:53 total         -   1113.7 | fills 0 2 | $ 0.0 0.4 | cash 317 open 797 promises 65.06 unbooked 0.5812 quoting 108/149 at 13:55
+r11    last fill 13:52 total         -   1089.3 | fills 0 7 | $ 0.0 1.5 | cash 307 open 783 promises 290.58 unbooked 1.3844 quoting 164/229 at 13:55
+r13    last fill   -   total         -   1383.2 | fills 0 0 | $ 0.0 0.8 | cash 307 open 1077 promises 196.81 unbooked 0.7878 quoting 152/218 at 13:55
+r14    last fill 13:56 total         -   1227.6 | fills 0 3 | $ 0.0 1.1 | cash 338 open 890 promises 279.28 unbooked 1.5375 quoting 76/101 at 13:55
+r15    last fill 13:50 total         -   1268.8 | fills 0 3 | $ 0.0 1.4 | cash 310 open 959 promises 290.58 unbooked 1.4749 quoting 185/252 at 13:55
+r17    last fill 13:48 total         -   1182.8 | fills 0 1 | $ 0.0 0.9 | cash 317 open 866 promises 137.0 unbooked 0.6482 quoting 158/226 at 13:55
+r18    last fill 13:56 total         -   1308.2 | fills 0 2 | $ 0.0 0.9 | cash 391 open 917 promises 229.9 unbooked 0.9131 quoting 135/216 at 13:55
+r19    last fill   -   total         -   1110.0 | fills 0 0 | $ 0.0 0.7 | cash 314 open 796 promises 189.39 unbooked 0.7424 quoting 117/165 at 13:55
+r20    last fill   -   total         -    384.7 | fills 0 0 | $ 0.0 0.4 | cash 109 open 276 promises 134.37 unbooked 0.4148 quoting 52/78 at 13:55
+r21    last fill   -   total         -   1053.7 | fills 0 0 | $ 0.0 1.0 | cash 309 open 745 promises 233.05 unbooked 0.9486 quoting 135/172 at 13:55
+
+SLOW: last row 13:57, 230 MB, rows {'bot_run': 8, 'marks': 2, 'open_value': 18, 'fill': 3, 'settlement': 10, 'later': 3, 'gap': 77}
+hour from (NY)          12:00    13:00
+fills, all bots             0        3
+v4b    last fill   -   total         -   1558.2 | fills 0 0 | cash 1558 open 0
+v5h    last fill   -   total         -   1145.7 | fills 0 0 | cash 1146 open 0
+v8l    last fill   -   total         -   1079.7 | fills 0 0 | cash 1080 open 0
+v8w    last fill   -   total         -   2155.6 | fills 0 0 | cash 2156 open 0
+v12b   last fill   -   total         -   1375.8 | fills 0 0 | cash 1376 open 0
+v14    last fill   -   total         -   1181.4 | fills 0 0 | cash 1181 open 0
+v36    last fill 13:52 total         -    950.8 | fills 0 1 | cash 925 open 25
+v38    last fill 13:52 total         -   1136.5 | fills 0 2 | cash 1109 open 27
+v39    last fill   -   total         -     20.0 | fills 0 0 | cash 20 open 0
+
+FAR: last row 13:55, 49 MB, rows {'bot_run': 1, 'marks': 2, 'open_value': 2, 'settlement': 7, 'fill': 1, 'later': 1}
+hour from (NY)          12:00    13:00
+fills, all bots             0        1
+v26    last fill 13:54 total         -   1356.3 | fills 0 1 | cash 1238 open 119
+
+TWEETS: last row 13:52, 10 MB, rows {'bot_run': 11, 'marks': 2, 'open_value': 22, 'settlement': 28}
+hour from (NY)          12:00    13:00
+fills, all bots             0        0
+t1     last fill   -   total         -    632.9 | fills 0 0 | cash 305 open 328
+t2     last fill   -   total         -    869.3 | fills 0 0 | cash 738 open 132
+t3     last fill   -   total         -    868.9 | fills 0 0 | cash 541 open 328
+t4     last fill   -   total         -    688.1 | fills 0 0 | cash 440 open 248
+t5     last fill   -   total         -    382.4 | fills 0 0 | cash 123 open 259
+t6     last fill   -   total         -   1117.7 | fills 0 0 | cash 783 open 335
+t7     last fill   -   total         -   1167.5 | fills 0 0 | cash 864 open 303
+t8     last fill   -   total         -   1044.0 | fills 0 0 | cash 831 open 213
+t9     last fill   -   total         -    955.2 | fills 0 0 | cash 733 open 222
+t10    last fill   -   total         -   1072.0 | fills 0 0 | cash 991 open 81
+t11    last fill   -   total         -    997.6 | fills 0 0 | cash 309 open 689
+
+LOGS since 12:00
+rewards: last line 2027-01-01 19:54:33 | 6x WARNING results of # assets: HTTP Error #: Internal Server Error (last 01-01 11:59) | 3x WARNING TimeoutError: The read operation timed out; next look in # s (last 12-29 20:08) | 3x all last): (last back (most ) | 1x WARNING URLError: <urlopen error [Errno #] Network is unreachable>; next look in #  (last 12-25 12:01) | 1x WARNING URLError: <urlopen error _ssl#c:#: The handshake operation timed out>; next  (last 12-25 13:41) | 1x WARNING HTTPError: HTTP Error #: Too Many Requests; next look in # s (last 12-28 13:13)
+slow: last line 2027-01-01 19:43:48 | 40x WARNING futures ended: sent # (internal error) keepalive ping timeout; no close fra (last 12-31 15:40) | 21x WARNING connection # ended: no close frame received or sent (last 12-31 08:58) | 19x WARNING prices ended: sent # (internal error) keepalive ping timeout; no close fram (last 01-01 00:22) | 16x WARNING TimeoutError: The read operation timed out; next look in # s (last 12-22 09:23) | 13x WARNING futures ended: no close frame received or sent (last 12-31 15:30) | 4x WARNING futures ended: timed out during opening handshake (last 12-29 20:08)
+far: last line 2027-01-01 19:43:23 | 37x WARNING futures ended: sent # (internal error) keepalive ping timeout; no close fra (last 01-01 00:22) | 20x WARNING prices ended: sent # (internal error) keepalive ping timeout; no close fram (last 01-01 00:22) | 17x WARNING co
+===== errors since then
+paper: 0 warnings, 0 restarts
+slow: 0 warnings, 0 restarts
+far: 0 warnings, 0 restarts
+rewards: 0 warnings, 0 restarts
+temps: 0 warnings, 0 restarts
+experts: 0 warnings, 0 restarts
+dashboard: 0 warnings, 0 restarts
+data/experts-record.log:8
+data/rewards.log:3
+

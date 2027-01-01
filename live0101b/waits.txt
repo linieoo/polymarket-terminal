@@ -1,0 +1,6 @@
+2027-01-01 12:05:50,714 INFO Polymarket: not known yet, the bots wait
+2027-01-01 12:05:51,215 INFO Polymarket: trading has just begun again, the bots wait
+2027-01-01 12:06:21,432 INFO Polymarket: open
+2027-01-01 19:41:25,525 INFO Polymarket: not known yet, the bots wait
+2027-01-01 19:41:31,498 INFO Polymarket: trading has just begun again, the bots wait
+2027-01-01 19:42:00,485 INFO Polymarket: open

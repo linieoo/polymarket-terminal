@@ -1,0 +1,165 @@
+23 Dec 16:00 to 01 Jan 13:52 New York, 1005 buys and sales, 400 settled
+
+== Trump Dec18-Dec25, ended 25 Dec 12:00: 80-99, 93 posts at our last look 0.1 h before
+   the range it ended in: 36h: 88 posts, ours 36% (middle 100-119), market 31% (100-119)
+                          24h: 89 posts, ours 49% (middle 100-119), market 41% (100-119)
+                          18h: 89 posts, ours 75% (middle 80-99), market 66% (80-99)
+                          12h: 90 posts, ours 87% (middle 80-99), market 82% (80-99)
+                          6h: 90 posts, ours 89% (middle 80-99), market 81% (80-99)
+                          3h: 91 posts, ours 96% (middle 80-99), market 93% (80-99)
+                          1h: 93 posts, ours 98% (middle 80-99), market 96% (80-99)
+   forecast, 36 h to 1 h before the end: log score ours -0.471, market -0.567 (nearer to 0 is better, 198 looks)
+   t6      +9.6 of $49 | fewer +29.6 (2 buys, $29), near -20.0 (1 buys, $20)
+   t7     +21.7 of $49 | fewer +29.6 (2 buys, $29), near -7.9 (1 buys, $20, -7.9 by selling)
+   t8     +10.5 of $27 | fewer +7.3 (1 buys, $20), near +3.2 (1 buys, $7)
+
+== Musk Dec18-Dec25, ended 25 Dec 12:00: 380-399, 396 posts at our last look 0.1 h before
+   the range it ended in: 36h: 321 posts, ours 26% (middle 380-399), market 31% (380-399)
+                          24h: 348 posts, ours 33% (middle 380-399), market 38% (380-399)
+                          18h: 367 posts, ours 39% (middle 400-419), market 43% (400-419)
+                          12h: 385 posts, ours 30% (middle 400-419), market 30% (400-419)
+                          6h: 389 posts, ours 63% (middle 380-399), market 56% (380-399)
+                          3h: 389 posts, ours 73% (middle 380-399), market 64% (380-399)
+                          1h: 393 posts, ours 81% (middle 380-399), market 61% (380-399)
+   forecast, 36 h to 1 h before the end: log score ours -0.993, market -0.917 (nearer to 0 is better, 198 looks)
+   t1     -57.8 of $145 | fewer -12.6 (1 buys, $13), more -66.5 (5 buys, $92), near +21.4 (2 buys, $40)
+   t2      -5.5 of $92 | more -25.2 (4 buys, $52), near +19.8 (2 buys, $40)
+   t3     -27.5 of $145 | fewer -12.6 (1 buys, $13), more -36.2 (5 buys, $92, -9.7 by selling), near +21.4 (2 buys, $40)
+   t4     -65.6 of $66 | fewer -20.4 (2 buys, $20), more -45.2 (4 buys, $45)
+   t5     -68.1 of $142 | fewer +0.1 (3 buys, $30), more -58.9 (8 buys, $72), near -9.3 (4 buys, $40)
+   t9     -31.1 of $81 | fewer -21.6 (2 buys, $22), more -39.4 (4 buys, $39), near +29.9 (1 buys, $20)
+   t11    -53.5 of $78 | fewer -18.3 (3 buys, $18), more -50.2 (9 buys, $50), near +15.0 (1 buys, $10)
+
+== Musk Dec24-Dec26, ended 26 Dec 12:00: range unknown, 100 posts at our last look 0.1 h before
+   t1     -64.7 of $122 | fewer -20.8 (3 buys, $50), more -23.9 (4 buys, $52), near -20.0 (1 buys, $20)
+   t2     -23.5 of $80 | fewer +9.3 (1 buys, $20), more -12.8 (3 buys, $40), near -20.0 (1 buys, $20)
+   t3     -69.7 of $122 | fewer -25.8 (3 buys, $50, +4.3 by selling), more -23.9 (4 buys, $52), near -20.0 (1 buys, $20)
+   t4     -72.3 of $72 | fewer -30.3 (2 buys, $30), more -42.0 (4 buys, $42)
+   t5    -111.3 of $154 | fewer -15.3 (3 buys, $30), more -55.9 (10 buys, $84), near -40.0 (4 buys, $40)
+   t9     -91.9 of $92 | fewer -30.3 (2 buys, $30), more -41.6 (4 buys, $42), near -20.0 (1 buys, $20)
+   t11   -118.7 of $119 | fewer -20.1 (3 buys, $20), more -78.6 (13 buys, $79), near -20.0 (2 buys, $20)
+
+== Musk Dec26-Dec28, ended 28 Dec 12:00: 65-89, 66 posts at our last look 0.1 h before
+   the range it ended in: 36h: 25 posts, ours 29% (middle 90-114), market 38% (90-114)
+                          24h: 31 posts, ours 42% (middle 65-89), market 47% (65-89)
+                          18h: 36 posts, ours 41% (middle 65-89), market 44% (65-89)
+                          12h: 45 posts, ours 40% (middle 40-64), market 38% (40-64)
+                          6h: 50 posts, ours 20% (middle 40-64), market 16% (40-64)
+                          3h: 59 posts, ours 42% (middle 40-64), market 57% (65-89)
+                          1h: 59 posts, ours 19% (middle 40-64), market 21% (40-64)
+   forecast, 36 h to 1 h before the end: log score ours -1.032, market -0.922 (nearer to 0 is better, 197 looks)
+   t1     -40.0 of $151 | fewer -20.0 (1 buys, $20), more -28.5 (7 buys, $111), near +8.5 (1 buys, $20)
+   t2      +7.4 of $144 | fewer -20.0 (1 buys, $20), more -4.7 (5 buys, $84), near +32.1 (2 buys, $40)
+   t3      +3.3 of $151 | fewer +62.0 (1 buys, $20, +62.0 by selling), more -63.4 (7 buys, $111, -12.0 by selling), near +4.8 (1 buys, $20, +4.8 by selling)
+   t4     -12.3 of $99 | fewer -16.1 (1 buys, $16), more +3.9 (6 buys, $82)
+   t5     -97.7 of $198 | fewer -20.0 (2 buys, $20), more -96.2 (18 buys, $138), near +18.4 (4 buys, $40)
+   t9     +54.9 of $139 | fewer +91.4 (1 buys, $16, +91.4 by selling), more -54.3 (6 buys, $82, +8.1 by selling), near +17.9 (2 buys, $40, +17.9 by selling)
+   t11    +27.9 of $125 | fewer +87.6 (2 buys, $20, +87.6 by selling), more -68.6 (15 buys, $85, +3.8 by selling), near +9.0 (2 buys, $20, +9.0 by selling)
+
+== Trump Dec22-Dec29, ended 29 Dec 12:00: 60-79, 79 posts at our last look 0.0 h before
+   the range it ended in: 36h: 56 posts, ours 73% (middle 60-79), market 67% (60-79)
+                          24h: 72 posts, ours 39% (middle 80-99), market 35% (80-99)
+                          18h: 74 posts, ours 51% (middle 60-79), market 36% (80-99)
+                          12h: 75 posts, ours 66% (middle 60-79), market 56% (60-79)
+                          6h: 75 posts, ours 71% (middle 60-79), market 76% (60-79)
+                          3h: 77 posts, ours 81% (middle 60-79), market 81% (60-79)
+                          1h: 79 posts, ours 84% (middle 60-79), market 68% (60-79)
+   forecast, 36 h to 1 h before the end: log score ours -0.637, market -0.776 (nearer to 0 is better, 198 looks)
+   t6     +99.2 of $100 | fewer +106.4 (4 buys, $60), near -7.3 (2 buys, $40)
+   t7    +121.0 of $100 | fewer +106.4 (4 buys, $60), near +14.5 (2 buys, $40, +1.8 by selling)
+   t8     +31.2 of $48 | fewer -3.2 (2 buys, $8), near +34.5 (2 buys, $40)
+   t10    +43.7 of $45 | fewer +43.7 (3 buys, $45)
+
+== Musk Dec22-Dec29, ended 29 Dec 12:00: 340-359, 354 posts at our last look 0.0 h before
+   the range it ended in: 36h: 290 posts, ours 28% (middle 340-359), market 32% (340-359)
+                          24h: 311 posts, ours 36% (middle 340-359), market 42% (340-359)
+                          18h: 312 posts, ours 36% (middle 340-359), market 41% (340-359)
+                          12h: 337 posts, ours 57% (middle 340-359), market 52% (340-359)
+                          6h: 342 posts, ours 84% (middle 340-359), market 80% (340-359)
+                          3h: 346 posts, ours 84% (middle 340-359), market 82% (340-359)
+                          1h: 351 posts, ours 89% (middle 340-359), market 87% (340-359)
+   forecast, 36 h to 1 h before the end: log score ours -0.777, market -0.712 (nearer to 0 is better, 198 looks)
+   t1     -95.4 of $238 | fewer -0.5 (2 buys, $24), more -106.3 (12 buys, $174), near +11.4 (2 buys, $40)
+   t2     -33.9 of $180 | fewer +4.1 (1 buys, $20), more -50.2 (10 buys, $120), near +12.3 (2 buys, $40)
+   t3      +1.1 of $238 | fewer +35.4 (2 buys, $24, +35.4 by selling), more -44.0 (12 buys, $174, +24.1 by selling), near +9.8 (2 buys, $40, +1.3 by selling)
+   t4    -130.2 of $130 | fewer -9.0 (2 buys, $9), more -121.2 (12 buys, $121)
+   t5    -155.2 of $365 | fewer +3.3 (4 buys, $34), more -171.5 (35 buys, $271), near +13.0 (6 buys, $60)
+   t9     -40.3 of $132 | fewer +26.7 (2 buys, $9, +29.1 by selling), more -67.0 (12 buys, $123, +37.4 by selling)
+   t11   -133.3 of $234 | fewer +44.3 (6 buys, $26, +59.2 by selling), more -177.5 (42 buys, $208, +20.6 by selling)
+
+== Musk Dec28-Dec30, ended 30 Dec 12:00: range unknown, 63 posts at our last look 0.1 h before
+   t1     -54.1 of $83 | fewer -6.4 (1 buys, $6), more -56.6 (5 buys, $57), near +8.9 (1 buys, $20)
+   t2     -35.9 of $65 | fewer -18.2 (1 buys, $18), more -26.6 (3 buys, $27), near +8.9 (1 buys, $20)
+   t3     -54.1 of $83 | fewer -6.4 (1 buys, $6), more -56.6 (5 buys, $57), near +8.9 (1 buys, $20)
+   t4     -45.8 of $46 | fewer -3.4 (2 buys, $3), more -42.4 (5 buys, $42)
+   t5    -112.4 of $161 | fewer -31.3 (5 buys, $46), more -81.3 (10 buys, $81), near +0.3 (4 buys, $33)
+   t9     -49.9 of $50 | fewer -3.4 (2 buys, $3), more -42.4 (5 buys, $42), near -4.0 (1 buys, $4)
+   t11    -88.8 of $89 | fewer -17.5 (5 buys, $17), more -67.3 (10 buys, $67), near -4.0 (1 buys, $4)
+
+== Trump Dec25-Jan1, ended 01 Jan 12:00: range unknown, 58 posts at our last look 2.5 h before
+   t6      -4.6 of $129 | fewer -4.6 (4 buys, $65), more +0.0 (3 buys, $45), near +0.0 (1 buys, $20)
+   t7     +11.3 of $129 | fewer +20.1 (4 buys, $65, +24.7 by selling), more -8.8 (3 buys, $45, -8.8 by selling), near +0.0 (1 buys, $20)
+   t8      -7.6 of $48 | fewer -7.6 (2 buys, $8), more +0.0 (1 buys, $20), near +0.0 (1 buys, $20)
+   t10    +21.5 of $49 | fewer +21.5 (2 buys, $26, +27.5 by selling), more +0.0 (2 buys, $23)
+
+== Musk Dec25-Jan1, ended 01 Jan 12:00: range unknown, 320 posts at our last look 2.5 h before
+   t1     -40.8 of $259 | fewer -18.6 (3 buys, $39), more -22.2 (15 buys, $201), near +0.0 (1 buys, $20)
+   t2     -29.2 of $217 | fewer -37.6 (2 buys, $38), more +22.8 (6 buys, $119), near -14.4 (3 buys, $60)
+   t3     +30.0 of $259 | fewer +20.0 (3 buys, $39, +35.2 by selling), more +10.0 (15 buys, $201, +22.3 by selling), near +0.0 (1 buys, $20)
+   t4     -63.0 of $119 | fewer -12.9 (3 buys, $13), more -50.1 (16 buys, $106)
+   t5     -38.1 of $368 | fewer -33.4 (7 buys, $63), more -1.8 (29 buys, $234), near -2.8 (7 buys, $70)
+   t9     +45.5 of $119 | fewer +41.0 (3 buys, $13, +42.2 by selling), more +4.5 (16 buys, $106, +34.6 by selling)
+   t11    +23.9 of $311 | fewer +56.7 (10 buys, $65, +100.9 by selling), more -32.7 (55 buys, $246, +17.3 by selling)
+
+== Musk Dec31-Jan2, ended 02 Jan 12:00: range unknown, 131 posts at our last look 22.1 h before
+   t1     -15.9 of $138 | fewer -34.1 (5 buys, $94), more +0.0 (1 buys, $4), near +18.2 (2 buys, $40)
+   t2     +18.2 of $100 | fewer -0.0 (3 buys, $60, -0.0 by selling), near +18.2 (2 buys, $40)
+   t3     -15.9 of $138 | fewer -34.1 (5 buys, $94), more +0.0 (1 buys, $4), near +18.2 (2 buys, $40)
+   t4     -36.8 of $65 | fewer -36.8 (4 buys, $57), more +0.0 (2 buys, $8)
+   t5     -20.9 of $96 | fewer -30.0 (8 buys, $76), more +4.9 (1 buys, $10), near +4.2 (1 buys, $10)
+   t9     -21.9 of $65 | fewer -36.8 (4 buys, $57), more +14.9 (2 buys, $8, +14.9 by selling)
+   t11    +10.1 of $65 | fewer -32.5 (5 buys, $43), more +42.6 (5 buys, $22, +42.6 by selling)
+
+== Musk Dec29-Jan5, ended 05 Jan 12:00: range unknown, 202 posts at our last look 94.1 h before
+   t1      +0.0 of $102 | fewer +0.0 (4 buys, $42), more +0.0 (2 buys, $40), near +0.0 (1 buys, $20)
+   t2      +0.0 of $40 | near +0.0 (2 buys, $40)
+   t3      +0.0 of $102 | fewer +0.0 (4 buys, $42), more +0.0 (2 buys, $40), near +0.0 (1 buys, $20)
+   t4      -1.4 of $38 | fewer -1.4 (6 buys, $15), more +0.0 (6 buys, $24)
+   t5      +0.0 of $69 | fewer +0.0 (5 buys, $32), more +0.0 (2 buys, $17), near +0.0 (2 buys, $20)
+   t9      -1.4 of $38 | fewer -1.4 (6 buys, $15), more +0.0 (6 buys, $24)
+   t11     -2.0 of $132 | fewer -2.0 (16 buys, $54), more +0.0 (19 buys, $78)
+
+== all markets that are over, by direction
+   t1    -368.8 of $1238 | fewer -113.1 (20 buys, $288), more -304.1 (51 buys, $730), near +48.4 (11 buys, $220)
+   t2    -102.3 of $918 | fewer -62.3 (9 buys, $176), more -96.7 (31 buys, $443), near +56.8 (15 buys, $300)
+   t3    -132.7 of $1238 | fewer +38.3 (20 buys, $288), more -214.2 (51 buys, $730), near +43.1 (11 buys, $220)
+   t4    -427.4 of $635 | fewer -130.3 (22 buys, $163), more -297.1 (55 buys, $471)
+   t5    -603.6 of $1551 | fewer -126.7 (37 buys, $331), more -460.8 (113 buys, $907), near -16.1 (32 buys, $313)
+   t6    +104.1 of $279 | fewer +131.4 (10 buys, $154), more +0.0 (3 buys, $45), near -27.3 (4 buys, $80)
+   t7    +154.0 of $279 | fewer +156.1 (10 buys, $154), more -8.8 (3 buys, $45), near +6.7 (4 buys, $80)
+   t8     +34.1 of $123 | fewer -3.5 (5 buys, $37), more +0.0 (1 buys, $20), near +37.6 (4 buys, $67)
+   t9    -136.0 of $715 | fewer +65.6 (22 buys, $165), more -225.4 (55 buys, $466), near +23.8 (5 buys, $84)
+   t10    +65.2 of $94 | fewer +65.2 (5 buys, $71), more +0.0 (2 buys, $23)
+   t11   -334.3 of $1153 | fewer +98.1 (50 buys, $263), more -432.3 (168 buys, $835), near -0.1 (6 buys, $54)
+
+== every bot now: made on finished bets (markets that are over | sold earlier in open ones), open bets at the middle
+   t1    -368.8 |   +0.0 | open: paid  100.0, worth  108.4 (fewer +1, more +7, near +0) | total  -360.3
+   t2    -102.3 |   +0.0 | open: paid   60.0, worth   52.9 (fewer -8, more +1, near +0) | total  -109.3
+   t3    -132.7 |   +0.0 | open: paid  100.0, worth  108.4 (fewer +1, more +7, near +0) | total  -124.3
+   t4    -427.4 |   +0.0 | open: paid   11.0, worth   12.5 (fewer -0, more +2) | total  -425.9
+   t5    -603.6 |   +0.0 | open: paid   59.8, worth   67.3 (fewer +0, more +7, near +0) | total  -596.1
+   t6    +104.1 |   +0.0 | open: paid  196.6, worth  220.9 (fewer +21, more +1, near +2) | total  +128.4
+   t7    +154.0 |   +0.0 | open: paid  196.6, worth  220.9 (fewer +21, more +1, near +2) | total  +178.2
+   t8     +34.1 |   +0.0 | open: paid  162.5, worth  181.9 (fewer +16, more +1, near +3) | total   +53.5
+   t9    -136.0 |   +0.0 | open: paid   11.0, worth   12.5 (fewer -0, more +2) | total  -134.5
+   t10    +65.2 |   +0.0 | open: paid   44.3, worth   58.3 (fewer +14) | total   +79.1
+   t11   -334.3 |   +0.0 | open: paid   11.8, worth   13.1 (fewer -0, more +2) | total  -332.9
+
+== markets that are open, chance ours/market in % {'elon': {'a_day': 53.7, 'age_s': 99}, 'trump': {'a_day': 10.1, 'age_s': 118}}
+   Musk Jan2027, 56 posts, 730 h left, middle ours 1400+, market 1400+: 880-919:0/4 920-959:0/4 1200-1239:2/3 1240-1279:2/3 1320-1359:3/5 1360-1399:3/4 1400+:82/55
+   Trump Dec29-Jan5, 22 posts, 94 h left, middle ours 40-59, market 60-79: 20-39:12/8 40-59:39/31 60-79:30/30 80-99:13/16 100-119:5/7
+   Musk Dec29-Jan5, 202 posts, 94 h left, middle ours 400-419, market 400-419: 320-339:6/6 340-359:9/10 360-379:11/15 380-399:13/15 400-419:13/14 420-439:11/12 440-459:10/9 460-479:7/7 480-499:6/4 500-519:4/2
+   Musk Dec31-Jan2, 131 posts, 22 h left, middle ours 165-189, market 165-189: 140-164:28/19 165-189:41/38 190-214:21/26 215-239:7/13 240+:2/3
+   Trump Jan1-Jan8, 1 posts, 166 h left, middle ours 60-79, market 80-99: 20-39:14/6 40-59:24/18 60-79:23/23 80-99:17/21 100-119:10/13 120-139:5/5 140-159:3/3 200+:0/4
+   Musk Jan1-Jan8, 6 posts, 166 h left, middle ours 360-379, market 340-359: 240-259:4/4 260-279:5/6 280-299:6/8 300-319:7/10 320-339:8/10 340-359:8/10 360-379:8/11 380-399:8/8 400-419:7/7 420-439:7/5 440-459:6/4 460-479:5/3 480-499:4/2 500-519:3/2 580+:4/2
+   Musk Jan2-Jan4, 0 posts, 70 h left, middle ours 90-114, market 90-114: 40-64:10/11 65-89:22/25 90-114:25/27 115-139:20/18 140-164:12/9 165-189:6/5

@@ -1,0 +1,5 @@
+20270101-110550 01 Jan 06:06 to 01 Jan 09:30 New York, 26 bots
+  first 30 min: 180 pieces of 10 s, pause over 750 ms in 0 (0.00%), over 250 ms in 3.9% | first 35 s of a window: usual 68 ms, one in ten over 158, longest 300, over 750 0 of 23 | later: over 750 0 of 157 | wait for our own program, 9 of 10 trades under 14 ms, later 10
+  the rest: 1045 pieces of 10 s, pause over 750 ms in 0 (0.00%), over 250 ms in 4.6% | first 35 s of a window: usual 75 ms, one in ten over 206, longest 292, over 750 0 of 120 | later: over 750 0 of 925 | wait for our own program, 9 of 10 trades under 13 ms, later 11
+20270101-184121 01 Jan 13:41 to 01 Jan 13:57 New York, 26 bots
+  first 30 min: 97 pieces of 10 s, pause over 750 ms in 5 (5.15%), over 250 ms in 29.9% | first 35 s of a window: usual 126 ms, one in ten over 199, longest 199, over 750 0 of 10 | later: over 750 5 of 87 | wait for our own program, 9 of 10 trades under 11 ms, later 62
