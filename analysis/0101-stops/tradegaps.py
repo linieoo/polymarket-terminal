@@ -21,7 +21,7 @@ for h in pick:
             ns += int(l[1:l.index(b",", 1)]); k += 1
             if msg and ns - msg > 2e9: calm[round((ns - msg) / 1e9)] += 1
             msg = ns
-            if b'"last_trade_price"' in l:
+            if b'"event_type":"last_trade_price"' in l:
                 if last: gaps[int((ns - last) / 1e9)] += 1
                 last = ns
     out[h] = k; print(h, k, "messages", round(time.time() - t0), "s", flush=True)
