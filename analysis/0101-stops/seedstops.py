@@ -24,5 +24,8 @@ if __name__ == "__main__":
     out = Path(sys.argv[1])
     if out.exists(): sys.exit(f"{out} exists already: nothing done")
     with ProcessPoolExecutor(2) as ex: got = list(ex.map(stops, HOURS))
-    rows = sorted([[a, b, HOURS[h]] for h, xs in got for a, b in xs] + KNOWN)
+    rows = []
+    for a, b, name in sorted([[a, b, HOURS[h]] for h, xs in got for a, b in xs if a != 1797609002350] + KNOWN):  # (18 Dec 15:50: no message at all, our line)
+        if rows and a == rows[-1][1]: rows[-1][1] = b  # one trade at the restart, then two minutes for resting orders only: one stop
+        else: rows.append([a, b, name])
     out.write_text(json.dumps({"ts": 0, "why": "exchange_unknown", "notices": [], "stops": rows})); print(out.read_text())
