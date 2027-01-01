@@ -1,0 +1,78 @@
+== 1. minutes of the recorder (UTC)
+606 minutes; usual minute: [37965.0, 594.0, 35646.0, 526.0] frames, books, changes, trades; lag 11.0
+   01 04:29:48 frames 373 books 0 changes 319 trades 0 resyncs 0 lag 13
+   01 04:30:48 frames 175 books 8 changes 150 trades 0 resyncs 0 lag 13
+   01 04:31:48 frames 52 books 0 changes 30 trades 0 resyncs 0 lag 13
+   01 04:32:48 frames 33 books 0 changes 27 trades 0 resyncs 0 lag 13
+   01 04:33:48 frames 25 books 0 changes 19 trades 0 resyncs 0 lag 14
+   01 04:34:48 frames 68 books 0 changes 60 trades 0 resyncs 0 lag 13
+   01 04:35:48 frames 46 books 4 changes 32 trades 0 resyncs 0 lag 14
+   01 04:36:48 frames 27 books 0 changes 13 trades 0 resyncs 0 lag 14
+   01 04:37:48 frames 42 books 0 changes 36 trades 0 resyncs 0 lag 13
+   01 04:38:48 frames 11297 books 0 changes 10779 trades 0 resyncs 0 lag 12
+   01 04:39:48 frames 19979 books 0 changes 19969 trades 0 resyncs 0 lag 12
+   01 04:40:48 frames 18819 books 4 changes 18803 trades 0 resyncs 0 lag 13
+   01 04:41:48 frames 18664 books 0 changes 18650 trades 0 resyncs 0 lag 13
+   01 04:42:48 frames 20023 books 0 changes 20017 trades 0 resyncs 0 lag 13
+14 odd minutes; recorder's own warnings:
+== 2. other logs
+  far.log              1x 31 23:22:04 .. 31 23:22:04 | WARNING futures ended: sent # (internal error) keepalive ping timeout; no close frame received
+  far.log              1x 31 23:22:24 .. 31 23:22:24 | WARNING prices ended: sent # (internal error) keepalive ping timeout; no close frame received
+  kalshi.log           4x 31 23:21:24 .. 01 07:01:25 | WARNING TimeoutError: The read operation timed out; next look in # s
+  paper.log            6x 01 01:59:02 .. 01 03:12:46 | WARNING lag | cause exchange | {"ts": #, "frames": #, "backlog": #, "own_ms": [#.#, #.#, #.#], "feed_ms": [#.#, #.#, #.#], "stall_
+  paper.log            1x 01 02:49:53 .. 01 02:49:53 | WARNING lag | cause paper process | {"ts": #, "frames": #, "backlog": #, "own_ms": [#.#, #.#, #.#], "feed_ms": [#.#, #.#, #.#], "s
+  rewards.log          1x 01 00:04:53 .. 01 00:04:53 | ERROR next look in # s
+  rewards.log          1x 01 00:04:53 .. 01 00:04:53 | ValueError: invalid chunk size
+  side.log            58x 31 23:16:54 .. 01 09:14:27 | WARNING gamma events {} page #: HTTP Error #: Unknown
+  slow.log             1x 31 23:22:13 .. 31 23:22:13 | WARNING prices ended: sent # (internal error) keepalive ping timeout; no close frame received
+  temps.log            2x 31 23:29:54 .. 01 05:27:54 | WARNING gfs: HTTPError HTTP Error #: Bad Request
+  temps.log            2x 31 23:46:09 .. 01 06:08:09 | WARNING TimeoutError: The read operation timed out; next look in # s
+  temps.log            1x 01 05:09:54 .. 01 05:09:54 | WARNING icon: no errors of the run of # Dec # UTC: run # of icon_seamless is empty
+  temps.log            1x 01 06:57:54 .. 01 06:57:54 | WARNING icon: ValueError run # of icon_seamless is empty
+== 3. lag catcher
+   {"type": "spike", "start": 1798768732776, "end": 1798768742776, "own_p90_ms": 107.5, "feed_p90_ms": 1532.4, "stall_ms": 364.5, "top": [{"pid": 786861, "name": "polysim-paper", "cpu": 0.72, "cmd": "/root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-paper --price-r"}, {"pid": 75570, "name": "polysim-record", "cpu": 0
+   {"type": "spike", "start": 1798768753161, "end": 1798768763161, "own_p90_ms": 133.7, "feed_p90_ms": 1211.6, "stall_ms": 490.1, "top": [{"pid": 786861, "name": "polysim-paper", "cpu": 0.59, "cmd": "/root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-paper --price-r"}, {"pid": 75570, "name": "polysim-record", "cpu": 0
+   {"type": "spike", "start": 1798769284658, "end": 1798769304685, "own_p90_ms": 130.1, "feed_p90_ms": 1709.8, "stall_ms": 484.2, "top": [{"pid": 786861, "name": "polysim-paper", "cpu": 0.68, "cmd": "/root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-paper --price-r"}, {"pid": 75570, "name": "polysim-record", "cpu": 0
+   {"type": "spike", "start": 1798770398105, "end": 1798770408105, "own_p90_ms": 137.6, "feed_p90_ms": 1660.2, "stall_ms": 522.9, "top": [{"pid": 786861, "name": "polysim-paper", "cpu": 0.61, "cmd": "/root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-paper --price-r"}, {"pid": 75570, "name": "polysim-record", "cpu": 0
+   {"type": "spike", "start": 1798771783211, "end": 1798771793211, "own_p90_ms": 327.1, "feed_p90_ms": 1210.4, "stall_ms": 1153.3, "top": [{"pid": 786861, "name": "polysim-paper", "cpu": 0.51, "cmd": "/root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-paper --price-r"}, {"pid": 786905, "name": "polysim-rewards", "cpu"
+   {"type": "spike", "start": 1798773156855, "end": 1798773166855, "own_p90_ms": 95.1, "feed_p90_ms": 1143.3, "stall_ms": 431.6, "top": [{"pid": 786861, "name": "polysim-paper", "cpu": 0.48, "cmd": "/root/polysim-venv/bin/python3.12 /root/polysim-venv/bin/polysim-paper --price-r"}, {"pid": 797551, "name": "polysim-pack", "cpu": 0.3
+   rows without a frame: ['01 04:31:59', '01 04:32:19', '01 04:33:19', '01 04:33:29', '01 04:35:19', '01 04:35:50', '01 04:36:00', '01 04:36:30', '01 04:37:20', '01 04:37:30']
+== groups of odd minutes: [('01 04:28:48', '01 04:42:48', 14)]
+   taken: 01 04:28:48 to 01 04:42:48
+== 4. the recording
+   789252 frames, 26.0 MB
+   silent seconds in a row (no trade, change or book):
+      01 04:30:37 to 01 04:30:46 9 s
+      01 04:31:12 to 01 04:31:17 5 s
+      01 04:31:32 to 01 04:31:43 11 s
+      01 04:31:44 to 01 04:32:00 16 s
+      01 04:32:02 to 01 04:32:08 6 s
+      01 04:32:09 to 01 04:32:23 14 s
+      01 04:32:40 to 01 04:32:46 6 s
+      01 04:32:47 to 01 04:32:53 6 s
+      01 04:32:55 to 01 04:33:00 5 s
+      01 04:33:05 to 01 04:33:30 25 s
+      01 04:33:36 to 01 04:33:43 7 s
+      01 04:34:11 to 01 04:34:16 5 s
+      01 04:35:09 to 01 04:35:25 16 s
+      01 04:35:34 to 01 04:36:01 27 s
+      01 04:36:02 to 01 04:36:08 6 s
+      01 04:36:16 to 01 04:36:31 15 s
+      01 04:36:32 to 01 04:36:45 13 s
+      01 04:36:46 to 01 04:36:59 13 s
+      01 04:37:00 to 01 04:37:06 6 s
+      01 04:37:08 to 01 04:37:31 23 s
+      01 04:37:32 to 01 04:37:37 5 s
+      01 04:37:38 to 01 04:37:43 5 s
+== 5. the bots' records
+   fast 29620 rows 3.35 MB {'features': 17779, 'decision': 10218, 'final_calib': 360, 'k_calib': 360, 'window_end': 360, 'fill': 113, 'mark': 113, 'order_reply': 70, 'order_link': 70}
+   experts 40 rows 0.0 MB {'open_value': 40}
+   far 61 rows 0.02 MB {'fill': 23, 'later': 12, 'marks': 10, 'open_value': 10, 'settlement': 4, 'gap': 2}
+   kalshi 120 rows 0.0 MB {'open_value': 120}
+   rewards 466 rows 0.47 MB {'open_value': 150, 'quoting': 150, 'fill': 136, 'reward': 30}
+   rewards-first 0 rows 0.0 MB {}
+   slow 575 rows 0.04 MB {'gap': 420, 'open_value': 90, 'fill': 19, 'later': 19, 'settlement': 15, 'marks': 10, 'missed': 2}
+   temps 77 rows 0.0 MB {'open_value': 72, 'fill': 5}
+   tweets 131 rows 0.01 MB {'open_value': 110, 'fill': 11, 'marks': 10}
+   twins 97 rows 0.0 MB {'open_value': 90, 'fill': 7}
+DONE 87 s, 30.4 MB

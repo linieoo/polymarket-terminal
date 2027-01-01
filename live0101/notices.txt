@@ -1,0 +1,11 @@
+status.polymarket.com notice history, read 2027-01-01 09:21 UTC from the server (curl /history/1 and /)
+31 December 2026: no notices.
+1 January 2027, "We are having issue with Polygon" - Major outage, 27 minutes, Resolved
+  04:23 UTC Investigating: We are currently investigating this incident.
+  04:26 UTC Update: We are entering cancel-only mode.
+  04:37 UTC Identified: Polygon has acknowledged and has recovered. We have started recovering our executors. Entering post only mode
+  04:41 UTC Monitoring: Systems are healthy, we will be enabling trading in 1min
+  04:47 UTC Update: Trading is enabled now, we are monitoring the overall health of execution
+  04:50 UTC Resolved: This incident has been resolved.
+Earlier: 23 Dec 15:00-15:38 UTC and 21 Dec 15:00-15:11 UTC scheduled maintenance (trading paused, WebSocket may be unavailable).
+Main page now: all systems operational; Predictions Trading API (Nex) 99.93% uptime.
