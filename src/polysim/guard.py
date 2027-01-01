@@ -75,7 +75,9 @@ class Guard:
         elif ts - last >= QUIET_MS:
             self.again = ts
             if ts - last >= STOP_MS:
-                self.stops.append((last, ts))
+                # after a restart one trade slips through, then only resting orders count for two minutes: that is one stop
+                same = self.stops and last - self.stops[-1][1] < AGAIN_MS
+                self.stops.append((self.stops.pop()[0] if same else last, ts))
         self.traded = ts
 
     def cut(self, now: int) -> None:

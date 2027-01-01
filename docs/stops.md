@@ -9,8 +9,11 @@ Nobody can: the exchange refuses every order. This page says what such a stop lo
 
 | When (UTC) | How long nobody traded | What was said |
 | - | - | - |
-| 16, 17, 18, 21 December 2026, about 15:08 to 15:20; 19 December 11:21 | one or two minutes, twice less than one | planned work, 11 to 38 minutes announced; once only 9 minutes before |
+| 16 December 2026 15:17:01, 17 December 15:14:33, 18 December 15:13:54, 19 December 11:19:26, 21 December 15:06:22 | 2 min 44 s to 2 min 52 s each | planned work (17 to 21 December), 11 to 38 minutes announced; once only 9 minutes before |
 | 1 January 2027, 04:28:25 to 04:43:01 (31 December, 11:28 to 11:43 PM in New York) | 14 min 36 s | "We are having issue with Polygon" five minutes before trading stopped |
+
+The short ones are all alike: 44 to 52 seconds of standstill while the exchange restarts, one trade, then two minutes in which it
+[takes resting orders only](https://docs.polymarket.com/trading/matching-engine), so that nobody can trade.
 
 The last one in detail: orders refused ("cancel-only") from 04:28:25 on, hardly any message until 04:37:45, then books that
 move at half their usual rate while still nobody trades, then trading. So neither "messages come" nor "the books move" shows

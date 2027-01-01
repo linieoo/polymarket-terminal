@@ -41,6 +41,19 @@ def test_a_stop_shows_in_that_nobody_trades_and_the_start_afterwards_is_careful(
     assert g.why(back + AGAIN_MS) == "" and len(g.stops) == 1
 
 
+def test_one_trade_at_the_restart_does_not_make_two_stops_of_one():
+    """As from 16 to 21 December: 48 s without a trade, one that slips through, then two minutes for resting orders only."""
+    g = trading()
+    g.trade(T + 48_000)
+    assert g.why(T + 48_000) == "exchange_starting" and g.why(T + 70_000) == "exchange_stopped"
+    g.trade(T + 168_000)
+    assert g.stops == [(T, T + 168_000)] and g.why(T + 168_000) == "exchange_starting"
+    for ts in range(T + 169_000, T + 600_000, 1000):
+        g.trade(ts)
+    g.trade(T + 700_000)
+    assert len(g.stops) == 2  # a later one is another
+
+
 def test_our_own_lost_connection_is_no_stop():
     g = Guard()
     assert g.why(T) == "exchange_unknown"  # nothing heard yet
