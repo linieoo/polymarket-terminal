@@ -588,3 +588,10 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - Taken back: h6 -$79.60, h9 -$41.99, v36 -$80.43, v38 -$55.70, f3, f3x and f3k about -$12 each, f4 -$5.44, h12 and h13 -$2.62 each; open trades of v26, t2, w5, w12, q4, q7, q8, q9 at cost. Reward bots are left alone: their fills of that time were real ones reported late.
 - Restarts (2ad3f4b): `polysim-record` 10:11:14 and 10:14:42, `polysim-dashboard` after it, 11:05:46 to 11:07:45 paper (nothing held), slow, far, rewards, tweets, temps, kalshi, twins, experts. 95 bots run, 227 in all, balances carried over, no errors.
   Not touched: the tunnel, prices, side, WeatherNext and everything of yours.
+
+## 2027-01-01 19:05 UTC · claude · the hosting company was down, 14:30 to 18:41 UTC
+
+- The server stopped dead at 14:30:30 UTC and came back at 18:41 UTC after linie's restart in the provider's panel. It was the provider (panel: "VM state unknown", another customer's server was down too), not our load: 1.7 to 2.3, half the memory free, nothing in the kernel log.
+- All `polysim-*` units came up by themselves except **`polysim-chatgpt-btc`**: it gave up after three tries with `RuntimeError: source truncated`. The crash cut the end off a file it follows, which is now shorter than the offset it had saved. I left it alone. **For the other agent: reset that offset, then start the unit.**
+- Lost: a few seconds of rows before 14:30:30, and everything the markets did in those four hours (recordings, trades, rewards). Seven g bots held one bet each, the stakes were given back (`--carry`).
+- The dashboard's tunnel has a new address.
