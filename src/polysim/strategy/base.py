@@ -38,14 +38,16 @@ from dataclasses import dataclass, field, replace
 from itertools import islice
 from pathlib import Path
 
-from ..api import RequestRejectedError, UserInputError
+from ..api import BEFORE_SENDING, not_placed
 from ..events import BookSnapshot, LevelUpdate, MarketResolved, PriceTick, WindowInfo
+from ..guard import STILL_OPEN
 from ..windows import slug_window
 from .fair import Fair, TwapModel, pool
 
 TICK = 0.01
 FINE = 0.001  # the finest price step: markets switch to it near 0 and 1 (from 23 Dec 2026 below 10c and above 90c)
 MIN_SHARES = 5.0
+PULL_AGAIN_MS = 5000  # the exchange did not take our cancel: ask again after this
 
 
 def taker_fee(p: float, rate: float = 0.05) -> float:
@@ -116,6 +118,8 @@ class Window:
     spent_usd: float = 0.0
     buys: int = 0  # taker buys that got shares
     last_buy: int = -10**15
+    unknown: bool = False  # a buy got no answer: it may have been filled, so this window gets no other
+    last_pull: int = -10**15
     last_fair: Fair | None = None
     holds: dict = field(default_factory=dict)  # reason -> last log time
     recent: deque = field(default_factory=deque)  # a bot's own short memory of this window
@@ -353,9 +357,14 @@ class StrategyBot:
 
     async def on_user_event(self, ctx, msg: dict) -> None:
         if msg.get("event_type") == "trade":
+            status = msg.get("status") or "MATCHED"
+            if status not in ("MATCHED", "FAILED"):  # the same trade again, further on its way through the chain
+                return
             tok = msg["asset_id"]
             size, price, fee = float(msg["size"]), float(msg["price"]), float(msg.get("fee") or 0)
             sign = 1.0 if msg["side"] == "BUY" else -1.0
+            if status == "FAILED":  # the chain never took it: as if it had not been
+                return self._undo(ctx, tok, sign * size, price, fee, msg)
             self.pos[tok] = self.pos.get(tok, 0.0) + sign * size
             self.cost[tok] = self.cost.get(tok, 0.0) + sign * size * price
             self.fees[tok] = self.fees.get(tok, 0.0) + fee
@@ -374,6 +383,8 @@ class StrategyBot:
             w = self.by_asset.get(tok)
             if w is not None and msg.get("trader_side") == "MAKER":  # taker buys count at the answer
                 w.spent_usd += sign * size * price
+            elif w is not None and w.unknown and got is None and sign > 0:  # the order whose answer never came: it did buy
+                w.spent_usd, w.buys, w.last_buy = w.spent_usd + size * price, w.buys + 1, ctx.now_ms()
             o = self.orders.get(msg["order_id"])
             if o is not None:
                 o["matched"] += size
@@ -382,12 +393,23 @@ class StrategyBot:
         elif msg.get("event_type") == "order" and msg.get("type") == "CANCELLATION":
             self.orders.pop(msg["id"], None)
 
+    def _undo(self, ctx, tok: str, shares: float, price: float, fee: float, msg: dict) -> None:
+        """A trade we had counted did not settle (``shares``: negative for a sale)."""
+        self.pos[tok] = self.pos.get(tok, 0.0) - shares
+        self.cost[tok] = self.cost.get(tok, 0.0) - shares * price
+        self.fees[tok] = self.fees.get(tok, 0.0) - fee
+        self.cash = None  # the venue knows better
+        ctx.log("trade_failed", order_id=msg["order_id"], trade_id=msg.get("id"), token=tok, shares=shares, price=price)
+
     async def on_stop(self, ctx) -> None:
         if self.orders:
-            try:
-                await ctx.client.cancel_all()
-            except Exception:
-                pass
+            await self._cancel_all(ctx)
+
+    async def _cancel_all(self, ctx) -> None:
+        try:
+            await ctx.client.cancel_all()
+        except Exception as e:
+            ctx.log("order_link", decision_id=None, kind="cancel_all", answer_ts=ctx.now_ms(), status="rejected", error=str(e)[:200])
 
     # --------------------------------------------------------- evaluation
     def book_age_ms(self, ctx, w: Window) -> int | None:
@@ -470,7 +492,13 @@ class StrategyBot:
             w.last_features = now
             feats = self.features(ctx, w, f, k_src)
             ctx.log("features", **feats)
-        if f is None:
+        if why := self.closed(ctx, now):
+            self.busy = True
+            try:
+                await self.on_closed(ctx, w, why)
+            finally:
+                self.busy = False
+        if f is None or why and why not in STILL_OPEN:
             return
         if self.p["need_official_k"] and k_src != "official":
             self.hold(ctx, w, "no_official_k")
@@ -491,9 +519,25 @@ class StrategyBot:
             return
         self.busy = True
         try:
-            await self.act(ctx, w, f, k_src)
+            await (self.get_out if why else self.act)(ctx, w, f, k_src)
         finally:
             self.busy = False
+
+    def closed(self, ctx, now: int) -> str:
+        """Why no bot should trade now, whatever its rule: the exchange stands still, has just begun again, is about to stop or
+        doesn't keep up (``guard``), or every source of the coin's price has gone quiet."""
+        return ctx.closed() or ("price_stale" if self.model.ref.price(now)[1].endswith("-stale") else "")
+
+    async def on_closed(self, ctx, w: Window, why: str) -> None:
+        """Nothing new, and nothing of ours stays in the book: what rests there is a gift to whoever trades first."""
+        self.hold(ctx, w, why)
+        ids = [oid for oid, o in self.orders.items() if o["window"] == w.slug]
+        if ids and ctx.now_ms() - w.last_pull >= PULL_AGAIN_MS:
+            w.last_pull = ctx.now_ms()
+            await self.cancel(ctx, w, ids, self.decide(ctx, w, "cancel", why, order_ids=ids))
+
+    async def get_out(self, ctx, w: Window, f: Fair, k_src: str) -> None:
+        """Before a stop, while orders still go through: sell what the bot's rule would sell. Most hold to the end."""
 
     async def on_stale_book(self, ctx, w: Window, age: int) -> None:
         """No new orders while the book is older than ``max_book_age_ms``
@@ -549,22 +593,39 @@ class StrategyBot:
         if m:
             self.cash = int(m.group(1)) / 1e6
 
+    def _failed(self, ctx, w: Window, e: Exception, row: dict) -> bool:
+        """An order that ended in an exception. False if nobody knows what became of it: what it traded, if anything, still
+        reaches us as trades, the balance is asked for again and the window gets no second buy. After a refusal that has nothing
+        to do with the order itself, or no answer at all, every bot waits (``guard.refused``)."""
+        known = not_placed(e)
+        ctx.log("order_link", **row, answer_ts=ctx.now_ms(), status="rejected" if known else "unknown", error=str(e)[:200])
+        if not isinstance(e, BEFORE_SENDING):
+            ctx.trouble(e)
+        if known:
+            self._balance_reject(str(e))
+        else:
+            w.unknown, self.cash = True, None
+        return known
+
+    def _may_buy(self, ctx, w: Window, did: str) -> bool:
+        if w.unknown:
+            self.hold(ctx, w, "order_unknown", decision=did)
+        return not w.unknown
+
     async def buy_now(self, ctx, w: Window, token: str, usd: float, max_price: float, did: str,
                       order_type: str = "FAK"):
         """Market BUY of ``usd`` pUSD at prices up to ``max_price``."""
-        if not await self._can_pay(ctx, w, usd, did):
+        if not self._may_buy(ctx, w, did) or not await self._can_pay(ctx, w, usd, did):
             return None
         t0 = ctx.now_ms()
         age = self.book_age_ms(ctx, w)
-        amount = f"{usd:.2f}"
+        amount, worst = f"{usd:.2f}", price_arg(max_price, ctx.tick(token))
         try:
-            resp = await ctx.client.place_market_order(token_id=token, side="BUY", amount=amount,
-                                                       max_price=price_arg(max_price, ctx.tick(token)), order_type=order_type)
-        except (RequestRejectedError, UserInputError) as e:
-            ctx.log("order_link", decision_id=did, window=w.slug, kind=order_type, token=token, side="BUY",
-                    outcome=w.outcome(token), amount=amount, price=max_price, send_ts=t0, answer_ts=ctx.now_ms(),
-                    status="rejected", error=str(e)[:200], book_age_ms=age)
-            self._balance_reject(str(e))
+            resp = await ctx.client.place_market_order(token_id=token, side="BUY", amount=amount, max_price=worst,
+                                                       order_type=order_type)
+        except Exception as e:
+            self._failed(ctx, w, e, dict(decision_id=did, window=w.slug, kind=order_type, token=token, side="BUY",
+                                         outcome=w.outcome(token), amount=amount, price=max_price, send_ts=t0, book_age_ms=age))
             return None
         if not resp.ok:
             self._balance_reject(resp.message or "")
@@ -591,11 +652,12 @@ class StrategyBot:
         size = f"{math.floor(shares * 100 + 1e-6) / 100:.2f}"
         row = dict(decision_id=did, window=w.slug, kind=order_type, token=token, side="SELL", outcome=w.outcome(token),
                    size=size, price=min_price, send_ts=t0, book_age_ms=age)
+        worst = price_arg(min_price, ctx.tick(token), up=True)
         try:
-            resp = await ctx.client.place_market_order(token_id=token, side="SELL", shares=size,
-                                                       min_price=price_arg(min_price, ctx.tick(token), up=True), order_type=order_type)
-        except (RequestRejectedError, UserInputError) as e:
-            ctx.log("order_link", **row, answer_ts=ctx.now_ms(), status="rejected", error=str(e)[:200])
+            resp = await ctx.client.place_market_order(token_id=token, side="SELL", shares=size, min_price=worst,
+                                                       order_type=order_type)
+        except Exception as e:
+            self._failed(ctx, w, e, row)
             return None
         status = getattr(resp, "status", None) if resp.ok else "canceled"
         ctx.log("order_link", **row, answer_ts=ctx.now_ms(), status=status, order_id=getattr(resp, "order_id", None),
@@ -608,18 +670,17 @@ class StrategyBot:
 
     async def bid(self, ctx, w: Window, token: str, price: float, size: float, did: str):
         """A post-only BUY limit order (GTC)."""
-        if not await self._can_pay(ctx, w, price * size, did):
+        if not self._may_buy(ctx, w, did) or not await self._can_pay(ctx, w, price * size, did):
             return None
         t0 = ctx.now_ms()
         age = self.book_age_ms(ctx, w)
         try:
             resp = await ctx.client.place_limit_order(token_id=token, side="BUY", price=f"{price:.2f}",
                                                       size=f"{size:.2f}", post_only=True)
-        except (RequestRejectedError, UserInputError) as e:
-            ctx.log("order_link", decision_id=did, window=w.slug, kind="GTC-post", token=token, side="BUY",
-                    outcome=w.outcome(token), price=price, size=size, send_ts=t0, answer_ts=ctx.now_ms(),
-                    status="rejected", error=str(e)[:200], book_age_ms=age)
-            self._balance_reject(str(e))
+        except Exception as e:
+            if not self._failed(ctx, w, e, dict(decision_id=did, window=w.slug, kind="GTC-post", token=token, side="BUY",
+                                                outcome=w.outcome(token), price=price, size=size, send_ts=t0, book_age_ms=age)):
+                await self._cancel_all(ctx)  # it may rest in the book, and we don't know its number
             return None
         if not resp.ok:
             self._balance_reject(resp.message or "")
@@ -640,7 +701,7 @@ class StrategyBot:
         t0 = ctx.now_ms()
         try:
             resp = await ctx.client.cancel_orders(order_ids=ids)
-        except (RequestRejectedError, UserInputError) as e:
+        except Exception as e:  # they may still rest there: they stay on our list, and are cancelled again
             ctx.log("order_link", decision_id=did, window=w.slug, kind="cancel", order_ids=ids, send_ts=t0,
                     answer_ts=ctx.now_ms(), status="rejected", error=str(e)[:200])
             return None

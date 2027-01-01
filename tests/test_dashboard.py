@@ -1,6 +1,6 @@
 """polysim-dashboard's P&L tracker on made-up telemetry rows."""
 
-from polysim.dashboard import Tracker, market, merged
+from polysim.dashboard import Tracker, market, merged, refills
 
 
 def test_tracker_books_one_point_per_settled_window():
@@ -102,6 +102,12 @@ def test_a_restart_goes_on_where_the_last_dashboard_stopped(tmp_path, monkeypatc
     (tmp_path / names[1] / "telemetry.jsonl").write_text("")
     write(names[1], "9", 7)
     assert load() == (9.0, 2) and load() == (9.0, 2)
+    # a copy that does not name the corrections yet is from before there were any: nothing is missing in it
+    first, *rest = sides[1].read_text().splitlines()
+    sides[1].write_text("\n".join([json.dumps(json.loads(first) | {"kinds": Kept(tmp_path, tuple(k for k in Follower.ROWS if k != b'"correction"')).kinds}).ljust(Kept.HEAD - 1), *rest]) + "\n")
+    data = (tmp_path / names[1] / "telemetry.jsonl").read_bytes()
+    (tmp_path / names[1] / "telemetry.jsonl").write_bytes(b" " * (len(data) - 1) + b"\n")
+    assert load() == (9.0, 2)
     # copies as they were made before: good for a finished run they cover to the end, else made anew
     rows = sides[0].read_text().splitlines()[1:]
     for size, new in (((tmp_path / names[0] / "telemetry.jsonl").stat().st_size, False), (5, True)):
@@ -200,6 +206,22 @@ def test_a_secret_link_opens_the_page_without_a_login(tmp_path):
                 assert get(srv, path)[0] == 401, path  # the short address still wants the login
         finally:
             srv.shutdown()
+
+
+def test_the_page_is_told_whether_anybody_can_trade(tmp_path):
+    import threading, urllib.request
+    from http.server import ThreadingHTTPServer
+    from polysim.dashboard import Follower, make_handler
+    said = tmp_path / "exchange.json"
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(Follower(tmp_path, None, "2000"), exchange=str(said)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    get = lambda: urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/exchange").read()
+    try:
+        assert get() == b"{}"  # no recorder here
+        said.write_text('{"ts":1,"why":"exchange_stopped","stops":[[1,2,"work"]]}')
+        assert get() == said.read_bytes()
+    finally:
+        srv.shutdown()
 
 
 def test_dashboard_asks_for_a_login_when_one_is_set(tmp_path):
@@ -533,6 +555,31 @@ def test_rewards_are_part_of_the_profit_but_not_of_the_trading():
     assert (b["windows"], b["win_rate"], b["max_drawdown"]) == (1, 0, 1.0)
     assert snap["series"]["r1"] == [(20, 3.0), (30, 2.0), (40, 2.5)]
     assert [(p[0], p[1], p[3]) for p in snap["trades"]["r1"]] == [(20, 3.0, "REWARD"), (30, 2.0, "SOLD"), (40, 2.5, "REWARD")]
+
+
+def test_a_correction_changes_the_profit_from_then_on_and_is_marked():
+    """31 December 2026: bots had "bought" while nobody could trade on Polymarket."""
+    bought = lambda ts, asset: {"type": "fill", "bot_id": "h9", "asset": asset, "side": "BUY", "price_u": 500_000, "size_u": 80_000_000, "fee": "0", "ts": ts}
+    won = lambda ts, asset: {"type": "settlement", "bot_id": "h9", "market": asset, "asset": asset, "winner": True, "payout": "80", "ts": ts}
+    old, new = Tracker(), Tracker()
+    for r in ({"type": "bot_run", "bot_id": "h9", "params": {}, "deposit": 1000.0, "ts": 1, "start": 1}, bought(10, "a"), won(20, "a"),
+              {"type": "correction", "bot_id": "h9", "usd": -40.0, "why": "nobody could trade", "ts": 30}):
+        old.row(r)
+    new.row({"type": "bot_run", "bot_id": "h9", "params": {}, "deposit": 1000.0, "ts": 40, "start": 40})
+    assert refills([(1, old), (40, new)]) == ([], [])
+    m = merged([old, new])
+    snap = m.snapshot()
+    (b,) = snap["bots"]
+    assert (b["pnl"], b["windows"], b["win_rate"], b["worst"], b["balance"], b["rewards"]) == (0.0, 1, 1.0, 40.0, 1000.0, None)
+    assert snap["series"]["h9"] == [(20, 40.0), (30, 0.0)] and m.fixes["h9"] == [(30, -40.0, "nobody could trade")]
+    assert snap["trades"]["h9"][-1] == [30, 0.0, -40.0, "FIX", None, 0.0, False, "nobody could trade"]
+    slow = Tracker(slow=True)
+    for r in ({"type": "bot_run", "bot_id": "h9", "params": {"bankroll": 1000.0}, "ts": 1, "start": 1}, bought(10, "a"), won(20, "a"), bought(25, "b"),
+              {"type": "open_value", "bot_id": "h9", "cash": 1000.0, "value": 40.0, "ts": 28},
+              {"type": "correction", "bot_id": "h9", "usd": -40.0, "why": "nobody could trade", "ts": 30}):
+        slow.row(r)
+    (b,) = merged([Tracker()], [slow]).snapshot()["bots"]
+    assert (b["pnl"], b["total"], b["balance"]) == (0.0, 0.0, 960.0)
 
 
 def test_a_bot_without_rewards_shows_none():

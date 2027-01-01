@@ -157,6 +157,13 @@ class SimSettings:
     # messages (a seq gap or a dropped connection, until the next full book):
     # the book they would meet is unknown.
     reject_in_feed_holes: bool = True
+    # Once nobody has traded in any market of the feed for this long, trading has stopped (planned work or
+    # an outage, see docs/stops.md): what reached the exchange since the last trade is refused, as the real
+    # one does, although its books still show offers. 0: off (a recording of one quiet market).
+    halt_ms: int = 0
+    # Live, whether a pause is a stop shows only when it is over or ``halt_ms`` long. Orders that arrive
+    # later than this after the last trade wait for it; the usual pauses are shorter.
+    halt_soon_ms: int = 5000
     # Book history kept behind the newest feed time (ms); None keeps it all. Orders and race
     # reports still open keep what they need. 30 s: at 5k level changes a second the 120 s of
     # before were ~450k objects, and every full garbage collection stopped the paper process

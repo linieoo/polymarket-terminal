@@ -914,7 +914,7 @@ def middle(bid: float | None, ask: float | None) -> float:
 
 def main(argv: list[str] | None = None) -> None:
     args, bots = read_args(argv, "Paper bots for the daily temperature markets", "data/paper-temps", TempBot.make)
-    TempPaper(Path(args.out), bots).run(args.every)
+    TempPaper(Path(args.out), bots).run(args.every, args.exchange)
 
 
 __all__ = ["Model", "MODELS", "Outlook", "PLACES", "Range", "Reports", "TempBot", "TempPaper", "View", "Weather", "main", "read_event"]

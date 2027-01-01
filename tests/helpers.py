@@ -47,4 +47,14 @@ def resolved(ts: int, winner: str = UP) -> MarketResolved:
     return MarketResolved(asset=winner, ts=ts, ingest=next(_ingest), winning_asset=winner)
 
 
-__all__ = ["ASK", "BID", "UP", "DOWN", "exchange", "snapshot", "level", "trade", "tick", "resolved"]
+class Says:
+    """Stands for a ``GuardFile``: whether the exchange is open is what a test says."""
+
+    def __init__(self, said: str = "") -> None:
+        self.said = said
+
+    def why(self) -> str:
+        return self.said
+
+
+__all__ = ["Says", "ASK", "BID", "UP", "DOWN", "exchange", "snapshot", "level", "trade", "tick", "resolved"]

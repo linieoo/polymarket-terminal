@@ -14,6 +14,9 @@ would live; first test, 14 Dec with the 250 ms guard: median ~0.5 s. The
 exchange resolves at most every ``--process-ms`` (10 ms), not after every
 frame. Replays of the recording (``--record``) give the exact timing.
 
+While nobody can trade on Polymarket, or a stop is announced, the bots wait
+(``guard``) and the paper exchange refuses orders as the real one does.
+
 Telemetry goes to ``<out>/<run>/telemetry.jsonl``; a status line per bot is
 logged every minute. Stop with Ctrl-C or ``pkill -TERM -f polysim-paper``.
 """
@@ -36,6 +39,7 @@ from .config import SimSettings
 from .engine import SimExchange
 from .events import PriceTick, WindowInfo
 from .feed import parse_data
+from .guard import EXCHANGE, QUIET_MS, WHY, Guard, notices_in
 from .health import Health
 from .latency import LatencyModel
 from .marks import Marks
@@ -69,7 +73,8 @@ class LivePaper(Recorder):
                  settings: SimSettings | None = None, latency: LatencyModel | None = None,
                  price_sources: list[str] | None = None, price_relay: str | None = None,
                  process_ms: int = 10, book_coalesce_ms: int = 20,
-                 align_prices: bool = True, owned: dict[str, Decimal] | None = None) -> None:
+                 align_prices: bool = True, owned: dict[str, Decimal] | None = None,
+                 guard: Guard | None = None, exchange: str | Path | None = None) -> None:
         super().__init__(out / "raw", series, write_files=record)
         self.record = record
         self.price_sources = price_sources or []
@@ -80,6 +85,8 @@ class LivePaper(Recorder):
         self.clock = RealClock(self.latency)
         self.venue = PaperVenue(self.ex, self.clock)
         self.venue.book_coalesce_ms = book_coalesce_ms
+        self.venue.guard = guard
+        self.exchange = exchange  # the recorder's file with what the exchange announces (guard.Watch)
         self.n = 0
         self.relay = None  # the price relay's transport, when listening
         self._pending: collections.deque = collections.deque()  # parsed frames for the loop (thread-safe ends)
@@ -246,6 +253,26 @@ class LivePaper(Recorder):
             if not self._pending:
                 self.venue.host_lag_ms = 0.0  # nothing waiting: we are not behind
 
+    async def _guard(self) -> None:
+        """The announcements come from the recorder; whether others trade, this program hears itself."""
+        g, was, n = self.venue.guard, "", 0
+        while True:
+            if self.exchange and n % 10 == 0:
+                g.notices = await asyncio.to_thread(notices_in, self.exchange)
+            why, n = g.why(self.clock.now, self.venue.view.seen_ts), n + 1
+            if why != was:
+                log.info("Polymarket: %s", f"{WHY[why]}, the bots wait" if why else "open")
+                was = why
+            await asyncio.sleep(0.5)
+
+    async def run_once(self) -> None:
+        try:
+            await super().run_once()
+        finally:
+            self.ex.last_trade = None  # that nobody is heard to trade means nothing now
+            if self.venue.guard is not None:
+                self.venue.guard.cut(self.clock.now)
+
     async def _health(self) -> None:
         n = 0
         while True:
@@ -337,6 +364,8 @@ class LivePaper(Recorder):
         extra = [asyncio.create_task(self._ticker()), asyncio.create_task(self._bot_status()),
                  asyncio.create_task(self._mem_status()), asyncio.create_task(self._health()),
                  asyncio.create_task(self._heartbeat())]
+        if self.venue.guard is not None:
+            extra.append(asyncio.create_task(self._guard()))
         # Garbage collector: the start-up objects never move again (gc.freeze), and full
         # collections run rarely (one per 10 min in _mem_status): each walked ~450k objects of
         # book history, a 0.1-0.2 s stop, several a minute.
@@ -389,6 +418,10 @@ def main(argv: list[str] | None = None) -> None:
                     help="a token's level updates reach the bots' handlers at most this often (0: every one)")
     ap.add_argument("--no-align-prices", action="store_true",
                     help="give price ticks to the bots at once, even while the market feed runs late")
+    ap.add_argument("--exchange", default=EXCHANGE,
+                    help="where the recorder writes what Polymarket announces (polysim-record --exchange)")
+    ap.add_argument("--no-guard", action="store_true",
+                    help="trade on while nobody else does (always so without the 5m windows: only there somebody trades every few seconds)")
     ap.add_argument("--own-models", action="store_true",
                     help="one price model per bot (default: bots with the same model settings share one)")
     args = ap.parse_args(argv)
@@ -399,10 +432,12 @@ def main(argv: list[str] | None = None) -> None:
     run_dir = Path(args.out) / time.strftime("%Y%m%d-%H%M%S", time.gmtime())
     bots = {bid: make_bot(target, kw) for target, bid, kw in expand_variants(args.bot, args.param, args.vary)}
     owned = carried(Path(args.out), bots) if args.carry else {}
-    lp = LivePaper(run_dir, [s.strip() for s in args.series.split(",") if s.strip()], bots,
-                   Decimal(args.deposit), args.record,
+    series = [s.strip() for s in args.series.split(",") if s.strip()]
+    guarded = "5m" in series and not args.no_guard
+    lp = LivePaper(run_dir, series, bots, Decimal(args.deposit), args.record,
                    settings=SimSettings(resolve_guard_ms=args.guard_ms, quiet_market_guard_ms=2000,
-                                        isolated_bots=args.isolated),
+                                        isolated_bots=args.isolated, halt_ms=QUIET_MS if guarded else 0),
+                   guard=Guard() if guarded else None, exchange=args.exchange,
                    price_sources=[s.strip() for s in args.prices.split(",") if s.strip() in SOURCES],
                    price_relay=args.price_relay, process_ms=args.process_ms,
                    book_coalesce_ms=args.book_coalesce_ms, align_prices=not args.no_align_prices, owned=owned)
@@ -411,7 +446,7 @@ def main(argv: list[str] | None = None) -> None:
                                                   "series": args.series, "deposit": args.deposit,
                                                   "carried": {b: str(v) for b, v in owned.items()},
                                                   "record": args.record, "price_relay": args.price_relay,
-                                                  "shared_models": not args.own_models}))
+                                                  "shared_models": not args.own_models, "guard": guarded}))
     log.info("paper run in %s with bots %s", run_dir, ", ".join(bots))
     if args.carry:
         log.info("balances carried over: %s; with a fresh deposit: %s", ", ".join(f"{b} {v}" for b, v in owned.items()) or "none",

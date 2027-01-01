@@ -11,6 +11,11 @@ gzipped as they go (the live feed is about 2 GB an hour uncompressed, about
 230 MB gzipped). A writer thread does all disk work so the socket is always
 read promptly.
 
+It hears every Bitcoin window, so it is also the one that notices when nobody
+can trade on Polymarket any more: how things stand, the exchange's own
+announcements and the last stops go to ``--exchange`` every two seconds, for
+the programs that don't hear the windows (``guard``).
+
 Run it on the machine that will run the bots (same network path):
 
     polysim-record --out data/raw --series 5m,15m
@@ -43,6 +48,7 @@ from pathlib import Path
 
 from .fastjson import loads as _loads
 from .feed import SeqCursor
+from .guard import EXCHANGE, Guard, Watch
 from .windows import SERIES, window_starts
 
 WS_URL = "wss://ws-subscriptions-clob.polymarket.com/ws/market"
@@ -50,6 +56,7 @@ GAMMA = "https://gamma-api.polymarket.com"
 PING_S = 10
 DISCOVER_S = 20
 STATUS_S = 60
+WATCH_S, ASK_S = 2.0, 60.0  # how often the state of the exchange is written down, and its status page asked
 MIN_FREE_GB = 3.0  # stop recording below this much free disk
 KEEP_AFTER_END_S = 600  # stay subscribed after the end to catch resolution
 
@@ -232,7 +239,9 @@ def take_lock(out: Path):
 
 
 class Recorder:
-    def __init__(self, out: Path, series: list[str], gzip_live: bool = True, write_files: bool = True) -> None:
+    def __init__(self, out: Path, series: list[str], gzip_live: bool = True, write_files: bool = True,
+                 watch: Watch | None = None) -> None:
+        self.watch = watch  # tells the other programs whether the exchange is open
         self.archive = Archive(out, gzip_live, on_frame=self._on_frame, write_files=write_files)
         self.loop: asyncio.AbstractEventLoop | None = None
         self.ws = None
@@ -337,6 +346,8 @@ class Recorder:
                 ts = m.get("timestamp")
                 if ts and et in ("price_change", "last_trade_price"):
                     self.lags_ms.append(now_ms - int(ts))
+                    if self.watch is not None and et == "last_trade_price":
+                        self.watch.guard.trade(int(ts))
                 need |= self.cursor.on_message(m)
         if need and self.loop is not None and self.ws is not None:
             self.counts["resync"] += len(need)
@@ -364,6 +375,19 @@ class Recorder:
                 log.error("less than %.0f GB of disk left: stopping the recorder", MIN_FREE_GB)
                 self.archive.write({"ctl": "stopped", "reason": "disk"})
                 self.stop.set()
+
+    async def _watch_exchange(self) -> None:
+        while True:
+            try:
+                await asyncio.to_thread(self.watch.write, int(time.time() * 1000))
+            except Exception as e:  # noqa: BLE001 - whatever goes wrong here, the recording goes on
+                log.warning("state of the exchange: %s", e)
+            await asyncio.sleep(WATCH_S)
+
+    async def _ask_status(self) -> None:
+        while True:
+            await asyncio.to_thread(self.watch.look)
+            await asyncio.sleep(ASK_S)
 
     async def _discoverer(self, ws) -> None:
         while True:
@@ -410,6 +434,8 @@ class Recorder:
                 log.warning("connection %d ended: %s", self.conn, e)
             self.archive.write({"ctl": "disconnected", "conn": self.conn})
             self.archive.flush()
+            if self.watch is not None:
+                self.watch.guard.cut(int(time.time() * 1000))
             backoff = 1.0 if time.monotonic() - started > 60 else min(backoff * 2, 30.0)
             await asyncio.sleep(backoff)
 
@@ -422,8 +448,10 @@ class Recorder:
         for sig in (signal.SIGINT, signal.SIGTERM):
             loop.add_signal_handler(sig, self.stop.set)
         task = asyncio.create_task(self._run_forever())
+        extra = [asyncio.create_task(t()) for t in (self._watch_exchange, self._ask_status)] if self.watch is not None else []
         await self.stop.wait()
-        task.cancel()
+        for t in [task, *extra]:
+            t.cancel()
         try:
             await task
         except asyncio.CancelledError:
@@ -438,13 +466,17 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--out", default="data/raw")
     ap.add_argument("--series", default="5m,15m")
     ap.add_argument("--no-gzip", action="store_true", help="write plain .jsonl instead of .jsonl.gz")
+    ap.add_argument("--exchange", default=EXCHANGE,
+                    help="where to write every two seconds whether anybody can trade (needs the 5m windows; empty: nowhere)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     out = Path(args.out)
     lock = take_lock(out)
     if lock is None:
         raise SystemExit(f"another recorder is already writing to {out}; stop it with: pkill -TERM -f polysim-record")
-    rec = Recorder(out, [s.strip() for s in args.series.split(",") if s.strip()], gzip_live=not args.no_gzip)
+    series = [s.strip() for s in args.series.split(",") if s.strip()]
+    watch = Watch(Guard(), Path(args.exchange)) if args.exchange and "5m" in series else None
+    rec = Recorder(out, series, gzip_live=not args.no_gzip, watch=watch)
     asyncio.run(rec.run())
 
 

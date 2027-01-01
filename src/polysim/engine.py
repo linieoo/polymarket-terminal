@@ -34,7 +34,7 @@ from decimal import Decimal
 
 from .book import BookHistory
 from .config import BTC_UPDOWN, MarketRules, SimSettings
-from .events import BookSnapshot, FeedEvent, LevelUpdate, MarketResolved, TickSizeChange
+from .events import BookSnapshot, FeedEvent, LevelUpdate, MarketResolved, TickSizeChange, TradePrint
 from .latency import LatencyModel
 from .ledger import Account
 from .maker import advance_level, join_queue
@@ -55,6 +55,8 @@ ERR_FAK = ("no orders found to match with FAK order. "
 ERR_EXPIRED_HELD = "order expired while held for the market's taker delay"
 ERR_CLEARED_HELD = "market was cleared while the order was held"
 ERR_OPEN_LIMIT = "open order limit reached"
+# docs trading/matching-engine (checked 2026-12-31): HTTP 503 while trading has stopped
+ERR_STOPPED = "Trading is currently cancel-only. New orders are not accepted, but cancels are allowed."
 # Not documented; our own wording.
 ERR_HELD = "order is held for the market's taker delay and cannot be canceled"
 ERR_MARKET_CLOSED = "market is closed"
@@ -133,6 +135,8 @@ class SimExchange:
         self.reports: deque[RaceReport] = deque(maxlen=1000)  # the latest; all of them are in the telemetry
         self.fills: list[Fill] = []  # long runs keep the last ten minutes or so (see _maybe_prune)
         self.fill_counts: Counter[str] = Counter()  # bot -> fills since the start
+        self.last_trade: int | None = None  # exchange ms of the newest trade in any market (kept with ``halt_ms``)
+        self.halts: list[tuple[int, int]] = []  # times without one for ``halt_ms`` or longer
 
     # ------------------------------------------------------------ setup
     def register_market(self, market_id: str, assets: tuple[str, ...], rules: MarketRules = BTC_UPDOWN,
@@ -203,8 +207,26 @@ class SimExchange:
                 m.tick_changes.sort()
         elif isinstance(ev, MarketResolved):
             self._pending_settle.append(ev)
+        elif isinstance(ev, TradePrint) and self.settings.halt_ms:
+            self._traded(ev.ts)
         if process:
             self.process()
+
+    def _traded(self, ts: int) -> None:
+        last = self.last_trade
+        if last is not None and ts - last >= self.settings.halt_ms:
+            self.halts.append((last, ts))
+            self._emit("halt", start=last, end=ts, ms=ts - last)
+        if last is None or ts > last:
+            self.last_trade = ts
+
+    def halted(self, t: int) -> bool:
+        """Nobody could trade at exchange time ``t``: no trade in any market for ``halt_ms`` around it."""
+        if self.last_trade is None:
+            return False
+        if t > self.last_trade:
+            return self.hist.watermark - self.last_trade >= self.settings.halt_ms
+        return any(a < t < b for a, b in self.halts)
 
     def _step_of_book(self, ev: BookSnapshot) -> None:
         """A full book that names the market's price step, or shows prices between whole cents."""
@@ -305,10 +327,12 @@ class SimExchange:
     # ---------------------------------------------------------- process
     def ready_until(self, mkey: str) -> int:
         """Exchange time up to which this market's outcome is known."""
-        m = self.markets.get(mkey)
+        m, st = self.markets.get(mkey), self.settings
         asset = m.assets[0] if m else mkey
-        return max(self.hist.market_watermark(asset) - self.settings.resolve_guard_ms,
-                   self.hist.watermark - self.settings.quiet_market_guard_ms)
+        ready = max(self.hist.market_watermark(asset) - st.resolve_guard_ms, self.hist.watermark - st.quiet_market_guard_ms)
+        if st.halt_ms and self.last_trade is not None and st.halt_soon_ms < self.hist.watermark - self.last_trade < st.halt_ms:
+            return min(ready, self.last_trade + st.halt_soon_ms)
+        return ready
 
     def process(self, watermark: int | None = None) -> None:
         """Resolve everything whose outcome is now known.
@@ -424,6 +448,9 @@ class SimExchange:
         if self._closed_at(order, t):
             self._reject_late(order, ERR_MARKET_CLOSED, t)
             return
+        if self.halted(t):
+            self._reject_late(order, ERR_STOPPED, t)
+            return
         plan, _, stp = plan_taker(self.hist, order, self._depl(order), self._makers_for(order), t)
         marketable = bool(plan) or stp
         rules = self.rules_for(order.asset)
@@ -460,6 +487,9 @@ class SimExchange:
         m = order.match_ts
         if self._closed_at(order, m):
             self._reject_late(order, ERR_CLEARED_HELD, m)
+            return
+        if self.halted(m):
+            self._reject_late(order, ERR_STOPPED, m)
             return
         if order.order_type == "GTD" and order.expiration_s is not None and \
                 (order.expiration_s - self.rules_for(order.asset).gtd_early_expiry_s) * 1000 <= m:
@@ -540,10 +570,10 @@ class SimExchange:
                 for o in live:
                     groups.setdefault(o.bot_id, []).append(o)
                 events = [ev for g in groups.values()
-                          for ev in advance_level(self.hist, key, g, until, self.settings.queue_model, delay_at)]
+                          for ev in advance_level(self.hist, key, g, until, self.settings.queue_model, delay_at, self.halted)]
                 events.sort(key=lambda ev: ev.ts)
             else:
-                events = advance_level(self.hist, key, live, until, self.settings.queue_model, delay_at)
+                events = advance_level(self.hist, key, live, until, self.settings.queue_model, delay_at, self.halted)
             for ev in events:
                 self._book_maker_fill(ev.order, ev.size_u, ev.ts, ev.cause, ev.queue_ahead_before_u)
 
@@ -627,9 +657,10 @@ class SimExchange:
 
     def _reply(self, order: Order, t: int, *, status: str = "", error: str = "") -> None:
         """The POST /order answer, decided at exchange time ``t``. A
-        rejection is HTTP 400 with ``error``; a "canceled" status is a 200
-        that the SDK turns into ``RejectedOrder(code="canceled")``."""
-        order.reply = {"ts": t, "http_status": 400 if error else 200, "error": error, "status": status,
+        rejection is HTTP 400 with ``error`` (503 while trading has stopped); a
+        "canceled" status is a 200 that the SDK turns into ``RejectedOrder(code="canceled")``."""
+        http = 200 if not error else 503 if error == ERR_STOPPED else 400
+        order.reply = {"ts": t, "http_status": http, "error": error, "status": status,
                        "order_id": order.order_id if not error else "",
                        "making_amount": str(order.making_amount), "taking_amount": str(order.taking_amount),
                        "trade_ids": list(order.trade_ids)}

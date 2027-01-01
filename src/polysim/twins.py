@@ -382,7 +382,7 @@ class TwinPaper(Desk):
 
 def main(argv: list[str] | None = None) -> None:
     args, bots = read_args(argv, "Paper bots for the small questions that Kalshi asks too", "data/paper-twins", TwinBot.make)
-    TwinPaper(Path(args.out), bots).run(args.every)
+    TwinPaper(Path(args.out), bots).run(args.every, args.exchange)
 
 
 __all__ = ["Board", "Chance", "KINDS", "Kind", "Twin", "TwinBot", "TwinPaper", "among", "main", "read_event"]

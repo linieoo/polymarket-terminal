@@ -105,12 +105,14 @@ def _lifts_opposite(hist: BookHistory, asset: str, opp_side: str, p: int, t: int
 
 
 def advance_level(hist: BookHistory, key: tuple[str, str, int], orders: list[Order], until_ts: int,
-                  queue_model: str, delay_at: Callable[[int], int] = lambda ts: 0) -> list[MakerFillEvent]:
+                  queue_model: str, delay_at: Callable[[int], int] = lambda ts: 0,
+                  halted: Callable[[int], bool] = lambda ts: False) -> list[MakerFillEvent]:
     """Apply real activity up to ``until_ts`` to the paper orders resting at
     one canonical price level ``key`` = (asset, book side, price). Orders may
     be on either outcome token of the market. ``orders`` must be in time
     priority (first rested first). ``delay_at`` gives the market's taker delay
-    at an exchange time (ms)."""
+    at an exchange time (ms), ``halted`` whether trading had stopped then: new
+    orders on the other side cross nothing in that time."""
     live = [o for o in orders if o.status == "live" and o.remaining_u > 0]
     if not live:
         return []
@@ -150,7 +152,7 @@ def advance_level(hist: BookHistory, key: tuple[str, str, int], orders: list[Ord
     crossed.sort(key=lambda x: x[0])
     for _, ch in crossed:
         at = ch.ts if ch.ts in sweeps else ch.ts + delay_at(ch.ts)
-        if start[0] - 1 < at <= stop:
+        if start[0] - 1 < at <= stop and not halted(at):
             items.append((at, ch.ingest, "crossed", ch))
     # Within one message, the trade (print) comes before the book change it caused.
     order_of = {"print": 0, "through": 0, "crossed": 1, "level": 2}

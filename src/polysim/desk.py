@@ -10,8 +10,9 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from .guard import EXCHANGE, EXCHANGE_HELP, STILL_OPEN, GuardFile
 from .official import fetch_results
-from .slow import MIN_SHARES, fee_of, fetch, fetch_books, side_levels
+from .slow import MIN_SHARES, fee_of, fetch, fetch_books, side_levels, undone
 from .slowfeed import Book
 from .taken import Levels
 from .telemetry import JsonlSink
@@ -60,6 +61,7 @@ class Desk:
 
     market: type  # the dataclass of one market
     strategy = name = letter = ""  # e.g. T-tweets, tweets, t
+    guard = GuardFile(None)  # whether anybody can trade on Polymarket (``run`` is told where that is written)
 
     def __init__(self, out: Path, bots: list, delay_s: float = 1.0, get=fetch, results=fetch_results, clock=time.time, sleep=time.sleep) -> None:
         self.bots = {b.bot_id: b for b in bots}
@@ -98,9 +100,13 @@ class Desk:
                 if b and r["type"] == "fill":
                     bucket = self.market(**r["market_info"])
                     self._book(b, bucket, r["asset"] == bucket.yes, r["side"] == "BUY", r["size_u"] / 1e6, r["price_u"] / 1e6, float(r["fee"]), r["ts"] / 1000)
+                    if r.get("source") == "void":
+                        undone(b.buys, r["asset"])
                 elif b and r["type"] == "settlement":
                     b.cash += float(r["payout"])
                     b.held.pop(r["asset"], None)
+                elif b and r["type"] == "correction":
+                    b.cash += r["usd"]
 
     def _book(self, b, bucket, yes: bool, buy: bool, shares: float, price: float, fee: float, at: float) -> None:
         token = bucket.yes if yes else bucket.no
@@ -146,9 +152,17 @@ class Desk:
                     "size_u": round(got * 1e6), "source": "book", "fee": str(fee), "fee_equivalent": "0", "market_info": asdict(bucket), "cash": round(b.cash, 2)})
 
     def trade(self, todo: list[tuple[object, Order]], books: dict[str, Book]) -> None:
-        """Fill the orders decided on ``books`` on newly fetched ones, ``delay_s`` later."""
+        """Fill the orders decided on ``books`` on newly fetched ones, ``delay_s`` later. While nobody can trade none goes out,
+        and that an offer stands there proves nothing: how long it has been cheap counts from the reopening on. Before a stop
+        the bots only sell."""
         for b in self.bots.values():
             b.watch(books)
+        if why := self.guard.why():
+            todo = [(b, o) for b, o in todo if why in STILL_OPEN and not o.buy]
+        if why and why not in STILL_OPEN:
+            for b in self.bots.values():
+                for since in ("cheap", "dear"):
+                    getattr(b, since, {}).clear()
         todo = [(b, o) for b, o in todo if o.token not in books or sum(size for _, size in self.levels(b, o, books[o.token])) >= MIN_SHARES]  # crumbs are left lying
         if todo:
             self.sleep(self.delay_s)
@@ -177,8 +191,8 @@ class Desk:
             cost = sum(x.cost for x in b.held.values())
             self.write({"type": "open_value", "bot_id": b.bot_id, "value": round(value, 2), "cost": round(cost, 2), "cash": round(b.cash, 2)})
 
-    def run(self, every_s: float = 60.0) -> None:
-        next_status, wait = 0.0, every_s
+    def run(self, every_s: float = 60.0, exchange: str | None = None) -> None:
+        next_status, wait, self.guard = 0.0, every_s, GuardFile(exchange, self.clock)
         while True:
             t0 = self.clock()
             try:
@@ -203,6 +217,7 @@ def read_args(argv: list[str] | None, about: str, out: str, make) -> tuple[argpa
     ap.add_argument("--param", action="append", default=[], help="e.g. t2.weight=0.5")
     ap.add_argument("--out", default=out)
     ap.add_argument("--every", type=float, default=60.0, help="seconds between looks")
+    ap.add_argument("--exchange", default=EXCHANGE, help=EXCHANGE_HELP)
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     kw: dict[str, dict] = {b: {} for b in args.bot}

@@ -47,6 +47,7 @@ from pathlib import Path
 from statistics import NormalDist
 from zoneinfo import ZoneInfo
 
+from .guard import EXCHANGE, EXCHANGE_HELP, STILL_OPEN, GuardFile
 from .leadtab import MOVE
 from .minutes import LeadFair
 from .official import fetch_results
@@ -309,6 +310,14 @@ def fetch_books(tokens: list[str], get=fetch, chunk: int = 200) -> dict[str, Boo
         for b in get(f"{CLOB}/books", [{"token_id": t} for t in tokens[i:i + chunk]]):
             out[str(b.get("asset_id"))] = Book.read(b)
     return out
+
+
+def undone(buys: dict, key: str) -> None:
+    """One buy less in a bot's count (key -> how many, when the last one): a row ``void`` takes back a trade that could not
+    have happened (docs/stops.md), a buy by the opposite sale and the other way round. Both leave one buy too many here."""
+    n, at = buys.pop(key)
+    if n > 1:
+        buys[key] = (n - 1, at)
 
 
 def fee_of(p: float, rate: float) -> float:
@@ -610,8 +619,9 @@ class SlowBot(Once):
 # ------------------------------------------------------------------ service
 class SlowPaper:
     def __init__(self, out: Path, bots: list[SlowBot], delay_s: float = 1.0, get=fetch, results=fetch_results,
-                 clock=time.time, sleep=time.sleep, feed: SlowFeed | None = None, look_s: float = FEED_EVERY_S) -> None:
-        self.bots, self.feed, self.look_s = {b.bot_id: b for b in bots}, feed, look_s
+                 clock=time.time, sleep=time.sleep, feed: SlowFeed | None = None, look_s: float = FEED_EVERY_S,
+                 guard: GuardFile = GuardFile(None)) -> None:
+        self.bots, self.feed, self.look_s, self.guard = {b.bot_id: b for b in bots}, feed, look_s, guard
         self.delay_s, self.get, self.results, self.clock, self.sleep = delay_s, get, results, clock, sleep
         self.markets: dict[str, Market] = {}
         self.next_discover = self.next_windows = self.next_settle = self.next_early = self.next_marks = 0.0
@@ -667,9 +677,13 @@ class SlowPaper:
                     m.hi = math.inf if m.hi is None else m.hi  # JSON has no infinity
                     self._book(b, m, r["asset"] == m.yes, r["side"] == "BUY", r["size_u"] / 1e6, r["price_u"] / 1e6,
                                float(r["fee"]), r["ts"] / 1000, r["liquidity"] == "maker")
+                    if r.get("source") == "void":
+                        undone(b.traded, m.slug)
                 elif r["type"] == "settlement":
                     b.cash += float(r["payout"])
                     b.held.pop(r["asset"], None)
+                elif r["type"] == "correction":
+                    b.cash += r["usd"]
 
     def _book(self, b: SlowBot, m: Market, yes: bool, buy: bool, shares: float, price: float, fee: float, at: float,
               rested: bool = False) -> None:
@@ -726,15 +740,16 @@ class SlowPaper:
                     "fee": str(fee), "fee_equivalent": "0", "market_info": m.__dict__, "cash": round(b.cash, 2)})
 
     def usual(self, now: float, live: dict[str, Market], books: dict[str, Book],
-              fair: dict[str, float]) -> dict[tuple[float, bool], dict[str, float]]:
-        """How far our fair price of Yes has been over the middle of the book lately: how it is measured -> market -> gap."""
+              fair: dict[str, float], closed: bool = False) -> dict[tuple[float, bool], dict[str, float]]:
+        """How far our fair price of Yes has been over the middle of the book lately: how it is measured -> market -> gap.
+        While nobody can trade (``closed``) the books stand still, and the gap says nothing."""
         out: dict[tuple[float, bool], dict[str, float]] = {b.looks_back: {} for b in self.bots.values() if b.p["usual"]}
         for (length, curve), known in out.items():
             for k, m in live.items():
                 bend = curve and m.touch != 0
                 past = self.past.setdefault((k, length, bend, self.spots[m.coin].early(m, now)), deque())
                 book = books.get(m.yes)
-                if (not past or now - past[-1][0] >= length / USUAL_LOOKS) and book and book.bids and book.asks:
+                if not closed and (not past or now - past[-1][0] >= length / USUAL_LOOKS) and book and book.bids and book.asks:
                     bid, ask = book.bids[0][0], book.asks[0][0]
                     if ask - bid <= USUAL_WIDE + 1e-9:
                         mid = (bid + ask) / 2
@@ -885,8 +900,10 @@ class SlowPaper:
                 and (not near or k in held or odds(m) <= self.fair.get(k, 0.5) <= 1 - odds(m))}
 
     def look(self, near: bool = False) -> None:
-        """One round: prices, books, decisions, fills. ``near``: only the markets that end within NEAR_H hours."""
-        now = self.clock()
+        """One round: prices, books, decisions, fills. ``near``: only the markets that end within NEAR_H hours.
+        While nobody can trade it only watches: no orders, and none of ours in the book. Before a stop the bots only sell."""
+        now, why = self.clock(), self.guard.why()
+        closed = bool(why)
         if not near:
             self.find(now)
         live = self.followed(now, near)
@@ -923,7 +940,7 @@ class SlowPaper:
         self.fair = {**self.fair, **fair} if near else fair
         if self.feed and not near:
             self.feed.follow({t for m in self.followed(now, near=True).values() for t in (m.yes, m.no)})
-        self.watch_gaps(now, live, books, fair)
+        self.watch_gaps(now, {} if closed else live, books, fair)
         if now >= self.next_marks and not near:
             self.next_marks = now + MARKS_S
             self.marks(now, live, books, fair)
@@ -931,11 +948,13 @@ class SlowPaper:
         if near and now >= self.next_tape:
             self.next_tape = now + TAPE_S
             self.keep_books(now, live, books, fair)
-        usual, trades, moved = self.usual(now, live, books, fair), {}, {}
+        usual, trades, moved = self.usual(now, live, books, fair, closed), {}, {}
         if watched:
             prints = self.feed.new_prints()
             trades = self.count(live, prints, now)
-            if any(b.rests for b in self.bots.values()):
+            if closed:
+                self.desk.clear()
+            elif any(b.rests for b in self.bots.values()):
                 self.tend(now, live, books, fair, own, prints)
         elif near:  # blind: no resting orders, and nobody knows how busy a market is
             self.desk.clear()
@@ -947,9 +966,9 @@ class SlowPaper:
             return moved[m.slug]
 
         since = {k: g["from"] for k, g in self.gaps.items()}
-        todo = [(b, o) for b in self.bots.values()
-                for o in b.wants(now, live, books, self.spots, own(b), since, trades, coin)]
-        out = [(b, o) for b in self.bots.values() for o in b.exits(now, books, own(b))]
+        bots = self.bots.values()
+        todo = [(b, o) for b in bots for o in b.wants(now, live, books, self.spots, own(b), since, trades, coin)] if not closed else []
+        out = [(b, o) for b in bots for o in b.exits(now, books, own(b))] if not closed or why in STILL_OPEN else []
         if todo or out:
             self.sleep(self.delay_s)
             toks = {(o["market"].yes if o["yes"] else o["market"].no) for _, o in todo} | {o["position"].token for _, o in out}
@@ -1100,6 +1119,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--delay", type=float, default=1.0, help="seconds between a decision and its fill")
     ap.add_argument("--look", type=float, default=FEED_EVERY_S, help="seconds between looks at the markets watched live")
     ap.add_argument("--no-feed", action="store_true", help="ask for books and prices instead of watching them live")
+    ap.add_argument("--exchange", default=EXCHANGE, help=EXCHANGE_HELP)
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     kw: dict[str, dict] = {b: {} for b in args.bot}
@@ -1109,7 +1129,7 @@ def main(argv: list[str] | None = None) -> None:
         if bid not in kw:
             raise SystemExit(f"--param {s}: no bot {bid!r}")
         kw[bid][k] = v
-    sp = SlowPaper(Path(args.out), [SlowBot.make(b, **k) for b, k in kw.items()], args.delay, look_s=args.look)
+    sp = SlowPaper(Path(args.out), [SlowBot.make(b, **k) for b, k in kw.items()], args.delay, look_s=args.look, guard=GuardFile(args.exchange))
     if not args.no_feed:
         sp.feed = SlowFeed({c: s.symbol for c, s in sp.spots.items()}, Path(args.out)).start()
     sp.run(args.every)

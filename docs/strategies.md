@@ -255,6 +255,9 @@ paid, and order-book tapes with the exact 145 ms from decision to fill):
 
 ## Bots
 
+While nobody can trade on Polymarket, its messages come late or a stop is announced, every bot waits, whatever its rule
+below says: [stops.md](stops.md).
+
 | Bot | Plan | What it does | Main parameters |
 |---|---|---|---|
 | `TwapTaker` | A1 | Buys the side whose ask is below the model probability by more than the fee plus `edge_min`; FAK market order with a price cap that keeps that edge; quarter Kelly, capped per order and per window; `size_mode` flat (always `max_order_usd`) or edge (`size_lo` at `edge_min`, rising to `max_order_usd` at `edge_min + size_edge_span`); `regime_n` > 0 trades only while the leader 60 s into a window went on to win in at least `regime_min` of the last `regime_n` windows (sits out choppy stretches); `min_s300` > 0 trades only while the 5-minute volatility is at least that; `whole_cents` 1 keeps the limit on whole cents where the market moves in 0.1c steps (a1fav, so that it stays as it was) | `edge_min` 0.03, `max_order_usd` 25, `max_window_usd` 60, `cooldown_ms` 1500, `size_mode` kelly |

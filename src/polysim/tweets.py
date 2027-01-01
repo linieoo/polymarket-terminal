@@ -356,7 +356,7 @@ class TweetPaper(Desk):
 
 def main(argv: list[str] | None = None) -> None:
     args, bots = read_args(argv, "Paper bots for the post-count markets (Elon Musk, Donald Trump)", "data/paper-tweets", TweetBot.make)
-    TweetPaper(Path(args.out), bots).run(args.every)
+    TweetPaper(Path(args.out), bots).run(args.every, args.exchange)
 
 
 __all__ = ["Bucket", "Counter", "Pace", "POSTERS", "TweetBot", "TweetPaper", "main", "read_event", "window"]

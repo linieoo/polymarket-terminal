@@ -5,6 +5,7 @@ import json
 from datetime import date, datetime, timezone
 
 import pytest
+from helpers import Says
 
 from polysim.twins import KINDS, Board, Twin, TwinBot, TwinPaper, among, code, day_of, event_of, over, read_event, span
 
@@ -252,6 +253,36 @@ def test_patience_starts_again(tmp_path):
     w.now += 80
     p.look()
     assert calm.held.keys() == {"yBoston, MA"}
+
+
+def test_an_offer_nobody_can_take_is_not_cheap(tmp_path):
+    w = World()
+    p = paper(tmp_path, w, calm := TwinBot.make("q1", kinds="rain"), now := hasty("q2", kinds="rain", exit_edge=0.0))
+
+    def look(why):
+        p.guard, w.now = Says(why), w.now + 80
+        p.look()
+
+    for _ in range(3):
+        look("exchange_stopped")
+    assert not calm.cheap and not calm.held and not now.held
+    look("")
+    assert calm.cheap.keys() == {"yBoston, MA"} and not calm.held and now.held.keys() == {"yBoston, MA"}  # patience starts at the reopening
+    look("")
+    assert calm.held.keys() == {"yBoston, MA"}
+    w.rain["Boston"] = 0.30
+    look("exchange_stopped")
+    assert now.held.keys() == {"yBoston, MA"}
+    look("exchange_announced")
+    assert not now.held  # before a stop it still sells, but it buys nothing: No would be cheap now
+
+
+def test_a_correction_is_taken_off_the_balance_at_the_next_start(tmp_path):
+    paper(tmp_path, World(), hasty("q1"))
+    with open(tmp_path / "telemetry.jsonl", "a") as fh:
+        fh.write(json.dumps({"type": "correction", "bot_id": "q1", "usd": -20.5, "ts": 1, "why": "nobody could trade"}) + "\n")
+    paper(tmp_path, World(), again := hasty("q1"))
+    assert again.cash == 979.5
 
 
 def test_a_bot_s_settings():

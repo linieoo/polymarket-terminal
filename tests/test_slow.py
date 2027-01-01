@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
+from helpers import Says
 
 from polysim.slow import Book, Market, Position, SlowBot, SlowPaper, dearest, dollars, parse_hit, parse_market, short_window
 from polysim.slowfair import SlowFair, half_hour
@@ -174,6 +175,41 @@ def test_it_can_sell_when_the_market_pays_the_fair_price(tmp_path):
     f = rows(tmp_path, "fill")
     assert [x["side"] for x in f] == ["BUY", "SELL"] and f[1]["price_u"] == 999_000 and not sp.bots["v2"].held
     assert sp.bots["v2"].cash == pytest.approx(1000 - 20 - 0.04 + 24.975 - 0.01 * 0.999 * 0.001 * 25, abs=1e-4)
+
+
+def test_while_nobody_can_trade_it_only_watches_and_before_a_stop_it_only_sells(tmp_path):
+    net = Net([{"slug": "btc-above", "markets": [gamma("a", "Will the price of Bitcoin be above $44,000 on December 24?")]}])
+    dear = lambda: (net.book("a-Y", 0.78, 0.80), net.book("a-N", 0.20, 0.22))
+    dear()
+    sp = service(tmp_path, net, SlowBot.make("v2", max_exposure=50, exit_edge=0, max_buys=9, usual=1), guard=(says := Says("exchange_stopped")))
+    sides = lambda: [f["side"] for f in rows(tmp_path, "fill")]
+
+    def look(why):
+        says.said, net.t = why, net.t + 30
+        sp.look()
+
+    look("exchange_stopped")
+    assert sides() == [] and not any(sp.past.values())  # books that stand still say nothing about the usual gap
+    look("exchange_announced")
+    assert sides() == []
+    look("")
+    assert sides() == ["BUY"] and any(sp.past.values())
+    net.book("a-Y", 0.999, 1.0)
+    for why in ("exchange_stopped", "exchange_starting", "exchange_unknown"):
+        look(why)
+    assert sides() == ["BUY"]
+    look("exchange_announced")
+    assert sides() == ["BUY", "SELL"]
+    dear()
+    look("exchange_outage")
+    assert sides() == ["BUY", "SELL"]
+
+
+def test_a_correction_is_taken_off_the_balance_at_the_next_start(tmp_path):
+    service(tmp_path, Net([]), SlowBot.make("v1"), SlowBot.make("v2"))
+    with open(tmp_path / "telemetry.jsonl", "a") as fh:
+        fh.write(json.dumps({"type": "correction", "bot_id": "v1", "usd": -80.5, "ts": 1, "why": "nobody could trade"}) + "\n")
+    assert [b.cash for b in service(tmp_path, Net([]), SlowBot.make("v1"), SlowBot.make("v2")).bots.values()] == [919.5, 1000]
 
 
 def test_it_sells_into_a_real_bid_only_once(tmp_path):

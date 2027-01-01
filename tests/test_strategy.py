@@ -1443,7 +1443,7 @@ def test_bots_hold_while_our_own_server_is_behind_the_feed():
         acted.append(1)
     bot.act = act
     bot.book_age_ms = lambda ctx, w: None
-    ctx = SimpleNamespace(now_ms=lambda: 10**9, host_lag_ms=lambda: lag[0],
+    ctx = SimpleNamespace(now_ms=lambda: 10**9, host_lag_ms=lambda: lag[0], closed=lambda: "",
                           log=lambda t, **f: logs.append((t, f)))
     w = Window(slug="btc-updown-5m-1", series="5m", start_s=0, end_s=300, market_id="0x1", up="U", down="D")
     asyncio.run(bot._evaluate(ctx, w))

@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from helpers import Says
 
 from polysim.slow import SlowBot
 from polysim.slowfeed import Book
@@ -160,6 +161,12 @@ def test_a_bot_that_rests_orders_on_both_sides_and_sells_above_the_fair_price(tm
     assert (sale["asset"], sale["side"], sale["size_u"], sale["price_u"]) == ("a-Y", "SELL", 5e6, round(ask * 1e6))
     again = service(tmp_path, net, make(), feed=feed).bots["r"]
     assert again.cash == pytest.approx(b.cash) and again.held["a-Y"].shares == pytest.approx(7) and again.traded == {}
+    sp.guard = Says("exchange_stopped")
+    before = len(rows(tmp_path, "fill"))
+    assert step(1, ("a-N", 0.40, 5.0)) == {} and not sp.desk.orders and len(rows(tmp_path, "fill")) == before  # nobody can trade: taken back
+    sp.guard = Says()
+    step(1)
+    assert step(1) and sp.desk.orders
     feed.up = False
     sp.look(near=True)
     assert not sp.desk.orders  # blind: nothing may lie around

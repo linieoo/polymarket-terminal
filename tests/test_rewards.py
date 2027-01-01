@@ -3,6 +3,7 @@ import signal
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+from helpers import Says
 
 from polysim.rewards import RewardBot, RewardPaper, main, middle, pools, read_pool, score, share
 from polysim.slowfeed import Book
@@ -243,6 +244,37 @@ def test_pay_is_our_share_of_the_pool_minute_by_minute(tmp_path):
     assert len(paid) == 1 and paid[0]["usd"] == pytest.approx(s.bots["r1"].cash - 1000)
     assert paid[0]["markets"] == {"will-a": pytest.approx(paid[0]["usd"], abs=1e-4)}
     assert paid[0]["usd"] + s.bots["r1"].earned.get("a", 0) == pytest.approx(60 * 0.05)
+
+
+def test_no_orders_and_no_pay_while_nobody_can_trade(tmp_path):
+    net = Net(market("a", rate=144))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    s = service(tmp_path, net, jump=1)
+    look(net, s, 3)
+    b = s.bots["r1"]
+    earned, stopped = b.earned["a"], net.t
+    s.guard = Says("exchange_stopped")
+    look(net, s)
+    assert (b.quotes["a"][-1].bid, b.quotes["a"][-1].ask) == (None, None)
+    net.book("a", [(0.40, 50)], [(0.46, 50)])  # an offer under our old bid, which nobody can take
+    look(net, s)
+    assert not rows(tmp_path, "fill")
+    net.trade("a", 0.47, 10, buys=False, at=stopped - 10)  # reported late, from before the stop
+    look(net, s)
+    (fill,) = rows(tmp_path, "fill")
+    assert fill["size_u"] == 10e6 and b.earned["a"] == earned
+    s.guard = Says()
+    look(net, s)
+    assert b.quotes["a"][-1].bid and b.quotes["a"][-1].ask
+
+
+def test_a_correction_is_taken_off_the_balance_at_the_next_start(tmp_path):
+    net = Net(market("a"))
+    net.book("a", [(0.48, 50)], [(0.52, 50)])
+    service(tmp_path, net)
+    with open(tmp_path / "telemetry.jsonl", "a") as fh:
+        fh.write(json.dumps({"type": "correction", "bot_id": "r1", "usd": -1.5, "ts": 1, "why": "nobody could trade"}) + "\n")
+    assert service(tmp_path, net).bots["r1"].cash == 998.5
 
 
 def test_less_than_a_dollar_a_day_is_not_paid(tmp_path):

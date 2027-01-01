@@ -29,6 +29,7 @@ from decimal import Decimal
 
 from .config import SimSettings
 from .engine import SimExchange
+from .guard import QUIET_MS, Guard
 from .latency import LatencyModel
 from .runner import replay_bots
 from .telemetry import JsonlSink
@@ -50,7 +51,7 @@ class _CountingSink:
             c = self.by_bot.setdefault(bot, Counter())
             c[t] += 1
             if t == "order_reply":
-                c["answer:" + (rec["status"] or ("400 " + rec["error"][:40]))] += 1
+                c["answer:" + (rec["status"] or f"{rec['http_status']} {rec['error'][:40]}")] += 1
             elif t == "race":
                 c["race:" + str(rec.get("outcome"))] += 1
 
@@ -122,11 +123,14 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--prices", nargs="*", default=None, help="price files from polysim-record-prices")
     ap.add_argument("--vary", action="append", default=[], help="bot parameter values to sweep: id.key=v1,v2,...")
     ap.add_argument("--isolated", action="store_true", help="each bot trades as if it were the only paper bot")
+    ap.add_argument("--no-guard", action="store_true", help="bots don't notice when trading stops (the paper exchange refuses their orders all the same)")
+    ap.add_argument("--no-halts", action="store_true", help="the paper exchange takes orders while nobody can trade, as it did until 1 January 2027")
     args = ap.parse_args(argv)
 
     bots = {bid: make_bot(target, kw) for target, bid, kw in expand_variants(args.bot, args.param, args.vary)}
     sink = _CountingSink(JsonlSink(args.out) if args.out else None)
-    ex = SimExchange(SimSettings(isolated_bots=args.isolated), LatencyModel(fixed_ms=args.leg_ms), sink, mode="replay")
+    ex = SimExchange(SimSettings(isolated_bots=args.isolated, halt_ms=0 if args.no_halts else QUIET_MS), LatencyModel(fixed_ms=args.leg_ms),
+                     sink, mode="replay")
     sink.write({"type": "replay_run", "files": args.files, "prices": args.prices, "bots": args.bot,
                 "bot_ids": list(bots), "vary": args.vary, "isolated": args.isolated,
                 "params": args.param, "feed_delay_ms": args.feed_delay_ms, "think_ms": args.think_ms,
@@ -134,7 +138,7 @@ def main(argv: list[str] | None = None) -> None:
     t0 = time.monotonic()
     asyncio.run(replay_bots(args.files, bots, ex=ex, deposit=Decimal(args.deposit),
                             feed_delay_ms=args.feed_delay_ms, think_ms=args.think_ms, raise_errors=False,
-                            price_paths=args.prices))
+                            price_paths=args.prices, guard=None if args.no_guard else Guard()))
     wall = time.monotonic() - t0
     if args.out:
         sink.inner.close()

@@ -22,6 +22,8 @@ Rules last checked against docs.polymarket.com on 14 Dec 2026 (NEX)
 | `maker.py` | queue position and fills for resting paper orders, cancel races, priority between bots |
 | `mirror.py` | Up and Down books as one pool |
 | `engine.py` | the exchange: order checks, latency, taker delay, deferred resolution, settlement |
+| `guard.py` | can anybody trade right now? Stops, announcements, late messages and refused orders, for all bots ([docs/stops.md](docs/stops.md)) |
+| `undo.py` | takes paper trades back that could not have happened, without touching what was written |
 | `ledger.py`, `fees.py` | per-bot balances, reservations, fees, rebate tiers |
 | `feed.py` | market-channel message parser, archive reader, sequence cursor |
 | `recorder.py` | records the raw live feed for BTC 5m/15m (`polysim-record`), gzipped hourly files |

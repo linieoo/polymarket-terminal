@@ -58,7 +58,7 @@ th{color:var(--mute);font-weight:500;font-size:12px;cursor:pointer;user-select:n
 #tip{position:fixed;pointer-events:none;background:#0a0c10f5;border:1px solid #343b4c;border-radius:8px;padding:8px 11px;font-size:12px;line-height:1.5;display:none;z-index:20;max-width:380px;box-shadow:0 6px 24px #0008}
 .kv{display:grid;grid-template-columns:1fr auto;gap:0 18px;font-variant-numeric:tabular-nums}.kv>:nth-child(2n){text-align:right}.kv .sum{border-top:1px solid #343b4c;margin-top:3px;padding-top:3px}
 </style></head><body>
-<header><h1>Polysim</h1><span class="pill" id="sub">loading…</span><span class="sp"></span>
+<header><h1>Polysim</h1><span class="pill" id="sub">loading…</span><span class="pill" id="ex"></span><span class="sp"></span>
 <span class="seg" id="spans"></span>
 <div class="menu"><button id="viewb" aria-expanded="false">view ▾</button><div id="view" hidden>
 <label title="soft curves instead of steps: every real peak and dip stays, and the numbers under the mouse are exact"><input type="checkbox" data-o="smooth"> rounded lines</label>
@@ -194,12 +194,13 @@ const LEAST=10; // dollars a chart spans at least: a loss of $4 must not look li
 function scale(vals,least=LEAST){let y0=Infinity,y1=-Infinity;vals.forEach(v=>{if(v<y0)y0=v;if(v>y1)y1=v});if(y0>y1)y0=y1=0;
   if(y1-y0<least){const m=(least-(y1-y0))/2;y0-=m;y1+=m}const p=(y1-y0)*.08;return [y0-p,y1+p]}
 // One bot's chart (or that of all bots together): the whole profit, green above zero and red below, and the realized profit as a thin line. The gap between the two is what is open.
-// q: {all, real: the two lines (the same one if nothing says what the open shares are worth), looks, t0, t1, live, marks: refills, broke: stretches without money}
+// q: {all, real: the two lines (the same one if nothing says what the open shares are worth), looks, t0, t1, live, marks: refills and corrections, broke: stretches without money}
 function panel(c,q,hi,big){const [g,W,H]=setup(c),L=58,R=big?16:12,T=10,B=22,{all,real,t0,t1,live}=q,two=all!==real,inside=s=>{const v0=valAt(s,t0);return [...s.filter(p=>p[0]>=t0&&p[0]<=t1).map(p=>p[1]),...(v0==null?[0]:[v0])]};
   const [y0,y1]=scale(all.length||real.length?[...inside(all),...(two?inside(real):[])]:[0]),[X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1);c._q={X,L,R,W};
   const A=trace(all,t0,t1,X,Y,{steps:!q.looks,live}),Z=Math.min(H-B,Math.max(T,Y(0)));
   if(!A){g.fillStyle="#7d8597";g.font="12px system-ui";g.fillText("no trades yet",L+12,Z-8);return}
   g.save();g.beginPath();g.rect(L,T-4,W-L-R+6,H-T-B+8);g.clip();
+  stripes(g,X,t0,t1,T,H-T-B);
   (q.broke||[]).forEach(([a,b])=>{const x=X(Math.max(a,t0)),e=X(Math.min(b,t1));if(e>x){g.fillStyle="rgba(138,147,166,.09)";g.fillRect(x,T,e-x,H-T-B)}});
   (q.marks||[]).forEach(([t])=>{if(t<t0||t>t1)return;const x=Math.round(X(t))+.5;g.strokeStyle="rgba(210,153,34,.55)";g.lineWidth=1;g.setLineDash([2,4]);g.beginPath();g.moveTo(x,T);g.lineTo(x,H-B);g.stroke();g.setLineDash([])});
   const P=two?trace(real,t0,t1,X,Y,{steps:true,live}):null;
@@ -238,6 +239,7 @@ function big(){const c=$("big"),mode=LINES=="pick"&&!drawn().length?"top":LINES,
   const lines=[...rest,...own].map(lineOf),vals=[0];lines.forEach(l=>{const v0=l.v(t0);if(v0!=null)vals.push(v0);l.b.line.forEach(p=>{if(p[0]>=t0&&p[0]<=t1)vals.push(p[1]-l.base)})});
   const [y0,y1]=scale(vals),[X,Y]=axes(g,W,H,L,R,T,B,t0,t1,y0,y1);BIG={t0,t1,L,R,W,H,T,B,X,Y,lines};
   g.save();g.beginPath();g.rect(L,T-4,W-L-R+4,H-T-B+8);g.clip();
+  stripes(g,X,t0,t1,T,H-T-B);
   if(OPEN.has("server"))SPIKES.forEach(s=>{if(s.end<t0||s.start>t1)return;g.fillStyle="rgba(248,81,73,.10)";g.fillRect(X(s.start),T,Math.max(2,X(s.end)-X(s.start)),H-T-B)});
   const draw=(l,color,w,soft)=>{const x=trace(l.b.line,t0,t1,X,Y,{steps:!l.b.looks,live:l.b.run,base:l.base,px:16,soft:soft&&OPT.smooth});if(x)stroke(g,x,color,w);return x};
   g.globalAlpha=.5;rest.forEach((_,i)=>draw(lines[i],"#4d566b",1,false));g.globalAlpha=1;
@@ -258,10 +260,10 @@ function over(){const [g]=setup($("over")),q=BIG,m=q&&q.mouse;$("big").classList
 function setHot(b){if(HOT!==b){HOT=b;over()}}
 function bigMove(e){const q=BIG,c=$("big"),rc=c.getBoundingClientRect(),x=e.clientX-rc.left,y=e.clientY-rc.top;if(DRAG){dragMove(x);return}if(!q||x<q.L||x>q.W-q.R){bigLeave();return}
   const t=q.t0+(x-q.L)/(q.W-q.L-q.R)*(q.t1-q.t0);
-  if(q.sum){panel(c,q.sum,t,true);showTip(e,`<span class="mute">${when(t)}, all ${BOTS.length} bots</span>${three(valAt(q.sum.all,t)??0,valAt(q.sum.real,t)??0,true)}`);return}
+  if(q.sum){panel(c,q.sum,t,true);showTip(e,`<span class="mute">${when(t)}, all ${BOTS.length} bots</span>${three(valAt(q.sum.all,t)??0,valAt(q.sum.real,t)??0,true)}${stopAt(t,2*(q.t1-q.t0)/q.W)}`);return}
   let near=null,d=26;q.lines.forEach(l=>{const v=l.v(t);if(v==null)return;const k=Math.abs(q.Y(v)-y);if(k<=d){d=k;near=l.b.bot}});q.mouse={x};HOT=near;over();c.style.cursor=near?"pointer":"";
   const rows=q.lines.filter(l=>hue(l.b.bot)||l.b.bot==near).map(l=>[l.b.bot,l.v(t)]).filter(r=>r[1]!=null).sort((a,b)=>b[1]-a[1]);
-  showTip(e,`<span class="mute">${when(t)}${ranged()&&OPT.rebase?", since the left edge":""}</span><div class="kv">`+rows.map(([b,v])=>`<span style="${b==near?"font-weight:650":near?"color:var(--mute)":""}"><i class="key" style="border-top:3px solid ${hue(b)||"#7d8597"}"></i>${esc(b)}</span>${col(v)}`).join("")+"</div>"+(near?`<span class="mute">click: to the chart of ${esc(near)}</span>`:""))}
+  showTip(e,`<span class="mute">${when(t)}${ranged()&&OPT.rebase?", since the left edge":""}</span><div class="kv">`+rows.map(([b,v])=>`<span style="${b==near?"font-weight:650":near?"color:var(--mute)":""}"><i class="key" style="border-top:3px solid ${hue(b)||"#7d8597"}"></i>${esc(b)}</span>${col(v)}`).join("")+"</div>"+stopAt(t,2*(q.t1-q.t0)/q.W)+(near?`<span class="mute">click: to the chart of ${esc(near)}</span>`:""))}
 function bigLeave(){hideTip();if(!BIG)return;if(BIG.sum)panel($("big"),BIG.sum,null,true);BIG.mouse=null;HOT=null;over()}
 // stretching and moving the time axis: the picture follows at once, the finer lines of the new range come from the server
 const past=(a,b)=>{const n=now();return b>n?[a-(b-n),n]:[a,b]};
@@ -320,7 +322,7 @@ function jump(bot){const b=ALL.find(x=>x.bot==bot);if(!b)return;if(ONLY.size&&!O
 const CARDS=new Map(),SECS=new Map(),NEAR=new IntersectionObserver(es=>es.forEach(e=>{const k=e.target.card;k.near=e.isIntersecting;if(k.near)draw(k);else{k.c.width=k.c.height=0;k.drawn=null}}),{rootMargin:"300px"});
 let ORDER=null; // the cards keep their places until something is picked: nothing jumps away under the mouse
 function deed(p){const [,,pnl,side,px,sh,won,out,since]=p; // a trade in words
-  if(side==null)return "";if(side=="REWARD")return pnl<0?"under a dollar a day is not paid":"reward for an hour of resting orders";
+  if(side==null)return "";if(side=="FIX")return esc(out||"corrected");if(side=="REWARD")return pnl<0?"under a dollar a day is not paid":"reward for an hour of resting orders";
   if(side=="SOLD"||side=="ENDED")return `${sh} shares bought at ${cent(px)} (${when(since)}), ${side=="SOLD"?"sold at "+cent(out):`kept to the end: ${won?"won":"lost"}, ${cent(out)} a share`}`;
   return `${side=="BUY"?"bought":"sold"} ${sh} shares at ${cent(px)}${pnl==null?", still open":side=="BUY"?won?", won":", lost":""}`}
 function card(b){const el=document.createElement("div");el.className="card bot";el.innerHTML='<h2></h2><div class="desc"></div><div class="nums"></div><canvas></canvas><div class="foot"></div><div class="tr"></div>';
@@ -329,7 +331,7 @@ function card(b){const el=document.createElement("div");el.className="card bot";
     let t=q.t0+(x-s.L)/(s.W-s.L-s.R)*(q.t1-q.t0),near=null,d=14;q.trades.forEach(p=>{const k=Math.abs(s.X(p[0])-x);if(k<d){d=k;near=p}});if(near)t=near[0];
     t=Math.max(t,q.all[0][0]);draw(k,t);const refill=(q.marks||[]).find(m=>Math.abs(s.X(m[0])-x)<6),dry=(q.broke||[]).some(([a,b])=>t>=a&&t<b);
     showTip(e,`<b>${esc(b)}</b> <span class="mute">${day(t)}, ${clock(t,{second:"2-digit"})}</span>`+(near?`<div>${deed(near)}${near[2]==null?"":(near[3]==null?"this window ":": ")+col(near[2])}</div>`:"")+
-      three(q.looks?between(q.all,t):valAt(q.all,t)??0,valAt(q.real,t)??0,q.looks)+(refill?`<div style="color:#d29922">new run: balance ${money(refill[1].balance_before)} topped up to $1,000</div>`:"")+(dry?'<div class="mute">out of money: orders not sent</div>':""))};
+      three(q.looks?between(q.all,t):valAt(q.all,t)??0,valAt(q.real,t)??0,q.looks)+(refill&&!(near&&near[3]=="FIX")?`<div style="color:#d29922">${refill[1].fix?sgn(refill[1].fix[1])+": "+esc(refill[1].fix[2]):`new run: balance ${money(refill[1].balance_before)} topped up to $1,000`}</div>`:"")+stopAt(t,(q.t1-q.t0)/(s.W-s.L-s.R)*2)+(dry?'<div class="mute">out of money: orders not sent</div>':""))};
   c.onmouseleave=()=>{hideTip();draw(k)};return k}
 function draw(k,hi){if(!k.near||(hi==null&&k.drawn===k.sig&&k.w==k.c.clientWidth))return;k.w=k.c.clientWidth;if(k.got!==k.sig){k.q=k.make();k.got=k.sig}panel(k.c,k.q,hi??null);k.drawn=hi==null?k.sig:null}
 function holds(b){if(!b.open_n)return "nothing open";if(b.open_worth==null)return `${b.open_n} open trade${b.open_n>1?"s":""}`;
@@ -342,7 +344,7 @@ function grid(){const g=$("grid"),vr=viewRange(),lines=OPT.perwindow?D.series:D.
   const how=[OPT.perwindow,OPT.sameaxis,OPT.smooth,innerWidth,devicePixelRatio,vr?vr.join():from].join(),end=r=>r.length?r.length+":"+r[r.length-1].slice(0,3):0;
   gs.forEach(([c,own])=>{let el=SECS.get(c);if(!el){el=document.createElement("div");el.className="sec";el.dataset.fold="g:"+c;SECS.set(c,el)}
     put(el,`<span>${arrow(!SHUT.has("g:"+c))}<b>${c}</b></span>${col(total(own,"total"))}${ranged()?`<small>${spanShort()} ${sgn(total(own,"chg"))}</small>`:""}<small>${own.length} bots, ${CATS[c]}</small>`);place(el);if(SHUT.has("g:"+c))return;
-    own.forEach(b=>{const n=b.bot,k=CARDS.get(n)||card(n),real=lines[n]||[],open=openTr.has(n),marks=D.refills.filter(r=>r.bot==n).map(r=>[r.ts,r]),broke=D.broke.filter(r=>r.bot==n).map(r=>[r.from,r.to==null?Infinity:r.to]);
+    own.forEach(b=>{const n=b.bot,k=CARDS.get(n)||card(n),real=lines[n]||[],open=openTr.has(n),marks=[...D.refills.filter(r=>r.bot==n).map(r=>[r.ts,r]),...((D.fixes||{})[n]||[]).map(f=>[f[0],{fix:f}])],broke=D.broke.filter(r=>r.bot==n).map(r=>[r.from,r.to==null?Infinity:r.to]);
       put(k.h,`<button class="rk ${b.rank<4&&b.chg>0?"g"+b.rank:""}" data-up title="rank by profit ${ranged()?"in the time shown":"since the start"}, click: back to the leaderboard">${b.rank}</button><span class="${b.run?"":"off"}">${esc(n)}</span>${b.run?dry(b):'<span class="stop">stopped</span>'}<span class="sp"></span><small title="realized and unrealized, since the bot's start: the thick line"><i class="key all ${cls(b.total)}"></i>total</small><span class="v ${cls(b.total)}">${sgn(b.total)}</span>`);
       put(k.desc,does(b).map(esc).join(" · "));k.desc.dataset.b=n;
       put(k.nums,`<span title="${REAL}">${b.looks?'<i class="key"></i>':""}realized ${col(b.pnl)}</span><span title="${UNREAL}">unrealized ${b.unrealized==null?"–":col(b.unrealized)}</span><span class="sp"></span>${ranged()?`<span title="what the total gained or lost ${VIEW?"in this time":"in the "+spanLong()}">${spanShort()} ${col(b.chg)}</span>`:""}`);
@@ -362,6 +364,19 @@ async function loadTrades(b){const k=CARDS.get(b);if(!k)return;if(trCache[b]&&tr
         return `<tr><td class="l mute">${when(p[0])}</td><td class="l">${p[3]==null?"<b>open</b>":day(p[1])==day(p[0])?clock(p[1]):when(p[1])}</td>${slow?`<td class="l" style="white-space:normal">${esc(p[2]).replaceAll("-"," ")}</td><td class="l">${p[15]}</td>`:""}<td>${p[6]}${p[4]>0?'<span class="tag" title="our resting order was filled, no fee">maker</span>':""}</td>`+
           `<td>${p[7]==null?"–":cent(p[7])}</td><td>${p[3]==null&&p[9]!=null?`${p[8]} at ${cent(p[9])}`:out}</td><td>${money(p[11])}</td><td class="mute">${money(p[13])}</td><td>${p[14]==null?"–":col(p[14])}</td></tr>`}).join("")+"</tbody></table>":'<div class="mute" style="padding:8px">no trades yet</div>';
     trCache[b]={v,h};put(k.tr,h)}catch(e){put(k.tr,"could not load the trades: "+esc(e))}}
+
+// ---- is Polymarket open? /exchange = {ts, why, since, notices: [{name, start, end, broken}], stops: [[from, to, name]]}, written every two seconds (guard.py)
+let EX={};
+async function exchangeTick(){try{const was=JSON.stringify((EX||{}).stops||[]);EX=await (await fetch("exchange")).json();put($("ex"),exchangeLine());if(D&&JSON.stringify(EX.stops||[])!=was){big();CARDS.forEach(k=>{k.drawn=null;draw(k)})}}catch(e){}}
+const stopName=s=>`${day(s[0])}, ${clock(s[0])} to ${clock(s[1])}${s[2]?": "+s[2]:""}`;
+function exchangeLine(){if(!EX.ts)return "";const at=t=>day(t)==day(Date.now())?clock(t):when(t),last=[...(EX.stops||[])].reverse(),n=(EX.notices||[]).filter(x=>x.end>Date.now()),next=n.find(x=>!x.broken);
+  const [c,text]=Date.now()-EX.ts>6e4?["#d29922","nobody says whether Polymarket is open: most bots wait"]:{exchange_stopped:["#f85149",`nobody can trade on Polymarket since ${at(EX.traded)}: the bots wait`],
+    exchange_starting:["#d29922","Polymarket has just opened again: the bots wait a moment"],exchange_announced:["#d29922",`Polymarket stops at ${at((next||{}).start)}: the bots buy nothing new`],
+    exchange_outage:["#d29922","Polymarket reports an outage: the bots buy nothing new"],exchange_unknown:["#d29922","is Polymarket open? not known yet: the bots wait"]}[EX.why]||["var(--pos)","Polymarket open"+(next?", stops at "+at(next.start):"")];
+  return `<span title="${esc((n.length?"Announced:\n"+n.map(x=>`${when(x.start)}: ${x.name}`).join("\n")+"\n\n":"")+(last.length?"The last times nobody could trade:\n"+last.slice(0,8).map(stopName).join("\n"):"It has not stopped since we watch it."))}"><span class="dot" style="background:${c}"></span>${esc(text)}</span>`}
+// the times nobody could trade, as stripes behind the lines, and what the mouse says about them
+const stripes=(g,X,t0,t1,y,h)=>(EX.stops||[]).forEach(([a,b])=>{if(b>t0&&a<t1){const x=X(Math.max(a,t0));g.fillStyle="rgba(210,153,34,.16)";g.fillRect(x,y,Math.max(1,X(Math.min(b,t1))-x),h)}});
+const stopAt=(t,near)=>{const s=(EX.stops||[]).find(([a,b])=>t>=a-near&&t<=b+near);return s?`<div style="color:#d29922">nobody could trade on Polymarket: ${esc(stopName(s))}</div>`:""};
 
 // ---- server: /health rows, one per 10 s or the worst of a stretch (own_ms/feed_ms = [p50, p90, max], stall_ms, gc_ms, cpu, load, lag, cause),
 // {"type":"spike", start, end, own_p90_ms, feed_p90_ms, stall_ms, cause, top} rows and {"type":"bots", cpu: bot -> seconds}
@@ -416,6 +431,6 @@ document.addEventListener("click",e=>{const x=e.target.closest("[data-fold]");if
 $("viewb").onclick=e=>{const m=$("view");m.hidden=!m.hidden;$("viewb").setAttribute("aria-expanded",!m.hidden)};document.addEventListener("click",e=>{if(!e.target.closest(".menu"))$("view").hidden=true});
 document.querySelectorAll("[data-o]").forEach(i=>{const k=i.dataset.o;i.checked=OPT[k];i.onchange=()=>{OPT[k]=i.checked;keep(k,+i.checked);again()}});
 let INFO=false;document.addEventListener("mousemove",e=>{const i=e.target.closest&&e.target.closest(".nm,.desc"),b=i&&D&&D.bots.find(x=>x.bot==i.dataset.b);if(b)showTip(e,`<b>${esc(b.bot)}</b><br>`+does(b).map(esc).join('<div style="height:6px"></div>'));else if(INFO)hideTip();INFO=!!b});
-spanBar();load();setInterval(()=>{if(!document.hidden&&!DRAG)load()},10000);document.addEventListener("visibilitychange",()=>document.hidden||load());
+spanBar();load();exchangeTick();setInterval(()=>{if(!document.hidden&&!DRAG){load();exchangeTick()}},10000);document.addEventListener("visibilitychange",()=>{if(!document.hidden){load();exchangeTick()}});
 let sizeT;addEventListener("resize",()=>{clearTimeout(sizeT);sizeT=setTimeout(render,80)});
 </script></body></html>

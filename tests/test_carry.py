@@ -19,8 +19,9 @@ def test_what_a_bot_owns_counts_open_shares_at_their_cost():
                  fill("won", "u", "BUY", 0.5, 100, 1), settled("won", "u", 100), settled("won", "u", 100),  # told twice, paid once
                  fill("holds", "u", "BUY", 0.9, 100, 0.5),
                  fill("sold", "u", "BUY", 0.5, 100), fill("sold", "u", "SELL", 0.4, 100, 0.2),  # sold, its market still open
-                 fill("part", "u", "BUY", 0.5, 100), fill("part", "u", "SELL", 0.8, 80)])  # $14 are made whatever the rest does
-    assert got == {"won": 1049.0, "holds": 700.0, "sold": 989.8, "part": 1014.0, "idle": 0.0}
+                 fill("part", "u", "BUY", 0.5, 100), fill("part", "u", "SELL", 0.8, 80),  # $14 are made whatever the rest does
+                 {"type": "correction", "bot_id": "won", "usd": -9.0}, {"type": "correction", "bot_id": "idle", "usd": -3.0}])
+    assert got == {"won": 1040.0, "holds": 700.0, "sold": 989.8, "part": 1014.0, "idle": 0.0}
 
 
 def test_the_next_run_goes_on_from_the_newest_run_that_knew_the_bot(tmp_path):

@@ -544,6 +544,10 @@ class LockTaker(StrategyBot):
         did = self.decide(ctx, w, "buy", "locked", ask=ask, usd=usd, limit=limit, **info)
         await self.buy_now(ctx, w, tok, usd, limit, did)
 
+    async def get_out(self, ctx, w: Window, f: Fair, k_src: str) -> None:
+        if w.spent_usd > 0 and not (self.p["sell_edge"] < 1 and await self._sell_dear(ctx, w, f, k_src, ctx.now_ms())):
+            await self._hold_or_exit(ctx, w, f, k_src)
+
     async def _stake(self, ctx, w: Window, win: float, ask: float, limit: float) -> float:
         """The dollars of a buy at ``ask`` with this chance to win (``bet_kelly``)."""
         p = self.p

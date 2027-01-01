@@ -56,8 +56,9 @@ from .api import (AcceptedOrder, CancelOrdersResponse, PaperClient, RejectedOrde
                   open_order_view)
 from .config import rules_of
 from .engine import SimExchange
-from .events import BID, BookSnapshot, FeedEvent, LevelUpdate, PriceTick, WindowInfo
+from .events import BID, BookSnapshot, FeedEvent, LevelUpdate, PriceTick, TradePrint, WindowInfo
 from .feed import frame_data, parse_data, read_records
+from .guard import Guard
 from .prices import parse_price
 from .orders import Order
 from .units import MICRO
@@ -163,6 +164,16 @@ class BotContext:
         """How far our own process is behind the feed right now (live paper; 0 in replays)."""
         return getattr(self.venue, "host_lag_ms", 0.0)
 
+    def closed(self) -> str:
+        """Why nothing new should go to the exchange right now ("" when all is well): see ``guard``."""
+        g = self.venue.guard
+        return g.why(self.now_ms(), self.view.seen_ts) if g is not None else ""
+
+    def trouble(self, e: Exception) -> None:
+        """An order of ours met this instead of an answer: no bot sends another one at once."""
+        if self.venue.guard is not None:
+            self.venue.guard.refused(self.now_ms(), getattr(e, "status", 0), getattr(e, "retry_after", None))
+
     @property
     def seen_ts(self) -> int:
         return self.view.seen_ts
@@ -244,6 +255,7 @@ class PaperVenue:
         # ~5k levels/s (17 Dec), each bot evaluates at most every 250 ms: the rest only costs CPU.
         self.book_coalesce_ms = 0
         self._book_sent: dict[str, int] = {}
+        self.guard: Guard | None = None  # whether the exchange is open; None: taken for granted
         ex.listen(self._on_record)
 
     # ---------------------------------------------------------- clock
@@ -290,6 +302,8 @@ class PaperVenue:
                 quiet = True
             else:
                 self._book_sent[ev.asset] = now
+        elif type(ev) is TradePrint and self.guard is not None:
+            self.guard.trade(ev.ts)
         cpu = getattr(self, "bot_cpu", None)
         for bot, ctx, sync, h in self._targets():
             if ctx.view is not self.view:
@@ -362,6 +376,8 @@ class PaperVenue:
         self.ex._emit("answer_seen", bot_id=ctx.bot_id, order_id=o.order_id, send_ts=o.send_ts,
                       decided_ts=reply["ts"], seen_ts=self.now_ms(), wait_ms=self.now_ms() - o.send_ts,
                       status=reply["status"] or "rejected")
+        if self.guard is not None:
+            self.guard.answered(self.now_ms(), self.now_ms() - o.send_ts)
         return answer_from_reply(reply)
 
     async def send_cancel(self, ctx: BotContext, ids: list[str] | None) -> CancelOrdersResponse:
@@ -458,12 +474,13 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
                       deposit: Decimal = Decimal("1000"), feed_delay_ms: int | None = None,
                       think_ms: int = 0, lookahead_ms: int = 5000, raise_errors: bool = True,
                       price_paths: list[str] | list[Path] | None = None,
-                      settle_timeout_s: float = 5.0) -> SimExchange:
+                      settle_timeout_s: float = 5.0, guard: Guard | None = None) -> SimExchange:
     """Replay archives with async bots on a virtual clock. Returns the exchange
     (telemetry in ``ex.sink``). A bot's exception is logged as ``bot_error``
     and, with ``raise_errors``, raised once the replay has finished.
     ``price_paths``: price recordings (``polysim-record-prices``), merged by
-    receive time; bots get ``PriceTick`` events when they were received."""
+    receive time; bots get ``PriceTick`` events when they were received.
+    ``guard``: holds the bots back while nobody can trade, as live."""
     loop = asyncio.get_running_loop()
     factory = loop.get_task_factory()
     # A bot's handler usually returns without waiting on anything: run it at
@@ -471,17 +488,20 @@ async def replay_bots(paths: list[str] | list[Path], bots: dict[str, Any], ex: S
     loop.set_task_factory(asyncio.eager_task_factory)
     try:
         return await _replay(paths, bots, ex, deposit, feed_delay_ms, think_ms, lookahead_ms, raise_errors,
-                             price_paths, settle_timeout_s)
+                             price_paths, settle_timeout_s, guard)
     finally:
         loop.set_task_factory(factory)
 
 
 async def _replay(paths, bots, ex, deposit, feed_delay_ms, think_ms, lookahead_ms, raise_errors, price_paths,
-                  settle_timeout_s) -> SimExchange:
+                  settle_timeout_s, guard) -> SimExchange:
     ex = ex or SimExchange(mode="replay")
     clock = VirtualClock()
     venue = PaperVenue(ex, clock)
     venue.settle_timeout_s = settle_timeout_s
+    venue.guard = guard
+    if ex.settings.halt_ms:  # whether an order met a stop shows only once it is this long
+        lookahead_ms = max(lookahead_ms, ex.settings.halt_ms + 1000)
     for bid, bot in bots.items():
         ctx = BotContext(bid, venue, think_ms=think_ms)
         ctx.client = PaperClient(venue, ctx)
@@ -522,6 +542,10 @@ async def _replay(paths, bots, ex, deposit, feed_delay_ms, think_ms, lookahead_m
                 continue
             if ctl in ("disconnected", "stopped") and "_price" not in rec:  # the market recorder's link dropped
                 ex.hist.disconnect(live=market_live)
+                ex.last_trade = None  # that nobody is heard to trade means nothing now
+                if guard is not None:
+                    at = ex.latency.local_ns_to_exch_ms(rec.get("recv_ns", 0))
+                    clock.call_at(at, lambda at=at: guard.cut(at))
                 continue
             if "raw" not in rec and "data" not in rec:
                 continue

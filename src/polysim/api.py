@@ -12,9 +12,10 @@ checked against 0.23.0), so one bot runs unchanged on paper or live:
 
 A rejection the exchange answers with HTTP 400 (tick, size, balance, FOK/FAK
 not filled, post-only crossing, ...) raises ``RequestRejectedError``, as the
-SDK does. Check ``resp.ok`` rather than ``isinstance``: paper answers are
-plain dataclasses with the SDK's attribute names, not the SDK's pydantic
-models.
+SDK does, and so does one with HTTP 503 while trading has stopped. Live, an
+order can also end without an answer: ``not_placed`` tells these cases apart.
+Check ``resp.ok`` rather than ``isinstance``: paper answers are plain
+dataclasses with the SDK's attribute names, not the SDK's pydantic models.
 
 ``PaperClient`` sends everything through a ``PaperVenue`` (simulated exchange
 plus a clock); the answers arrive at the modelled time: decision time at the
@@ -36,7 +37,8 @@ if TYPE_CHECKING:  # pragma: no cover
     from .runner import BotContext, PaperVenue
 
 try:  # use the SDK's own exception classes when it is installed
-    from polymarket.errors import InsufficientLiquidityError, RequestRejectedError, UserInputError
+    from polymarket.errors import (InsufficientAllowanceError, InsufficientLiquidityError, RateLimitError,
+                                   RequestRejectedError, SigningError, UserInputError)
 except Exception:  # pragma: no cover - exercised when the SDK is absent
     class PolymarketError(Exception):
         pass
@@ -46,6 +48,18 @@ except Exception:  # pragma: no cover - exercised when the SDK is absent
 
     class InsufficientLiquidityError(PolymarketError):  # type: ignore[no-redef]
         pass
+
+    class InsufficientAllowanceError(PolymarketError):  # type: ignore[no-redef]
+        pass
+
+    class SigningError(PolymarketError):  # type: ignore[no-redef]
+        pass
+
+    class RateLimitError(PolymarketError):  # type: ignore[no-redef]
+        def __init__(self, message: str, *, retry_after: float | None = None, rate_limit: Any = None) -> None:
+            super().__init__(message)
+            self.retry_after = retry_after
+            self.rate_limit = rate_limit
 
     class RequestRejectedError(PolymarketError):  # type: ignore[no-redef]
         def __init__(self, message: str, *, status: int, code: str | None = None,
@@ -136,11 +150,26 @@ def error_code(message: str) -> str | None:
     return None
 
 
+BEFORE_SENDING = (UserInputError, InsufficientLiquidityError, InsufficientAllowanceError, SigningError)
+# docs resources/error-codes (checked 2026-12-31): an HTTP 500 after which nothing was placed
+SAFE_500 = "order timed out"
+
+
+def not_placed(e: Exception) -> bool:
+    """Whether an order that ended in ``e`` certainly did not reach the book: it never left, or the exchange
+    refused it. After anything else (no answer, a lost connection, an HTTP 5xx that doesn't say) it may have
+    been filled, and a second one would buy twice."""
+    if isinstance(e, RequestRejectedError):
+        return e.status < 500 or getattr(e, "restriction", None) is not None or SAFE_500 in str(e).lower()
+    return isinstance(e, (*BEFORE_SENDING, RateLimitError))
+
+
 def answer_from_reply(reply: dict) -> AcceptedOrder | RejectedOrder:
     """Turn an engine ``order_reply`` into what the SDK returns, raising
     ``RequestRejectedError`` for an HTTP 400."""
     if reply["http_status"] != 200:
-        raise RequestRejectedError(reply["error"], status=reply["http_status"], code=error_code(reply["error"]))
+        raise RequestRejectedError(reply["error"], status=reply["http_status"], code=error_code(reply["error"]),
+                                   restriction="cancel_only" if reply["http_status"] == 503 else None)
     if reply["status"] in ("live", "matched", "delayed"):
         return AcceptedOrder(order_id=reply["order_id"], status=reply["status"],
                              making_amount=Decimal(reply["making_amount"]),
@@ -325,5 +354,5 @@ def open_order_view(o: Order, outcome: str = "", owner: str = "paper") -> OpenOr
 
 
 __all__ = ["AcceptedOrder", "RejectedOrder", "CancelOrdersResponse", "OpenOrder", "BalanceAllowance",
-           "PaperClient", "RequestRejectedError", "InsufficientLiquidityError", "UserInputError",
-           "answer_from_reply", "error_code", "open_order_view"]
+           "PaperClient", "RateLimitError", "RequestRejectedError", "InsufficientLiquidityError", "UserInputError",
+           "BEFORE_SENDING", "answer_from_reply", "error_code", "not_placed", "open_order_view"]

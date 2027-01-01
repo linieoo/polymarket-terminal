@@ -565,7 +565,7 @@ class ExpertPaper(Desk):
 
 def main(argv: list[str] | None = None) -> None:
     args, bots = read_args(argv, "Paper bots that buy what wallets with a good record buy", "data/paper-experts", ExpertBot.make)
-    ExpertPaper(Path(args.out), bots).run(args.every)
+    ExpertPaper(Path(args.out), bots).run(args.every, args.exchange)
 
 
 __all__ = ["ExpertBot", "ExpertPaper", "Feed", "Question", "Record", "Signals", "main", "mark", "read_event", "record", "record_main", "results"]

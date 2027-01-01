@@ -41,6 +41,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .guard import EXCHANGE, EXCHANGE_HELP, GuardFile
 from .official import fetch_results
 from .slow import CLOB, GAMMA, fee_of, fetch, fetch_books
 from .slowfeed import Book
@@ -345,6 +346,11 @@ class RewardBot(Once):
                 setattr(q, name, None)
         return 0.0
 
+    def withdraw(self, condition: str, now: float) -> None:
+        """Takes its orders in a market back. They stay on record, because trades are reported up to three minutes late."""
+        if (q := self.quotes.get(condition)) and (q[-1].bid or q[-1].ask):
+            q.append(Quote(now, None, None))
+
     def due(self, now: float) -> bool:
         return now - self.looked >= self.p["look_s"] - 1
 
@@ -365,8 +371,9 @@ Trade = tuple[float, bool, float, float]  # exchange seconds, taker goes Yes, pr
 
 
 class RewardPaper:
-    def __init__(self, out: Path, bots: list[RewardBot], get=fetch, results=fetch_results, clock=time.time, sleep=time.sleep) -> None:
-        self.bots = {b.bot_id: b for b in bots}
+    def __init__(self, out: Path, bots: list[RewardBot], get=fetch, results=fetch_results, clock=time.time, sleep=time.sleep,
+                 guard: GuardFile = GuardFile(None)) -> None:
+        self.bots, self.guard = {b.bot_id: b for b in bots}, guard
         self.get, self.results, self.clock, self.sleep = get, results, clock, sleep
         self.pools: dict[str, Pool] = {}
         self.books: dict[str, Book] = {}
@@ -420,6 +427,8 @@ class RewardPaper:
                 elif r["type"] == "settlement":
                     b.cash += float(r["payout"])
                     b.held.pop(r["market"], None)
+                elif r["type"] == "correction":
+                    b.cash += r["usd"]
                 elif r["type"] == "reward":
                     b.cash += r["usd"]
                     if r["day"] == self.day:
@@ -546,7 +555,8 @@ class RewardPaper:
 
     # -- one look
     def look(self) -> None:
-        now = self.clock()
+        """While nobody can trade there are no orders of ours, no rewards and no sales; only trades from before still count."""
+        now, closed = self.clock(), bool(self.guard.why())
         live = {c for b in self.bots.values() for c in b.chosen.keys() | b.held.keys()}
         live = sorted(c for c in live if c in self.pools)
         self.follow = {c: t for c, t in self.follow.items() if t > now and c in self.pools}
@@ -558,7 +568,11 @@ class RewardPaper:
         for c in live:
             pool, book = self.pools[c], self.books.get(self.pools[c].yes)
             for b in self.bots.values():
-                self.hits(b, pool, trades.get(c, []), book)
+                self.hits(b, pool, trades.get(c, []), None if closed else book)
+            if closed:
+                for b in self.bots.values():
+                    b.withdraw(c, now)
+                continue
             if not book or not book.bids or not book.asks:
                 for b in self.bots.values():
                     b.quotes.pop(c, None)
@@ -570,7 +584,7 @@ class RewardPaper:
                 if jumped >= b.p["jump"] and b.due(now):
                     b.paused[c] = now + b.p["pause_min"] * 60
                 self.pay(b, pool, book, now)
-        for b in (b for b in self.bots.values() if b.due(now)):
+        for b in (b for b in self.bots.values() if b.due(now) and not closed):
             for x in sorted(b.held.values(), key=lambda x: x.since) if b.p["sell_min"] >= 0 else ():
                 book = self.books.get(x.pool.yes)
                 if b.cash < b.p["reserve"] and book and book.bids and book.asks:
@@ -703,6 +717,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--bot", action="append", required=True, help="bot id")
     ap.add_argument("--param", action="append", default=[], help="bot parameter: id.key=value")
     ap.add_argument("--out", default="data/paper-rewards")
+    ap.add_argument("--exchange", default=EXCHANGE, help=EXCHANGE_HELP)
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     kw: dict[str, dict] = {b: {} for b in args.bot}
@@ -712,7 +727,7 @@ def main(argv: list[str] | None = None) -> None:
         if bid not in kw:
             raise SystemExit(f"--param {s}: no bot {bid!r}")
         kw[bid][k] = v
-    paper = RewardPaper(Path(args.out), [RewardBot.make(b, **k) for b, k in kw.items()])
+    paper = RewardPaper(Path(args.out), [RewardBot.make(b, **k) for b, k in kw.items()], guard=GuardFile(args.exchange))
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         paper.run()

@@ -37,6 +37,8 @@ from urllib.parse import parse_qs, urlparse
 
 from .carry import start_of
 from .fastjson import dumps, loads
+from .guard import EXCHANGE
+from .guard import read as read_exchange
 from .health import SPIKE_FEED_P90_MS, SPIKE_OWN_P90_MS, SPIKE_STALL_MS
 from .marks import AFTER_S, BEFORE, add, gained, nothing
 
@@ -538,6 +540,7 @@ class Tracker:
         self.positions: dict[str, list] = defaultdict(list)  # bot -> settled positions (see _position)
         self.worth: dict[str, list] = defaultdict(list)  # bot -> [(ts, its whole profit, open shares included)], as often as it wrote it
         self.rewards: dict[str, list] = defaultdict(list)  # bot -> [(ts, dollars for orders that rest in the book)]
+        self.fixes: dict[str, list] = defaultdict(list)  # bot -> [(ts, dollars, why)] taken back, because what made them could not have happened
         self.full_total: dict[str, list] = {}
         self.about: dict[str, tuple] = {}  # asset -> (its market, Yes or No, the market's end in ms), where a fill says so
         # bot -> for each of marks.AFTER_S: fills, shares, dollars their worth then was above what they cost (fee included)
@@ -618,6 +621,10 @@ class Tracker:
         elif t == "reward":
             self.rewards[r["bot_id"]].append((r["ts"], r["usd"]))
             self.trades[r["bot_id"]].append([r["ts"], r["usd"], "REWARD", None, 0.0, r["usd"] > 0])
+
+        elif t == "correction":
+            self.fixes[r["bot_id"]].append((r["ts"], r["usd"], r.get("why", "")))
+            self.trades[r["bot_id"]].append([r["ts"], r["usd"], "FIX", None, 0.0, r["usd"] > 0, r.get("why", "")])
 
         elif t == "open_value":
             self.worth[r["bot_id"]].append((r["ts"], r["cash"] + r["value"] - self.bankroll.get(r["bot_id"], 0.0)))
@@ -735,7 +742,7 @@ class Tracker:
         """One bot's part of a snapshot: its table row, then full and cut to size its realized profit, its whole profit
         with the open shares (None: it does not say what they are worth) and its trades."""
         ws = [x for _, x in self.windows.get(b, [])]
-        rewards = self.rewards.get(b, [])
+        rewards, fixes = self.rewards.get(b, []), self.fixes.get(b, [])
 
         def settled(at: list, r: tuple) -> tuple:  # at: the total, its peak, the deepest fall from a peak
             at[0] += r[1]
@@ -749,14 +756,14 @@ class Tracker:
                 at[0] += pnl
             return [ts, round(at[0], 2), None if pnl is None else round(pnl, 2), sd, px, round(sh, 2), won, *more]
 
-        full, (cum, _, dd) = self._tell(b, "windows", rewards, None, settled)
+        full, (cum, _, dd) = self._tell(b, "windows", [*rewards, *fixes], None, settled)
         cut = lambda pts, k: thin(clip(pts, frm, to), k) if n else clip(pts, frm, to)
         total, whole, worth = cum, None, None
         if looks := self.worth.get(b):
             whole = full[:bisect.bisect_left(full, looks[0][0], key=lambda p: p[0])] + [(ts, round(x, 2)) for ts, x in looks]
             last = looks[-1][0]
             if open_:  # as the bot saw it last, at most ten minutes ago, and the rewards since then
-                total = looks[-1][1] + sum(usd for ts, usd in rewards if ts > last)
+                total = looks[-1][1] + sum(x[1] for x in [*rewards, *fixes] if x[0] > last)
                 worth = round(total - cum + sum(self.cost.get((b, a), 0.0) for a in open_), 2)  # what is still in them, and what they made
             if full and full[-1][0] > last:
                 whole.append((full[-1][0], round(total, 2)))
@@ -827,6 +834,8 @@ def merged(trackers: list[Tracker], steady: list[Tracker] = []) -> Tracker:
             m.worth[b].extend(ws)
         for b, xs in t.rewards.items():
             m.rewards[b].extend(xs)
+        for b, xs in t.fixes.items():
+            m.fixes[b].extend(xs)
         for b, x in t.marks.items():
             add(m.marks[b], x)
         m.about.update(t.about)
@@ -851,7 +860,8 @@ def merged(trackers: list[Tracker], steady: list[Tracker] = []) -> Tracker:
     for t in [*trackers[-1:], *steady]:
         m.open_fills.update(t.open_fills)
         m.cost.update(t.cost)
-        m.run_pnl.update({b: sum(x for _, x in t.windows.get(b, []) + t.rewards.get(b, [])) for b in t.windows.keys() | t.rewards.keys()})
+        money = (t.windows, t.rewards, t.fixes)
+        m.run_pnl.update({b: sum(x[1] for what in money for x in what.get(b, ())) for b in set().union(*money)})
     return m
 
 
@@ -891,7 +901,7 @@ def _run_refills(t: Tracker, start: int | None, nxt: int | None, after: Tracker 
         if v > 0:
             open_cost[b] += v
     for bot in t.known | set(t.windows):
-        bank, usd, ws = t.bankroll.get(bot, 1000.0), order_usd(t.runs.get(bot)), sorted(t.windows.get(bot, []))
+        bank, usd, ws = t.bankroll.get(bot, 1000.0), order_usd(t.runs.get(bot)), sorted(t.windows.get(bot, []) + [x[:2] for x in t.fixes.get(bot, [])])
         cum, dry = 0.0, start if bank < usd else None
         for ts, x in ws:
             cum += x
@@ -924,9 +934,11 @@ class Kept:
     minute, once the rows are safe on the disk."""
 
     NAME, HEAD, EVERY_S = "dashboard-rows.jsonl", 400, 60.0
+    LATER = (b'"correction"',)  # nobody wrote such rows before the dashboard knew them: copies that don't name them are complete
 
     def __init__(self, folder: Path, kinds: tuple) -> None:
         self.path, self.kinds = folder / self.NAME, b"".join(kinds).decode()
+        self.same = {self.kinds, b"".join(k for k in kinds if k not in self.LATER).decode()}
         self.fh = None  # open while this process adds rows
         self.size, self.noted = 0, -math.inf
 
@@ -946,7 +958,7 @@ class Kept:
                 # copies from before 23 Dec 2026 were made of finished runs and name only the telemetry's size
                 old = "size" not in head
                 size = os.fstat(self.fh.fileno()).st_size if old else head["size"]
-                good = head["dash_src_size"] == src_size if old else head["dash_src_size"] <= src_size and head["kinds"] == self.kinds
+                good = head["dash_src_size"] == src_size if old else head["dash_src_size"] <= src_size and head["kinds"] in self.same
             except (ValueError, KeyError, TypeError):
                 good = old = False
             self.size = self.HEAD
@@ -1002,7 +1014,7 @@ class Follower(threading.Thread):
     """Reads every run since ``since`` (finished runs once, the newest as it grows)."""
 
     CHUNK = 8 << 20
-    ROWS = (b'"fill"', b'"settlement"', b'"bot_run"', b'"open_value"', b'"mark"', b'"reward"')  # the row types a tracker reads
+    ROWS = (b'"fill"', b'"settlement"', b'"bot_run"', b'"open_value"', b'"mark"', b'"reward"', b'"correction"')  # the row types a tracker reads
 
     def __init__(self, paper_dir: Path, run: str | None, since: str = "", results=None, steady=()) -> None:
         super().__init__(daemon=True)
@@ -1197,7 +1209,7 @@ class Follower(threading.Thread):
             if (body := self._answers.get((frm, to))) is not None:
                 return body
             if (head := self._cache[1]) is None:
-                head = m.snapshot(500, views=self._views, stamp=(list(self.trackers)[-1:], self.before_at)) | self._now()
+                head = m.snapshot(500, views=self._views, stamp=(list(self.trackers)[-1:], self.before_at)) | self._now() | {"fixes": m.fixes}
                 self._cache = (self.version, head, m)
             if frm is not None:
                 cut = lambda full: {b: thin(clip(v, frm, to), 500) for b, v in full.items()}
@@ -1297,9 +1309,10 @@ class HealthLog:
         return b"[" + b",".join([*out, dumps({"type": "bots", "cpu": share})]) + b"]"
 
 
-def make_handler(follower: Follower, user: str = "", password: str = "", key: str = ""):
+def make_handler(follower: Follower, user: str = "", password: str = "", key: str = "", exchange: str = ""):
     """Every route asks for HTTP Basic auth when user and password are set (for sharing via a tunnel). With a ``key``
-    the same page also opens without a login at /<key>/: a link that only those who were given it know."""
+    the same page also opens without a login at /<key>/: a link that only those who were given it know.
+    ``exchange``: the recorder's file that says whether anybody can trade on Polymarket, and when nobody could."""
     want = ("Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()).encode() if user and password else None
     health = HealthLog(follower.paper_dir, follower.since)
 
@@ -1344,6 +1357,9 @@ def make_handler(follower: Follower, user: str = "", password: str = "", key: st
                     frm, to = now - 6 * 3600_000, now
                 body = health.json(frm, to)
                 ctype = "application/json"
+            elif path == "/exchange":
+                body = dumps(read_exchange(exchange) or {} if exchange else {})
+                ctype = "application/json"
             elif path == "/trades":
                 q = parse_qs(url.query)
                 try:
@@ -1378,12 +1394,13 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--steady", action="append", default=[],
                     help="folder of a service that keeps one run through restarts (polysim-slow); repeatable")
     ap.add_argument("--port", type=int, default=8787)
+    ap.add_argument("--exchange", default=EXCHANGE, help="the recorder's file that says whether anybody can trade on Polymarket (empty: not shown)")
     args = ap.parse_args(argv)
     from .official import fetch_results
     f = Follower(Path(args.paper_dir), args.run, args.since, fetch_results, [Path(p) for p in args.steady])
     f.start()
     auth = [os.environ.get(f"POLYSIM_DASH_{x}", "") for x in ("USER", "PASS", "KEY")]
-    ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(f, *auth)).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(f, *auth, args.exchange)).serve_forever()
 
 
 if __name__ == "__main__":
