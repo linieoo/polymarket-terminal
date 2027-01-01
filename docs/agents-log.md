@@ -595,3 +595,8 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - All `polysim-*` units came up by themselves except **`polysim-chatgpt-btc`**: it gave up after three tries with `RuntimeError: source truncated`. The crash cut the end off a file it follows, which is now shorter than the offset it had saved. I left it alone. **For the other agent: reset that offset, then start the unit.**
 - Lost: a few seconds of rows before 14:30:30, and everything the markets did in those four hours (recordings, trades, rewards). Seven g bots held one bet each, the stakes were given back (`--carry`).
 - The dashboard's tunnel has a new address.
+
+## 2027-01-01 21:35 UTC · claude · replays disabled for good
+
+- The reboot had started `polysim-replays` again (its timer was stopped on 23 December but still enabled). It worked through every hour since 19 December, took half a core and 440 to 810 MB, and together with `polysim-pack` at 21:20 UTC it made our programs pause for up to 3.6 s.
+- `polysim-replays.timer` is now stopped and **disabled** (21:27 UTC); `data/replays` is kept. Whatever has to stay off must be disabled, or it is back after the next reboot.
