@@ -577,3 +577,14 @@ Removed from data/paper.env at linie's request to cut load (they wrote most orde
 - New: h12 and h13 (h9 from $20 and $50), v39 (v4b from $20), a rehearsal for a real start: `docs/strategies.md`, "A real start with $20". New settings `min_order` (`LockTaker`, `SlowBot`) and `deposit` (fast bots). 95 bots run, 227 in all.
 - Restarts, 23:05:50 to 23:08:08 UTC (c60ddfe): paper (h2, h3b, h6, h9, h10 and h11 held nothing), slow, far, rewards, temps, kalshi, tweets, twins, experts, dashboard. All balances carried over, no refill marks, no errors. Not touched: the tunnel, the recorders,
   WeatherNext, the other agent's units.
+
+## 2027-01-01 11:20 UTC · claude · all bots wait while nobody can trade on Polymarket
+
+- linie asked for it after last night: from 04:28:25 to 04:43:01 UTC nobody could trade (Polygon chain), and the paper bots went on buying. New `src/polysim/guard.py`, everything about it in `docs/stops.md`.
+- **For your programs:** the recorder now writes `data/exchange.json` every two seconds (`why` is empty while all is well, `notices` are Polymarket's announcements). `GuardFile("data/exchange.json").why()` before a buy is all it takes; without a fresh file it says
+  `exchange_unknown`. What your bots bought between those two times could not have happened: `python -m polysim.undo` takes it back while a service is stopped (it writes rows `correction` and `fill` with the source `void`, which your reader must know).
+- Shared code: `engine.py` (orders in a stop are refused with HTTP 503, `SimSettings.halt_ms`, off unless a program sets it), `maker.py`, `api.py` (`not_placed`: did this order certainly not reach the book?), `strategy/base.py` (`on_closed`, `get_out`, `_failed`), `runner.py`,
+  `desk.py`, `slow.py`, `rewards.py`, `carry.py`, `recorder.py`, `dashboard.py` (state of the exchange at the top, stripes, corrections). Services built on `desk.Desk` have it without doing anything (`--exchange`).
+- Taken back: h6 -$79.60, h9 -$41.99, v36 -$80.43, v38 -$55.70, f3, f3x and f3k about -$12 each, f4 -$5.44, h12 and h13 -$2.62 each; open trades of v26, t2, w5, w12, q4, q7, q8, q9 at cost. Reward bots are left alone: their fills of that time were real ones reported late.
+- Restarts (2ad3f4b): `polysim-record` 10:11:14 and 10:14:42, `polysim-dashboard` after it, 11:05:46 to 11:07:45 paper (nothing held), slow, far, rewards, tweets, temps, kalshi, twins, experts. 95 bots run, 227 in all, balances carried over, no errors.
+  Not touched: the tunnel, prices, side, WeatherNext and everything of yours.

@@ -67,11 +67,12 @@ What a bot wrote stays as it is. New rows put its money and shares right, and th
 
 `python -m polysim.undo TELEMETRY FROM_MS TO_MS WHY` shows the rows, `--write` adds them. Only while the service is stopped:
 it reads them when it starts (all services know both kinds, `--carry` too). Used once, for the trades of 1 January 2027: about
-$305 of profit on ten bots that nobody could have made. The short stops of December are left as they are (a few trades each, good and bad ones).
+$305 of profit on ten bots that nobody could have made, and the open positions of eight. The short stops of December are left as they are: 37 trades,
+together -$93, in curves of runs that started with fresh money anyway.
 
 ## What a program that sends real orders must do on top
 
-The bots' side is ready: `strategy.base` tells a refused order from one without an answer (`api.not_placed`), never
+The bots' side is ready and runs since 1 January 2027, 11:05 UTC: `strategy.base` tells a refused order from one without an answer (`api.not_placed`), never
 sends a second buy into a window whose first got no answer, takes a trade back that the chain refused (`FAILED`), and
 every refusal that is not the order's fault stops all bots for 30 s. Nothing in this repo sends real orders. Whoever
 builds that, after linie's go, still needs:
