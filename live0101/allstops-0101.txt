@@ -1,0 +1,59 @@
+25051 minutes from 14 Dec 21:41:06 to 01 Jan 09:29:54 | 421 lines about connections
+trades in a minute: fewest [1, 1, 1, 6, 33, 38, 48, 49, 55, 55] one in 1,000 under 67 one in 100 under 127 middle 585
+== minutes without a trade
+   15 Dec 15:23:14 to 15 Dec 16:04:13    41 min | messages a minute [24, 52, 29, 27, 17, 33, 46, 58, 17, 9, 22, 31, 25, 10, 8, 19, 29, 25, 9, 8, 24, 49, 49, 10, 8]
+   16 Dec 15:18:47 to 16 Dec 15:19:47     1 min | messages a minute [37419]
+   17 Dec 03:14:10 to 17 Dec 03:19:10     5 min | messages a minute [0, 0, 0, 0, 0]
+   17 Dec 15:15:31 to 17 Dec 15:16:31     1 min | messages a minute [48022]
+   18 Dec 15:15:19 to 18 Dec 15:16:19     1 min | messages a minute [66526]
+   18 Dec 15:50:21 to 18 Dec 15:51:21     1 min | messages a minute [0]
+   19 Dec 00:40:30 to 19 Dec 00:45:30     5 min | messages a minute [0, 0, 0, 0, 0]
+   29 Dec 19:07:42 to 29 Dec 19:08:42     1 min | messages a minute [0]
+   01 Jan 04:28:48 to 01 Jan 04:42:48    14 min | messages a minute [373, 175, 52, 33, 25, 68, 46, 27, 42, 11297, 19979, 18819, 18664, 20023]
+== minutes with few trades (under 50), not in a stop
+   [('15 Dec 15:23:14', 48, 8536), ('16 Dec 15:18:47', 1, 26254), ('17 Dec 15:15:31', 6, 1598), ('18 Dec 03:34:28', 38, 35019), ('18 Dec 15:15:19', 1, 10271), ('19 Dec 11:21:20', 33, 24473), ('21 Dec 08:49:39', 49, 27258), ('21 Dec 15:08:08', 1, 22502)]
+== late minutes (half of the messages over a second old)
+   123 times, 254 minutes; [('17 Dec 02:12:13', 6, 7370), ('17 Dec 03:28:39', 5, 6618), ('17 Dec 03:46:30', 2, 3619), ('17 Dec 03:52:30', 2, 3162), ('17 Dec 04:07:31', 2, 3060), ('17 Dec 04:15:00', 1, 1023), ('17 Dec 04:30:01', 3, 1853), ('17 Dec 04:37:01', 2, 1768), ('17 Dec 04:42:02', 1, 1052), ('17 Dec 04:53:02', 2, 2193), ('17 Dec 05:03:02', 1, 1207), ('17 Dec 06:02:05', 2, 3527), ('17 Dec 07:12:53', 1, 1351), ('17 Dec 07:32:54', 2, 3215), ('17 Dec 07:42:24', 1, 2118), ('17 Dec 07:53:46', 1, 1779), ('17 Dec 09:00:49', 3, 2455), ('17 Dec 09:41:51', 1, 1758), ('17 Dec 10:35:43', 1, 2075), ('17 Dec 11:17:45', 2, 5041), ('17 Dec 14:13:48', 1, 4529), ('17 Dec 14:31:49', 4, 3903), ('17 Dec 14:43:29', 1, 1145), ('17 Dec 15:00:31', 1, 2251), ('17 Dec 15:58:34', 1, 2172), ('17 Dec 16:08:34', 1, 1949), ('17 Dec 17:47:42', 1, 1283), ('17 Dec 17:53:42', 1, 1376), ('17 Dec 20:03:50', 1, 1786), ('17 Dec 20:44:12', 1, 5317), ('17 Dec 20:58:14', 1, 1588), ('17 Dec 21:01:12', 1, 1441), ('18 Dec 00:53:30', 1, 1362), ('18 Dec 00:58:30', 1, 1012), ('18 Dec 01:03:31', 1, 4099), ('18 Dec 01:23:32', 1, 1301), ('18 Dec 02:16:01', 1, 5573), ('18 Dec 02:52:03', 1, 2395), ('18 Dec 14:30:16', 1, 1134), ('20 Dec 13:58:38', 1, 1034)]
+== fills inside the stops
+   a1s      25 fills, $     445, made  +220.37, no result yet   1 | last night    +0.00 of 0
+   a1       36 fills, $     621, made  +126.14, no result yet   2 | last night    +0.00 of 0
+   a1m0     27 fills, $     480, made  -125.18, no result yet   3 | last night    +0.00 of 0
+   v36       4 fills, $     110, made   +80.44, no result yet   0 | last night   +80.44 of 4
+   h6        2 fills, $      80, made   +79.60, no result yet   0 | last night   +79.60 of 2
+   a1f      29 fills, $     480, made   -76.17, no result yet   4 | last night    +0.00 of 0
+   f1s       5 fills, $      80, made   +75.80, no result yet   0 | last night    +0.00 of 0
+   a1fav     6 fills, $     113, made   +72.70, no result yet   0 | last night    +0.00 of 0
+   a1fr      5 fills, $      91, made   +65.30, no result yet   0 | last night    +0.00 of 0
+   a1ff      4 fills, $      80, made   +58.10, no result yet   0 | last night    +0.00 of 0
+   v38       9 fills, $     195, made   +55.70, no result yet   0 | last night   +55.70 of 9
+   h9        1 fills, $      42, made   +41.99, no result yet   0 | last night   +41.99 of 1
+   a1fe      4 fills, $      46, made   +33.17, no result yet   0 | last night    +0.00 of 0
+   m1one     5 fills, $      47, made   +32.60, no result yet   0 | last night    +0.00 of 0
+   m1        4 fills, $      36, made   +23.80, no result yet   0 | last night    +0.00 of 0
+   a1ld     26 fills, $     444, made   +12.48, no result yet   1 | last night    +0.00 of 0
+   f3x       2 fills, $      20, made   +12.48, no result yet   0 | last night   +12.48 of 2
+   f3        2 fills, $      20, made   +12.48, no result yet   0 | last night   +12.48 of 2
+   f3k       2 fills, $      20, made   +12.04, no result yet   0 | last night   +12.04 of 2
+   f4        4 fills, $      20, made    +5.44, no result yet   0 | last night    +5.44 of 4
+   h13       1 fills, $       3, made    +2.62, no result yet   0 | last night    +2.62 of 1
+   h12       1 fills, $       3, made    +2.62, no result yet   0 | last night    +2.62 of 1
+   f2        1 fills, $      20, made    +1.22, no result yet   0 | last night    +0.00 of 0
+   s2        1 fills, $      20, made    +1.00, no result yet   0 | last night    +0.00 of 0
+   f2s       1 fills, $      20, made    +0.59, no result yet   0 | last night    +0.00 of 0
+   l3        1 fills, $      50, made    +0.48, no result yet   0 | last night    +0.00 of 0
+   v26       7 fills, $      52, made    +0.00, no result yet   7 | last night    +0.00 of 7
+   r14       1 fills, $      33, made    +0.00, no result yet   1 | last night    +0.00 of 1
+   r8       17 fills, $      95, made    +0.00, no result yet  17 | last night    +0.00 of 17
+   r15       5 fills, $      23, made    +0.00, no result yet   5 | last night    +0.00 of 5
+   r6        1 fills, $       0, made    +0.00, no result yet   1 | last night    +0.00 of 1
+   r11       2 fills, $       7, made    +0.00, no result yet   2 | last night    +0.00 of 2
+   r17       1 fills, $       0, made    +0.00, no result yet   1 | last night    +0.00 of 1
+   r18       1 fills, $       0, made    +0.00, no result yet   1 | last night    +0.00 of 1
+   w5        1 fills, $      13, made    +0.00, no result yet   1 | last night    +0.00 of 1
+   w12       1 fills, $      20, made    +0.00, no result yet   1 | last night    +0.00 of 1
+   t2        1 fills, $      20, made    +0.00, no result yet   1 | last night    +0.00 of 1
+   q4        1 fills, $      20, made    +0.00, no result yet   1 | last night    +0.00 of 1
+   q7        2 fills, $      37, made    +0.00, no result yet   2 | last night    +0.00 of 2
+   q8        1 fills, $      20, made    +0.00, no result yet   1 | last night    +0.00 of 1
+   q9        1 fills, $      17, made    +0.00, no result yet   1 | last night    +0.00 of 1
+DONE 12 s

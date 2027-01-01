@@ -1,0 +1,102 @@
+20261222-03 2669284 messages 13 s
+20261221-23 2386169 messages 23 s
+20261220-08 2241028 messages 33 s
+20261220-22 2431014 messages 44 s
+20261223-04 3047702 messages 56 s
+20261220-05 2192597 messages 65 s
+20261221-09 2678159 messages 76 s
+20261221-21 2427738 messages 87 s
+20261221-08 2653261 messages 97 s
+20261220-09 2213221 messages 106 s
+20261223-05 3179392 messages 119 s
+20261220-23 2763022 messages 131 s
+20261221-20 2708772 messages 143 s
+20261220-00 2245257 messages 152 s
+20261220-20 2469451 messages 162 s
+20261231-04 2519928 messages 173 s
+20261223-03 3117523 messages 186 s
+20261221-01 3209866 messages 199 s
+20261220-06 2312036 messages 208 s
+20261220-01 2233634 messages 217 s
+20261221-05 2804003 messages 228 s
+20261229-03 2628069 messages 238 s
+20261219-23 2299850 messages 248 s
+20261221-02 2992764 messages 260 s
+20261222-04 2812034 messages 271 s
+20270101-07 2271675 messages 280 s
+20261219-10 5860370 messages 301 s
+20261221-03 2978897 messages 314 s
+20261222-02 2919233 messages 325 s
+20261221-04 2798697 messages 336 s
+20261229-05 2680335 messages 347 s
+20261222-01 2715899 messages 359 s
+20261220-03 2316196 messages 369 s
+20261219-02 8641727 messages 402 s
+20261220-04 2224544 messages 412 s
+20261221-19 2595221 messages 423 s
+20261219-14 2620224 messages 435 s
+20261222-07 3023765 messages 447 s
+20261223-02 3388454 messages 461 s
+20261225-01 2763676 messages 472 s
+20261222-00 2614571 messages 483 s
+20261220-15 2821841 messages 495 s
+20261230-03 2544688 messages 506 s
+20261221-11 3089672 messages 519 s
+20261219-05 5929216 messages 541 s
+20261222-23 3019582 messages 554 s
+20261220-18 2616641 messages 565 s
+20261230-09 2760347 messages 577 s
+20261223-10 3004490 messages 590 s
+20261219-18 2558519 messages 600 s
+20261222-06 3076603 messages 612 s
+20261225-03 2815557 messages 623 s
+20261225-11 2886539 messages 635 s
+20261222-19 3023593 messages 647 s
+20261221-06 2887313 messages 661 s
+20261219-06 7629658 messages 689 s
+20261231-02 2863822 messages 702 s
+20261229-02 2628378 messages 713 s
+20261219-08 7694417 messages 743 s
+20270101-08 2367221 messages 753 s
+20261219-09 7293739 messages 780 s
+20261220-07 2345537 messages 791 s
+20261220-19 2737837 messages 802 s
+20261225-06 2772713 messages 814 s
+20261225-05 2658316 messages 825 s
+20261222-09 3179742 messages 838 s
+20261219-21 2697509 messages 849 s
+20261219-19 2643559 messages 860 s
+20261223-08 3115933 messages 873 s
+20261225-02 2775758 messages 885 s
+20261226-01 2682829 messages 896 s
+20261229-04 2839007 messages 907 s
+20261227-09 2749735 messages 918 s
+20261224-22 2646583 messages 929 s
+20261223-13 3628157 messages 944 s
+20261224-07 2750807 messages 954 s
+20261224-04 2885107 messages 966 s
+20261225-16 2923869 messages 978 s
+20261229-14 3558124 messages 993 s
+20261224-02 3152322 messages 1007 s
+20261230-08 2785317 messages 1018 s
+20261219-16 2514278 messages 1028 s
+20270101-00 2558196 messages 1040 s
+20261229-10 3044773 messages 1053 s
+20261223-23 3390092 messages 1067 s
+20261228-03 2877604 messages 1080 s
+20261227-23 2888992 messages 1091 s
+20261227-10 2662608 messages 1102 s
+20261229-01 3001818 messages 1113 s
+20261225-18 2752195 messages 1125 s
+20261229-00 2897468 messages 1137 s
+hours 91 | seconds without a trade -> how often: {3: 1725, 4: 575, 5: 226, 6: 93, 7: 42, 8: 17, 9: 13, 10: 8, 11: 4, 12: 2, 13: 2, 14: 12, 15: 3, 17: 2, 19: 1, 23: 1, 56: 1}
+   a bot that waits once nobody has traded for  3 s waits 1.041% of the time, 29.97 times an hour
+   a bot that waits once nobody has traded for  4 s waits 0.472% of the time, 11.01 times an hour
+   a bot that waits once nobody has traded for  5 s waits 0.254% of the time, 4.69 times an hour
+   a bot that waits once nobody has traded for  6 s waits 0.158% of the time, 2.21 times an hour
+   a bot that waits once nobody has traded for  8 s waits 0.085% of the time, 0.73 times an hour
+   a bot that waits once nobody has traded for 10 s waits 0.054% of the time, 0.40 times an hour
+   a bot that waits once nobody has traded for 12 s waits 0.036% of the time, 0.26 times an hour
+   a bot that waits once nobody has traded for 15 s waits 0.019% of the time, 0.09 times an hour
+   a bot that waits once nobody has traded for 20 s waits 0.012% of the time, 0.02 times an hour
+   silent for over 2 s (no message at all): {2: 11, 3: 5, 14: 12, 15: 2, 23: 1, 55: 1}
