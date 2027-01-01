@@ -29,7 +29,7 @@ that stops after 15 seconds without a trade waits 0.02% of the time for nothing.
 | - | - | - |
 | `exchange_stopped` | no trade in any Bitcoin window for 15 s | nothing; orders in the book are taken back |
 | `exchange_starting` | for 30 s after the first trade that follows | the same: the first books are thin and wild |
-| `exchange_late` | the newest message is over 3 s old | the same: what we see is the past |
+| `exchange_late` | the newest message is over 3 s old, or 3 s ahead of our own clock | the same: what we see is the past, or our clock is wrong |
 | `exchange_refuses` | an order was refused for a reason that is not the order's (HTTP 425, 429, 5xx), got no answer, or took over 3 s: for 30 s, or as long as the exchange asks; not logged in or not allowed from here (401, 403): until somebody looks | the same |
 | `exchange_unknown` | our own connection was lost and no trade has been heard since, or the recorder is silent for 30 s | the same |
 | `exchange_announced` | from 10 minutes before an announced stop until it is over | buy nothing, take resting orders back, still sell what their rule sells |

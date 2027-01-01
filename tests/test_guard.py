@@ -77,6 +77,7 @@ def test_late_messages_and_refusals_hold_the_bots_back():
     assert g.why(T) == ""
     g.answered(T, 3100)
     assert g.why(T) == "exchange_refuses" and g.why(T + AGAIN_MS) == ""
+    assert g.why(T, T + 3001) == "exchange_late"  # a message from the future: our own clock is wrong
     g.refused(T, 403)  # not from here: waiting does not help
     assert g.why(T + 10 * AGAIN_MS) == "exchange_refuses"
 

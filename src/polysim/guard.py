@@ -28,7 +28,7 @@ from pathlib import Path
 QUIET_MS = 15_000  # no trade in any Bitcoin window for so long: trading has stopped
 AGAIN_MS = 30_000  # after that, others have to trade for so long before we do; so long do we wait after a refusal, too
 STOP_MS = 30_000  # a pause this long is remembered as a stop: shorter ones just happen, about twice a day
-LATE_MS = 3_000  # the newest message is older than this: what we see is the past
+LATE_MS = 3_000  # the newest message is older than this: what we see is the past (or from the future: our own clock is wrong)
 SLOW_MS = 3_000  # the exchange took longer than this to answer an order of ours: as after a refusal
 BEFORE_MS = 600_000  # nothing new so long before an announced stop: two whole 5-minute windows, whose bets are over by then
 OUTAGE_MS = 3_600_000  # an outage that is still on the status page after this, without a stop in sight, doesn't concern trading
@@ -38,7 +38,7 @@ EXCHANGE_HELP = "the recorder's file that says whether anybody can trade; withou
 
 STILL_OPEN = ("exchange_announced", "exchange_outage")  # orders still go through: nothing new then, but what a bot holds it may sell
 WHY = {"exchange_unknown": "not known yet", "exchange_stopped": "nobody can trade", "exchange_starting": "trading has just begun again",
-       "exchange_late": "its messages come late", "exchange_refuses": "it refuses or delays our orders",
+       "exchange_late": "its messages come late, or our clock is wrong", "exchange_refuses": "it refuses or delays our orders",
        "exchange_announced": "a stop is announced", "exchange_outage": "it reports an outage"}
 
 log = logging.getLogger("polysim.guard")
@@ -112,7 +112,7 @@ class Guard:
             return "exchange_unknown"
         if now - self.traded >= QUIET_MS:
             return "exchange_stopped"
-        if heard is not None and now - heard > LATE_MS:
+        if heard is not None and abs(now - heard) > LATE_MS:
             return "exchange_late"
         if now < self.until:
             return "exchange_refuses"
